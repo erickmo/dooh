@@ -1,0 +1,53 @@
+import { clearToken, getToken } from './auth'
+
+export type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
+
+// A failed call. fields holds per-field messages from a 422 (field name → message).
+export class ApiError extends Error {
+  status: number
+  fields: Record<string, string>
+
+  constructor(status: number, message: string, fields: Record<string, string> = {}) {
+    super(message)
+    this.status = status
+    this.fields = fields
+  }
+}
+
+export function errorText(e: unknown): string {
+  return e instanceof Error ? e.message : 'Something went wrong.'
+}
+
+function parse(text: string): unknown {
+  try {
+    return text ? JSON.parse(text) : undefined
+  } catch {
+    return undefined // not JSON (for example a proxy error page)
+  }
+}
+
+// Calls the API with the saved token. A 401 clears the token and opens the sign-in page.
+export async function api<T>(method: Method, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {}
+  const token = getToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+
+  let res: Response
+  try {
+    res = await fetch(`/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+  } catch {
+    throw new ApiError(0, 'Cannot reach the server. Check the connection and try again.')
+  }
+  if (res.status === 401 && path !== '/login') {
+    clearToken()
+    window.location.assign('/login')
+    throw new ApiError(401, 'Your session has ended. Sign in again.')
+  }
+  const data = parse(await res.text())
+  if (!res.ok) {
+    const err = (data ?? {}) as { error?: string; fields?: Record<string, string> }
+    throw new ApiError(res.status, err.error || `Request failed (${res.status}).`, err.fields ?? {})
+  }
+  return data as T
+}

@@ -1,0 +1,75 @@
+/* Screen player. The stage is the screen's real size; it is scaled to fit the browser. */
+html, body { margin:0; height:100%; background:#000; overflow:hidden; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#screen { position:fixed; inset:0; }
+.msg { position:absolute; inset:0; display:grid; place-items:center; padding:8vmin; text-align:center; color:#fff; background:#101828; font-size:4vmin; }
+
+.stage { position:absolute; left:50%; top:50%; overflow:hidden; container-type:inline-size; transform-origin:center;
+  --scheme:2.6cqw; --name:4.6cqw; --now:8.5cqw; --was:3.2cqw; --dates:2.6cqw; }
+.stage.wide { --now:7cqw; }
+.stage.tall { --scheme:3.6cqw; --name:7cqw; --now:12cqw; --was:4.5cqw; --dates:3.6cqw; }
+
+.track { position:absolute; inset:0; display:flex; transition:transform .9s cubic-bezier(.65,0,.35,1); transform:translateX(calc(var(--i, 0) * -100%)); }
+.stage.bold .track { flex-direction:column; transform:translateY(calc(var(--i, 0) * -100%)); }
+.item { position:relative; flex:0 0 100%; height:100%; display:flex; overflow:hidden; }
+.stage.wide .item { flex-direction:row; }
+.stage.tall .item { flex-direction:column; }
+
+.pic { flex:0 0 46%; display:grid; place-items:center; overflow:hidden; font-size:3cqw; color:#fff;
+  background:linear-gradient(135deg, hsl(var(--hue, 20) 55% 62%), hsl(var(--hue, 20) 50% 36%)); }
+.stage.tall .pic { flex-basis:50%; }
+.pic img { display:block; width:100%; height:100%; object-fit:cover; }
+.pic span { border:1px dashed rgba(255,255,255,.7); border-radius:1cqw; padding:1.5cqw 2.5cqw; }
+.info { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:1.6cqw; padding:4cqw; }
+.scheme { font-size:var(--scheme); font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+.name { font-size:var(--name); font-weight:700; line-height:1.15; }
+.price { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:2cqw; }
+.now { font-size:var(--now); font-weight:800; white-space:nowrap; }
+.was { font-size:var(--was); text-decoration:line-through; opacity:.6; white-space:nowrap; }
+.dates { font-size:var(--dates); opacity:.7; }
+
+/* design: classic (white, picture first, slides in from the right) */
+.stage.classic { background:#fff; color:#1d1d1f; }
+.stage.classic .scheme { color:#e4572e; }
+.stage.classic .now { color:#1b7f5b; }
+
+/* design: bold (dark, picture behind text, yellow badge, slides up) */
+.stage.bold { background:#101828; color:#fff; }
+.stage.bold .pic { position:absolute; inset:0; place-items:start end; }
+.stage.bold .pic span { margin:4cqw; }
+.stage.bold .info { position:absolute; inset:0; justify-content:flex-end; padding:5cqw;
+  background:linear-gradient(to top, rgba(10,12,20,.95) 35%, rgba(10,12,20,0) 75%); }
+.stage.bold .scheme, .stage.bold .now { color:#facc15; }
+.stage.bold .badge { position:absolute; top:4cqw; left:4cqw; z-index:2; background:#facc15; color:#101828; font-weight:900;
+  font-size:calc(var(--now) * .5); padding:1cqw 2.4cqw; border-radius:1.5cqw; }
+.stage.bold .progress { background:rgba(255,255,255,.15); }
+.stage.bold .progress i { background:#facc15; }
+
+/* design: grid (a page of promos per slide; the number is set per screen). Each card sizes its own text. */
+.stage.grid { background:#eef0f3; color:#1d1d1f; }
+.page-grid { position:absolute; inset:0; box-sizing:border-box; display:grid; gap:2cqw; padding:2.4cqw 2.4cqw 3.6cqw;
+  grid-template-columns:repeat(var(--cols, 1), minmax(0, 1fr)); grid-template-rows:repeat(var(--rows, 1), minmax(0, 1fr)); }
+.gcard { position:relative; display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; container-type:inline-size;
+  background:#fff; border-radius:1.6cqw; box-shadow:0 .4cqw 1.2cqw rgba(0,0,0,.12);
+  --scheme:3.2cqw; --name:6cqw; --now:9.5cqw; --was:3.8cqw; --dates:3cqw; }
+.stage.grid .gcard .pic { flex:1 1 0; min-height:0; }
+.stage.grid .gcard .info { flex:0 0 auto; justify-content:flex-start; gap:1.4cqw; padding:3.4cqw 4cqw 4.2cqw; }
+.stage.grid .gcard .badge { position:absolute; top:2.4cqw; left:2.4cqw; z-index:2; background:#e4572e; color:#fff; font-weight:800;
+  font-size:3.6cqw; padding:.8cqw 2cqw; border-radius:1.4cqw; }
+.stage.grid .gcard .scheme { color:#e4572e; }
+.stage.grid .gcard .now { color:#1b7f5b; }
+
+/* progress bar and animations. The slide time is set per screen in --slide-ms. */
+.progress { position:absolute; left:0; right:0; bottom:0; height:1.2cqw; min-height:4px; z-index:3; background:rgba(0,0,0,.08); }
+.progress i { display:block; height:100%; width:0; background:#e4572e; animation:fill var(--slide-ms, 5000ms) linear forwards; }
+.item.on .pic { animation:drift var(--slide-ms, 5000ms) ease-out both; }
+.item.on .info > * { animation:rise .7s ease both; }
+.item.on .info > :nth-child(2) { animation-delay:.1s; }
+.item.on .info > :nth-child(3) { animation-delay:.2s; }
+.item.on .info > :nth-child(4) { animation-delay:.3s; }
+@keyframes drift { from { transform:scale(1.08); } to { transform:scale(1); } }
+@keyframes rise { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
+@keyframes fill { from { width:0; } to { width:100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .track, .item *, .progress i { transition:none !important; animation:none !important; }
+  .progress i { width:100%; }
+}

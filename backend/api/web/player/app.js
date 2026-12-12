@@ -1,0 +1,176 @@
+// Screen player: reads one screen's settings and promos from the master, then shows them.
+// To add a design: add a function to `designs` here, and add its id to backend/api/internal/server/server.go.
+// A design gets the promos for one slide (a list) and returns the slide's HTML.
+(function () {
+  'use strict';
+
+  const screenEl = document.getElementById('screen');
+  const key = decodeURIComponent(location.pathname.split('/').filter(Boolean)[1] || '');
+  const base = '/station/' + encodeURIComponent(key);
+
+  let cfg = null;        // settings from the master
+  let stage = null;      // the on-screen stage element
+  let track = null;
+  let bar = null;
+  let items = [];
+  let index = 0;
+  let timer = null;
+  let list = [];
+  let lastSig = '';
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const hueOf = (id) => (parseInt(String(id).slice(0, 4), 16) % 360) || 0;
+
+  const money = (v, cur) => {
+    const opts = { maximumFractionDigits: 0 };
+    if (cur) { opts.style = 'currency'; opts.currency = cur; }
+    try { return new Intl.NumberFormat('id-ID', opts).format(v); } catch (e) { return String(v); }
+  };
+  const day = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const dates = (p) => {
+    if (p.promo_start && p.promo_end) return day(p.promo_start) + ' – ' + day(p.promo_end);
+    if (p.promo_end) return 'Until ' + day(p.promo_end);
+    if (p.promo_start) return 'From ' + day(p.promo_start);
+    return '';
+  };
+
+  const picBlock = (p) => {
+    // a picture that fails to load hides itself, so the colored background shows instead
+    const inner = p.picture ? '<img src="' + esc(p.picture) + '" alt="" onerror="this.style.display=\'none\'">' : '<span>No picture</span>';
+    return '<div class="pic" style="--hue:' + hueOf(p.id) + '">' + inner + '</div>';
+  };
+  const infoBlock = (p) => {
+    const was = p.old_price > p.price ? '<span class="was">' + esc(money(p.old_price, p.currency)) + '</span>' : '';
+    return '<div class="info">' +
+      '<div class="scheme">' + esc(p.promo_title) + '</div>' +
+      '<div class="name">' + esc(p.name) + '</div>' +
+      '<div class="price"><span class="now">' + esc(money(p.price, p.currency)) + '</span>' + was + '</div>' +
+      '<div class="dates">' + esc(dates(p)) + '</div>' +
+      '</div>';
+  };
+
+  const badgeOf = (p) => (p.discount_percent > 0 ? '<div class="badge">-' + Math.round(p.discount_percent) + '%</div>' : '');
+
+  // Rows and columns for n cards: the split closest to the screen's shape, with no empty cells.
+  const gridSplit = (n) => {
+    const shape = cfg.width / cfg.height;
+    let best = [n, 1];
+    let gap = Infinity;
+    for (let cols = 1; cols <= n; cols++) {
+      if (n % cols) continue;
+      const d = Math.abs(Math.log((cols / (n / cols)) / shape));
+      if (d < gap) { gap = d; best = [cols, n / cols]; }
+    }
+    return best;
+  };
+
+  const designs = {
+    classic: (list) => picBlock(list[0]) + infoBlock(list[0]),
+    bold: (list) => picBlock(list[0]) + badgeOf(list[0]) + infoBlock(list[0]),
+    grid: (list) => {
+      const [cols, rows] = gridSplit(list.length);
+      return '<div class="page-grid" style="--cols:' + cols + ';--rows:' + rows + '">' +
+        list.map((p) => '<div class="gcard">' + picBlock(p) + badgeOf(p) + infoBlock(p) + '</div>').join('') +
+        '</div>';
+    },
+  };
+
+  const getJSON = async (path) => {
+    const r = await fetch(path, { cache: 'no-store' });
+    if (!r.ok) {
+      const err = new Error('HTTP ' + r.status);
+      err.status = r.status;
+      throw err;
+    }
+    return r.json();
+  };
+
+  const say = (text) => {
+    screenEl.innerHTML = '<div class="msg">' + esc(text) + '</div>';
+    stage = track = bar = null;
+  };
+
+  const fit = () => {
+    if (!stage) return;
+    const k = Math.min(innerWidth / cfg.width, innerHeight / cfg.height);
+    stage.style.transform = 'translate(-50%, -50%) scale(' + k + ')';
+  };
+
+  const buildStage = () => {
+    if (stage) return;
+    const orientation = cfg.width >= cfg.height ? 'wide' : 'tall';
+    screenEl.innerHTML = '<div class="stage ' + cfg.design + ' ' + orientation + '" style="width:' + cfg.width + 'px;height:' + cfg.height + 'px;--slide-ms:' + cfg.slide_seconds * 1000 + 'ms">' +
+      '<div class="track"></div><div class="progress"><i></i></div></div>';
+    stage = screenEl.firstElementChild;
+    track = stage.querySelector('.track');
+    bar = stage.querySelector('.progress i');
+    fit();
+  };
+
+  const showItem = (n) => {
+    index = n;
+    track.style.setProperty('--i', n);
+    items.forEach((el, k) => el.classList.toggle('on', k === n));
+    // restart the progress bar
+    bar.style.animation = 'none';
+    void bar.offsetWidth;
+    bar.style.animation = '';
+    clearTimeout(timer);
+    timer = setTimeout(() => showItem((index + 1) % items.length), cfg.slide_seconds * 1000);
+  };
+
+  const render = (promos) => {
+    if (!promos.length) {
+      clearTimeout(timer);
+      say('No promos right now. This screen updates by itself.');
+      return;
+    }
+    buildStage();
+    // classic and bold: one promo per slide. grid: one page of items_per_page promos per slide.
+    const size = cfg.design === 'grid' ? cfg.items_per_page : 1;
+    const slides = [];
+    for (let i = 0; i < promos.length; i += size) slides.push(promos.slice(i, i + size));
+    track.innerHTML = slides.map((list) => '<div class="item">' + designs[cfg.design](list) + '</div>').join('');
+    items = Array.from(track.children);
+    showItem(Math.min(index, items.length - 1));
+  };
+
+  const refresh = async () => {
+    try {
+      const data = await getJSON(base + '/promos');
+      const sig = JSON.stringify(data.promos);
+      if (sig !== lastSig) {
+        lastSig = sig;
+        list = data.promos;
+        render(list);
+      }
+    } catch (e) {
+      // keep the last good list on screen. Show the waiting message when nothing is on screen yet,
+      // or at once when the client is turned off (403).
+      if (!stage || e.status === 403) {
+        lastSig = '';
+        say('Waiting for promos. Trying again soon.');
+      }
+    }
+  };
+
+  const start = async () => {
+    try {
+      cfg = await getJSON(base + '/config');
+    } catch (e) {
+      say(e.status === 404 ? 'This screen link is not valid. Ask the admin for a new link.' : 'Cannot reach the server. Trying again soon.');
+      setTimeout(start, 30000);
+      return;
+    }
+    if (!designs[cfg.design]) {
+      say('This screen uses a design that is not installed.');
+      return;
+    }
+    document.title = cfg.name;
+    await refresh();
+    setInterval(refresh, cfg.refresh_seconds * 1000);
+  };
+
+  window.addEventListener('resize', fit);
+  start();
+})();
