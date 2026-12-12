@@ -240,6 +240,22 @@ func clientID(r *http.Request) int64 {
 	return principalOf(r).clientID
 }
 
+// wrongAddress says where a sign-in belongs when it came from the wrong address, or "" when it is right here.
+// With no console address set, both apps share one address, so nothing is refused.
+func (s *Server) wrongAddress(r *http.Request, role string) string {
+	if s.consoleHost == "" {
+		return ""
+	}
+	onConsole := strings.EqualFold(hostName(r.Host), s.consoleHost)
+	switch {
+	case onConsole && role != "developer":
+		return "This sign-in is for clients. Use the client dashboard address instead."
+	case !onConsole && role == "developer":
+		return "This sign-in is for the developer console. Use the console address instead."
+	}
+	return ""
+}
+
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	ip := s.clientIP(r)
 	if s.limiter.Blocked(ip) {
@@ -271,6 +287,10 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	s.limiter.Reset(ip)
 	if u.Role == "client" && !u.ClientActive {
 		writeError(w, http.StatusForbidden, "This client is turned off. Ask your developer.")
+		return
+	}
+	if msg := s.wrongAddress(r, u.Role); msg != "" {
+		writeError(w, http.StatusForbidden, msg)
 		return
 	}
 	token, exp := s.tokens.Issue(u.ID)

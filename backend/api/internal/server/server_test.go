@@ -252,6 +252,48 @@ func TestClientChangesOwnPassword(t *testing.T) {
 	}
 }
 
+// The console address lets in only developers; every other address lets in only clients.
+func TestEachAddressLetsInOnlyItsOwnUsers(t *testing.T) {
+	ts, st, _ := setup(t)
+	ctx := context.Background()
+	hash, err := auth.HashPassword("correct-horse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	devEmail, clientEmail := uniqEmail("dev"), uniqEmail("cl")
+	if err := st.CreateDeveloper(ctx, devEmail, hash); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateClient(ctx, "Address client", clientEmail, hash); err != nil {
+		t.Fatal(err)
+	}
+	login := func(host, email string) int {
+		t.Helper()
+		b, _ := json.Marshal(map[string]string{"email": email, "password": "correct-horse"})
+		req, _ := http.NewRequest("POST", ts.URL+"/api/login", bytes.NewReader(b))
+		req.Header.Set("Content-Type", "application/json")
+		req.Host = host
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	if code := login("console.test", devEmail); code != 200 {
+		t.Fatalf("developer on console address: status %d, want 200", code)
+	}
+	if code := login("dashboard.test", devEmail); code != 403 {
+		t.Fatalf("developer on dashboard address: status %d, want 403", code)
+	}
+	if code := login("console.test", clientEmail); code != 403 {
+		t.Fatalf("client on console address: status %d, want 403", code)
+	}
+	if code := login("dashboard.test", clientEmail); code != 200 {
+		t.Fatalf("client on dashboard address: status %d, want 200", code)
+	}
+}
+
 func TestUnknownEmailAnswersLikeWrongPassword(t *testing.T) {
 	ts, _, _ := setup(t)
 	code, out := call(t, ts, "POST", "/api/login", "", map[string]string{"email": uniqEmail("nobody"), "password": "whatever-1"})

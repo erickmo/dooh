@@ -96,8 +96,8 @@ Status: built on 2026-12-12. Server tests and browser checks pass.
 The app becomes a service for many clients. Each client manages its own screens and data connections. The developer manages all clients in a separate console.
 
 **Who uses what**
-- **Developer (`frontend/console`, own subdomain, for example `console.<your-domain>`):** creates clients, sees the list of clients, resets a client's password, and turns a client on or off.
-- **Client (`frontend/dashboard`, own subdomain, for example `dashboard.<your-domain>`):** signs in with email and password. Adds its own data connections and screens. Sees only its own.
+- **Developer (`frontend/console`, own subdomain `dooh-console.vernon.id`):** creates clients, sees the list of clients, resets a client's password, and turns a client on or off.
+- **Client (`frontend/dashboard`, own subdomain `dooh-dashboard.vernon.id`):** signs in with email and password. Adds its own data connections and screens. Sees only its own.
 - **Both apps use the ui2 design.**
 - **Screens:** no change. Each screen still opens with its own secret link on the dashboard subdomain, and the screen never knows which client owns it.
 
@@ -107,7 +107,7 @@ The app becomes a service for many clients. Each client manages its own screens 
 3. No billing and no limit on screens.
 4. The developer sets a client's password. Clients can also change their own password, after typing the current one.
 5. Existing test data moves to a first client named "Test client".
-6. The console and the client dashboard each get their own subdomain. Both use the ui2 design. You pick the subdomain names.
+6. The console and the client dashboard each get their own subdomain. Both use the ui2 design. Names: `dooh-console.vernon.id` and `dooh-dashboard.vernon.id`.
 
 **Rules**
 - Every connection and screen belongs to one client. Asking for another client's item returns "Not found", so nothing leaks.

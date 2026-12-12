@@ -2,8 +2,8 @@
 
 Shows promo slides on screens. It serves many clients. One master server holds each client's data connections and screens, and the two web apps. Each screen only talks to the master, and never sees the data source.
 
-- **Developer console** (`frontend/console`, its own web address, for example `console.<your-domain>`): creates clients, sets their sign-in, turns them on or off.
-- **Client dashboard** (`frontend/dashboard`, its own web address, for example `dashboard.<your-domain>`): a client manages its own data connections and screens.
+- **Developer console** (`frontend/console`, its own web address `dooh-console.vernon.id`): creates clients, sets their sign-in, turns them on or off.
+- **Client dashboard** (`frontend/dashboard`, its own web address `dooh-dashboard.vernon.id`): a client manages its own data connections and screens.
 
 Both apps use the ui2 design. One server runs both apps and picks the app by the web address used.
 
