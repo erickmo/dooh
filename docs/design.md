@@ -91,7 +91,7 @@ The cache stops many screens from hitting the ERP server at the same time.
 
 ## Version 2: many clients (built)
 
-Status: built on 2026-12-12. Server tests and browser checks pass.
+Status: built on 2026-12-12. Server tests and browser checks pass. Sign-in from the wrong address is refused (added 2026-12-12). Not yet live on the real server: DNS, certificates and the first start are still to be done (to-dos 8u69bcmivf, 8ugo9j2ck7, 8uqjfkcrgq). Addresses: `dooh-console.vernon.id` and `dooh-dashboard.vernon.id`. Steps are in README.md under "Going live".
 
 The app becomes a service for many clients. Each client manages its own screens and data connections. The developer manages all clients in a separate console.
 

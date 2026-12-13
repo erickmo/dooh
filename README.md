@@ -47,7 +47,20 @@ Optional settings: `LISTEN_ADDR` (default `:8080`), `CACHE_TTL` (default `5m`). 
 - Passwords are stored scrambled. Ten wrong tries in ten minutes from one address blocks that address for the ten minutes.
 - A client can change its own password on the Password page, by typing the current one first.
 - A turned-off client cannot sign in. Its screens show the waiting message.
-- The console only lets developers in. The dashboard only lets clients in.
+- When `CONSOLE_HOST` is set, the console address only lets developers in, and every other address only lets clients in. A sign-in from the wrong address is refused, with a message that says which address to use. With `CONSOLE_HOST` empty, this check is off.
+
+## Going live
+
+Addresses: `dooh-console.vernon.id` (developer console) and `dooh-dashboard.vernon.id` (client dashboard).
+
+1. Add a DNS record for each address that points to the server.
+2. Get an https certificate for both addresses, and make sure the server answers on them.
+3. On the server, set the settings from "Run it on your computer", with these changes:
+   - `CONSOLE_HOST=dooh-console.vernon.id`
+   - `TRUST_PROXY=true` only if a gateway sits in front of the server
+   - Use real values for `DATABASE_DSN`, `DEVELOPER_EMAIL`, `ADMIN_PASSWORD` and `APP_SECRET`. Keep them out of the code and out of chat.
+4. Start the server. Check that the console address shows the developer console, and the dashboard address shows the client dashboard.
+5. Sign in as the developer on the console address. Set up the Test client sign-in and check it on the dashboard address.
 
 ## Tests
 
