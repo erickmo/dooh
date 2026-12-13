@@ -4573,3 +4573,11 @@ h1 {
   align-items: center;
   gap: 8px;
 }
+
+/* Designs page: one card per design, thumbnail on top */
+.design-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.design-card { overflow: hidden; }
+.design-thumb { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-bottom: 1px solid var(--line); }
+.design-body { padding: 14px; }
+.design-body h2 { margin: 0 0 4px; }
+.design-body p { margin: 0; }
