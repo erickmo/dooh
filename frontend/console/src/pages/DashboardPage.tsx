@@ -20,7 +20,9 @@ export default function DashboardPage() {
   const navigate = useNavigate()
   const clients = useLoad<Client[]>('/console/clients')
   const list = clients.data ?? []
-  const on = list.filter((c) => c.active).length
+  // On and has a sign-in email (the email is set together with the password), so the client can sign in.
+  const on = list.filter((c) => c.active && c.email !== '').length
+  const off = list.filter((c) => !c.active).length
   const sum = (pick: (c: Client) => number) => list.reduce((total, c) => total + pick(c), 0)
   const newest = [...list].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5)
 
@@ -42,7 +44,7 @@ export default function DashboardPage() {
         <div className="stat-grid">
           <Stat label="Clients" value={clients.data && list.length} to="/clients" />
           <Stat label="Can sign in" value={clients.data && on} to="/clients" />
-          <Stat label="Turned off" value={clients.data && list.length - on} to="/clients" />
+          <Stat label="Turned off" value={clients.data && off} to="/clients" />
           <Stat label="Station groups" value={clients.data && sum((c) => c.group_count)} to="/clients" />
           <Stat label="Screens" value={clients.data && sum((c) => c.screen_count)} to="/clients" />
         </div>

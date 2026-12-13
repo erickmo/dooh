@@ -89,7 +89,7 @@ function PasswordDialog({ onSaved, onClose }: { onSaved: () => void; onClose: ()
         {errors.form && <p className="error" role="alert">{errors.form}</p>}
       </form>
       <div className="dialog-actions">
-        <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
         <button type="submit" form="password-form" className="btn-primary" disabled={busy}>Save password</button>
       </div>
     </Dialog>

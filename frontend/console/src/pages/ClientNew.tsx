@@ -58,7 +58,7 @@ export default function NewClientDialog({ onCreated, onClose }: { onCreated: (c:
         {formError && <p className="error" role="alert">{formError}</p>}
       </form>
       <div className="dialog-actions">
-        <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
         <button type="submit" form="new-client-form" className="btn-primary" disabled={busy}>Create client</button>
       </div>
     </Dialog>

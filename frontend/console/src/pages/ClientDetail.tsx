@@ -135,7 +135,7 @@ function NameDialog({ client, onSaved, onClose }: { client: Client; onSaved: () 
         </Field>
       </form>
       <div className="dialog-actions">
-        <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
         <button type="submit" form="name-form" className="btn-primary" disabled={busy}>Save name</button>
       </div>
     </Dialog>
@@ -184,7 +184,7 @@ function SignInDialog({ client, onSaved, onClose }: { client: Client; onSaved: (
         </div>
       </form>
       <div className="dialog-actions">
-        <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
         <button type="submit" form="signin-form" className="btn-primary" disabled={busy}>Save sign-in</button>
       </div>
     </Dialog>

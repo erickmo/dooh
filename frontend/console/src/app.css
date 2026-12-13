@@ -106,3 +106,17 @@ a.stat-tile:hover {
 .jump-list button:focus-visible {
   background: var(--page);
 }
+
+/* Close warning inside a dialog with typed text (components/Dialog.tsx). */
+.discard-ask {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--page);
+}
+
+.discard-ask p {
+  margin: 0 0 10px;
+  font-weight: 600;
+}

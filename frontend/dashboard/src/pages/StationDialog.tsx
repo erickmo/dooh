@@ -68,7 +68,7 @@ export default function StationDialog({ station, groupId, onSaved, onClose }: { 
       <Dialog open title={station ? 'Edit station' : 'New station'} onDismiss={onClose}>
         <LoadMessage state={!templates.data ? templates : groups} />
         <div className="dialog-actions">
-          <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
         </div>
       </Dialog>
     )
@@ -209,7 +209,7 @@ function StationForm({
         {formError && <p className="error" role="alert">{formError}</p>}
       </form>
       <div className="dialog-actions">
-        <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
         <button type="submit" form="station-form" className="btn-primary" disabled={busy}>Save</button>
       </div>
     </Dialog>

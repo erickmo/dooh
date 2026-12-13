@@ -205,7 +205,7 @@ function NewTokenDialog({ onCreated, onClose }: { onCreated: (t: CreatedApiToken
         {formError && <p className="error" role="alert">{formError}</p>}
       </form>
       <div className="dialog-actions">
-        <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
         <button type="submit" form="token-form" className="btn-primary" disabled={busy}>Create token</button>
       </div>
     </Dialog>

@@ -33,7 +33,7 @@ export default function Login() {
         return
       }
       setToken(reply.token)
-      navigate('/stations', { replace: true })
+      navigate('/dashboard', { replace: true })
     } catch (err) {
       setError(errorText(err))
       setBusy(false)

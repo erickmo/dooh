@@ -29,7 +29,7 @@ export default function Login() {
         return
       }
       setToken(reply.token)
-      navigate('/clients', { replace: true })
+      navigate('/dashboard', { replace: true })
     } catch (err) {
       setError(errorText(err))
       setBusy(false)
