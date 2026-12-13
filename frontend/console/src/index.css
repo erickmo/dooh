@@ -4,13 +4,12 @@
   --brand-mid: #a881bb;
   --brand-light: #d4b5e3;
   --brand-soft: #f4eef6;
-  --plum: #3f2a52;
-  --page: #f4f1f7;
+  --page: #f3f4f3;
   --surface: #ffffff;
-  --ink: #2a1f33;
-  --ink-2: #7a6f85;
+  --ink: #161a18;
+  --ink-2: #6b716d;
   --ink-3: #a3a9a5;
-  --line: #e8e1ee;
+  --line: #e6e8e6;
   --danger-bg: #fdecec;
   --danger-ink: #c53030;
   --on-brand: #fff; /* text on a brand-coloured button */
@@ -47,7 +46,7 @@
   --tone-f6e3a1: #f6e3a1;
   --tone-fff4d1: #fff4d1;
   --tone-fff8e6: #fff8e6;
-  --shadow-card: 0 1px 2px rgba(42, 31, 51, 0.04), 0 8px 24px rgba(101, 64, 119, 0.07);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-menu: 0 12px 32px rgba(0, 0, 0, 0.12);
   --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.2);
   --shadow-dialog: 0 20px 60px rgba(0, 0, 0, 0.2);
@@ -61,11 +60,10 @@
   --gold-soft: #fff3dc;
   --orange: #e07a1f;
   --orange-soft: #fdebdc;
-  --radius: 18px;
+  --radius: 20px;
   --radius-pill: 999px;
-  --radius-sm: 8px;
   /* One height for every control in a row: text buttons, icon buttons, selects. */
-  --control-h: 42px;
+  --control-h: 40px;
 
   color-scheme: light;
   font-family: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -376,8 +374,8 @@ kbd {
 }
 
 .btn-primary {
-  height: var(--btn-h);
-  min-width: var(--btn-h);
+  height: var(--control-h);
+  min-width: var(--control-h);
   padding: 0 12px;
   border: 0;
   background: var(--brand);
@@ -390,16 +388,16 @@ kbd {
 }
 
 .btn-outline {
-  height: var(--btn-h);
-  min-width: var(--btn-h);
+  height: var(--control-h);
+  min-width: var(--control-h);
   padding: 0 11px;
   border: 1px solid var(--ink);
   background: var(--surface);
 }
 
 .btn-small {
-  height: var(--btn-h);
-  min-width: var(--btn-h);
+  height: var(--control-h);
+  min-width: var(--control-h);
   padding: 0 12px;
   border: 1px solid var(--line);
   background: var(--surface);
@@ -786,8 +784,7 @@ kbd {
 }
 
 /* The card is a column flex: without this the logo stretches to the card width and distorts. */
-.login-card .logo,
-.login-card .logo-text {
+.login-card .logo {
   align-self: flex-start;
   width: auto;
 }

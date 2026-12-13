@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,11 +16,17 @@ import (
 	"time"
 
 	"promodisplay/internal/auth"
-	"promodisplay/internal/secret"
 	"promodisplay/internal/store"
 )
 
 const testSecret = "a-test-secret-of-at-least-thirty-two-chars"
+
+// Real file starts. The server sniffs the type from these bytes, not from the type the client sends.
+var (
+	testPNG  = append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{0}, 32)...)
+	testJPEG = append([]byte{0xff, 0xd8, 0xff, 0xe0}, bytes.Repeat([]byte{0}, 32)...)
+	testWEBP = append([]byte("RIFF\x00\x00\x00\x00WEBPVP8 "), bytes.Repeat([]byte{0}, 32)...)
+)
 
 // Runs only when TEST_DATABASE_DSN is set (a MariaDB test database).
 func setup(t *testing.T) (*httptest.Server, *store.Store, *auth.Tokens) {
@@ -36,12 +43,8 @@ func setup(t *testing.T) (*httptest.Server, *store.Store, *auth.Tokens) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	box, err := secret.NewBox(testSecret)
-	if err != nil {
-		t.Fatal(err)
-	}
 	tk := auth.NewTokens(testSecret, time.Hour)
-	srv, err := New(Options{Store: st, Box: box, Tokens: tk, CacheTTL: time.Minute, ConsoleHost: "console.test", Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	srv, err := New(Options{Store: st, Tokens: tk, ConsoleHost: "console.test", Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,6 +82,55 @@ func call(t *testing.T, ts *httptest.Server, method, path, token string, body an
 	return res.StatusCode, out
 }
 
+// upload sends a multipart form. A nil picture sends no file.
+func upload(t *testing.T, ts *httptest.Server, method, path, token string, fields map[string]string, picture []byte) (int, map[string]any) {
+	t.Helper()
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	for k, v := range fields {
+		if err := mw.WriteField(k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if picture != nil {
+		fw, err := mw.CreateFormFile("picture", "promo.bin")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := fw.Write(picture); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := mw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	req, _ := http.NewRequest(method, ts.URL+path, &buf)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	out := map[string]any{}
+	json.NewDecoder(res.Body).Decode(&out)
+	return res.StatusCode, out
+}
+
+// getRaw sends a plain GET with no sign-in and returns the status, headers and body bytes.
+func getRaw(t *testing.T, ts *httptest.Server, path string) (int, http.Header, []byte) {
+	t.Helper()
+	res, err := http.Get(ts.URL + path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	return res.StatusCode, res.Header, body
+}
+
 func tokenFor(t *testing.T, st *store.Store, tk *auth.Tokens, email string) string {
 	t.Helper()
 	u, err := st.UserByEmail(context.Background(), email)
@@ -87,6 +139,53 @@ func tokenFor(t *testing.T, st *store.Store, tk *auth.Tokens, email string) stri
 	}
 	token, _ := tk.Issue(u.ID)
 	return token
+}
+
+// makeScreen makes a group and a screen in it, for the signed-in client. It returns the screen id and key.
+func makeScreen(t *testing.T, ts *httptest.Server, tok, name string) (int64, string) {
+	t.Helper()
+	code, out := call(t, ts, "POST", "/api/admin/groups", tok, map[string]string{"name": name + " group"})
+	if code != 201 {
+		t.Fatalf("create group: status %d, body %v", code, out)
+	}
+	gid := int64(out["id"].(float64))
+	code, out = call(t, ts, "POST", "/api/admin/stations", tok, map[string]any{
+		"name": name, "template": "classic", "width": 1920, "height": 1080, "group_id": gid,
+		"slide_seconds": 5, "refresh_seconds": 300, "items_per_page": 6,
+	})
+	if code != 201 {
+		t.Fatalf("create screen: status %d, body %v", code, out)
+	}
+	return int64(out["id"].(float64)), out["station_key"].(string)
+}
+
+// makeToken makes an API token for the signed-in client and returns its value.
+func makeToken(t *testing.T, ts *httptest.Server, tok string) string {
+	t.Helper()
+	code, out := call(t, ts, "POST", "/api/admin/api-tokens", tok, map[string]string{"name": "shop system"})
+	if code != 201 {
+		t.Fatalf("create token: status %d, body %v", code, out)
+	}
+	value, ok := out["token"].(string)
+	if !ok || len(value) != 64 {
+		t.Fatalf("token value = %v, want 64 hex characters", out["token"])
+	}
+	return value
+}
+
+// rawList calls a list endpoint and decodes the array body.
+func rawList(t *testing.T, ts *httptest.Server, path, token string) (int, []map[string]any) {
+	t.Helper()
+	req, _ := http.NewRequest("GET", ts.URL+path, nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var out []map[string]any
+	json.NewDecoder(res.Body).Decode(&out)
+	return res.StatusCode, out
 }
 
 func TestClientsAreSeparatedAndRolesAreEnforced(t *testing.T) {
@@ -101,7 +200,8 @@ func TestClientsAreSeparatedAndRolesAreEnforced(t *testing.T) {
 	if err := st.CreateDeveloper(ctx, devEmail, hash); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.CreateClient(ctx, "Client A", emailA, hash); err != nil {
+	clientAID, err := st.CreateClient(ctx, "Client A", emailA, hash)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.CreateClient(ctx, "Client B", emailB, hash); err != nil {
@@ -119,71 +219,87 @@ func TestClientsAreSeparatedAndRolesAreEnforced(t *testing.T) {
 		t.Fatalf("client sign-in: status %d, body %v", code, out)
 	}
 
-	// client A makes a connection and a screen
-	conn := map[string]any{"name": "A erp", "type": "erpnext", "base_url": "https://erp.example.com", "api_key": "k", "api_secret": "s"}
-	code, out := call(t, ts, "POST", "/api/admin/connections", tokA, conn)
+	// client A makes a group and a screen in it
+	code, out := call(t, ts, "POST", "/api/admin/groups", tokA, map[string]string{"name": "A lobby"})
 	if code != 201 {
-		t.Fatalf("create connection: status %d, body %v", code, out)
+		t.Fatalf("create group: status %d, body %v", code, out)
 	}
-	connID := int64(out["id"].(float64))
-	screen := map[string]any{"name": "A screen", "design": "classic", "width": 1920, "height": 1080, "connection_id": connID, "slide_seconds": 5, "refresh_seconds": 300, "items_per_page": 6}
-	code, out = call(t, ts, "POST", "/api/admin/stations", tokA, screen)
+	groupID := int64(out["id"].(float64))
+	code, out = call(t, ts, "POST", "/api/admin/stations", tokA, map[string]any{
+		"name": "A screen", "template": "classic", "width": 1920, "height": 1080, "group_id": groupID,
+		"slide_seconds": 5, "refresh_seconds": 300, "items_per_page": 6,
+	})
 	if code != 201 {
 		t.Fatalf("create screen: status %d, body %v", code, out)
 	}
 	key := out["station_key"].(string)
+	stationID := int64(out["id"].(float64))
+	if out["template"] != "classic" || out["group_name"] != "A lobby" || out["screen_path"] != "/station/"+key+"/" {
+		t.Fatalf("screen object = %v", out)
+	}
 
-	// client B cannot see, change or use client A's items
-	if code, _ := call(t, ts, "GET", fmt.Sprintf("/api/admin/connections/%d", connID), tokB, nil); code != 404 {
-		t.Fatalf("B reads A's connection: status %d, want 404", code)
+	// client B cannot see, change or use client A's groups and screens
+	if code, _ := call(t, ts, "GET", fmt.Sprintf("/api/admin/groups/%d", groupID), tokB, nil); code != 404 {
+		t.Fatalf("B reads A's group: status %d, want 404", code)
 	}
-	if code, _ := call(t, ts, "PUT", fmt.Sprintf("/api/admin/connections/%d", connID), tokB, conn); code != 404 {
-		t.Fatalf("B changes A's connection: status %d, want 404", code)
+	if code, _ := call(t, ts, "PUT", fmt.Sprintf("/api/admin/groups/%d", groupID), tokB, map[string]string{"name": "x"}); code != 404 {
+		t.Fatalf("B renames A's group: status %d, want 404", code)
 	}
-	if code, list := rawList(t, ts, "/api/admin/connections", tokB); code != 200 || len(list) != 0 {
-		t.Fatalf("B sees %d connections (status %d), want 0", len(list), code)
+	if code, _ := call(t, ts, "GET", fmt.Sprintf("/api/admin/stations/%d", stationID), tokB, nil); code != 404 {
+		t.Fatalf("B reads A's screen: status %d, want 404", code)
 	}
-	bScreen := map[string]any{"name": "B screen", "design": "classic", "width": 1920, "height": 1080, "connection_id": connID, "slide_seconds": 5, "refresh_seconds": 300, "items_per_page": 6}
+	if code, list := rawList(t, ts, "/api/admin/groups", tokB); code != 200 || len(list) != 0 {
+		t.Fatalf("B sees %d groups (status %d), want 0", len(list), code)
+	}
+	bScreen := map[string]any{"name": "B screen", "template": "classic", "width": 1920, "height": 1080, "group_id": groupID, "slide_seconds": 5, "refresh_seconds": 300, "items_per_page": 6}
 	if code, out := call(t, ts, "POST", "/api/admin/stations", tokB, bScreen); code != 422 {
-		t.Fatalf("B uses A's connection: status %d (%v), want 422", code, out)
+		t.Fatalf("B uses A's group: status %d (%v), want 422", code, out)
 	}
 
 	// roles: a developer cannot use the client API, a client cannot use the console API
-	if code, _ := call(t, ts, "GET", "/api/admin/connections", dev, nil); code != 403 {
+	if code, _ := call(t, ts, "GET", "/api/admin/groups", dev, nil); code != 403 {
 		t.Fatalf("developer on client API: status %d, want 403", code)
 	}
 	if code, _ := call(t, ts, "GET", "/api/console/clients", tokA, nil); code != 403 {
 		t.Fatalf("client on console API: status %d, want 403", code)
 	}
 
-	// developer creates and lists clients
+	// developer creates a client and lists clients, with the group count
 	if code, out := call(t, ts, "POST", "/api/console/clients", dev, map[string]string{"name": "Client C", "email": uniqEmail("c"), "password": "another-pass"}); code != 201 {
 		t.Fatalf("create client: status %d, body %v", code, out)
 	}
-
-	// the screen works while the client is on
-	if code, _ := call(t, ts, "GET", "/station/"+key+"/config", "", nil); code != 200 {
-		t.Fatalf("screen config while on: status %d, want 200", code)
-	}
-
-	// turn client A off: its sign-in, its dashboard and its screen all stop
-	clientAID := int64(0)
 	code, list := rawList(t, ts, "/api/console/clients", dev)
 	if code != 200 {
 		t.Fatalf("list clients: status %d", code)
 	}
+	found := false
 	for _, c := range list {
-		if c["name"] == "Client A" {
-			clientAID = int64(c["id"].(float64))
+		if int64(c["id"].(float64)) != clientAID {
+			continue
+		}
+		found = true
+		if c["group_count"] != 1.0 || c["screen_count"] != 1.0 {
+			t.Fatalf("Client A counts = %v, want group_count 1 and screen_count 1", c)
+		}
+		if _, ok := c["connection_count"]; ok {
+			t.Fatal("console client still has connection_count")
 		}
 	}
-	if clientAID == 0 {
+	if !found {
 		t.Fatal("Client A not in the list")
 	}
+
+	// the screen works while the client is on, and its config uses template
+	code, cfg := getRawJSON(t, ts, "/station/"+key+"/config")
+	if code != 200 || cfg["template"] != "classic" {
+		t.Fatalf("screen config while on: status %d, body %v; want template classic", code, cfg)
+	}
+
+	// turn client A off: its sign-in, its dashboard and its screen all stop
 	if code, out := call(t, ts, "PUT", fmt.Sprintf("/api/console/clients/%d", clientAID), dev, map[string]any{"name": "Client A", "active": false}); code != 200 {
 		t.Fatalf("turn off: status %d, body %v", code, out)
 	}
-	if code, _ := call(t, ts, "GET", "/api/admin/connections", tokA, nil); code != 403 {
+	if code, _ := call(t, ts, "GET", "/api/admin/groups", tokA, nil); code != 403 {
 		t.Fatalf("turned-off client on dashboard: status %d, want 403", code)
 	}
 	if code, _ := call(t, ts, "POST", "/api/login", "", map[string]string{"email": emailA, "password": "correct-horse"}); code != 403 {
@@ -194,32 +310,97 @@ func TestClientsAreSeparatedAndRolesAreEnforced(t *testing.T) {
 	}
 
 	// a bad or missing token is refused
-	if code, _ := call(t, ts, "GET", "/api/admin/connections", "", nil); code != 401 {
+	if code, _ := call(t, ts, "GET", "/api/admin/groups", "", nil); code != 401 {
 		t.Fatalf("no token: status %d, want 401", code)
 	}
-	if code, _ := call(t, ts, "GET", "/api/admin/connections", tokB+"x", nil); code != 401 {
+	if code, _ := call(t, ts, "GET", "/api/admin/groups", tokB+"x", nil); code != 401 {
 		t.Fatalf("bad token: status %d, want 401", code)
 	}
 
 	// client B still works
-	if code, _ := call(t, ts, "GET", "/api/admin/connections", tokB, nil); code != 200 {
+	if code, _ := rawList(t, ts, "/api/admin/groups", tokB); code != 200 {
 		t.Fatalf("client B still on: status %d, want 200", code)
 	}
 }
 
-// rawList calls a list endpoint and decodes the array body.
-func rawList(t *testing.T, ts *httptest.Server, path, token string) (int, []map[string]any) {
+// getRawJSON is a plain GET that decodes a JSON object.
+func getRawJSON(t *testing.T, ts *httptest.Server, path string) (int, map[string]any) {
 	t.Helper()
-	req, _ := http.NewRequest("GET", ts.URL+path, nil)
-	req.Header.Set("Authorization", "Bearer "+token)
-	res, err := http.DefaultClient.Do(req)
+	code, _, body := getRaw(t, ts, path)
+	out := map[string]any{}
+	json.Unmarshal(body, &out)
+	return code, out
+}
+
+func TestGroupDeleteNeedsAnEmptyGroup(t *testing.T) {
+	ts, st, tk := setup(t)
+	ctx := context.Background()
+	hash, err := auth.HashPassword("correct-horse")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer res.Body.Close()
-	var out []map[string]any
-	json.NewDecoder(res.Body).Decode(&out)
-	return res.StatusCode, out
+	email := uniqEmail("g")
+	if _, err := st.CreateClient(ctx, "Group client", email, hash); err != nil {
+		t.Fatal(err)
+	}
+	tok := tokenFor(t, st, tk, email)
+
+	code, out := call(t, ts, "POST", "/api/admin/groups", tok, map[string]string{"name": "Hall"})
+	if code != 201 {
+		t.Fatalf("create group: status %d, body %v", code, out)
+	}
+	gid := int64(out["id"].(float64))
+	code, out = call(t, ts, "POST", "/api/admin/stations", tok, map[string]any{
+		"name": "Hall screen", "template": "bold", "width": 1920, "height": 1080, "group_id": gid,
+		"slide_seconds": 5, "refresh_seconds": 300, "items_per_page": 6,
+	})
+	if code != 201 {
+		t.Fatalf("create screen: status %d, body %v", code, out)
+	}
+	sid := int64(out["id"].(float64))
+
+	if code, out := call(t, ts, "DELETE", fmt.Sprintf("/api/admin/groups/%d", gid), tok, nil); code != 409 || out["error"] == nil {
+		t.Fatalf("delete group with a screen: status %d, body %v; want 409 with a message", code, out)
+	}
+	if code, _ := call(t, ts, "DELETE", fmt.Sprintf("/api/admin/stations/%d", sid), tok, nil); code != 204 {
+		t.Fatalf("delete screen: status %d, want 204", code)
+	}
+	if code, _ := call(t, ts, "DELETE", fmt.Sprintf("/api/admin/groups/%d", gid), tok, nil); code != 204 {
+		t.Fatalf("delete empty group: status %d, want 204", code)
+	}
+	if code, _ := call(t, ts, "GET", fmt.Sprintf("/api/admin/groups/%d", gid), tok, nil); code != 404 {
+		t.Fatalf("deleted group: status %d, want 404", code)
+	}
+}
+
+func TestTemplatesReplaceDesignsAndConnectionsAreGone(t *testing.T) {
+	ts, st, tk := setup(t)
+	ctx := context.Background()
+	hash, err := auth.HashPassword("correct-horse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	email := uniqEmail("tpl")
+	if _, err := st.CreateClient(ctx, "Template client", email, hash); err != nil {
+		t.Fatal(err)
+	}
+	tok := tokenFor(t, st, tk, email)
+
+	code, list := rawList(t, ts, "/api/admin/templates", tok)
+	if code != 200 || len(list) != 3 {
+		t.Fatalf("templates: status %d, %d items; want 3", code, len(list))
+	}
+	for i, id := range []string{"classic", "bold", "grid"} {
+		if list[i]["id"] != id {
+			t.Fatalf("template %d id = %v, want %s", i, list[i]["id"], id)
+		}
+	}
+	if code, _ := call(t, ts, "GET", "/api/admin/designs", tok, nil); code != 404 {
+		t.Fatalf("old designs route: status %d, want 404", code)
+	}
+	if code, _ := call(t, ts, "GET", "/api/admin/connections", tok, nil); code != 404 {
+		t.Fatalf("connections route: status %d, want 404", code)
+	}
 }
 
 func TestClientChangesOwnPassword(t *testing.T) {
@@ -299,6 +480,259 @@ func TestUnknownEmailAnswersLikeWrongPassword(t *testing.T) {
 	code, out := call(t, ts, "POST", "/api/login", "", map[string]string{"email": uniqEmail("nobody"), "password": "whatever-1"})
 	if code != 401 || out["error"] != "Wrong email or password." {
 		t.Fatalf("unknown email: status %d, body %v; want 401 with the same message as a wrong password", code, out)
+	}
+}
+
+func TestContentAPIAccess(t *testing.T) {
+	ts, st, tk := setup(t)
+	ctx := context.Background()
+	hash, err := auth.HashPassword("correct-horse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	emailA, emailB, emailC := uniqEmail("a"), uniqEmail("b"), uniqEmail("c")
+	if _, err := st.CreateClient(ctx, "Client A", emailA, hash); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateClient(ctx, "Client B", emailB, hash); err != nil {
+		t.Fatal(err)
+	}
+	cidC, err := st.CreateClient(ctx, "Client C", emailC, hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokA, tokB, tokC := tokenFor(t, st, tk, emailA), tokenFor(t, st, tk, emailB), tokenFor(t, st, tk, emailC)
+	sA, _ := makeScreen(t, ts, tokA, "A screen")
+	sC, _ := makeScreen(t, ts, tokC, "C screen")
+	apiA, apiB, apiC := makeToken(t, ts, tokA), makeToken(t, ts, tokB), makeToken(t, ts, tokC)
+
+	// a content of A, to try from B
+	code, out := upload(t, ts, "POST", fmt.Sprintf("/api/v1/stations/%d/contents", sA), apiA, map[string]string{"name": "Shoes", "price": "1000"}, testPNG)
+	if code != 201 {
+		t.Fatalf("create content: status %d, body %v", code, out)
+	}
+	contentA := int64(out["id"].(float64))
+
+	// no token, and a token that is not known, are both 401
+	if code, _ := call(t, ts, "GET", fmt.Sprintf("/api/v1/stations/%d/contents", sA), "", nil); code != 401 {
+		t.Fatalf("no token: status %d, want 401", code)
+	}
+	if code, _ := call(t, ts, "GET", fmt.Sprintf("/api/v1/stations/%d/contents", sA), "not-a-token", nil); code != 401 {
+		t.Fatalf("unknown token: status %d, want 401", code)
+	}
+	// a session sign-in is not an API token
+	if code, _ := call(t, ts, "GET", fmt.Sprintf("/api/v1/stations/%d/contents", sA), tokA, nil); code != 401 {
+		t.Fatalf("session token on the content API: status %d, want 401", code)
+	}
+
+	// client B cannot reach A's screen or content: 404 with the same text as a missing one
+	code, out = call(t, ts, "GET", fmt.Sprintf("/api/v1/stations/%d/contents", sA), apiB, nil)
+	if code != 404 || out["error"] != "Not found" {
+		t.Fatalf("B lists A's contents: status %d, body %v; want 404 Not found", code, out)
+	}
+	code, out = upload(t, ts, "POST", fmt.Sprintf("/api/v1/stations/%d/contents", sA), apiB, map[string]string{"name": "Hat", "price": "5"}, testPNG)
+	if code != 404 || out["error"] != "Not found" {
+		t.Fatalf("B adds to A's screen: status %d, body %v; want 404", code, out)
+	}
+	code, out = upload(t, ts, "PUT", fmt.Sprintf("/api/v1/contents/%d", contentA), apiB, map[string]string{"name": "Hat"}, nil)
+	if code != 404 || out["error"] != "Not found" {
+		t.Fatalf("B changes A's content: status %d, body %v; want 404", code, out)
+	}
+	if code, out := call(t, ts, "DELETE", fmt.Sprintf("/api/v1/contents/%d", contentA), apiB, nil); code != 404 || out["error"] != "Not found" {
+		t.Fatalf("B deletes A's content: status %d, body %v; want 404", code, out)
+	}
+	if code, _ := call(t, ts, "GET", fmt.Sprintf("/api/v1/stations/%d/contents", sA), apiA, nil); code != 200 {
+		t.Fatalf("A lists its own contents: status %d, want 200", code)
+	}
+
+	// a turned-off client's token is 403
+	if err := st.UpdateClient(ctx, cidC, "Client C", false); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := call(t, ts, "GET", fmt.Sprintf("/api/v1/stations/%d/contents", sC), apiC, nil); code != 403 || out["error"] != "This client is turned off." {
+		t.Fatalf("turned-off client token: status %d, body %v; want 403", code, out)
+	}
+
+	// using a token records when it was last used
+	code, list := rawList(t, ts, "/api/admin/api-tokens", tokA)
+	if code != 200 || len(list) != 1 || list[0]["last_used_at"] == nil {
+		t.Fatalf("A's token list = %v (status %d); want one token with last_used_at set", list, code)
+	}
+	if _, ok := list[0]["token"]; ok {
+		t.Fatal("token list shows the token value")
+	}
+
+	// revoking the token stops it at once
+	if code, _ := call(t, ts, "DELETE", "/api/admin/api-tokens/0", tokA, nil); code != 404 {
+		t.Fatalf("revoke a token that does not exist: status %d, want 404", code)
+	}
+	code, list = rawList(t, ts, "/api/admin/api-tokens", tokA)
+	tokenID := int64(list[0]["id"].(float64))
+	if code, _ := call(t, ts, "DELETE", fmt.Sprintf("/api/admin/api-tokens/%d", tokenID), tokB, nil); code != 404 {
+		t.Fatalf("B revokes A's token: status %d, want 404", code)
+	}
+	if code, _ := call(t, ts, "DELETE", fmt.Sprintf("/api/admin/api-tokens/%d", tokenID), tokA, nil); code != 204 {
+		t.Fatalf("A revokes its token: status %d, want 204", code)
+	}
+	if code, _ := call(t, ts, "GET", fmt.Sprintf("/api/v1/stations/%d/contents", sA), apiA, nil); code != 401 {
+		t.Fatalf("revoked token: status %d, want 401", code)
+	}
+}
+
+func TestContentLifecycle(t *testing.T) {
+	ts, st, tk := setup(t)
+	ctx := context.Background()
+	hash, err := auth.HashPassword("correct-horse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	email := uniqEmail("life")
+	if _, err := st.CreateClient(ctx, "Life client", email, hash); err != nil {
+		t.Fatal(err)
+	}
+	tok := tokenFor(t, st, tk, email)
+	api := makeToken(t, ts, tok)
+	sid, key := makeScreen(t, ts, tok, "Lobby screen")
+	_, key2 := makeScreen(t, ts, tok, "Second screen")
+
+	// create with every field and a PNG
+	code, out := upload(t, ts, "POST", fmt.Sprintf("/api/v1/stations/%d/contents", sid), api, map[string]string{
+		"name": "Shoes", "promo_title": "Weekend sale", "price": "150000", "old_price": "200000", "currency": "IDR",
+		"promo_start": "2026-12-01", "promo_end": "2026-12-31", "discount_percent": "25",
+	}, testPNG)
+	if code != 201 {
+		t.Fatalf("create content: status %d, body %v", code, out)
+	}
+	cid := int64(out["id"].(float64))
+	picPath := fmt.Sprintf("/station/%s/picture/%d", key, cid)
+	if out["picture"] != picPath || out["promo_start"] != "2026-12-01" || out["promo_end"] != "2026-12-31" || out["old_price"] != 200000.0 || out["station_id"] != float64(sid) {
+		t.Fatalf("content object = %v", out)
+	}
+
+	// the picture comes back with its real type and bytes
+	pcode, hdr, body := getRaw(t, ts, picPath)
+	if pcode != 200 || hdr.Get("Content-Type") != "image/png" || !bytes.Equal(body, testPNG) {
+		t.Fatalf("picture: status %d, type %q; want 200 image/png with the same bytes", pcode, hdr.Get("Content-Type"))
+	}
+	// the same picture id under another screen is not found
+	if pcode, _, _ := getRaw(t, ts, fmt.Sprintf("/station/%s/picture/%d", key2, cid)); pcode != 404 {
+		t.Fatalf("picture under another screen: status %d, want 404", pcode)
+	}
+	// the screen's promo list has it, with the picture path
+	pcode, _, body = getRaw(t, ts, "/station/"+key+"/promos")
+	var promos struct {
+		Promos []map[string]any `json:"promos"`
+	}
+	json.Unmarshal(body, &promos)
+	if pcode != 200 || len(promos.Promos) != 1 || promos.Promos[0]["picture"] != picPath || promos.Promos[0]["promo_title"] != "Weekend sale" {
+		t.Fatalf("promos = status %d, %s", pcode, body)
+	}
+
+	// an update that sends only the title keeps the name and the picture
+	code, out = upload(t, ts, "PUT", fmt.Sprintf("/api/v1/contents/%d", cid), api, map[string]string{"promo_title": "Mid-season"}, nil)
+	if code != 200 || out["promo_title"] != "Mid-season" || out["name"] != "Shoes" {
+		t.Fatalf("title-only update: status %d, body %v", code, out)
+	}
+	if _, hdr, body := getRaw(t, ts, picPath); hdr.Get("Content-Type") != "image/png" || !bytes.Equal(body, testPNG) {
+		t.Fatal("picture changed after a title-only update")
+	}
+	// a new WebP picture replaces the old one
+	if code, out := upload(t, ts, "PUT", fmt.Sprintf("/api/v1/contents/%d", cid), api, map[string]string{}, testWEBP); code != 200 {
+		t.Fatalf("replace picture: status %d, body %v", code, out)
+	}
+	if _, hdr, _ := getRaw(t, ts, picPath); hdr.Get("Content-Type") != "image/webp" {
+		t.Fatalf("picture type after replace = %q, want image/webp", hdr.Get("Content-Type"))
+	}
+	// an end date before the saved start date is refused, even when only the end is sent
+	if code, out := upload(t, ts, "PUT", fmt.Sprintf("/api/v1/contents/%d", cid), api, map[string]string{"promo_end": "2026-11-30"}, nil); code != 400 || !strings.Contains(fmt.Sprint(out["error"]), "promo_end") {
+		t.Fatalf("end before saved start: status %d, body %v", code, out)
+	}
+
+	// a second content with only the required fields gets the defaults; the list is oldest first
+	code, out = upload(t, ts, "POST", fmt.Sprintf("/api/v1/stations/%d/contents", sid), api, map[string]string{"name": "Hat", "price": "0"}, testJPEG)
+	if code != 201 || out["currency"] != "IDR" || out["old_price"] != 0.0 || out["promo_start"] != nil || out["discount_percent"] != 0.0 {
+		t.Fatalf("defaults: status %d, body %v", code, out)
+	}
+	code, list := rawList(t, ts, fmt.Sprintf("/api/v1/stations/%d/contents", sid), api)
+	if code != 200 || len(list) != 2 || list[0]["id"] != float64(cid) || list[1]["name"] != "Hat" {
+		t.Fatalf("content list = %v (status %d); want two, oldest first", list, code)
+	}
+
+	// delete the first content
+	if code, _ := call(t, ts, "DELETE", fmt.Sprintf("/api/v1/contents/%d", cid), api, nil); code != 204 {
+		t.Fatalf("delete content: status %d, want 204", code)
+	}
+	if _, list := rawList(t, ts, fmt.Sprintf("/api/v1/stations/%d/contents", sid), api); len(list) != 1 {
+		t.Fatalf("contents after delete = %d, want 1", len(list))
+	}
+	if pcode, _, _ := getRaw(t, ts, picPath); pcode != 404 {
+		t.Fatalf("picture after delete: status %d, want 404", pcode)
+	}
+}
+
+func TestUploadValidation(t *testing.T) {
+	ts, st, tk := setup(t)
+	ctx := context.Background()
+	hash, err := auth.HashPassword("correct-horse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	email := uniqEmail("up")
+	if _, err := st.CreateClient(ctx, "Upload client", email, hash); err != nil {
+		t.Fatal(err)
+	}
+	tok := tokenFor(t, st, tk, email)
+	api := makeToken(t, ts, tok)
+	sid, _ := makeScreen(t, ts, tok, "Upload screen")
+	path := fmt.Sprintf("/api/v1/stations/%d/contents", sid)
+
+	valid := map[string]string{"name": "Shoes", "price": "1000"}
+	with := func(kv ...string) map[string]string {
+		m := map[string]string{}
+		for k, v := range valid {
+			m[k] = v
+		}
+		for i := 0; i < len(kv); i += 2 {
+			m[kv[i]] = kv[i+1]
+		}
+		return m
+	}
+	tooBig := append(append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, maxPicture)...), 0)
+
+	cases := []struct {
+		name    string
+		fields  map[string]string
+		picture []byte
+		field   string
+	}{
+		{"no picture on create", valid, nil, "picture"},
+		{"text sent as a jpeg", valid, []byte("hello, this is not a picture"), "picture"},
+		{"gif is not allowed", valid, []byte("GIF89a................"), "picture"},
+		{"picture over 5 MB", valid, tooBig, "picture"},
+		{"end before start", with("promo_start", "2026-12-10", "promo_end", "2026-12-01"), testPNG, "promo_end"},
+		{"price not a number", with("price", "abc"), testPNG, "price"},
+		{"price NaN", with("price", "NaN"), testPNG, "price"},
+		{"price too big", with("price", "1000000000"), testPNG, "price"},
+		{"empty name", with("name", ""), testPNG, "name"},
+		{"lower case currency", with("currency", "idr"), testPNG, "currency"},
+		{"discount over 100", with("discount_percent", "101"), testPNG, "discount_percent"},
+		{"bad date", with("promo_start", "2026-02-30"), testPNG, "promo_start"},
+	}
+	for _, c := range cases {
+		code, out := upload(t, ts, "POST", path, api, c.fields, c.picture)
+		if code != 400 || !strings.Contains(fmt.Sprint(out["error"]), c.field) {
+			t.Errorf("%s: status %d, body %v; want 400 naming %q", c.name, code, out, c.field)
+		}
+	}
+	if _, list := rawList(t, ts, path, api); len(list) != 0 {
+		t.Fatalf("refused uploads left %d contents, want 0", len(list))
+	}
+}
+
+func TestUnknownScreenPictureIsNotFound(t *testing.T) {
+	ts, _, _ := setup(t)
+	if code, _, _ := getRaw(t, ts, "/station/no-such-key/picture/1"); code != 404 {
+		t.Fatalf("unknown screen picture: status %d, want 404", code)
 	}
 }
 

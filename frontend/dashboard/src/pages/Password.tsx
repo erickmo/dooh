@@ -1,70 +1,97 @@
 import { useState, type FormEvent } from 'react'
 import Breadcrumbs from '../components/Breadcrumbs'
-import { Card, Field, PageHeader } from '../components/ui'
+import Dialog from '../components/Dialog'
+import { Field, PageHeader } from '../components/ui'
 import { api, errorText } from '../api'
 
-// Change this client's own password. The current password must be right first.
+// Change this client's own password. The page opens a form dialog; the current password must be right first.
 export default function Password() {
+  const [open, setOpen] = useState(false)
+  const [saved, setSaved] = useState(false)
+
+  return (
+    <>
+      <Breadcrumbs items={[{ label: 'Password' }]} />
+      <PageHeader
+        title="Change password"
+        subtitle="Type your current password first, then the new one."
+        actions={
+          <button type="button" className="btn-primary" onClick={() => { setSaved(false); setOpen(true) }}>
+            Change password
+          </button>
+        }
+      />
+      {saved && <p className="saved-note" role="status">Saved. Use the new password next time you sign in.</p>}
+      {open && (
+        <PasswordDialog
+          onSaved={() => {
+            setOpen(false)
+            setSaved(true)
+          }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  )
+}
+
+// One message per field: each one sits under the field it is about. The last one is for the whole form (for example a wrong current password from the server).
+type Errors = { current?: string; password?: string; again?: string; form?: string }
+
+function PasswordDialog({ onSaved, onClose }: { onSaved: () => void; onClose: () => void }) {
   const [current, setCurrent] = useState('')
   const [password, setPassword] = useState('')
   const [again, setAgain] = useState('')
-  const [error, setError] = useState<string>()
-  const [saved, setSaved] = useState(false)
+  const [errors, setErrors] = useState<Errors>({})
   const [busy, setBusy] = useState(false)
+
+  // Typing clears the message of that field and the whole-form message.
+  function clear(key: keyof Errors) {
+    setErrors((e) => ({ ...e, [key]: undefined, form: undefined }))
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
-    setSaved(false)
-    if (!current || !password) {
-      setError('Enter your current password and a new one.')
-      return
-    }
-    if (password.length < 8) {
-      setError('The new password must be at least 8 characters.')
-      return
-    }
-    if (password !== again) {
-      setError('The new passwords do not match.')
+    const next: Errors = {}
+    if (!current) next.current = 'Enter your current password.'
+    if (password.length < 8) next.password = 'The new password must be at least 8 characters.'
+    if (password !== again) next.again = 'The new passwords do not match.'
+    if (Object.keys(next).length) {
+      setErrors(next)
       return
     }
     setBusy(true)
-    setError(undefined)
+    setErrors({})
     try {
       await api('POST', '/account/password', { current, password })
-      setCurrent('')
-      setPassword('')
-      setAgain('')
-      setSaved(true)
+      onSaved()
     } catch (err) {
-      setError(errorText(err))
-    } finally {
+      setErrors({ form: errorText(err) })
       setBusy(false)
     }
   }
 
   return (
-    <>
-      <Breadcrumbs items={[{ label: 'Password' }]} />
-      <PageHeader title="Change password" />
-      <form onSubmit={onSubmit} noValidate>
-        <Card title="Your password">
-          <div className="form-fields">
-            <Field label="Current password" error={error}>
-              <input className="ctl" type="password" autoComplete="current-password" value={current} onChange={(e) => { setCurrent(e.target.value); setError(undefined) }} />
-            </Field>
-            <Field label="New password" hint="At least 8 characters.">
-              <input className="ctl" type="password" autoComplete="new-password" value={password} onChange={(e) => { setPassword(e.target.value); setError(undefined) }} />
-            </Field>
-            <Field label="Type the new password again">
-              <input className="ctl" type="password" autoComplete="new-password" value={again} onChange={(e) => { setAgain(e.target.value); setError(undefined) }} />
-            </Field>
-          </div>
-        </Card>
-        {saved && <p className="hint">Saved. Use the new password next time you sign in.</p>}
-        <div className="form-actions">
-          <button type="submit" className="btn-primary" disabled={busy}>Save password</button>
+    <Dialog open title="Change password" onDismiss={onClose}>
+      <p className="muted">At least 8 characters.</p>
+      <form id="password-form" onSubmit={onSubmit} noValidate>
+        <div className="form-fields">
+          <Field label="Current password" error={errors.current}>
+            <input className="ctl" type="password" autoComplete="current-password" value={current} onChange={(e) => { setCurrent(e.target.value); clear('current') }} />
+          </Field>
+          <Field label="New password" hint="At least 8 characters." error={errors.password}>
+            <input className="ctl" type="password" autoComplete="new-password" value={password} onChange={(e) => { setPassword(e.target.value); clear('password') }} />
+          </Field>
+          <Field label="Type the new password again" error={errors.again}>
+            <input className="ctl" type="password" autoComplete="new-password" value={again} onChange={(e) => { setAgain(e.target.value); clear('again') }} />
+          </Field>
         </div>
+        {errors.form && <p className="error" role="alert">{errors.form}</p>}
       </form>
-    </>
+      <div className="dialog-actions">
+        <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
+        <button type="submit" form="password-form" className="btn-primary" disabled={busy}>Save password</button>
+      </div>
+    </Dialog>
   )
 }

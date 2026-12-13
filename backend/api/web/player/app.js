@@ -1,6 +1,6 @@
 // Screen player: reads one screen's settings and promos from the master, then shows them.
-// To add a design: add a function to `designs` here, and add its id to backend/api/internal/server/server.go.
-// A design gets the promos for one slide (a list) and returns the slide's HTML.
+// To add a template: add a function to `templates` here, and add its id to backend/api/internal/server/server.go.
+// A template gets the promos for one slide (a list) and returns the slide's HTML.
 (function () {
   'use strict';
 
@@ -64,7 +64,7 @@
     return best;
   };
 
-  const designs = {
+  const templates = {
     classic: (list) => picBlock(list[0]) + infoBlock(list[0]),
     bold: (list) => picBlock(list[0]) + badgeOf(list[0]) + infoBlock(list[0]),
     grid: (list) => {
@@ -99,7 +99,7 @@
   const buildStage = () => {
     if (stage) return;
     const orientation = cfg.width >= cfg.height ? 'wide' : 'tall';
-    screenEl.innerHTML = '<div class="stage ' + cfg.design + ' ' + orientation + '" style="width:' + cfg.width + 'px;height:' + cfg.height + 'px;--slide-ms:' + cfg.slide_seconds * 1000 + 'ms">' +
+    screenEl.innerHTML = '<div class="stage ' + cfg.template + ' ' + orientation + '" style="width:' + cfg.width + 'px;height:' + cfg.height + 'px;--slide-ms:' + cfg.slide_seconds * 1000 + 'ms">' +
       '<div class="track"></div><div class="progress"><i></i></div></div>';
     stage = screenEl.firstElementChild;
     track = stage.querySelector('.track');
@@ -127,10 +127,10 @@
     }
     buildStage();
     // classic and bold: one promo per slide. grid: one page of items_per_page promos per slide.
-    const size = cfg.design === 'grid' ? cfg.items_per_page : 1;
+    const size = cfg.template === 'grid' ? cfg.items_per_page : 1;
     const slides = [];
     for (let i = 0; i < promos.length; i += size) slides.push(promos.slice(i, i + size));
-    track.innerHTML = slides.map((list) => '<div class="item">' + designs[cfg.design](list) + '</div>').join('');
+    track.innerHTML = slides.map((list) => '<div class="item">' + templates[cfg.template](list) + '</div>').join('');
     items = Array.from(track.children);
     showItem(Math.min(index, items.length - 1));
   };
@@ -162,8 +162,8 @@
       setTimeout(start, 30000);
       return;
     }
-    if (!designs[cfg.design]) {
-      say('This screen uses a design that is not installed.');
+    if (!templates[cfg.template]) {
+      say('This screen uses a template that is not installed.');
       return;
     }
     document.title = cfg.name;

@@ -13,20 +13,20 @@ import (
 // Developer console API: create clients, switch them on or off, and set their sign-in.
 
 type clientDTO struct {
-	ID              int64     `json:"id"`
-	Name            string    `json:"name"`
-	Email           string    `json:"email"`
-	Active          bool      `json:"active"`
-	ConnectionCount int       `json:"connection_count"`
-	ScreenCount     int       `json:"screen_count"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	ID          int64     `json:"id"`
+	Name        string    `json:"name"`
+	Email       string    `json:"email"`
+	Active      bool      `json:"active"`
+	GroupCount  int       `json:"group_count"`
+	ScreenCount int       `json:"screen_count"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 func toClientDTO(c store.Client) clientDTO {
 	return clientDTO{
 		ID: c.ID, Name: c.Name, Email: c.Email, Active: c.Active,
-		ConnectionCount: c.ConnectionCount, ScreenCount: c.ScreenCount,
+		GroupCount: c.GroupCount, ScreenCount: c.ScreenCount,
 		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
 }

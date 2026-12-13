@@ -1,24 +1,24 @@
-import { KeyRound, LayoutTemplate, Monitor, Plug, type LucideIcon } from 'lucide-react'
+import { Code, KeyRound, Layers, LayoutTemplate, Monitor, type LucideIcon } from 'lucide-react'
 
 export type NavItem = { to: string; label: string; icon: LucideIcon }
 export type NavGroup = { title: string; items: NavItem[] }
 
-// Sidebar groups for the promo admin, in the order the work flows: set up the data first, then the screens.
-// Each group is a section of menu items. The top bar shows every item in order. To add a page, add an item here.
+// Sidebar groups for the client area: the screens first, then the account.
+// Dashboard is the menu item above the groups (see AppShell). Each group is a collapsible section (see SidebarGroup).
 export const NAV_GROUPS: NavGroup[] = [
-  {
-    title: 'Data sources',
-    items: [{ to: '/connections', label: 'Connections', icon: Plug }],
-  },
   {
     title: 'Screens',
     items: [
+      { to: '/groups', label: 'Station groups', icon: Layers },
       { to: '/stations', label: 'Stations', icon: Monitor },
-      { to: '/designs', label: 'Designs', icon: LayoutTemplate },
+      { to: '/templates', label: 'Templates', icon: LayoutTemplate },
     ],
   },
   {
     title: 'Account',
-    items: [{ to: '/password', label: 'Password', icon: KeyRound }],
+    items: [
+      { to: '/api-access', label: 'API access', icon: Code },
+      { to: '/password', label: 'Password', icon: KeyRound },
+    ],
   },
 ]

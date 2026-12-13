@@ -1,0 +1,32 @@
+import Breadcrumbs from '../components/Breadcrumbs'
+import { LoadMessage } from '../components/AsyncCard'
+import { Card, PageHeader } from '../components/ui'
+import { useLoad } from '../data/useLoad'
+import { count } from '../format'
+import type { Template } from '../types'
+
+// Read only: templates are fixed looks (Classic, Bold, Grid). One card per template, no row click, no actions.
+export default function TemplatesList() {
+  const templates = useLoad<Template[]>('/admin/templates')
+
+  return (
+    <>
+      <Breadcrumbs items={[{ label: 'Templates' }]} />
+      <PageHeader title="Templates" subtitle={templates.data && count(templates.data.length, 'template', 'templates')} />
+      <LoadMessage state={templates} failText="Could not load templates." />
+      {templates.data?.length === 0 && <p className="muted">No templates found.</p>}
+      <div className="design-cards">
+        {templates.data?.map((t) => (
+          <Card key={t.id} padding="none" className="design-card">
+            {/* shortcut: thumbnails are PNGs of the real player with sample promos, remake them when a template changes */}
+            <img className="design-thumb" src={`/thumbs/${t.id}.png`} alt={`Preview of the ${t.name} template`} />
+            <div className="design-body">
+              <h2>{t.name}</h2>
+              <p className="muted">{t.station_count === 0 ? 'Not used on any screen yet' : `Used on ${count(t.station_count, 'screen', 'screens')}`}</p>
+            </div>
+          </Card>
+        ))}
+      </div>
+    </>
+  )
+}

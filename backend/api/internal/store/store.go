@@ -1,10 +1,13 @@
-// Package store keeps clients, their sign-in accounts, connections and screens in MariaDB.
+// Package store keeps clients, their sign-in accounts, station groups, screens, screen contents and client API tokens in MariaDB.
 package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/go-sql-driver/mysql"
@@ -13,22 +16,23 @@ import (
 var (
 	ErrNotFound   = errors.New("not found")
 	ErrEmailTaken = errors.New("email already used")
+	ErrInUse      = errors.New("still in use")
 )
 
 type Store struct {
 	db *sql.DB
 }
 
-// Client is a customer of the service. Each client owns its connections and screens.
+// Client is a customer of the service. Each client owns its groups, screens and API tokens.
 type Client struct {
-	ID              int64
-	Name            string
-	Active          bool
-	Email           string // the client's sign-in email, "" when it has no sign-in yet
-	ConnectionCount int
-	ScreenCount     int
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	ID          int64
+	Name        string
+	Active      bool
+	Email       string // the client's sign-in email, "" when it has no sign-in yet
+	GroupCount  int
+	ScreenCount int
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 // User is a sign-in account. A developer has no client. A client user belongs to one client.
@@ -41,36 +45,73 @@ type User struct {
 	ClientActive bool   // false when the client is turned off
 }
 
-type Connection struct {
-	ID        int64
-	ClientID  int64
-	Name      string
-	Type      string
-	BaseURL   string
-	KeyEnc    string // encrypted, see package secret
-	SecretEnc string // encrypted, see package secret
-	PriceList string
-	Company   string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+// Group is a set of screens inside one client. It has a name only.
+type Group struct {
+	ID           int64
+	ClientID     int64
+	Name         string
+	StationCount int
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
 
+// Station is a screen. It is in one group and is drawn with one template.
 type Station struct {
 	ID             int64
 	ClientID       int64
 	ClientActive   bool
 	Name           string
-	Design         string
+	Template       string
 	Width          int
 	Height         int
-	ConnectionID   int64
-	ConnectionName string
+	GroupID        int64
+	GroupName      string
 	SlideSeconds   int
 	RefreshSeconds int
 	ItemsPerPage   int
 	Key            string
+	ContentCount   int
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+}
+
+// Content is one promo slide on a screen. The picture bytes are not loaded here; see ContentPicture.
+type Content struct {
+	ID              int64
+	StationID       int64
+	StationKey      string
+	Name            string
+	PromoTitle      string
+	Price           float64
+	OldPrice        float64
+	Currency        string
+	PromoStart      sql.NullTime
+	PromoEnd        sql.NullTime
+	DiscountPercent float64
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+// Picture is the stored image of a content: its real type and its bytes.
+type Picture struct {
+	Type string
+	Data []byte
+}
+
+// APIToken lets a client's own system add and change contents. Only the hash of the token is stored.
+type APIToken struct {
+	ID         int64
+	ClientID   int64
+	Name       string
+	CreatedAt  time.Time
+	LastUsedAt sql.NullTime
+}
+
+// APIClient is the client that owns a token, and the token's id.
+type APIClient struct {
+	TokenID      int64
+	ClientID     int64
+	ClientActive bool
 }
 
 type scanner interface {
@@ -114,37 +155,62 @@ var schema = []string{
 		UNIQUE KEY uq_user_email (email),
 		UNIQUE KEY uq_user_client (client_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
-	`CREATE TABLE IF NOT EXISTS connections (
+	`CREATE TABLE IF NOT EXISTS station_groups (
 		id BIGINT AUTO_INCREMENT PRIMARY KEY,
+		client_id BIGINT NOT NULL,
 		name VARCHAR(100) NOT NULL,
-		type VARCHAR(20) NOT NULL,
-		base_url VARCHAR(255) NOT NULL,
-		api_key_enc TEXT NOT NULL,
-		api_secret_enc TEXT NOT NULL,
-		price_list VARCHAR(140) NOT NULL,
-		company VARCHAR(140) NOT NULL,
 		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	// The group foreign key is added in Migrate, after old screens get their group.
 	`CREATE TABLE IF NOT EXISTS stations (
 		id BIGINT AUTO_INCREMENT PRIMARY KEY,
 		name VARCHAR(100) NOT NULL,
-		design VARCHAR(40) NOT NULL,
+		template VARCHAR(40) NOT NULL,
 		width INT NOT NULL,
 		height INT NOT NULL,
-		connection_id BIGINT NOT NULL,
+		group_id BIGINT NOT NULL,
 		slide_seconds INT NOT NULL,
 		refresh_seconds INT NOT NULL,
 		station_key CHAR(32) NOT NULL,
 		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-		UNIQUE KEY uq_station_key (station_key),
-		CONSTRAINT fk_station_connection FOREIGN KEY (connection_id) REFERENCES connections (id)
+		UNIQUE KEY uq_station_key (station_key)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 	`ALTER TABLE stations ADD COLUMN IF NOT EXISTS items_per_page TINYINT UNSIGNED NOT NULL DEFAULT 6`,
 	// shortcut: no foreign key or index on client_id, the code checks it. Add an index when lists get long.
-	`ALTER TABLE connections ADD COLUMN IF NOT EXISTS client_id BIGINT NOT NULL DEFAULT 0`,
 	`ALTER TABLE stations ADD COLUMN IF NOT EXISTS client_id BIGINT NOT NULL DEFAULT 0`,
+	`ALTER TABLE stations ADD COLUMN IF NOT EXISTS group_id BIGINT NOT NULL DEFAULT 0`,
+	`ALTER TABLE stations CHANGE COLUMN IF EXISTS design template VARCHAR(40) NOT NULL`,
+	`CREATE TABLE IF NOT EXISTS contents (
+		id BIGINT AUTO_INCREMENT PRIMARY KEY,
+		station_id BIGINT NOT NULL,
+		name VARCHAR(100) NOT NULL,
+		promo_title VARCHAR(200) NOT NULL DEFAULT '',
+		price DECIMAL(14,2) NOT NULL,
+		old_price DECIMAL(14,2) NOT NULL DEFAULT 0,
+		currency CHAR(3) NOT NULL DEFAULT 'IDR',
+		promo_start DATE NULL,
+		promo_end DATE NULL,
+		discount_percent DECIMAL(5,2) NOT NULL DEFAULT 0,
+		picture_type VARCHAR(40) NOT NULL,
+		picture MEDIUMBLOB NOT NULL,
+		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+		KEY ix_content_station (station_id),
+		CONSTRAINT fk_content_station FOREIGN KEY (station_id) REFERENCES stations (id) ON DELETE CASCADE
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	`CREATE TABLE IF NOT EXISTS api_tokens (
+		id BIGINT AUTO_INCREMENT PRIMARY KEY,
+		client_id BIGINT NOT NULL,
+		name VARCHAR(100) NOT NULL,
+		token_hash CHAR(64) NOT NULL,
+		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+		last_used_at DATETIME(3) NULL,
+		UNIQUE KEY uq_api_token_hash (token_hash),
+		KEY ix_api_token_client (client_id),
+		CONSTRAINT fk_api_token_client FOREIGN KEY (client_id) REFERENCES clients (id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 }
 
 // Migrate creates and updates the tables. Safe to run on every start.
@@ -154,13 +220,61 @@ func (s *Store) Migrate(ctx context.Context) error {
 			return err
 		}
 	}
-	return s.adoptOldRows(ctx)
+	if err := s.dropConnections(ctx); err != nil {
+		return err
+	}
+	if err := s.adoptOldRows(ctx); err != nil {
+		return err
+	}
+	if err := s.moveToDefaultGroups(ctx); err != nil {
+		return err
+	}
+	// Added last: the rows with group 0 must have their group first.
+	_, err := s.db.ExecContext(ctx, `ALTER TABLE stations ADD CONSTRAINT fk_station_group FOREIGN KEY IF NOT EXISTS (group_id) REFERENCES station_groups (id)`)
+	return err
 }
 
-// adoptOldRows gives connections and screens from before clients existed to a first client, "Test client".
+// dropConnections removes the old link from screens to connections, then the connections table. MariaDB may have
+// named the link itself, so its name is looked up first. Once connection_id is gone, this does nothing.
+func (s *Store) dropConnections(ctx context.Context) error {
+	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'stations' AND COLUMN_NAME = 'connection_id' AND REFERENCED_TABLE_NAME IS NOT NULL`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var links []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return err
+		}
+		links = append(links, name)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, name := range links {
+		// the name comes from the catalog; quote it as one identifier
+		stmt := "ALTER TABLE stations DROP FOREIGN KEY `" + strings.ReplaceAll(name, "`", "``") + "`"
+		if _, err := s.db.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	for _, stmt := range []string{
+		`ALTER TABLE stations DROP COLUMN IF EXISTS connection_id`,
+		`DROP TABLE IF EXISTS connections`,
+	} {
+		if _, err := s.db.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// adoptOldRows gives screens from before clients existed to a first client, "Test client".
 func (s *Store) adoptOldRows(ctx context.Context) error {
 	var n int
-	err := s.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM connections WHERE client_id = 0) + (SELECT COUNT(*) FROM stations WHERE client_id = 0)`).Scan(&n)
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM stations WHERE client_id = 0`).Scan(&n)
 	if err != nil || n == 0 {
 		return err
 	}
@@ -173,10 +287,19 @@ func (s *Store) adoptOldRows(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE connections SET client_id = ? WHERE client_id = 0`, id); err != nil {
+		_, err = tx.ExecContext(ctx, `UPDATE stations SET client_id = ? WHERE client_id = 0`, id)
+		return err
+	})
+}
+
+// moveToDefaultGroups gives each client's screens that have no group a group called "Default".
+// Screens that already have a group are not touched, so a second run does nothing.
+func (s *Store) moveToDefaultGroups(ctx context.Context) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO station_groups (client_id, name) SELECT DISTINCT client_id, 'Default' FROM stations WHERE group_id = 0`); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE stations SET client_id = ? WHERE client_id = 0`, id)
+		_, err := tx.ExecContext(ctx, `UPDATE stations s SET s.group_id = (SELECT g.id FROM station_groups g WHERE g.client_id = s.client_id AND g.name = 'Default' ORDER BY g.id LIMIT 1) WHERE s.group_id = 0`)
 		return err
 	})
 }
@@ -194,10 +317,22 @@ func (s *Store) inTx(ctx context.Context, fn func(*sql.Tx) error) error {
 	return tx.Commit()
 }
 
-// emailTaken reports whether a database error is the "email already used" error.
-func emailTaken(err error) bool {
+// hasMySQLError reports whether a database error has the given MariaDB error number.
+func hasMySQLError(err error, number uint16) bool {
 	var me *mysql.MySQLError
-	return errors.As(err, &me) && me.Number == 1062
+	return errors.As(err, &me) && me.Number == number
+}
+
+// oneRow returns ErrNotFound when a change touched no row.
+func oneRow(res sql.Result) error {
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // ---- users and clients ----
@@ -233,21 +368,21 @@ func (s *Store) SetPassword(ctx context.Context, userID int64, passwordHash stri
 
 func (s *Store) CreateDeveloper(ctx context.Context, email, passwordHash string) error {
 	_, err := s.db.ExecContext(ctx, `INSERT INTO users (email, password_hash, role) VALUES (?, ?, 'developer')`, email, passwordHash)
-	if emailTaken(err) {
+	if hasMySQLError(err, 1062) {
 		return ErrEmailTaken
 	}
 	return err
 }
 
 const clientSelect = `SELECT c.id, c.name, c.active, COALESCE(u.email, ''),
-	(SELECT COUNT(*) FROM connections x WHERE x.client_id = c.id),
+	(SELECT COUNT(*) FROM station_groups g WHERE g.client_id = c.id),
 	(SELECT COUNT(*) FROM stations y WHERE y.client_id = c.id),
 	c.created_at, c.updated_at
 	FROM clients c LEFT JOIN users u ON u.client_id = c.id`
 
 func scanClient(row scanner) (Client, error) {
 	var c Client
-	err := row.Scan(&c.ID, &c.Name, &c.Active, &c.Email, &c.ConnectionCount, &c.ScreenCount, &c.CreatedAt, &c.UpdatedAt)
+	err := row.Scan(&c.ID, &c.Name, &c.Active, &c.Email, &c.GroupCount, &c.ScreenCount, &c.CreatedAt, &c.UpdatedAt)
 	return c, notFound(err)
 }
 
@@ -287,7 +422,7 @@ func (s *Store) CreateClient(ctx context.Context, name, email, passwordHash stri
 		_, err = tx.ExecContext(ctx, `INSERT INTO users (email, password_hash, role, client_id) VALUES (?, ?, 'client', ?)`, email, passwordHash, id)
 		return err
 	})
-	if emailTaken(err) {
+	if hasMySQLError(err, 1062) {
 		return 0, ErrEmailTaken
 	}
 	return id, err
@@ -313,81 +448,78 @@ func (s *Store) SetClientLogin(ctx context.Context, clientID int64, email, passw
 		_, err = tx.ExecContext(ctx, `UPDATE users SET email = ?, password_hash = ? WHERE id = ?`, email, passwordHash, id)
 		return err
 	})
-	if emailTaken(err) {
+	if hasMySQLError(err, 1062) {
 		return ErrEmailTaken
 	}
 	return err
 }
 
-// ---- connections (always inside one client) ----
+// ---- station groups (always inside one client) ----
 
-const connCols = `id, client_id, name, type, base_url, api_key_enc, api_secret_enc, price_list, company, created_at, updated_at`
+const groupSelect = `SELECT g.id, g.client_id, g.name, (SELECT COUNT(*) FROM stations s WHERE s.group_id = g.id), g.created_at, g.updated_at FROM station_groups g`
 
-func scanConnection(row scanner) (Connection, error) {
-	var c Connection
-	err := row.Scan(&c.ID, &c.ClientID, &c.Name, &c.Type, &c.BaseURL, &c.KeyEnc, &c.SecretEnc, &c.PriceList, &c.Company, &c.CreatedAt, &c.UpdatedAt)
-	return c, err
+func scanGroup(row scanner) (Group, error) {
+	var g Group
+	err := row.Scan(&g.ID, &g.ClientID, &g.Name, &g.StationCount, &g.CreatedAt, &g.UpdatedAt)
+	return g, err
 }
 
-func (s *Store) ListConnections(ctx context.Context, clientID int64) ([]Connection, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+connCols+` FROM connections WHERE client_id = ? ORDER BY name, id`, clientID)
+func (s *Store) ListGroups(ctx context.Context, clientID int64) ([]Group, error) {
+	rows, err := s.db.QueryContext(ctx, groupSelect+` WHERE g.client_id = ? ORDER BY g.name, g.id`, clientID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []Connection
+	var out []Group
 	for rows.Next() {
-		c, err := scanConnection(rows)
+		g, err := scanGroup(rows)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, c)
+		out = append(out, g)
 	}
 	return out, rows.Err()
 }
 
-// GetConnection returns ErrNotFound for another client's connection too.
-func (s *Store) GetConnection(ctx context.Context, clientID, id int64) (Connection, error) {
-	c, err := scanConnection(s.db.QueryRowContext(ctx, `SELECT `+connCols+` FROM connections WHERE id = ? AND client_id = ?`, id, clientID))
-	return c, notFound(err)
+// GetGroup returns ErrNotFound for another client's group too.
+func (s *Store) GetGroup(ctx context.Context, clientID, id int64) (Group, error) {
+	g, err := scanGroup(s.db.QueryRowContext(ctx, groupSelect+` WHERE g.id = ? AND g.client_id = ?`, id, clientID))
+	return g, notFound(err)
 }
 
-// SaveConnection inserts when ID is 0, and updates otherwise. Updates only touch the client's own rows.
-func (s *Store) SaveConnection(ctx context.Context, c *Connection) error {
-	if c.ID == 0 {
-		res, err := s.db.ExecContext(ctx,
-			`INSERT INTO connections (client_id, name, type, base_url, api_key_enc, api_secret_enc, price_list, company) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			c.ClientID, c.Name, c.Type, c.BaseURL, c.KeyEnc, c.SecretEnc, c.PriceList, c.Company)
+// SaveGroup inserts when ID is 0, and renames otherwise. Updates only touch the client's own rows.
+func (s *Store) SaveGroup(ctx context.Context, g *Group) error {
+	if g.ID == 0 {
+		res, err := s.db.ExecContext(ctx, `INSERT INTO station_groups (client_id, name) VALUES (?, ?)`, g.ClientID, g.Name)
 		if err != nil {
 			return err
 		}
-		c.ID, err = res.LastInsertId()
+		g.ID, err = res.LastInsertId()
 		return err
 	}
-	_, err := s.db.ExecContext(ctx,
-		`UPDATE connections SET name = ?, type = ?, base_url = ?, api_key_enc = ?, api_secret_enc = ?, price_list = ?, company = ? WHERE id = ? AND client_id = ?`,
-		c.Name, c.Type, c.BaseURL, c.KeyEnc, c.SecretEnc, c.PriceList, c.Company, c.ID, c.ClientID)
+	_, err := s.db.ExecContext(ctx, `UPDATE station_groups SET name = ? WHERE id = ? AND client_id = ?`, g.Name, g.ID, g.ClientID)
 	return err
 }
 
-func (s *Store) DeleteConnection(ctx context.Context, clientID, id int64) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM connections WHERE id = ? AND client_id = ?`, id, clientID)
-	return err
+// DeleteGroup removes a group. It returns ErrInUse while the group still has screens.
+func (s *Store) DeleteGroup(ctx context.Context, clientID, id int64) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM station_groups WHERE id = ? AND client_id = ?`, id, clientID)
+	if hasMySQLError(err, 1451) {
+		return ErrInUse
+	}
+	if err != nil {
+		return err
+	}
+	return oneRow(res)
 }
 
-func (s *Store) CountStationsOn(ctx context.Context, connID int64) (int, error) {
-	var n int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM stations WHERE connection_id = ?`, connID).Scan(&n)
-	return n, err
-}
+// ---- screens (always inside one client) ----
 
-// ---- screens ----
-
-const stationSelect = `SELECT s.id, s.client_id, cl.active, s.name, s.design, s.width, s.height, s.connection_id, c.name, s.slide_seconds, s.refresh_seconds, s.items_per_page, s.station_key, s.created_at, s.updated_at FROM stations s JOIN connections c ON c.id = s.connection_id JOIN clients cl ON cl.id = s.client_id`
+const stationSelect = `SELECT s.id, s.client_id, cl.active, s.name, s.template, s.width, s.height, s.group_id, g.name, s.slide_seconds, s.refresh_seconds, s.items_per_page, s.station_key, (SELECT COUNT(*) FROM contents k WHERE k.station_id = s.id), s.created_at, s.updated_at FROM stations s JOIN station_groups g ON g.id = s.group_id JOIN clients cl ON cl.id = s.client_id`
 
 func scanStation(row scanner) (Station, error) {
 	var st Station
-	err := row.Scan(&st.ID, &st.ClientID, &st.ClientActive, &st.Name, &st.Design, &st.Width, &st.Height, &st.ConnectionID, &st.ConnectionName, &st.SlideSeconds, &st.RefreshSeconds, &st.ItemsPerPage, &st.Key, &st.CreatedAt, &st.UpdatedAt)
+	err := row.Scan(&st.ID, &st.ClientID, &st.ClientActive, &st.Name, &st.Template, &st.Width, &st.Height, &st.GroupID, &st.GroupName, &st.SlideSeconds, &st.RefreshSeconds, &st.ItemsPerPage, &st.Key, &st.ContentCount, &st.CreatedAt, &st.UpdatedAt)
 	return st, err
 }
 
@@ -424,8 +556,8 @@ func (s *Store) GetStationByKey(ctx context.Context, key string) (Station, error
 func (s *Store) SaveStation(ctx context.Context, st *Station) error {
 	if st.ID == 0 {
 		res, err := s.db.ExecContext(ctx,
-			`INSERT INTO stations (client_id, name, design, width, height, connection_id, slide_seconds, refresh_seconds, items_per_page, station_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			st.ClientID, st.Name, st.Design, st.Width, st.Height, st.ConnectionID, st.SlideSeconds, st.RefreshSeconds, st.ItemsPerPage, st.Key)
+			`INSERT INTO stations (client_id, name, template, width, height, group_id, slide_seconds, refresh_seconds, items_per_page, station_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			st.ClientID, st.Name, st.Template, st.Width, st.Height, st.GroupID, st.SlideSeconds, st.RefreshSeconds, st.ItemsPerPage, st.Key)
 		if err != nil {
 			return err
 		}
@@ -433,8 +565,8 @@ func (s *Store) SaveStation(ctx context.Context, st *Station) error {
 		return err
 	}
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE stations SET name = ?, design = ?, width = ?, height = ?, connection_id = ?, slide_seconds = ?, refresh_seconds = ?, items_per_page = ? WHERE id = ? AND client_id = ?`,
-		st.Name, st.Design, st.Width, st.Height, st.ConnectionID, st.SlideSeconds, st.RefreshSeconds, st.ItemsPerPage, st.ID, st.ClientID)
+		`UPDATE stations SET name = ?, template = ?, width = ?, height = ?, group_id = ?, slide_seconds = ?, refresh_seconds = ?, items_per_page = ? WHERE id = ? AND client_id = ?`,
+		st.Name, st.Template, st.Width, st.Height, st.GroupID, st.SlideSeconds, st.RefreshSeconds, st.ItemsPerPage, st.ID, st.ClientID)
 	return err
 }
 
@@ -443,27 +575,168 @@ func (s *Store) SetStationKey(ctx context.Context, clientID, id int64, key strin
 	return err
 }
 
+// DeleteStation removes a screen and its contents.
 func (s *Store) DeleteStation(ctx context.Context, clientID, id int64) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM stations WHERE id = ? AND client_id = ?`, id, clientID)
 	return err
 }
 
-func (s *Store) CountStationsByDesign(ctx context.Context, clientID int64) (map[string]int, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT design, COUNT(*) FROM stations WHERE client_id = ? GROUP BY design`, clientID)
+func (s *Store) CountStationsByTemplate(ctx context.Context, clientID int64) (map[string]int, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT template, COUNT(*) FROM stations WHERE client_id = ? GROUP BY template`, clientID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := map[string]int{}
 	for rows.Next() {
-		var design string
+		var template string
 		var n int
-		if err := rows.Scan(&design, &n); err != nil {
+		if err := rows.Scan(&template, &n); err != nil {
 			return nil, err
 		}
-		out[design] = n
+		out[template] = n
 	}
 	return out, rows.Err()
+}
+
+// ---- contents (a screen's promo slides) ----
+
+// contentSelect leaves out the picture bytes, which can be up to 5 MB each.
+const contentSelect = `SELECT k.id, k.station_id, s.station_key, k.name, k.promo_title, k.price, k.old_price, k.currency, k.promo_start, k.promo_end, k.discount_percent, k.created_at, k.updated_at FROM contents k JOIN stations s ON s.id = k.station_id`
+
+func scanContent(row scanner) (Content, error) {
+	var c Content
+	err := row.Scan(&c.ID, &c.StationID, &c.StationKey, &c.Name, &c.PromoTitle, &c.Price, &c.OldPrice, &c.Currency, &c.PromoStart, &c.PromoEnd, &c.DiscountPercent, &c.CreatedAt, &c.UpdatedAt)
+	return c, err
+}
+
+// ListContents returns a screen's contents, oldest first.
+func (s *Store) ListContents(ctx context.Context, stationID int64) ([]Content, error) {
+	rows, err := s.db.QueryContext(ctx, contentSelect+` WHERE k.station_id = ? ORDER BY k.created_at, k.id`, stationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Content
+	for rows.Next() {
+		c, err := scanContent(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// GetContent returns ErrNotFound for a content of another client too.
+func (s *Store) GetContent(ctx context.Context, clientID, id int64) (Content, error) {
+	c, err := scanContent(s.db.QueryRowContext(ctx, contentSelect+` WHERE k.id = ? AND s.client_id = ?`, id, clientID))
+	return c, notFound(err)
+}
+
+// SaveContent inserts when ID is 0 (StationID and pic must be set) and updates otherwise.
+// A nil pic keeps the saved picture.
+func (s *Store) SaveContent(ctx context.Context, c *Content, pic *Picture) error {
+	var picType, picData any // nil is stored as NULL, so COALESCE keeps the saved picture on update
+	if pic != nil {
+		picType, picData = pic.Type, pic.Data
+	}
+	if c.ID == 0 {
+		res, err := s.db.ExecContext(ctx,
+			`INSERT INTO contents (station_id, name, promo_title, price, old_price, currency, promo_start, promo_end, discount_percent, picture_type, picture) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			c.StationID, c.Name, c.PromoTitle, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.DiscountPercent, picType, picData)
+		if err != nil {
+			return err
+		}
+		c.ID, err = res.LastInsertId()
+		return err
+	}
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE contents SET name = ?, promo_title = ?, price = ?, old_price = ?, currency = ?, promo_start = ?, promo_end = ?, discount_percent = ?, picture_type = COALESCE(?, picture_type), picture = COALESCE(?, picture) WHERE id = ? AND station_id = ?`,
+		c.Name, c.PromoTitle, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.DiscountPercent, picType, picData, c.ID, c.StationID)
+	return err
+}
+
+// DeleteContent removes a content of the client's screens. It returns ErrNotFound for another client's content.
+func (s *Store) DeleteContent(ctx context.Context, clientID, id int64) error {
+	res, err := s.db.ExecContext(ctx, `DELETE k FROM contents k JOIN stations s ON s.id = k.station_id WHERE k.id = ? AND s.client_id = ?`, id, clientID)
+	if err != nil {
+		return err
+	}
+	return oneRow(res)
+}
+
+// ContentPicture returns the stored picture of a content of one screen. Another screen's content is ErrNotFound.
+func (s *Store) ContentPicture(ctx context.Context, stationID, id int64) (Picture, error) {
+	var p Picture
+	err := s.db.QueryRowContext(ctx, `SELECT picture_type, picture FROM contents WHERE id = ? AND station_id = ?`, id, stationID).Scan(&p.Type, &p.Data)
+	return p, notFound(err)
+}
+
+// ---- client API tokens (always inside one client) ----
+
+// tokenHash is what the database keeps of a token: its SHA-256 in hex. The token itself is never stored.
+func tokenHash(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+func scanAPIToken(row scanner) (APIToken, error) {
+	var t APIToken
+	err := row.Scan(&t.ID, &t.ClientID, &t.Name, &t.CreatedAt, &t.LastUsedAt)
+	return t, err
+}
+
+func (s *Store) ListAPITokens(ctx context.Context, clientID int64) ([]APIToken, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, client_id, name, created_at, last_used_at FROM api_tokens WHERE client_id = ? ORDER BY created_at, id`, clientID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []APIToken
+	for rows.Next() {
+		t, err := scanAPIToken(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// CreateAPIToken stores the hash of token and returns the new row. The caller shows the token once, then forgets it.
+func (s *Store) CreateAPIToken(ctx context.Context, clientID int64, name, token string) (APIToken, error) {
+	res, err := s.db.ExecContext(ctx, `INSERT INTO api_tokens (client_id, name, token_hash) VALUES (?, ?, ?)`, clientID, name, tokenHash(token))
+	if err != nil {
+		return APIToken{}, err
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return APIToken{}, err
+	}
+	return scanAPIToken(s.db.QueryRowContext(ctx, `SELECT id, client_id, name, created_at, last_used_at FROM api_tokens WHERE id = ?`, id))
+}
+
+// DeleteAPIToken revokes a token of the client. Another client's token is ErrNotFound.
+func (s *Store) DeleteAPIToken(ctx context.Context, clientID, id int64) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM api_tokens WHERE id = ? AND client_id = ?`, id, clientID)
+	if err != nil {
+		return err
+	}
+	return oneRow(res)
+}
+
+// ClientByAPIToken finds the client that owns a token. An unknown token is ErrNotFound.
+func (s *Store) ClientByAPIToken(ctx context.Context, token string) (APIClient, error) {
+	var a APIClient
+	err := s.db.QueryRowContext(ctx, `SELECT t.id, t.client_id, c.active FROM api_tokens t JOIN clients c ON c.id = t.client_id WHERE t.token_hash = ?`, tokenHash(token)).Scan(&a.TokenID, &a.ClientID, &a.ClientActive)
+	return a, notFound(err)
+}
+
+// TouchAPIToken records that a token was just used.
+func (s *Store) TouchAPIToken(ctx context.Context, id int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE api_tokens SET last_used_at = CURRENT_TIMESTAMP(3) WHERE id = ?`, id)
+	return err
 }
 
 func notFound(err error) error {

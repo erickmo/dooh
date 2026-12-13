@@ -27,12 +27,12 @@ html, body { margin:0; height:100%; background:#000; overflow:hidden; font-famil
 .was { font-size:var(--was); text-decoration:line-through; opacity:.6; white-space:nowrap; }
 .dates { font-size:var(--dates); opacity:.7; }
 
-/* design: classic (white, picture first, slides in from the right) */
+/* template: classic (white, picture first, slides in from the right) */
 .stage.classic { background:#fff; color:#1d1d1f; }
 .stage.classic .scheme { color:#e4572e; }
 .stage.classic .now { color:#1b7f5b; }
 
-/* design: bold (dark, picture behind text, yellow badge, slides up) */
+/* template: bold (dark, picture behind text, yellow badge, slides up) */
 .stage.bold { background:#101828; color:#fff; }
 .stage.bold .pic { position:absolute; inset:0; place-items:start end; }
 .stage.bold .pic span { margin:4cqw; }
@@ -44,7 +44,7 @@ html, body { margin:0; height:100%; background:#000; overflow:hidden; font-famil
 .stage.bold .progress { background:rgba(255,255,255,.15); }
 .stage.bold .progress i { background:#facc15; }
 
-/* design: grid (a page of promos per slide; the number is set per screen). Each card sizes its own text. */
+/* template: grid (a page of promos per slide; the number is set per screen). Each card sizes its own text. */
 .stage.grid { background:#eef0f3; color:#1d1d1f; }
 .page-grid { position:absolute; inset:0; box-sizing:border-box; display:grid; gap:2cqw; padding:2.4cqw 2.4cqw 3.6cqw;
   grid-template-columns:repeat(var(--cols, 1), minmax(0, 1fr)); grid-template-rows:repeat(var(--rows, 1), minmax(0, 1fr)); }

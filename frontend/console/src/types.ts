@@ -4,7 +4,7 @@ export type Client = {
   name: string
   email: string // the client's sign-in email, "" when it has none yet
   active: boolean
-  connection_count: number
+  group_count: number
   screen_count: number
   created_at: string
   updated_at: string

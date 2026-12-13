@@ -1,0 +1,62 @@
+import { Link, useNavigate } from 'react-router'
+import DataTable, { type Column } from '../components/DataTable'
+import { LoadMessage } from '../components/AsyncCard'
+import { Badge, Card, PageHeader } from '../components/ui'
+import { useLoad } from '../data/useLoad'
+import type { Client } from '../types'
+
+// Overview for the developer: how many clients there are, how many can sign in, and the newest clients.
+// The top part sits on the purple gradient band (.dash-hero), like the ui2 overview.
+function Stat({ label, value, to }: { label: string; value: number | undefined; to: string }) {
+  return (
+    <Link to={to} className="stat-tile">
+      <span className="stat-num">{value ?? '—'}</span>
+      <span className="stat-label">{label}</span>
+    </Link>
+  )
+}
+
+export default function DashboardPage() {
+  const navigate = useNavigate()
+  const clients = useLoad<Client[]>('/console/clients')
+  const list = clients.data ?? []
+  const on = list.filter((c) => c.active).length
+  const sum = (pick: (c: Client) => number) => list.reduce((total, c) => total + pick(c), 0)
+  const newest = [...list].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5)
+
+  const columns: Column<Client>[] = [
+    { key: 'name', header: 'Name', render: (c) => c.name },
+    { key: 'email', header: 'Sign-in email', render: (c) => (c.email === '' ? '—' : c.email) },
+    {
+      key: 'status',
+      header: 'Status',
+      nowrap: true,
+      render: (c) => <Badge tone={c.active ? 'ok' : 'danger'}>{c.active ? 'On' : 'Turned off'}</Badge>,
+    },
+  ]
+
+  return (
+    <>
+      <section className="dash-hero">
+        <PageHeader title="Dashboard" subtitle="All clients, their station groups and their screens." />
+        <div className="stat-grid">
+          <Stat label="Clients" value={clients.data && list.length} to="/clients" />
+          <Stat label="Can sign in" value={clients.data && on} to="/clients" />
+          <Stat label="Turned off" value={clients.data && list.length - on} to="/clients" />
+          <Stat label="Station groups" value={clients.data && sum((c) => c.group_count)} to="/clients" />
+          <Stat label="Screens" value={clients.data && sum((c) => c.screen_count)} to="/clients" />
+        </div>
+      </section>
+      {clients.error && <LoadMessage state={clients} failText="Could not load the dashboard." />}
+      <Card title="Newest clients" action={<Link to="/clients" className="btn-outline">All clients</Link>}>
+        <DataTable
+          rows={newest}
+          columns={columns}
+          onRowClick={(c) => navigate(`/clients/${c.id}`)}
+          loading={clients.loading && clients.data === undefined}
+          empty={clients.error ? null : 'No clients yet. Add one under Clients.'}
+        />
+      </Card>
+    </>
+  )
+}

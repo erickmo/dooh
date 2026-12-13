@@ -2,28 +2,45 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import Breadcrumbs from '../components/Breadcrumbs'
 import ConfirmDialog from '../components/ConfirmDialog'
+import DataTable, { type Column } from '../components/DataTable'
 import { LoadMessage } from '../components/AsyncCard'
 import { Card, PageHeader } from '../components/ui'
 import { api, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
-import { dash } from '../format'
-import type { Design, Station } from '../types'
+import { dash, money } from '../format'
+import type { Content, Station, Template } from '../types'
+import StationDialog from './StationDialog'
+
+// "2026-12-01 to 2026-12-31", or an em dash when neither date is set.
+function dateRange(c: Content): string {
+  return c.promo_start || c.promo_end ? `${dash(c.promo_start)} to ${dash(c.promo_end)}` : '—'
+}
+
+const contentColumns: Column<Content>[] = [
+  { key: 'name', header: 'Name', render: (c) => c.name },
+  { key: 'promo_title', header: 'Promo title', render: (c) => dash(c.promo_title) },
+  { key: 'price', header: 'Price', align: 'end', nowrap: true, render: (c) => money(c.price, c.currency) },
+  { key: 'old_price', header: 'Old price', align: 'end', nowrap: true, render: (c) => (Number(c.old_price) > 0 ? money(c.old_price, c.currency) : '—') },
+  { key: 'dates', header: 'Dates', nowrap: true, render: dateRange },
+]
 
 export default function StationDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const station = useLoad<Station>(`/admin/stations/${id}`)
-  const designs = useLoad<Design[]>('/admin/designs')
+  const templates = useLoad<Template[]>('/admin/templates')
+  const contents = useLoad<Content[]>(`/admin/stations/${id}/contents`)
   const [copied, setCopied] = useState(false)
   const [keyOpen, setKeyOpen] = useState(false)
   const [keyBusy, setKeyBusy] = useState(false)
   const [keyError, setKeyError] = useState<string>()
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string>()
 
   const s = station.data
-  const designName = s ? dash(designs.data?.find((d) => d.id === s.design)?.name ?? s.design) : '—'
+  const templateName = s ? dash(templates.data?.find((t) => t.id === s.template)?.name ?? s.template) : '—'
   const screenUrl = s ? `${window.location.origin}${s.screen_path}` : ''
 
   async function copyLink() {
@@ -67,12 +84,12 @@ export default function StationDetail() {
       <Breadcrumbs items={[{ label: 'Stations', to: '/stations' }, { label: s?.name ?? 'Screen' }]} />
       <PageHeader
         title={s?.name ?? 'Screen'}
-        subtitle={s && `Screens · ${designName}`}
+        subtitle={s && `Screens · ${dash(s.group_name)}`}
         actions={
           s && (
-            <Link to={`/stations/${s.id}/edit`} className="btn-primary">
+            <button type="button" className="btn-primary" onClick={() => setEditing(true)}>
               Edit
-            </Link>
+            </button>
           )
         }
       />
@@ -84,17 +101,17 @@ export default function StationDetail() {
               <dl className="detail-grid">
                 <dt>Name</dt>
                 <dd>{s.name}</dd>
-                <dt>Design</dt>
-                <dd>{designName}</dd>
+                <dt>Group</dt>
+                <dd>{dash(s.group_name)}</dd>
+                <dt>Template</dt>
+                <dd>{templateName}</dd>
                 <dt>Screen size</dt>
                 <dd>{s.width} × {s.height}</dd>
-                <dt>Data connection</dt>
-                <dd>{dash(s.connection_name)}</dd>
                 <dt>Seconds per slide</dt>
                 <dd>{s.slide_seconds}</dd>
                 <dt>Refresh every</dt>
                 <dd>{s.refresh_seconds} seconds</dd>
-                {s.design === 'grid' && (
+                {s.template === 'grid' && (
                   <>
                     <dt>Items per page</dt>
                     <dd>{s.items_per_page}</dd>
@@ -119,11 +136,35 @@ export default function StationDetail() {
                 <dd>{screenUrl}</dd>
               </dl>
             </Card>
+            <Card
+              title="Contents"
+              span="full"
+              subtitle={<>Contents are added through the API. See <Link to="/api-access">API access</Link>.</>}
+            >
+              {contents.error && <LoadMessage state={contents} failText="Could not load the contents." />}
+              <DataTable
+                rows={contents.data ?? []}
+                columns={contentColumns}
+                loading={contents.loading && contents.data === undefined}
+                empty={contents.error ? null : 'No contents yet.'}
+              />
+            </Card>
           </div>
           <div className="promo-danger">
             <button type="button" className="btn-danger" onClick={() => setDeleteOpen(true)}>Delete</button>
           </div>
         </>
+      )}
+
+      {editing && s && (
+        <StationDialog
+          station={s}
+          onSaved={() => {
+            setEditing(false)
+            station.reload()
+          }}
+          onClose={() => setEditing(false)}
+        />
       )}
 
       <ConfirmDialog

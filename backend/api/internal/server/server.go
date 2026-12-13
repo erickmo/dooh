@@ -1,9 +1,10 @@
-// Package server holds the HTTP routes: sign-in, client API, developer console API, screen API and the web apps.
+// Package server holds the HTTP routes: sign-in, the client dashboard API, the client content API, the developer console API, screen API and the web apps.
 package server
 
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -13,23 +14,20 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"promodisplay/internal/auth"
-	"promodisplay/internal/promocache"
-	"promodisplay/internal/secret"
-	"promodisplay/internal/source"
 	"promodisplay/internal/store"
 	"promodisplay/web"
 )
 
 type Options struct {
 	Store       *store.Store
-	Box         *secret.Box
 	Tokens      *auth.Tokens
-	CacheTTL    time.Duration
 	ConsoleHost string // web address that opens the developer console; other addresses open the client dashboard
 	TrustProxy  bool   // read the visitor's address from X-Forwarded-For (set by a proxy in front of the server)
 	Log         *slog.Logger
@@ -37,13 +35,11 @@ type Options struct {
 
 type Server struct {
 	store       *store.Store
-	box         *secret.Box
 	tokens      *auth.Tokens
 	limiter     *auth.Limiter
 	consoleHost string
 	trustProxy  bool
 	dummyHash   string // checked when an email has no account, so the wait is the same either way
-	cache       *promocache.Cache
 	log         *slog.Logger
 	player      []byte
 }
@@ -59,27 +55,25 @@ func New(o Options) (*Server, error) {
 	}
 	return &Server{
 		store:       o.Store,
-		box:         o.Box,
 		tokens:      o.Tokens,
 		limiter:     auth.NewLimiter(10, 10*time.Minute),
 		consoleHost: strings.ToLower(o.ConsoleHost),
 		trustProxy:  o.TrustProxy,
 		dummyHash:   dummy,
-		cache:       promocache.New(o.CacheTTL),
 		log:         o.Log,
 		player:      page,
 	}, nil
 }
 
-// Designs the server accepts. Adding one also needs a matching design in player/app.js.
-type design struct {
+// Templates the server accepts. Adding one also needs a matching template in the player.
+type template struct {
 	ID   string
 	Name string
 }
 
-var designs = []design{{"classic", "Classic"}, {"bold", "Bold"}, {"grid", "Grid"}}
+var templates = []template{{"classic", "Classic"}, {"bold", "Bold"}, {"grid", "Grid"}}
 
-// Promos per page for the grid design. Each number splits into rows and columns cleanly.
+// Promos per page for the grid template. Each number splits into rows and columns cleanly.
 var gridSizes = []int{1, 2, 3, 4, 6, 8, 9, 12}
 
 func validGridSize(n int) bool {
@@ -91,14 +85,21 @@ func validGridSize(n int) bool {
 	return false
 }
 
-func validDesign(id string) bool {
-	for _, d := range designs {
-		if d.ID == id {
+func validTemplate(id string) bool {
+	for _, t := range templates {
+		if t.ID == id {
 			return true
 		}
 	}
 	return false
 }
+
+// Picture limits for content uploads. The real type is sniffed from the bytes; the sent type is not trusted.
+const maxPicture = 5 << 20
+
+var pictureTypes = map[string]bool{"image/jpeg": true, "image/png": true, "image/webp": true}
+
+var currencyCode = regexp.MustCompile(`^[A-Z]{3}$`)
 
 func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
@@ -106,20 +107,29 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/login", s.login)
 	mux.HandleFunc("POST /api/account/password", s.client(s.changePassword))
 
-	// client dashboard API: each client sees only its own connections and screens
-	mux.HandleFunc("GET /api/admin/designs", s.client(s.listDesigns))
-	mux.HandleFunc("GET /api/admin/connections", s.client(s.listConnections))
-	mux.HandleFunc("POST /api/admin/connections", s.client(s.createConnection))
-	mux.HandleFunc("GET /api/admin/connections/{id}", s.client(s.getConnection))
-	mux.HandleFunc("PUT /api/admin/connections/{id}", s.client(s.updateConnection))
-	mux.HandleFunc("DELETE /api/admin/connections/{id}", s.client(s.deleteConnection))
-	mux.HandleFunc("POST /api/admin/connections/{id}/test", s.client(s.testConnection))
+	// client dashboard API: each client sees only its own groups, screens and API tokens
+	mux.HandleFunc("GET /api/admin/templates", s.client(s.listTemplates))
+	mux.HandleFunc("GET /api/admin/groups", s.client(s.listGroups))
+	mux.HandleFunc("POST /api/admin/groups", s.client(s.createGroup))
+	mux.HandleFunc("GET /api/admin/groups/{id}", s.client(s.getGroup))
+	mux.HandleFunc("PUT /api/admin/groups/{id}", s.client(s.updateGroup))
+	mux.HandleFunc("DELETE /api/admin/groups/{id}", s.client(s.deleteGroup))
 	mux.HandleFunc("GET /api/admin/stations", s.client(s.listStations))
 	mux.HandleFunc("POST /api/admin/stations", s.client(s.createStation))
 	mux.HandleFunc("GET /api/admin/stations/{id}", s.client(s.getStation))
 	mux.HandleFunc("PUT /api/admin/stations/{id}", s.client(s.updateStation))
 	mux.HandleFunc("DELETE /api/admin/stations/{id}", s.client(s.deleteStation))
 	mux.HandleFunc("POST /api/admin/stations/{id}/new-key", s.client(s.newStationKey))
+	mux.HandleFunc("GET /api/admin/stations/{id}/contents", s.client(s.listStationContents))
+	mux.HandleFunc("GET /api/admin/api-tokens", s.client(s.listAPITokens))
+	mux.HandleFunc("POST /api/admin/api-tokens", s.client(s.createAPIToken))
+	mux.HandleFunc("DELETE /api/admin/api-tokens/{id}", s.client(s.deleteAPIToken))
+
+	// content API: a client's own system adds and changes promo slides, with a client API token
+	mux.HandleFunc("GET /api/v1/stations/{id}/contents", s.apiClient(s.listAPIContents))
+	mux.HandleFunc("POST /api/v1/stations/{id}/contents", s.apiClient(s.createAPIContent))
+	mux.HandleFunc("PUT /api/v1/contents/{id}", s.apiClient(s.updateAPIContent))
+	mux.HandleFunc("DELETE /api/v1/contents/{id}", s.apiClient(s.deleteAPIContent))
 
 	// developer console API: manage clients
 	mux.HandleFunc("GET /api/console/clients", s.developer(s.listClients))
@@ -135,7 +145,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /station/{key}/{$}", s.screenPage)
 	mux.HandleFunc("GET /station/{key}/config", s.stationConfig)
 	mux.HandleFunc("GET /station/{key}/promos", s.stationPromos)
-	mux.HandleFunc("GET /station/{key}/picture/{pid}", s.stationPicture)
+	mux.HandleFunc("GET /station/{key}/picture/{id}", s.stationPicture)
 
 	mux.Handle("GET /player/", http.StripPrefix("/player/", http.FileServerFS(web.PlayerFS())))
 	// older links used /admin/; send them to the home page
@@ -181,7 +191,7 @@ func hostName(host string) string {
 	return host
 }
 
-// principal is the signed-in user for one request.
+// principal is the signed-in user, or the client of an API token, for one request.
 type principal struct {
 	userID   int64
 	clientID int64
@@ -229,13 +239,40 @@ func (s *Server) developer(next http.HandlerFunc) http.HandlerFunc {
 	return s.signedIn("developer", next)
 }
 
-// principalOf returns the signed-in user of the request. Only handlers behind signedIn use it.
+// apiClient lets through a request that carries a client API token. The token must be known, and its client switched on.
+// A used token gets its last_used_at set.
+func (s *Server) apiClient(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		a, err := s.store.ClientByAPIToken(r.Context(), token)
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusUnauthorized, "The API token is missing or not valid.")
+			return
+		}
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		if !a.ClientActive {
+			writeError(w, http.StatusForbidden, "This client is turned off.")
+			return
+		}
+		if err := s.store.TouchAPIToken(r.Context(), a.TokenID); err != nil {
+			s.fail(w, err)
+			return
+		}
+		p := principal{clientID: a.ClientID}
+		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, p)))
+	}
+}
+
+// principalOf returns the signed-in user of the request. Only handlers behind signedIn or apiClient use it.
 func principalOf(r *http.Request) principal {
 	p, _ := r.Context().Value(ctxKey{}).(principal)
 	return p
 }
 
-// clientID returns the client of the signed-in client user.
+// clientID returns the client of the signed-in client user, or of the API token.
 func clientID(r *http.Request) int64 {
 	return principalOf(r).clientID
 }
@@ -331,8 +368,8 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) listDesigns(w http.ResponseWriter, r *http.Request) {
-	counts, err := s.store.CountStationsByDesign(r.Context(), clientID(r))
+func (s *Server) listTemplates(w http.ResponseWriter, r *http.Request) {
+	counts, err := s.store.CountStationsByTemplate(r.Context(), clientID(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -342,227 +379,127 @@ func (s *Server) listDesigns(w http.ResponseWriter, r *http.Request) {
 		Name         string `json:"name"`
 		StationCount int    `json:"station_count"`
 	}
-	out := make([]row, 0, len(designs))
-	for _, d := range designs {
-		out = append(out, row{d.ID, d.Name, counts[d.ID]})
+	out := make([]row, 0, len(templates))
+	for _, t := range templates {
+		out = append(out, row{t.ID, t.Name, counts[t.ID]})
 	}
 	writeJSON(w, http.StatusOK, out)
 }
 
-// ---- connections ----
+// ---- station groups (client dashboard) ----
 
-type connDTO struct {
-	ID        int64     `json:"id"`
-	Name      string    `json:"name"`
-	Type      string    `json:"type"`
-	BaseURL   string    `json:"base_url"`
-	PriceList string    `json:"price_list"`
-	Company   string    `json:"company"`
-	HasKey    bool      `json:"has_key"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+type groupDTO struct {
+	ID           int64     `json:"id"`
+	Name         string    `json:"name"`
+	StationCount int       `json:"station_count"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
-func toConnDTO(c store.Connection) connDTO {
-	return connDTO{
-		ID: c.ID, Name: c.Name, Type: c.Type, BaseURL: c.BaseURL,
-		PriceList: c.PriceList, Company: c.Company,
-		HasKey:    c.KeyEnc != "" && c.SecretEnc != "",
-		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
-	}
+func toGroupDTO(g store.Group) groupDTO {
+	return groupDTO{ID: g.ID, Name: g.Name, StationCount: g.StationCount, CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt}
 }
 
-type connInput struct {
-	Name      string `json:"name"`
-	Type      string `json:"type"`
-	BaseURL   string `json:"base_url"`
-	APIKey    string `json:"api_key"`
-	APISecret string `json:"api_secret"`
-	PriceList string `json:"price_list"`
-	Company   string `json:"company"`
-}
-
-// check tidies the input and returns a message for the first problem, or "".
-func (in *connInput) check() string {
-	in.Name = strings.TrimSpace(in.Name)
-	in.BaseURL = strings.TrimRight(strings.TrimSpace(in.BaseURL), "/")
-	in.PriceList = strings.TrimSpace(in.PriceList)
-	in.Company = strings.TrimSpace(in.Company)
-	if in.PriceList == "" {
-		in.PriceList = "Standard Selling"
-	}
-	u, err := url.Parse(in.BaseURL)
-	switch {
-	case in.Name == "" || len(in.Name) > 100:
-		return "Give the connection a name (up to 100 characters)."
-	case in.Type != "erpnext":
-		return "Pick a connection type. Only ERPNext works for now."
-	case err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "":
-		return "The address must start with http:// or https://."
-	case len(in.APIKey) > 200 || len(in.APISecret) > 200:
-		return "The key and secret must be 200 characters or less."
-	case len(in.PriceList) > 140 || len(in.Company) > 140:
-		return "Price list and company must be 140 characters or less."
+// checkGroupName tidies the group name and returns a message when it is not usable, or "".
+func checkGroupName(name *string) string {
+	*name = strings.TrimSpace(*name)
+	if n := utf8.RuneCountInString(*name); n < 1 || n > 100 {
+		return "Give the group a name (up to 100 characters)."
 	}
 	return ""
 }
 
-func (s *Server) listConnections(w http.ResponseWriter, r *http.Request) {
-	list, err := s.store.ListConnections(r.Context(), clientID(r))
+func (s *Server) listGroups(w http.ResponseWriter, r *http.Request) {
+	list, err := s.store.ListGroups(r.Context(), clientID(r))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	out := make([]connDTO, 0, len(list))
-	for _, c := range list {
-		out = append(out, toConnDTO(c))
+	out := make([]groupDTO, 0, len(list))
+	for _, g := range list {
+		out = append(out, toGroupDTO(g))
 	}
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (s *Server) createConnection(w http.ResponseWriter, r *http.Request) {
-	var in connInput
+func (s *Server) createGroup(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Name string `json:"name"`
+	}
 	if !decode(w, r, &in) {
 		return
 	}
-	if msg := in.check(); msg != "" {
+	if msg := checkGroupName(&in.Name); msg != "" {
 		writeError(w, http.StatusUnprocessableEntity, msg)
 		return
 	}
-	keyEnc, err := s.box.Seal(in.APIKey)
-	if err != nil {
+	g := store.Group{ClientID: clientID(r), Name: in.Name}
+	if err := s.store.SaveGroup(r.Context(), &g); err != nil {
 		s.fail(w, err)
 		return
 	}
-	secEnc, err := s.box.Seal(in.APISecret)
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
-	c := store.Connection{ClientID: clientID(r), Name: in.Name, Type: in.Type, BaseURL: in.BaseURL, KeyEnc: keyEnc, SecretEnc: secEnc, PriceList: in.PriceList, Company: in.Company}
-	if err := s.store.SaveConnection(r.Context(), &c); err != nil {
-		s.fail(w, err)
-		return
-	}
-	s.reloadConnection(w, r, c.ID, http.StatusCreated)
+	s.reloadGroup(w, r, g.ID, http.StatusCreated)
 }
 
-func (s *Server) getConnection(w http.ResponseWriter, r *http.Request) {
+func (s *Server) getGroup(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
-	s.reloadConnection(w, r, id, http.StatusOK)
+	s.reloadGroup(w, r, id, http.StatusOK)
 }
 
-func (s *Server) updateConnection(w http.ResponseWriter, r *http.Request) {
+func (s *Server) updateGroup(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
-	c, err := s.store.GetConnection(r.Context(), clientID(r), id)
-	if s.lookupFailed(w, err, "Connection not found.") {
+	g, err := s.store.GetGroup(r.Context(), clientID(r), id)
+	if s.lookupFailed(w, err, "Group not found.") {
 		return
 	}
-	var in connInput
+	var in struct {
+		Name string `json:"name"`
+	}
 	if !decode(w, r, &in) {
 		return
 	}
-	if msg := in.check(); msg != "" {
+	if msg := checkGroupName(&in.Name); msg != "" {
 		writeError(w, http.StatusUnprocessableEntity, msg)
 		return
 	}
-	c.Name, c.Type, c.BaseURL, c.PriceList, c.Company = in.Name, in.Type, in.BaseURL, in.PriceList, in.Company
-	// An empty key or secret keeps the saved one.
-	if in.APIKey != "" {
-		if c.KeyEnc, err = s.box.Seal(in.APIKey); err != nil {
-			s.fail(w, err)
-			return
-		}
-	}
-	if in.APISecret != "" {
-		if c.SecretEnc, err = s.box.Seal(in.APISecret); err != nil {
-			s.fail(w, err)
-			return
-		}
-	}
-	if err := s.store.SaveConnection(r.Context(), &c); err != nil {
+	g.Name = in.Name
+	if err := s.store.SaveGroup(r.Context(), &g); err != nil {
 		s.fail(w, err)
 		return
 	}
-	s.cache.Forget(id)
-	s.reloadConnection(w, r, id, http.StatusOK)
+	s.reloadGroup(w, r, id, http.StatusOK)
 }
 
-func (s *Server) deleteConnection(w http.ResponseWriter, r *http.Request) {
+func (s *Server) deleteGroup(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
-	_, err := s.store.GetConnection(r.Context(), clientID(r), id)
-	if s.lookupFailed(w, err, "Connection not found.") {
-		return
-	}
-	n, err := s.store.CountStationsOn(r.Context(), id)
-	if err != nil {
+	err := s.store.DeleteGroup(r.Context(), clientID(r), id)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, "Group not found.")
+	case errors.Is(err, store.ErrInUse):
+		writeError(w, http.StatusConflict, "This group still has screens. Move or delete them first.")
+	case err != nil:
 		s.fail(w, err)
-		return
+	default:
+		w.WriteHeader(http.StatusNoContent)
 	}
-	if n > 0 {
-		writeError(w, http.StatusConflict, "A screen uses this connection. Change or delete that screen first.")
-		return
-	}
-	if err := s.store.DeleteConnection(r.Context(), clientID(r), id); err != nil {
-		s.fail(w, err)
-		return
-	}
-	s.cache.Forget(id)
-	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) testConnection(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r)
-	if !ok {
+func (s *Server) reloadGroup(w http.ResponseWriter, r *http.Request, id int64, status int) {
+	g, err := s.store.GetGroup(r.Context(), clientID(r), id)
+	if s.lookupFailed(w, err, "Group not found.") {
 		return
 	}
-	c, err := s.store.GetConnection(r.Context(), clientID(r), id)
-	if s.lookupFailed(w, err, "Connection not found.") {
-		return
-	}
-	src, err := s.connectorFor(c)
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
-	defer cancel()
-	promos, err := src.Promos(ctx)
-	if err != nil {
-		writeError(w, http.StatusBadGateway, "Could not reach the data source: "+err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "promo_count": len(promos)})
-}
-
-func (s *Server) reloadConnection(w http.ResponseWriter, r *http.Request, id int64, status int) {
-	c, err := s.store.GetConnection(r.Context(), clientID(r), id)
-	if s.lookupFailed(w, err, "Connection not found.") {
-		return
-	}
-	writeJSON(w, status, toConnDTO(c))
-}
-
-// connectorFor decrypts the saved keys and builds the connector for a connection.
-func (s *Server) connectorFor(c store.Connection) (source.Connector, error) {
-	key, err := s.box.Open(c.KeyEnc)
-	if err != nil {
-		return nil, err
-	}
-	secretVal, err := s.box.Open(c.SecretEnc)
-	if err != nil {
-		return nil, err
-	}
-	return source.New(c.Type, source.Config{BaseURL: c.BaseURL, APIKey: key, APISecret: secretVal, PriceList: c.PriceList, Company: c.Company})
+	writeJSON(w, status, toGroupDTO(g))
 }
 
 // ---- screens (client dashboard) ----
@@ -570,50 +507,51 @@ func (s *Server) connectorFor(c store.Connection) (source.Connector, error) {
 type stationDTO struct {
 	ID             int64     `json:"id"`
 	Name           string    `json:"name"`
-	Design         string    `json:"design"`
+	Template       string    `json:"template"`
 	Width          int       `json:"width"`
 	Height         int       `json:"height"`
-	ConnectionID   int64     `json:"connection_id"`
-	ConnectionName string    `json:"connection_name"`
+	GroupID        int64     `json:"group_id"`
+	GroupName      string    `json:"group_name"`
 	SlideSeconds   int       `json:"slide_seconds"`
 	RefreshSeconds int       `json:"refresh_seconds"`
 	ItemsPerPage   int       `json:"items_per_page"`
 	StationKey     string    `json:"station_key"`
 	ScreenPath     string    `json:"screen_path"`
+	ContentCount   int       `json:"content_count"`
 	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
 }
 
 func toStationDTO(st store.Station) stationDTO {
 	return stationDTO{
-		ID: st.ID, Name: st.Name, Design: st.Design, Width: st.Width, Height: st.Height,
-		ConnectionID: st.ConnectionID, ConnectionName: st.ConnectionName,
+		ID: st.ID, Name: st.Name, Template: st.Template, Width: st.Width, Height: st.Height,
+		GroupID: st.GroupID, GroupName: st.GroupName,
 		SlideSeconds: st.SlideSeconds, RefreshSeconds: st.RefreshSeconds, ItemsPerPage: st.ItemsPerPage,
-		StationKey: st.Key, ScreenPath: "/station/" + st.Key + "/",
+		StationKey: st.Key, ScreenPath: "/station/" + st.Key + "/", ContentCount: st.ContentCount,
 		CreatedAt: st.CreatedAt, UpdatedAt: st.UpdatedAt,
 	}
 }
 
 type stationInput struct {
 	Name           string `json:"name"`
-	Design         string `json:"design"`
+	Template       string `json:"template"`
 	Width          int    `json:"width"`
 	Height         int    `json:"height"`
-	ConnectionID   int64  `json:"connection_id"`
+	GroupID        int64  `json:"group_id"`
 	SlideSeconds   int    `json:"slide_seconds"`
 	RefreshSeconds int    `json:"refresh_seconds"`
 	ItemsPerPage   int    `json:"items_per_page"`
 }
 
 // checkStation returns a message for the first problem, or "". The error is for database failures.
-// The connection must belong to the same client, so a client cannot use another client's connection.
+// The group must belong to the same client, so a client cannot use another client's group.
 func (s *Server) checkStation(r *http.Request, in *stationInput) (string, error) {
 	in.Name = strings.TrimSpace(in.Name)
 	switch {
 	case in.Name == "" || len(in.Name) > 100:
 		return "Give the screen a name (up to 100 characters).", nil
-	case !validDesign(in.Design):
-		return "Pick a design.", nil
+	case !validTemplate(in.Template):
+		return "Pick a template.", nil
 	case in.Width < 320 || in.Width > 7680 || in.Height < 320 || in.Height > 4320:
 		return "Screen size must be 320 to 7680 wide and 320 to 4320 high.", nil
 	case in.SlideSeconds < 2 || in.SlideSeconds > 120:
@@ -623,9 +561,9 @@ func (s *Server) checkStation(r *http.Request, in *stationInput) (string, error)
 	case !validGridSize(in.ItemsPerPage):
 		return "Pick how many items per page: 1, 2, 3, 4, 6, 8, 9 or 12.", nil
 	}
-	_, err := s.store.GetConnection(r.Context(), clientID(r), in.ConnectionID)
+	_, err := s.store.GetGroup(r.Context(), clientID(r), in.GroupID)
 	if errors.Is(err, store.ErrNotFound) {
-		return "Pick a data connection.", nil
+		return "Pick a station group.", nil
 	}
 	return "", err
 }
@@ -663,8 +601,8 @@ func (s *Server) createStation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st := store.Station{
-		ClientID: clientID(r), Name: in.Name, Design: in.Design, Width: in.Width, Height: in.Height,
-		ConnectionID: in.ConnectionID, SlideSeconds: in.SlideSeconds, RefreshSeconds: in.RefreshSeconds, ItemsPerPage: in.ItemsPerPage, Key: key,
+		ClientID: clientID(r), Name: in.Name, Template: in.Template, Width: in.Width, Height: in.Height,
+		GroupID: in.GroupID, SlideSeconds: in.SlideSeconds, RefreshSeconds: in.RefreshSeconds, ItemsPerPage: in.ItemsPerPage, Key: key,
 	}
 	if err := s.store.SaveStation(r.Context(), &st); err != nil {
 		s.fail(w, err)
@@ -703,8 +641,8 @@ func (s *Server) updateStation(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, msg)
 		return
 	}
-	st.Name, st.Design, st.Width, st.Height = in.Name, in.Design, in.Width, in.Height
-	st.ConnectionID, st.SlideSeconds, st.RefreshSeconds = in.ConnectionID, in.SlideSeconds, in.RefreshSeconds
+	st.Name, st.Template, st.Width, st.Height = in.Name, in.Template, in.Width, in.Height
+	st.GroupID, st.SlideSeconds, st.RefreshSeconds = in.GroupID, in.SlideSeconds, in.RefreshSeconds
 	st.ItemsPerPage = in.ItemsPerPage
 	if err := s.store.SaveStation(r.Context(), &st); err != nil {
 		s.fail(w, err)
@@ -751,12 +689,391 @@ func (s *Server) newStationKey(w http.ResponseWriter, r *http.Request) {
 	s.reloadStation(w, r, id, http.StatusOK)
 }
 
+// listStationContents shows a screen's contents on the client dashboard. The list is read-only: contents come through the API.
+func (s *Server) listStationContents(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	st, err := s.store.GetStation(r.Context(), clientID(r), id)
+	if s.lookupFailed(w, err, "Screen not found.") {
+		return
+	}
+	list, err := s.store.ListContents(r.Context(), st.ID)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toContentDTOs(list))
+}
+
 func (s *Server) reloadStation(w http.ResponseWriter, r *http.Request, id int64, status int) {
 	st, err := s.store.GetStation(r.Context(), clientID(r), id)
 	if s.lookupFailed(w, err, "Screen not found.") {
 		return
 	}
 	writeJSON(w, status, toStationDTO(st))
+}
+
+// ---- client API tokens (client dashboard) ----
+
+type apiTokenDTO struct {
+	ID         int64      `json:"id"`
+	Name       string     `json:"name"`
+	CreatedAt  time.Time  `json:"created_at"`
+	LastUsedAt *time.Time `json:"last_used_at"`
+}
+
+func toAPITokenDTO(t store.APIToken) apiTokenDTO {
+	dto := apiTokenDTO{ID: t.ID, Name: t.Name, CreatedAt: t.CreatedAt}
+	if t.LastUsedAt.Valid {
+		dto.LastUsedAt = &t.LastUsedAt.Time
+	}
+	return dto
+}
+
+func (s *Server) listAPITokens(w http.ResponseWriter, r *http.Request) {
+	list, err := s.store.ListAPITokens(r.Context(), clientID(r))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	out := make([]apiTokenDTO, 0, len(list))
+	for _, t := range list {
+		out = append(out, toAPITokenDTO(t))
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// createAPIToken makes a new token. The token value is in this response only; it is not stored.
+func (s *Server) createAPIToken(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Name string `json:"name"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	in.Name = strings.TrimSpace(in.Name)
+	if n := utf8.RuneCountInString(in.Name); n < 1 || n > 100 {
+		writeError(w, http.StatusUnprocessableEntity, "Give the token a name (up to 100 characters).")
+		return
+	}
+	token, err := randomHex(32)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	t, err := s.store.CreateAPIToken(r.Context(), clientID(r), in.Name, token)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"id": t.ID, "name": t.Name, "token": token, "created_at": t.CreatedAt})
+}
+
+func (s *Server) deleteAPIToken(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	err := s.store.DeleteAPIToken(r.Context(), clientID(r), id)
+	if s.lookupFailed(w, err, "Token not found.") {
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// ---- content API (client API token) ----
+
+type contentDTO struct {
+	ID              int64     `json:"id"`
+	StationID       int64     `json:"station_id"`
+	Name            string    `json:"name"`
+	PromoTitle      string    `json:"promo_title"`
+	Price           float64   `json:"price"`
+	OldPrice        float64   `json:"old_price"`
+	Currency        string    `json:"currency"`
+	PromoStart      *string   `json:"promo_start"`
+	PromoEnd        *string   `json:"promo_end"`
+	DiscountPercent float64   `json:"discount_percent"`
+	Picture         string    `json:"picture"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+func toContentDTO(c store.Content) contentDTO {
+	return contentDTO{
+		ID: c.ID, StationID: c.StationID, Name: c.Name, PromoTitle: c.PromoTitle,
+		Price: c.Price, OldPrice: c.OldPrice, Currency: c.Currency,
+		PromoStart: dateText(c.PromoStart), PromoEnd: dateText(c.PromoEnd), DiscountPercent: c.DiscountPercent,
+		Picture:   "/station/" + c.StationKey + "/picture/" + strconv.FormatInt(c.ID, 10),
+		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+	}
+}
+
+// toContentDTOs makes the list for JSON: an empty list is [], not null.
+func toContentDTOs(list []store.Content) []contentDTO {
+	out := make([]contentDTO, 0, len(list))
+	for _, c := range list {
+		out = append(out, toContentDTO(c))
+	}
+	return out
+}
+
+// dateText writes a date as YYYY-MM-DD, or null when it is not set.
+func dateText(d sql.NullTime) *string {
+	if !d.Valid {
+		return nil
+	}
+	text := d.Time.Format("2006-01-02")
+	return &text
+}
+
+// apiStation finds a screen of the token's client. Another client's screen is "Not found".
+func (s *Server) apiStation(w http.ResponseWriter, r *http.Request) (store.Station, bool) {
+	st, err := s.store.GetStation(r.Context(), clientID(r), idFrom(r))
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "Not found")
+		return st, false
+	}
+	if err != nil {
+		s.fail(w, err)
+		return st, false
+	}
+	return st, true
+}
+
+// idFrom reads the {id} path value. A value that is not a number gives 0, which no row has, so it is "Not found".
+func idFrom(r *http.Request) int64 {
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	return id
+}
+
+// listAPIContents returns a screen's contents, oldest first.
+func (s *Server) listAPIContents(w http.ResponseWriter, r *http.Request) {
+	st, ok := s.apiStation(w, r)
+	if !ok {
+		return
+	}
+	list, err := s.store.ListContents(r.Context(), st.ID)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toContentDTOs(list))
+}
+
+// createAPIContent adds a promo slide to a screen. The picture is required.
+func (s *Server) createAPIContent(w http.ResponseWriter, r *http.Request) {
+	st, ok := s.apiStation(w, r)
+	if !ok {
+		return
+	}
+	if !readUpload(w, r) {
+		return
+	}
+	c := store.Content{StationID: st.ID, Currency: "IDR"}
+	if msg := readContentForm(&c, r.MultipartForm.Value, true); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	pic, msg := readPicture(r)
+	if msg == "" && pic == nil {
+		msg = "picture is required. Send the file in the picture field."
+	}
+	if msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	if err := s.store.SaveContent(r.Context(), &c, pic); err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.reloadContent(w, r, c.ID, http.StatusCreated)
+}
+
+// updateAPIContent changes the fields that are sent. A picture that is sent replaces the saved one.
+func (s *Server) updateAPIContent(w http.ResponseWriter, r *http.Request) {
+	c, err := s.store.GetContent(r.Context(), clientID(r), idFrom(r))
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "Not found")
+		return
+	}
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	if !readUpload(w, r) {
+		return
+	}
+	if msg := readContentForm(&c, r.MultipartForm.Value, false); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	pic, msg := readPicture(r)
+	if msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	if err := s.store.SaveContent(r.Context(), &c, pic); err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.reloadContent(w, r, c.ID, http.StatusOK)
+}
+
+func (s *Server) deleteAPIContent(w http.ResponseWriter, r *http.Request) {
+	err := s.store.DeleteContent(r.Context(), clientID(r), idFrom(r))
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "Not found")
+		return
+	}
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) reloadContent(w http.ResponseWriter, r *http.Request, id int64, status int) {
+	c, err := s.store.GetContent(r.Context(), clientID(r), id)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "Not found")
+		return
+	}
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, status, toContentDTO(c))
+}
+
+// readUpload reads a multipart form. The body limit leaves room for the text fields around a picture of 5 MB.
+func readUpload(w http.ResponseWriter, r *http.Request) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, maxPicture+1<<20)
+	if err := r.ParseMultipartForm(1 << 20); err != nil {
+		writeError(w, http.StatusBadRequest, "The form could not be read. Send multipart form data with a picture of 5 MB or less.")
+		return false
+	}
+	return true
+}
+
+// readPicture reads the picture file of an upload. It returns nil when no file was sent, and a message for the first problem.
+func readPicture(r *http.Request) (*store.Picture, string) {
+	f, _, err := r.FormFile("picture")
+	if errors.Is(err, http.ErrMissingFile) {
+		return nil, ""
+	}
+	if err != nil {
+		return nil, "picture could not be read."
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxPicture+1))
+	if err != nil {
+		return nil, "picture could not be read."
+	}
+	if len(data) > maxPicture {
+		return nil, "picture must be 5 MB or less."
+	}
+	ctype := http.DetectContentType(data)
+	if !pictureTypes[ctype] {
+		return nil, "picture must be a JPEG, PNG or WebP image."
+	}
+	return &store.Picture{Type: ctype, Data: data}, ""
+}
+
+// readContentForm applies the text fields of a content form to c. On create every field is read, and a missing
+// price is an error. On update only the fields that were sent change. It returns a message for the first problem, or "".
+func readContentForm(c *store.Content, form url.Values, create bool) string {
+	sent := func(key string) (string, bool) {
+		vs := form[key]
+		if len(vs) == 0 {
+			return "", false
+		}
+		return strings.TrimSpace(vs[0]), true
+	}
+	if v, ok := sent("name"); ok {
+		c.Name = v
+	}
+	if n := utf8.RuneCountInString(c.Name); n < 1 || n > 100 {
+		return "name must be 1 to 100 characters."
+	}
+	if v, ok := sent("promo_title"); ok {
+		c.PromoTitle = v
+	}
+	if utf8.RuneCountInString(c.PromoTitle) > 200 {
+		return "promo_title must be up to 200 characters."
+	}
+	if v, ok := sent("price"); ok || create {
+		p, good := amount(v, 999999999.99)
+		if !good {
+			return "price must be a number from 0 to 999999999.99."
+		}
+		c.Price = p
+	}
+	if v, ok := sent("old_price"); ok {
+		p, good := amount(zeroIfEmpty(v), 999999999.99)
+		if !good {
+			return "old_price must be a number from 0 to 999999999.99."
+		}
+		c.OldPrice = p
+	}
+	if v, ok := sent("currency"); ok {
+		if v == "" {
+			v = "IDR"
+		}
+		if !currencyCode.MatchString(v) {
+			return "currency must be 3 capital letters, for example IDR."
+		}
+		c.Currency = v
+	}
+	if v, ok := sent("promo_start"); ok {
+		d, good := day(v)
+		if !good {
+			return "promo_start must be a date like 2026-12-31."
+		}
+		c.PromoStart = d
+	}
+	if v, ok := sent("promo_end"); ok {
+		d, good := day(v)
+		if !good {
+			return "promo_end must be a date like 2026-12-31."
+		}
+		c.PromoEnd = d
+	}
+	if c.PromoStart.Valid && c.PromoEnd.Valid && c.PromoEnd.Time.Before(c.PromoStart.Time) {
+		return "promo_end must not be before promo_start."
+	}
+	if v, ok := sent("discount_percent"); ok {
+		p, good := amount(zeroIfEmpty(v), 100)
+		if !good {
+			return "discount_percent must be a number from 0 to 100."
+		}
+		c.DiscountPercent = p
+	}
+	return ""
+}
+
+// amount reads a plain number from 0 up to limit. NaN and infinity fail the check.
+func amount(v string, limit float64) (float64, bool) {
+	n, err := strconv.ParseFloat(v, 64)
+	return n, err == nil && n >= 0 && n <= limit
+}
+
+func zeroIfEmpty(v string) string {
+	if v == "" {
+		return "0"
+	}
+	return v
+}
+
+// day reads a YYYY-MM-DD date. Empty text means no date.
+func day(v string) (sql.NullTime, bool) {
+	if v == "" {
+		return sql.NullTime{}, true
+	}
+	t, err := time.Parse("2006-01-02", v)
+	return sql.NullTime{Time: t, Valid: err == nil}, err == nil
 }
 
 // ---- screen API (no login, the key in the address is the only access) ----
@@ -772,16 +1089,6 @@ func (s *Server) stationByKey(w http.ResponseWriter, r *http.Request) (store.Sta
 		return st, false
 	}
 	return st, true
-}
-
-// sourceFor returns the screen's saved connection and a connector ready to use.
-func (s *Server) sourceFor(ctx context.Context, st store.Station) (store.Connection, source.Connector, error) {
-	conn, err := s.store.GetConnection(ctx, st.ClientID, st.ConnectionID)
-	if err != nil {
-		return conn, nil, err
-	}
-	src, err := s.connectorFor(conn)
-	return conn, src, err
 }
 
 // turnedOff answers a screen request for a client that is switched off. The screen shows its waiting message.
@@ -806,7 +1113,7 @@ func (s *Server) stationConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	noStore(w)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"name": st.Name, "design": st.Design, "width": st.Width, "height": st.Height,
+		"name": st.Name, "template": st.Template, "width": st.Width, "height": st.Height,
 		"slide_seconds": st.SlideSeconds, "refresh_seconds": st.RefreshSeconds, "items_per_page": st.ItemsPerPage,
 	})
 }
@@ -820,27 +1127,13 @@ func (s *Server) stationPromos(w http.ResponseWriter, r *http.Request) {
 		turnedOff(w)
 		return
 	}
-	conn, src, err := s.sourceFor(r.Context(), st)
+	list, err := s.store.ListContents(r.Context(), st.ID)
 	if err != nil {
-		s.log.Error("screen source", "error", err)
-		writeError(w, http.StatusBadGateway, "The data source is not answering right now.")
+		s.fail(w, err)
 		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
-	defer cancel()
-	promos, at, err := s.cache.Get(ctx, conn.ID, src.Promos)
-	if err != nil {
-		s.log.Warn("promo load failed", "connection", conn.ID, "error", err)
-		writeError(w, http.StatusBadGateway, "The data source is not answering right now.")
-		return
-	}
-	out := make([]source.Promo, len(promos))
-	for i, p := range promos {
-		p.Picture = "/station/" + st.Key + "/picture/" + p.ID
-		out[i] = p
 	}
 	noStore(w)
-	writeJSON(w, http.StatusOK, map[string]any{"updated_at": at, "promos": out})
+	writeJSON(w, http.StatusOK, map[string]any{"updated_at": time.Now().UTC(), "promos": toContentDTOs(list)})
 }
 
 func (s *Server) stationPicture(w http.ResponseWriter, r *http.Request) {
@@ -852,47 +1145,18 @@ func (s *Server) stationPicture(w http.ResponseWriter, r *http.Request) {
 		turnedOff(w)
 		return
 	}
-	conn, src, err := s.sourceFor(r.Context(), st)
-	if err != nil {
-		s.log.Error("screen source", "error", err)
-		writeError(w, http.StatusBadGateway, "The data source is not answering right now.")
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
-	defer cancel()
-	promos, _, err := s.cache.Get(ctx, conn.ID, src.Promos)
-	if err != nil {
-		writeError(w, http.StatusBadGateway, "The data source is not answering right now.")
-		return
-	}
-	pid := r.PathValue("pid")
-	var found *source.Promo
-	for i := range promos {
-		if promos[i].ID == pid {
-			found = &promos[i]
-			break
-		}
-	}
-	if found == nil || found.SourceImage == "" {
+	pic, err := s.store.ContentPicture(r.Context(), st.ID, idFrom(r))
+	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "Not found.")
 		return
 	}
-	body, ctype, err := src.Picture(ctx, found.SourceImage)
 	if err != nil {
-		s.log.Warn("picture load failed", "error", err)
-		writeError(w, http.StatusBadGateway, "The picture is not available.")
+		s.fail(w, err)
 		return
 	}
-	defer body.Close()
-	// only pictures go out; anything else from the source is refused
-	if !strings.HasPrefix(ctype, "image/") {
-		s.log.Warn("picture has a non-image type", "type", ctype)
-		writeError(w, http.StatusBadGateway, "The picture is not available.")
-		return
-	}
-	w.Header().Set("Content-Type", ctype)
+	w.Header().Set("Content-Type", pic.Type)
 	w.Header().Set("Cache-Control", "private, max-age=300")
-	io.Copy(w, io.LimitReader(body, 10<<20))
+	w.Write(pic.Data)
 }
 
 // ---- helpers ----
@@ -966,9 +1230,14 @@ func cleanEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
 }
 
-// newKey makes a 32-character random key. Guessing it is not practical.
+// newKey makes a 32-character random station key. Guessing it is not practical.
 func newKey() (string, error) {
-	b := make([]byte, 16)
+	return randomHex(16)
+}
+
+// randomHex makes n random bytes, written as hex text.
+func randomHex(n int) (string, error) {
+	b := make([]byte, n)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}

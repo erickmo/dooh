@@ -13,7 +13,6 @@ import (
 
 	"promodisplay/internal/auth"
 	"promodisplay/internal/config"
-	"promodisplay/internal/secret"
 	"promodisplay/internal/server"
 	"promodisplay/internal/store"
 )
@@ -61,15 +60,9 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
-	box, err := secret.NewBox(cfg.AppSecret)
-	if err != nil {
-		return err
-	}
 	srv, err := server.New(server.Options{
 		Store:       st,
-		Box:         box,
 		Tokens:      auth.NewTokens(cfg.AppSecret, 12*time.Hour),
-		CacheTTL:    cfg.CacheTTL,
 		ConsoleHost: cfg.ConsoleHost,
 		TrustProxy:  cfg.TrustProxy,
 		Log:         log,

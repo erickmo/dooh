@@ -53,7 +53,7 @@ export type DataTableProps<T> = {
   caption?: string
 }
 
-// Row ids may be numbers (the admin API) or strings. Only used as the React key.
+// Our ids are numbers in some lists and strings in others.
 type Ref = { id: string | number }
 
 // Controlled table. Sorting and paging state live in the URL (see data/listUrl).

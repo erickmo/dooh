@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 
 // Every option below is optional. The default is the look the screens already use.
-// Copied from ui2 (components/ui.tsx). Removed: StatusTag, PriorityTag, MemberChip (they used the ui2 demo data).
 
 export type CardVariant = 'plain' | 'outline' | 'tinted'
 export type CardPadding = 'default' | 'compact' | 'none'
@@ -117,35 +116,6 @@ export function EmptyState({ title, description, icon, action, size = 'md', chil
   )
 }
 
-export type FieldProps = {
-  label: string
-  /** Shown under the control when there is no error. */
-  hint?: ReactNode
-  /** Shown under the control, in red. Replaces the hint. */
-  error?: string
-  /** Spans the whole row of a two-column form. */
-  full?: boolean
-  required?: boolean
-  children: ReactNode
-}
-
-export function Field({ label, hint, error, full, required, children }: FieldProps) {
-  return (
-    <label className={`field ${full ? 'full' : ''}`}>
-      <span>
-        {label}
-        {required && <span className="req" aria-hidden="true"> *</span>}
-      </span>
-      {children}
-      {error ? (
-        <span className="err" role="alert">{error}</span>
-      ) : (
-        hint && <span className="hint muted small">{hint}</span>
-      )}
-    </label>
-  )
-}
-
 export type TabItem<T extends string> = {
   id: T
   label: ReactNode
@@ -174,5 +144,34 @@ export function Tabs<T extends string>({ tabs, value, onChange, size = 'md', ari
         </button>
       ))}
     </div>
+  )
+}
+
+export type FieldProps = {
+  label: string
+  /** Shown under the control when there is no error. */
+  hint?: ReactNode
+  /** Shown under the control, in red. Replaces the hint. */
+  error?: string
+  /** Spans the whole row of a two-column form. */
+  full?: boolean
+  required?: boolean
+  children: ReactNode
+}
+
+export function Field({ label, hint, error, full, required, children }: FieldProps) {
+  return (
+    <label className={`field ${full ? 'full' : ''}`}>
+      <span>
+        {label}
+        {required && <span className="req" aria-hidden="true"> *</span>}
+      </span>
+      {children}
+      {error ? (
+        <span className="err" role="alert">{error}</span>
+      ) : (
+        hint && <span className="hint muted small">{hint}</span>
+      )}
+    </label>
   )
 }

@@ -2,65 +2,64 @@
 
 Approved by the owner on 2026-12-12. The screens, the three designs (Classic, Bold, Grid) and the admin page are built to this doc.
 
+Revised 2026-12-13: data model v3 (station groups, contents through the API, templates; connections removed).
+
 ## What it is
 
 Screens that show promo slides: picture, name, price, promo dates, promo scheme.
-Each screen is a **station**. One **master** server manages all stations, all data
-connections (ERPNext now, more later) and all designs.
+Each screen is a **station**. One **master** server manages all station groups, stations, promo contents and templates.
 
 ## The main rule
 
-Stations only talk to the master. A station never knows where the data comes from.
-A station never holds a data source key or password.
+Stations only talk to the master. A station never holds anything but its station key.
 
 ## Parts
 
 1. **Master server**
-   - **Data connections**: name, type (ERPNext for now), address, key and secret, settings (price list, company). Keys stay on the master. The admin page shows them masked.
-   - **Stations**: name, design, screen width and height, data connection, settings (slide seconds, refresh seconds), station key.
-   - **Admin page**: password protected. Manage connections, stations and designs. A "test connection" button.
+   - **Station groups**: name only. One group has many stations.
+   - **Stations**: name, template, screen width and height, group, settings (slide seconds, refresh seconds, items per page), station key. A station uses one template.
+   - **Contents**: one promo slide each. Fields: name, promo title, price, old price, currency, promo dates, discount percent, picture. Set only through the Content API. The picture is stored in the database.
+   - **Client API tokens**: created and revoked in the client dashboard. Valid for that client only. Only a SHA-256 hash is stored. The token is shown once, at creation.
+   - **Admin page**: password protected. Manage station groups, stations, templates and API tokens. Contents are read-only here.
    - **Station API**: gives each station its settings, its promo list and its pictures.
-   - **Picture route**: the master fetches pictures from the source and serves them. Stations never get the source address.
-2. **Connectors**: one file per data source. Each one turns that source's data into the common promo format. ERPNext comes first.
-3. **Designs**: one file per design. Takes the common promo format and the screen size, and draws the slides. Each design also sets its own animation. New design = new file.
-4. **Station page**: opens in the screen's browser with the station key in the address. Reads its settings and promos, shows slides, refreshes itself.
+   - **Content API**: lets a client add, change and delete contents with its API token.
+   - **Picture route**: serves the stored picture of a content. Stations never get any other address.
+2. **Templates**: one file per template. Takes the common promo format and the screen size, and draws the slides. Each template also sets its own animation. New template = new file.
+3. **Station page**: opens in the screen's browser with the station key in the address. Reads its settings and promos, shows slides, refreshes itself.
 
 ## Common promo format
 
 `id, name, picture, price, old_price, currency, promo_title, promo_start, promo_end, discount_percent`
 
-`picture` is a master address (for example `/station/<key>/picture/<promoId>`), never the source address.
+`picture` is a master address (for example `/station/<key>/picture/<content_id>`).
 
 ## Station API (only its own key, no admin login)
 
-- `GET /station/<key>/config`: name, design, width, height, slide_seconds, refresh_seconds, items_per_page
-- `GET /station/<key>/promos`: list of promos in the common format
-- `GET /station/<key>/picture/<promoId>`: the master looks up the source picture for that promo from its own data. It never fetches an address sent by the station, so no open proxy.
+- `GET /station/{key}/config`: name, template, width, height, slide_seconds, refresh_seconds, items_per_page
+- `GET /station/{key}/promos`: list of promos in the common format
+- `GET /station/{key}/picture/{content_id}`: the master serves the stored picture of that content from its own database. Only contents of this station can be fetched. It never fetches an address sent by the station, so no open proxy.
 
 ## Admin API (admin password)
 
-- Connections: list, create, edit, delete, test
+- Station groups: list, create, edit, delete. Delete is refused while the group has stations.
 - Stations: list, create, edit, delete. Shows the station key and the screen link.
-- Designs: list (read from the design files)
+- Templates: list (read from the template files)
+- API tokens: list, create (token shown once), revoke
+- Contents: read-only list for each station
 
 ## Data flow
 
-Screen → master (station key) → master cache (per connection, refreshed on a timer) → connector → ERPNext.
-The cache stops many screens from hitting the ERP server at the same time.
+Client's system → Content API (API token) → MariaDB.
+Screen → master (station key) → MariaDB.
+
+The master reads the database. There is no outside data source and no cache.
 
 ## Stack (chosen by you)
 
-- **MariaDB** holds connections, stations and settings.
+- **MariaDB** holds station groups, stations, contents (with their pictures) and API token hashes.
 - **Go** backend (standard library HTTP, one database driver). Serves the API, the station pages and the dashboard files.
-- **React** dashboard, built from the ui2 desktop template (`Vernon-ui-dashboard-1/ui2/desktop`): same components, same tokens, same list and detail patterns.
+- **React** dashboard, built from the ui1 desktop template (`Vernon-ui-dashboard-1/ui1/desktop`, sidebar layout): same components, same tokens, same list and detail patterns.
 - **Station page**: plain JavaScript served by the Go server (no React), so a cheap screen box stays light.
-- API secrets are encrypted in the database. The encryption key comes from an environment variable.
-
-## Approaches
-
-- **A. Master fetches, stations ask only the master (chosen, your direction).** Keys in one place. Stations stay simple. A new data source needs no change on stations. Cost: if the master is down, screens get no new data.
-- **B. Each station calls ERPNext itself (rejected).** Keys on every screen. Every station must know every source.
-- **C. Master pushes to stations (not now).** More work. Can come later.
 
 ## Non-goals (version 1)
 
@@ -69,23 +68,19 @@ The cache stops many screens from hitting the ERP server at the same time.
 - Offline mode when the master is down
 - Hosting setup
 - Showing promos at set times of day
-- Any data source other than ERPNext
 
 ## My calls (change any of them)
 
 - **Audience**: shoppers in a store. Big picture, big price.
-- **Grid design**: one page of promos per slide. The number per page is set per screen (1, 2, 3, 4, 6, 8, 9 or 12). Rows and columns follow the screen shape; a last page with fewer promos fills only the cells it needs.
-- **Screen size**: each screen has its own width and height. Presets: 1920×1080 (wide) and 1080×1920 (tall). The design scales to fit.
-- **Promo source**: ERPNext Pricing Rule (title, dates, discount %). Price from Item Price. Promo price = price × (1 − discount %).
-  - To check when building: which items each Pricing Rule covers.
+- **Grid template**: one page of promos per slide. The number per page is set per screen (1, 2, 3, 4, 6, 8, 9 or 12). Rows and columns follow the screen shape; a last page with fewer promos fills only the cells it needs.
+- **Screen size**: each screen has its own width and height. Presets: 1920×1080 (wide) and 1080×1920 (tall). The template scales to fit.
+- **Promo source**: each promo is a content added through the API. No outside data source.
 - **Station key**: random. Shown in the admin page. Can be made new again.
-- **Picture cache**: none in version 1. Shortcut: fetch on each request. Upgrade to a disk cache when many screens use it.
-- **Data cache**: 5 minutes by default, per connection.
+- **Picture storage**: the picture is stored in the database, uploaded with the content. No fetching from any other address.
 - **Animation**: products slide one after another, each shown for the screen's slide time (default 5 seconds). Classic slides in from the right. Bold slides up from the bottom. The picture slowly zooms out, and the text rises in. A progress bar shows time left. A screen can turn animation off when the reduce-motion setting is on.
 
 ## Open for later
 
-- Real ERPNext address and key. The test server data looks like test data (for example "_Test Extra Item").
 - Where the master runs (your server).
 - User accounts and roles.
 
@@ -93,12 +88,12 @@ The cache stops many screens from hitting the ERP server at the same time.
 
 Status: built on 2026-12-12. Server tests and browser checks pass. Sign-in from the wrong address is refused (added 2026-12-12). Not yet live on the real server: DNS, certificates and the first start are still to be done (to-dos 8u69bcmivf, 8ugo9j2ck7, 8uqjfkcrgq). Addresses: `dooh-console.vernon.id` and `dooh-dashboard.vernon.id`. Steps are in README.md under "Going live".
 
-The app becomes a service for many clients. Each client manages its own screens and data connections. The developer manages all clients in a separate console.
+The app becomes a service for many clients. Each client manages its own station groups, screens and API tokens. The developer manages all clients in a separate console.
 
 **Who uses what**
 - **Developer (`frontend/console`, own subdomain `dooh-console.vernon.id`):** creates clients, sees the list of clients, resets a client's password, and turns a client on or off.
-- **Client (`frontend/dashboard`, own subdomain `dooh-dashboard.vernon.id`):** signs in with email and password. Adds its own data connections and screens. Sees only its own.
-- **Both apps use the ui2 design.**
+- **Client (`frontend/dashboard`, own subdomain `dooh-dashboard.vernon.id`):** signs in with email and password. Adds its own station groups, screens and API tokens. Sees only its own.
+- **Both apps use the ui1 design** (sidebar layout, ui1 shared components and CSS). Forms stay in dialogs. The client dashboard page keeps its purple gradient band.
 - **Screens:** no change. Each screen still opens with its own secret link on the dashboard subdomain, and the screen never knows which client owns it.
 
 **Decisions (say go, or change any of them)**
@@ -107,10 +102,10 @@ The app becomes a service for many clients. Each client manages its own screens 
 3. No billing and no limit on screens.
 4. The developer sets a client's password. Clients can also change their own password, after typing the current one.
 5. Existing test data moves to a first client named "Test client".
-6. The console and the client dashboard each get their own subdomain. Both use the ui2 design. Names: `dooh-console.vernon.id` and `dooh-dashboard.vernon.id`.
+6. The console and the client dashboard each get their own subdomain. Both use the ui1 design. Names: `dooh-console.vernon.id` and `dooh-dashboard.vernon.id`.
 
 **Rules**
-- Every connection and screen belongs to one client. Asking for another client's item returns "Not found", so nothing leaks.
+- Every station group, screen and API token belongs to one client. Asking for another client's item returns "Not found", so nothing leaks.
 - A client that is turned off cannot sign in, and its screens show the waiting message.
 - Passwords are stored in scrambled form, never as plain text.
 - Sign-in keeps the same limit: 10 failed tries per 10 minutes from one address. Behind a proxy (`TRUST_PROXY=true`) the address is the one the proxy saw.
@@ -123,49 +118,70 @@ The app becomes a service for many clients. Each client manages its own screens 
 **Routes (new or changed)**
 - `POST /api/login` with email and password. Returns a sign-in token and the user's role (developer or client). Replaces the old `/api/admin/login`.
 - Developer only: `GET` and `POST /api/console/clients`. `GET`, `PUT` (name, on or off) and `POST /api/console/clients/{id}/reset-password` (sets the sign-in email and a new password; creates the sign-in if the client has none).
-- Client: the existing `/api/admin/...` routes, now limited to the client's own connections and screens. The old `/api/admin/login` is replaced by `POST /api/login`.
-- A connection or screen from another client is "Not found". A screen of a turned-off client returns a "turned off" answer, and its screen shows the waiting message.
+- `GET /api/console/clients` and `GET /api/console/clients/{id}`: the client object has `group_count` (station groups, replaces `connection_count`) and `screen_count`.
+- Client: the existing `/api/admin/...` routes, now limited to the client's own station groups, screens and API tokens. The old `/api/admin/login` is replaced by `POST /api/login`.
+- A group, screen or API token from another client is "Not found". A screen of a turned-off client returns a "turned off" answer, and its screen shows the waiting message.
 
-## API contract (version 1)
+## Migration to version 3
+
+Dev only for now. On start the server drops the `connections` table. Each client's screens with no group go into a group named "Default". Station keys and client logins are kept. Stations with no contents show the waiting message until contents arrive.
+
+## API contract (version 3)
 
 Note: version 2 (above) changes the sign-in: `POST /api/admin/login` with a password is replaced by `POST /api/login` with an email and password.
 
-All errors return JSON `{"error": "message"}` with a fitting status (400, 401, 404, 409, 422, 502).
+All errors return JSON `{"error": "message"}` with a fitting status (400, 401, 403, 404, 409, 422).
 
 ### Admin API (`/api/admin/...`, header `Authorization: Bearer <token>`)
 
-- `POST /api/admin/login` body `{password}` → `{token, expires_at}`. Token lasts 12 hours. Wrong password → 401.
-- Connections
-  - `GET /api/admin/connections` → list
-  - `POST /api/admin/connections` body `{name, type, base_url, api_key, api_secret, price_list, company}` → created
-  - `GET|PUT|DELETE /api/admin/connections/{id}`. On PUT, an empty `api_key` or `api_secret` keeps the saved value. Delete returns 409 if a station uses it.
-  - `POST /api/admin/connections/{id}/test` → `{ok, promo_count}` or 502 with the reason
-  - Fields returned: `id, name, type, base_url, price_list, company, has_key, created_at, updated_at`. Secrets are never returned.
-  - Type: only `erpnext` in version 1.
+- Station groups
+  - `GET /api/admin/groups` → `[{id, name, station_count, created_at, updated_at}]`
+  - `POST /api/admin/groups` body `{name}` → created
+  - `GET|PUT|DELETE /api/admin/groups/{id}`. Delete returns 409 if the group still has stations.
 - Stations
   - `GET /api/admin/stations` → list
-  - `POST /api/admin/stations` body `{name, design, width, height, connection_id, slide_seconds, refresh_seconds, items_per_page}` → created, with a new `station_key`
+  - `POST /api/admin/stations` body `{name, template, width, height, group_id, slide_seconds, refresh_seconds, items_per_page}` → created, with a new `station_key`
   - `GET|PUT|DELETE /api/admin/stations/{id}`
   - `POST /api/admin/stations/{id}/new-key` → station with a new key. The old key stops working.
-  - Fields returned: `id, name, design, width, height, connection_id, connection_name, slide_seconds, refresh_seconds, items_per_page, station_key, screen_path, created_at, updated_at`. `screen_path` is `/station/<key>/`.
-  - Limits: name 1–100 characters. width 320–7680, height 320–4320. slide_seconds 2–120. refresh_seconds 30–3600. items_per_page is one of 1, 2, 3, 4, 6, 8, 9, 12 (default 6).
-- `GET /api/admin/designs` → `[{id, name, station_count}]`. Version 1 has `classic`, `bold` and `grid`.
+  - `GET /api/admin/stations/{id}/contents` → read-only list of contents (see Content object below)
+  - Fields returned: `id, name, template, width, height, group_id, group_name, slide_seconds, refresh_seconds, items_per_page, station_key, screen_path, content_count, created_at, updated_at`. `screen_path` is `/station/<key>/`.
+  - Limits: name 1–100 characters. width 320–7680, height 320–4320. slide_seconds 2–120. refresh_seconds 30–3600. items_per_page is one of 1, 2, 3, 4, 6, 8, 9, 12 (default 6). template is one of classic, bold, grid. group_id must be one of this client's groups.
+- Templates
+  - `GET /api/admin/templates` → `[{id, name, station_count}]`. Ids `classic` (Classic), `bold` (Bold) and `grid` (Grid).
+- API tokens
+  - `GET /api/admin/api-tokens` → `[{id, name, created_at, last_used_at}]`. Never the token value.
+  - `POST /api/admin/api-tokens` body `{name}` → `{id, name, token, created_at}`. `token` is shown only in this response.
+  - `DELETE /api/admin/api-tokens/{id}` → revoke (the token stops working).
+
+### Content API (client API token, header `Authorization: Bearer <api token>`)
+
+The token is created and revoked in the client dashboard (API access). It works for one client only.
+
+- Missing or unknown token → 401. Token of a turned-off client → 403 `{"error": "This client is turned off."}`.
+- Station or content of another client → 404 `{"error": "Not found"}`.
+- `GET /api/v1/stations/{station_id}/contents` → list, oldest first.
+- `POST /api/v1/stations/{station_id}/contents`, `multipart/form-data` → 201 with the content object.
+  - Text fields: `name` (required, 1–100 characters); `promo_title` (optional, up to 200); `price` (required, 0 to 999999999.99); `old_price` (optional, same range); `currency` (optional, 3 capital letters, default `IDR`); `promo_start` and `promo_end` (optional `YYYY-MM-DD`; end not before start); `discount_percent` (optional, 0 to 100).
+  - File field `picture` (required): `image/jpeg`, `image/png` or `image/webp`, up to 5 MB. The real file type is checked, not only the sent type.
+  - Bad input → 400 `{"error": "..."}` naming the field.
+- `PUT /api/v1/contents/{id}`, `multipart/form-data`: any field optional; only the sent fields change. A new `picture` replaces the old one. → 200 with the content object.
+- `DELETE /api/v1/contents/{id}` → 204, no body.
+
+Content object (used by the admin list and the Content API):
+`{id, station_id, name, promo_title, price, old_price, currency, promo_start, promo_end, discount_percent, picture, created_at, updated_at}`
+- `picture` is the screen path `/station/<key>/picture/<id>`.
+- `promo_start` and `promo_end` are `YYYY-MM-DD` or `null`.
+- `old_price` and `discount_percent` are numbers (0 when not set).
 
 ### Station API (no login, the key in the address is the only access)
 
 - `GET /station/{key}/` → the player page (HTML)
-- `GET /station/{key}/config` → `{name, design, width, height, slide_seconds, refresh_seconds, items_per_page}`
-- `GET /station/{key}/promos` → `{updated_at, promos: [...]}`. Each promo has `id, name, picture, price, old_price, currency, promo_title, promo_start, promo_end, discount_percent`. `picture` is a path on the master. Dates are `YYYY-MM-DD` or `null`.
-- `GET /station/{key}/picture/{promo_id}` → the picture bytes. The master fetches it from the source. Only promos that belong to this station can be fetched.
+- `GET /station/{key}/config` → `{name, template, width, height, slide_seconds, refresh_seconds, items_per_page}`
+- `GET /station/{key}/promos` → `{updated_at, promos: [...]}`. Each promo is a content, with `id, name, picture, price, old_price, currency, promo_title, promo_start, promo_end, discount_percent`. `picture` is a path on the master. Order: `created_at`, then `id`. Dates are `YYYY-MM-DD` or `null`.
+- `GET /station/{key}/picture/{content_id}` → the stored picture bytes, with the stored type. 404 unless the content belongs to this station.
 - Unknown key → 404 with no other detail.
 
 ### Dashboard
 
 - Served by the Go server at `/admin/`. Any path under `/admin/` returns the dashboard page, so the browser can reload any screen.
-
-### ERPNext rules (version 1)
-
-- Promo = one active selling Pricing Rule (`disable = 0`, `selling = 1`, valid today) × one item in that rule, where the item has a price in the connection's price list.
-- Promo price: `Discount Percentage` → price × (1 − discount %). `Discount Amount` → price − amount. `Rate` → the rule's rate.
-- `promo_title` = rule title. Dates come from the rule. Picture = the item's `image`.
-- Limit: first 50 active rules per refresh. Shortcut: one request per rule to read its items. Upgrade later with a batch query if the server allows it.
+- Pages: `/groups`, `/stations`, `/templates`, `/api-access`.

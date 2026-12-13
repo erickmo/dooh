@@ -26,7 +26,7 @@ export default function ClientsList() {
       sortBy: (c) => (c.active ? 'On' : 'Off'),
       render: (c) => <Badge tone={c.active ? 'ok' : 'danger'}>{c.active ? 'On' : 'Turned off'}</Badge>,
     },
-    { key: 'connections', header: 'Data connections', align: 'end', sortBy: (c) => c.connection_count, render: (c) => c.connection_count },
+    { key: 'groups', header: 'Station groups', align: 'end', sortBy: (c) => c.group_count, render: (c) => c.group_count },
     { key: 'screens', header: 'Screens', align: 'end', sortBy: (c) => c.screen_count, render: (c) => c.screen_count },
   ]
   const { list, sortKey, sortOrder, page, total } = useListPage(clients.data, columns)
@@ -53,7 +53,7 @@ export default function ClientsList() {
           onSort={list.toggleSort}
           onRowClick={(c) => navigate(`/clients/${c.id}`)}
           loading={clients.loading && clients.data === undefined}
-          empty="No clients yet. Add one with New client."
+          empty={clients.error ? null : 'No clients yet. Add one with New client.'}
         />
         <Pager start={list.start} pageLength={list.pageLength} total={total} onStart={list.setStart} onPageLength={list.setPageLength} />
       </section>

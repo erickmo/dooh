@@ -7,3 +7,15 @@ export function dash(value: string | number | null | undefined): string {
 export function count(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`
 }
+
+// "IDR 65,000" or "IDR 65,000.5": the currency code, then the amount with commas.
+export function money(amount: number, currency: string): string {
+  return `${currency} ${Number(amount).toLocaleString('en-US', { maximumFractionDigits: 2 })}`
+}
+
+// "13 Dec 2026, 09:30" for a list cell, or an em dash when there is no time.
+export function dateTime(value: string | null | undefined): string {
+  if (!value) return '—'
+  const d = new Date(value)
+  return Number.isNaN(d.getTime()) ? value : d.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+}

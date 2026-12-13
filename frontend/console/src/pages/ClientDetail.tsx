@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useParams } from 'react-router'
 import Breadcrumbs from '../components/Breadcrumbs'
 import ConfirmDialog from '../components/ConfirmDialog'
-import WizardDialog from '../components/WizardDialog'
+import Dialog from '../components/Dialog'
 import { LoadMessage } from '../components/AsyncCard'
 import { Badge, Card, Field, PageHeader } from '../components/ui'
 import { api, errorText } from '../api'
@@ -72,8 +72,8 @@ export default function ClientDetail() {
               <dd>{c.name}</dd>
               <dt>Sign-in email</dt>
               <dd>{dash(c.email)}</dd>
-              <dt>Data connections</dt>
-              <dd>{c.connection_count}</dd>
+              <dt>Station groups</dt>
+              <dd>{c.group_count}</dd>
               <dt>Screens</dt>
               <dd>{c.screen_count}</dd>
             </dl>
@@ -127,24 +127,18 @@ function NameDialog({ client, onSaved, onClose }: { client: Client; onSaved: () 
   }
 
   return (
-    <WizardDialog
-      open
-      title="Edit name"
-      steps={[{ label: 'Name', hint: "The client's display name." }]}
-      onDismiss={onClose}
-      footer={
-        <>
-          <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
-          <button type="submit" form="name-form" className="btn-primary" disabled={busy}>Save name</button>
-        </>
-      }
-    >
+    <Dialog open title="Edit name" onDismiss={onClose}>
+      <p className="muted">The client's display name.</p>
       <form id="name-form" onSubmit={onSubmit} noValidate>
         <Field label="Name" error={error}>
           <input className="ctl" value={name} onChange={(e) => { setName(e.target.value); setError(undefined) }} />
         </Field>
       </form>
-    </WizardDialog>
+      <div className="dialog-actions">
+        <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
+        <button type="submit" form="name-form" className="btn-primary" disabled={busy}>Save name</button>
+      </div>
+    </Dialog>
   )
 }
 
@@ -177,20 +171,10 @@ function SignInDialog({ client, onSaved, onClose }: { client: Client; onSaved: (
   }
 
   return (
-    <WizardDialog
-      open
-      title="Change sign-in"
-      steps={[{ label: 'Sign-in', hint: "Set a new password. The client's current password stops working." }]}
-      onDismiss={onClose}
-      footer={
-        <>
-          <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
-          <button type="submit" form="signin-form" className="btn-primary" disabled={busy}>Save sign-in</button>
-        </>
-      }
-    >
+    <Dialog open title="Change sign-in" onDismiss={onClose}>
+      <p className="muted">Set a new password. The client's current password stops working.</p>
       <form id="signin-form" onSubmit={onSubmit} noValidate>
-        <div className="dialog-fields">
+        <div className="form-fields">
           <Field label="Sign-in email" error={error}>
             <input className="ctl" type="email" autoComplete="off" value={email} onChange={(e) => { setEmail(e.target.value); setError(undefined) }} />
           </Field>
@@ -199,6 +183,10 @@ function SignInDialog({ client, onSaved, onClose }: { client: Client; onSaved: (
           </Field>
         </div>
       </form>
-    </WizardDialog>
+      <div className="dialog-actions">
+        <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
+        <button type="submit" form="signin-form" className="btn-primary" disabled={busy}>Save sign-in</button>
+      </div>
+    </Dialog>
   )
 }

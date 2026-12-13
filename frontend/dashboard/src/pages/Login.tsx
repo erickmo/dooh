@@ -2,9 +2,11 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { api, errorText } from '../api'
 import { setToken } from '../auth'
+import Logo from '../components/Logo'
 import { Field } from '../components/ui'
 
 // Clients sign in here with their email and password. Developers use the developer console instead.
+// Layout from the ui1 template's login: form card on the left, gradient panel on the right.
 export default function Login() {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
@@ -40,11 +42,10 @@ export default function Login() {
 
   return (
     <div className="login">
-      <header className="login-band">
-        <span className="logo-text">Promo Display</span>
-        <h1>Sign in</h1>
-      </header>
       <section className="login-card">
+        <Logo height={36} />
+        <h1>Sign in</h1>
+        <p className="muted">Sign in to see your station groups, screens and templates.</p>
         <form onSubmit={onSubmit} noValidate>
           <Field label="Email" error={error}>
             <input className="ctl" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -55,6 +56,10 @@ export default function Login() {
           <button type="submit" className="btn-primary" disabled={busy}>Sign in</button>
         </form>
       </section>
+      <aside className="login-hero">
+        <h2>Promo Display</h2>
+        <p>Choose what each screen shows and add its promos.</p>
+      </aside>
     </div>
   )
 }

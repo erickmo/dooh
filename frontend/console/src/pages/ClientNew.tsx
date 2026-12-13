@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import WizardDialog from '../components/WizardDialog'
+import Dialog from '../components/Dialog'
 import { Field } from '../components/ui'
 import { api, errorText } from '../api'
 import type { Client } from '../types'
 
 type Draft = { name: string; email: string; password: string }
 
-// New client: a popup with one step. Give the starting password to the client.
+// New client: a popup form. Give the starting password to the client.
 export default function NewClientDialog({ onCreated, onClose }: { onCreated: (c: Client) => void; onClose: () => void }) {
   const [draft, setDraft] = useState<Draft>({ name: '', email: '', password: '' })
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({})
@@ -41,20 +41,10 @@ export default function NewClientDialog({ onCreated, onClose }: { onCreated: (c:
   }
 
   return (
-    <WizardDialog
-      open
-      title="New client"
-      steps={[{ label: 'Client details', hint: 'Name, sign-in email and a starting password.' }]}
-      onDismiss={onClose}
-      footer={
-        <>
-          <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
-          <button type="submit" form="new-client-form" className="btn-primary" disabled={busy}>Create client</button>
-        </>
-      }
-    >
+    <Dialog open title="New client" onDismiss={onClose}>
+      <p className="muted">Name, sign-in email and a starting password.</p>
       <form id="new-client-form" onSubmit={onSubmit} noValidate>
-        <div className="dialog-fields">
+        <div className="form-fields">
           <Field label="Name" required error={errors.name}>
             <input className="ctl" value={draft.name} onChange={(e) => set('name', e.target.value)} />
           </Field>
@@ -67,6 +57,10 @@ export default function NewClientDialog({ onCreated, onClose }: { onCreated: (c:
         </div>
         {formError && <p className="error" role="alert">{formError}</p>}
       </form>
-    </WizardDialog>
+      <div className="dialog-actions">
+        <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
+        <button type="submit" form="new-client-form" className="btn-primary" disabled={busy}>Create client</button>
+      </div>
+    </Dialog>
   )
 }
