@@ -1,9 +1,11 @@
-import { Link, useNavigate } from 'react-router'
+import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { Plus } from 'lucide-react'
 import DataTable, { Pager, type Column } from '../components/DataTable'
 import Breadcrumbs from '../components/Breadcrumbs'
 import { LoadMessage } from '../components/AsyncCard'
 import { Badge, PageHeader } from '../components/ui'
+import NewClientDialog from './ClientNew'
 import { useListPage } from '../data/useListPage'
 import { useLoad } from '../data/useLoad'
 import { count, dash } from '../format'
@@ -12,6 +14,7 @@ import type { Client } from '../types'
 export default function ClientsList() {
   const navigate = useNavigate()
   const clients = useLoad<Client[]>('/console/clients')
+  const [creating, setCreating] = useState(false)
 
   const columns: Column<Client>[] = [
     { key: 'name', header: 'Name', sortBy: (c) => c.name, render: (c) => c.name },
@@ -35,9 +38,9 @@ export default function ClientsList() {
         title="Clients"
         subtitle={clients.data && count(clients.data.length, 'client', 'clients')}
         actions={
-          <Link to="/clients/new" className="btn-primary">
+          <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
             <Plus size={16} aria-hidden="true" /> New client
-          </Link>
+          </button>
         }
       />
       {clients.error && <LoadMessage state={clients} failText="Could not load clients." />}
@@ -54,6 +57,15 @@ export default function ClientsList() {
         />
         <Pager start={list.start} pageLength={list.pageLength} total={total} onStart={list.setStart} onPageLength={list.setPageLength} />
       </section>
+      {creating && (
+        <NewClientDialog
+          onCreated={(c) => {
+            setCreating(false)
+            navigate(`/clients/${c.id}`)
+          }}
+          onClose={() => setCreating(false)}
+        />
+      )}
     </>
   )
 }

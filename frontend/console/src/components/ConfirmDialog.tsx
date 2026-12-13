@@ -23,13 +23,20 @@ export default function ConfirmDialog({
   onCancel: () => void
 }) {
   return (
-    <Dialog open={open} title={title} onDismiss={onCancel}>
+    <Dialog
+      open={open}
+      title={title}
+      size="sm"
+      onDismiss={onCancel}
+      footer={
+        <>
+          <button type="button" className="btn-outline" onClick={onCancel}>Cancel</button>
+          <button type="button" className={danger ? 'btn-danger' : 'btn-primary'} onClick={onConfirm} disabled={busy}>{confirmLabel}</button>
+        </>
+      }
+    >
       <p className="muted">{message}</p>
       {error && <p className="error" role="alert">{error}</p>}
-      <div className="dialog-actions">
-        <button type="button" className="btn-outline" onClick={onCancel}>Cancel</button>
-        <button type="button" className={danger ? 'btn-danger' : 'btn-primary'} onClick={onConfirm} disabled={busy}>{confirmLabel}</button>
-      </div>
     </Dialog>
   )
 }

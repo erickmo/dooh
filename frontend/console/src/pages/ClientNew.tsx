@@ -1,15 +1,13 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
-import Breadcrumbs from '../components/Breadcrumbs'
-import { Card, Field, PageHeader } from '../components/ui'
+import WizardDialog from '../components/WizardDialog'
+import { Field } from '../components/ui'
 import { api, errorText } from '../api'
 import type { Client } from '../types'
 
 type Draft = { name: string; email: string; password: string }
 
-// New client: a name, the sign-in email and a starting password. Give the password to the client.
-export default function ClientNew() {
-  const navigate = useNavigate()
+// New client: a popup with one step. Give the starting password to the client.
+export default function NewClientDialog({ onCreated, onClose }: { onCreated: (c: Client) => void; onClose: () => void }) {
   const [draft, setDraft] = useState<Draft>({ name: '', email: '', password: '' })
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({})
   const [formError, setFormError] = useState<string>()
@@ -35,7 +33,7 @@ export default function ClientNew() {
     setFormError(undefined)
     try {
       const c = await api<Client>('POST', '/console/clients', { name: draft.name.trim(), email: draft.email.trim(), password: draft.password })
-      navigate(`/clients/${c.id}`, { replace: true })
+      onCreated(c)
     } catch (err) {
       setFormError(errorText(err))
       setBusy(false)
@@ -43,29 +41,32 @@ export default function ClientNew() {
   }
 
   return (
-    <>
-      <Breadcrumbs items={[{ label: 'Clients', to: '/clients' }, { label: 'New client' }]} />
-      <PageHeader title="New client" />
-      <form onSubmit={onSubmit} noValidate>
-        <Card title="Client">
-          <div className="form-fields">
-            <Field label="Name" required error={errors.name}>
-              <input className="ctl" value={draft.name} onChange={(e) => set('name', e.target.value)} />
-            </Field>
-            <Field label="Sign-in email" required error={errors.email} hint="The client signs in with this email.">
-              <input className="ctl" type="email" autoComplete="off" value={draft.email} onChange={(e) => set('email', e.target.value)} />
-            </Field>
-            <Field label="Starting password" required error={errors.password} hint="At least 8 characters. Give it to the client.">
-              <input className="ctl" type="text" autoComplete="off" value={draft.password} onChange={(e) => set('password', e.target.value)} />
-            </Field>
-          </div>
-        </Card>
-        {formError && <p className="error" role="alert">{formError}</p>}
-        <div className="form-actions">
-          <button type="button" className="btn-outline" onClick={() => navigate('/clients')}>Cancel</button>
-          <button type="submit" className="btn-primary" disabled={busy}>Create client</button>
+    <WizardDialog
+      open
+      title="New client"
+      steps={[{ label: 'Client details', hint: 'Name, sign-in email and a starting password.' }]}
+      onDismiss={onClose}
+      footer={
+        <>
+          <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
+          <button type="submit" form="new-client-form" className="btn-primary" disabled={busy}>Create client</button>
+        </>
+      }
+    >
+      <form id="new-client-form" onSubmit={onSubmit} noValidate>
+        <div className="dialog-fields">
+          <Field label="Name" required error={errors.name}>
+            <input className="ctl" value={draft.name} onChange={(e) => set('name', e.target.value)} />
+          </Field>
+          <Field label="Sign-in email" required error={errors.email} hint="The client signs in with this email.">
+            <input className="ctl" type="email" autoComplete="off" value={draft.email} onChange={(e) => set('email', e.target.value)} />
+          </Field>
+          <Field label="Starting password" required error={errors.password} hint="At least 8 characters. Give it to the client.">
+            <input className="ctl" type="text" autoComplete="off" value={draft.password} onChange={(e) => set('password', e.target.value)} />
+          </Field>
         </div>
+        {formError && <p className="error" role="alert">{formError}</p>}
       </form>
-    </>
+    </WizardDialog>
   )
 }

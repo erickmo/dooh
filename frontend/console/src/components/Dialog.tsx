@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
-export type DialogSize = 'sm' | 'md' | 'lg'
+export type DialogSize = 'sm' | 'md' | 'lg' | 'wizard'
 
 export type DialogProps = {
   open: boolean
@@ -9,7 +9,7 @@ export type DialogProps = {
   /** One line under the title. */
   description?: ReactNode
   onDismiss: () => void
-  /** sm: 380px. md: 520px (the default). lg: 720px. */
+  /** sm: 380px. md: 520px (the default). lg: 720px. wizard: fixed 840 x 560, two panes (use WizardDialog). */
   size?: DialogSize
   /** Buttons at the bottom: the primary action last. */
   footer?: ReactNode

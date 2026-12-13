@@ -4,7 +4,6 @@ import AppShell from './components/AppShell'
 import { getToken } from './auth'
 import Login from './pages/Login'
 import ClientsList from './pages/ClientsList'
-import ClientNew from './pages/ClientNew'
 import ClientDetail from './pages/ClientDetail'
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -32,7 +31,7 @@ export default function App() {
       >
         <Route index element={<Navigate to="/clients" replace />} />
         <Route path="/clients" element={<ClientsList />} />
-        <Route path="/clients/new" element={<ClientNew />} />
+        <Route path="/clients/new" element={<Navigate to="/clients" replace />} />
         <Route path="/clients/:id" element={<ClientDetail />} />
       </Route>
       <Route path="*" element={<Navigate to="/clients" replace />} />

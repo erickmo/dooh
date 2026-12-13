@@ -376,8 +376,8 @@ kbd {
 }
 
 .btn-primary {
-  height: var(--control-h);
-  min-width: var(--control-h);
+  height: var(--btn-h);
+  min-width: var(--btn-h);
   padding: 0 12px;
   border: 0;
   background: var(--brand);
@@ -390,16 +390,16 @@ kbd {
 }
 
 .btn-outline {
-  height: var(--control-h);
-  min-width: var(--control-h);
+  height: var(--btn-h);
+  min-width: var(--btn-h);
   padding: 0 11px;
   border: 1px solid var(--ink);
   background: var(--surface);
 }
 
 .btn-small {
-  height: var(--control-h);
-  min-width: var(--control-h);
+  height: var(--btn-h);
+  min-width: var(--btn-h);
   padding: 0 12px;
   border: 1px solid var(--line);
   background: var(--surface);
