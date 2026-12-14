@@ -9,3 +9,13 @@ export type Client = {
   created_at: string
   updated_at: string
 }
+
+// The Space that stores promo pictures. The secret key is never sent back; only whether one is saved.
+export type StorageSettings = {
+  endpoint: string
+  region: string
+  bucket: string
+  access_key: string
+  secret_saved: boolean
+  configured: boolean
+}

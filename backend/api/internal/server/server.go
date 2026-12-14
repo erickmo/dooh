@@ -17,10 +17,13 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
 	"promodisplay/internal/auth"
+	"promodisplay/internal/secret"
+	"promodisplay/internal/storage"
 	"promodisplay/internal/store"
 	"promodisplay/web"
 )
@@ -28,8 +31,9 @@ import (
 type Options struct {
 	Store       *store.Store
 	Tokens      *auth.Tokens
-	ConsoleHost string // web address that opens the developer console; other addresses open the client dashboard
-	TrustProxy  bool   // read the visitor's address from X-Forwarded-For (set by a proxy in front of the server)
+	ConsoleHost string      // web address that opens the developer console; other addresses open the client dashboard
+	TrustProxy  bool        // read the visitor's address from X-Forwarded-For (set by a proxy in front of the server)
+	Secrets     *secret.Box // encrypts the Space secret key in the database
 	Log         *slog.Logger
 }
 
@@ -42,6 +46,12 @@ type Server struct {
 	dummyHash   string // checked when an email has no account, so the wait is the same either way
 	log         *slog.Logger
 	player      []byte
+	box         *secret.Box
+	// newStorage builds the Space client from saved settings. The tests replace it with a fake.
+	newStorage func(storage.Settings) (storage.Objects, error)
+	storageMu  sync.Mutex
+	storageAt  time.Time       // the saved settings time that storageObj was built from
+	storageObj storage.Objects // cached client, rebuilt when the settings are saved again
 }
 
 func New(o Options) (*Server, error) {
@@ -62,6 +72,8 @@ func New(o Options) (*Server, error) {
 		dummyHash:   dummy,
 		log:         o.Log,
 		player:      page,
+		box:         o.Secrets,
+		newStorage:  storage.New,
 	}, nil
 }
 
@@ -97,7 +109,8 @@ func validTemplate(id string) bool {
 // Picture limits for content uploads. The real type is sniffed from the bytes; the sent type is not trusted.
 const maxPicture = 5 << 20
 
-var pictureTypes = map[string]bool{"image/jpeg": true, "image/png": true, "image/webp": true}
+// pictureTypes maps each accepted picture type to its file extension in storage.
+var pictureTypes = map[string]string{"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
 
 var currencyCode = regexp.MustCompile(`^[A-Z]{3}$`)
 
@@ -137,6 +150,9 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/console/clients/{id}", s.developer(s.getClient))
 	mux.HandleFunc("PUT /api/console/clients/{id}", s.developer(s.updateClient))
 	mux.HandleFunc("POST /api/console/clients/{id}/reset-password", s.developer(s.setClientLogin))
+	mux.HandleFunc("GET /api/console/storage", s.developer(s.getStorage))
+	mux.HandleFunc("PUT /api/console/storage", s.developer(s.saveStorage))
+	mux.HandleFunc("POST /api/console/storage/test", s.developer(s.testStorage))
 
 	// screens: no sign-in, the key in the address is the only access
 	mux.HandleFunc("GET /station/{key}", func(w http.ResponseWriter, r *http.Request) {
@@ -660,9 +676,13 @@ func (s *Server) deleteStation(w http.ResponseWriter, r *http.Request) {
 	if s.lookupFailed(w, err, "Screen not found.") {
 		return
 	}
-	if err := s.store.DeleteStation(r.Context(), clientID(r), id); err != nil {
+	keys, err := s.store.DeleteStation(r.Context(), clientID(r), id)
+	if err != nil {
 		s.fail(w, err)
 		return
+	}
+	for _, key := range keys {
+		s.dropPicture(r.Context(), key)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -877,16 +897,16 @@ func (s *Server) createAPIContent(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
-	pic, msg := readPicture(r)
-	if msg == "" && pic == nil {
+	data, ctype, msg := readPicture(r)
+	if msg == "" && data == nil {
 		msg = "picture is required. Send the file in the picture field."
 	}
 	if msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
-	if err := s.store.SaveContent(r.Context(), &c, pic); err != nil {
-		s.fail(w, err)
+	if _, err := s.saveContent(r.Context(), &c, clientID(r), ctype, data); err != nil {
+		s.pictureError(w, err)
 		return
 	}
 	s.reloadContent(w, r, c.ID, http.StatusCreated)
@@ -910,20 +930,23 @@ func (s *Server) updateAPIContent(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
-	pic, msg := readPicture(r)
+	data, ctype, msg := readPicture(r)
 	if msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
-	if err := s.store.SaveContent(r.Context(), &c, pic); err != nil {
-		s.fail(w, err)
+	oldKey, err := s.saveContent(r.Context(), &c, clientID(r), ctype, data)
+	if err != nil {
+		s.pictureError(w, err)
 		return
 	}
+	// the old object goes only if no content uses it any more; a text-only update keeps its key in use
+	s.dropPicture(r.Context(), oldKey)
 	s.reloadContent(w, r, c.ID, http.StatusOK)
 }
 
 func (s *Server) deleteAPIContent(w http.ResponseWriter, r *http.Request) {
-	err := s.store.DeleteContent(r.Context(), clientID(r), idFrom(r))
+	key, err := s.store.DeleteContent(r.Context(), clientID(r), idFrom(r))
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "Not found")
 		return
@@ -932,6 +955,7 @@ func (s *Server) deleteAPIContent(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	s.dropPicture(r.Context(), key)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -958,28 +982,29 @@ func readUpload(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// readPicture reads the picture file of an upload. It returns nil when no file was sent, and a message for the first problem.
-func readPicture(r *http.Request) (*store.Picture, string) {
+// readPicture reads the picture file of an upload. Its data is nil when no file was sent. It returns the real type,
+// sniffed from the bytes (the sent type is not trusted), and a message for the first problem, or "".
+func readPicture(r *http.Request) ([]byte, string, string) {
 	f, _, err := r.FormFile("picture")
 	if errors.Is(err, http.ErrMissingFile) {
-		return nil, ""
+		return nil, "", ""
 	}
 	if err != nil {
-		return nil, "picture could not be read."
+		return nil, "", "picture could not be read."
 	}
 	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, maxPicture+1))
 	if err != nil {
-		return nil, "picture could not be read."
+		return nil, "", "picture could not be read."
 	}
 	if len(data) > maxPicture {
-		return nil, "picture must be 5 MB or less."
+		return nil, "", "picture must be 5 MB or less."
 	}
 	ctype := http.DetectContentType(data)
-	if !pictureTypes[ctype] {
-		return nil, "picture must be a JPEG, PNG or WebP image."
+	if pictureTypes[ctype] == "" {
+		return nil, "", "picture must be a JPEG, PNG or WebP image."
 	}
-	return &store.Picture{Type: ctype, Data: data}, ""
+	return data, ctype, ""
 }
 
 // readContentForm applies the text fields of a content form to c. On create every field is read, and a missing
@@ -1136,6 +1161,7 @@ func (s *Server) stationPromos(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"updated_at": time.Now().UTC(), "promos": toContentDTOs(list)})
 }
 
+// stationPicture sends the player to a short signed link to the picture in the Space. The link is never cached.
 func (s *Server) stationPicture(w http.ResponseWriter, r *http.Request) {
 	st, ok := s.stationByKey(w, r)
 	if !ok {
@@ -1146,7 +1172,7 @@ func (s *Server) stationPicture(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pic, err := s.store.ContentPicture(r.Context(), st.ID, idFrom(r))
-	if errors.Is(err, store.ErrNotFound) {
+	if errors.Is(err, store.ErrNotFound) || (err == nil && pic.Key == "") {
 		writeError(w, http.StatusNotFound, "Not found.")
 		return
 	}
@@ -1154,9 +1180,22 @@ func (s *Server) stationPicture(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	w.Header().Set("Content-Type", pic.Type)
-	w.Header().Set("Cache-Control", "private, max-age=300")
-	w.Write(pic.Data)
+	obj, err := s.objects(r.Context())
+	if err != nil {
+		// not set, or the saved key cannot be opened: no picture for now
+		s.log.Error("picture storage unavailable", "error", err)
+		writeError(w, http.StatusServiceUnavailable, storageNotSet)
+		return
+	}
+	link, err := obj.SignedURL(r.Context(), pic.Key)
+	if err != nil {
+		s.log.Error("picture link failed", "key", pic.Key, "error", err)
+		writeError(w, http.StatusServiceUnavailable, "The picture could not be loaded. Try again.")
+		return
+	}
+	noStore(w)
+	w.Header().Set("Location", link)
+	w.WriteHeader(http.StatusFound)
 }
 
 // ---- helpers ----

@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"log"
 	"strings"
 	"time"
 
@@ -75,7 +76,7 @@ type Station struct {
 	UpdatedAt      time.Time
 }
 
-// Content is one promo slide on a screen. The picture bytes are not loaded here; see ContentPicture.
+// Content is one promo slide on a screen. The picture itself is in storage; PictureKey is its object key ("" when none).
 type Content struct {
 	ID              int64
 	StationID       int64
@@ -88,14 +89,25 @@ type Content struct {
 	PromoStart      sql.NullTime
 	PromoEnd        sql.NullTime
 	DiscountPercent float64
+	PictureKey      string
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 }
 
-// Picture is the stored image of a content: its real type and its bytes.
+// Picture says where a content's picture is kept: its real type and its object key in the Space.
 type Picture struct {
 	Type string
-	Data []byte
+	Key  string
+}
+
+// StorageSettings is the one saved Space setup. SecretEnc is the encrypted secret key, never the plain one.
+type StorageSettings struct {
+	Endpoint  string
+	Region    string
+	Bucket    string
+	AccessKey string
+	SecretEnc string
+	UpdatedAt time.Time
 }
 
 // APIToken lets a client's own system add and change contents. Only the hash of the token is stored.
@@ -194,11 +206,23 @@ var schema = []string{
 		promo_end DATE NULL,
 		discount_percent DECIMAL(5,2) NOT NULL DEFAULT 0,
 		picture_type VARCHAR(40) NOT NULL,
-		picture MEDIUMBLOB NOT NULL,
+		picture_key VARCHAR(255) NULL,
 		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
 		KEY ix_content_station (station_id),
 		CONSTRAINT fk_content_station FOREIGN KEY (station_id) REFERENCES stations (id) ON DELETE CASCADE
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	// older databases kept the picture bytes in contents; dropPictureBlob removes that column once every picture is in storage
+	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS picture_key VARCHAR(255) NULL`,
+	`ALTER TABLE contents ADD INDEX IF NOT EXISTS ix_content_picture (picture_key)`,
+	`CREATE TABLE IF NOT EXISTS storage_settings (
+		id TINYINT UNSIGNED PRIMARY KEY,
+		endpoint VARCHAR(255) NOT NULL,
+		region VARCHAR(40) NOT NULL,
+		bucket VARCHAR(100) NOT NULL,
+		access_key VARCHAR(128) NOT NULL,
+		secret_enc TEXT NOT NULL,
+		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 	`CREATE TABLE IF NOT EXISTS api_tokens (
 		id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -220,6 +244,9 @@ func (s *Store) Migrate(ctx context.Context) error {
 			return err
 		}
 	}
+	if err := s.dropPictureBlob(ctx); err != nil {
+		return err
+	}
 	if err := s.dropConnections(ctx); err != nil {
 		return err
 	}
@@ -231,6 +258,30 @@ func (s *Store) Migrate(ctx context.Context) error {
 	}
 	// Added last: the rows with group 0 must have their group first.
 	_, err := s.db.ExecContext(ctx, `ALTER TABLE stations ADD CONSTRAINT fk_station_group FOREIGN KEY IF NOT EXISTS (group_id) REFERENCES station_groups (id)`)
+	return err
+}
+
+// dropPictureBlob removes the old picture column, which held the picture bytes, once every picture is in storage
+// (picture_key set). Until then the column stays, nullable, so new contents can still be saved, and the old bytes are
+// kept, not lost. Once the column is gone, this does nothing.
+func (s *Store) dropPictureBlob(ctx context.Context) error {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contents' AND COLUMN_NAME = 'picture'`).Scan(&n)
+	if err != nil || n == 0 {
+		return err
+	}
+	var pending int
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM contents WHERE picture IS NOT NULL AND picture_key IS NULL`).Scan(&pending)
+	if err != nil {
+		return err
+	}
+	if pending > 0 {
+		// Those contents show no picture until they are uploaded again. Warn at every start until then.
+		log.Printf("contents: %d picture(s) are kept only in the database and show no picture until uploaded again", pending)
+		_, err = s.db.ExecContext(ctx, `ALTER TABLE contents MODIFY picture MEDIUMBLOB NULL`)
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, `ALTER TABLE contents DROP COLUMN IF EXISTS picture`)
 	return err
 }
 
@@ -575,10 +626,39 @@ func (s *Store) SetStationKey(ctx context.Context, clientID, id int64, key strin
 	return err
 }
 
-// DeleteStation removes a screen and its contents.
-func (s *Store) DeleteStation(ctx context.Context, clientID, id int64) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM stations WHERE id = ? AND client_id = ?`, id, clientID)
-	return err
+// DeleteStation removes a screen and its contents. It returns the picture keys of those contents, read in the same
+// transaction, so the caller can delete the objects after the commit.
+func (s *Store) DeleteStation(ctx context.Context, clientID, id int64) ([]string, error) {
+	var keys []string
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		var err error
+		if keys, err = stationKeys(ctx, tx, clientID, id); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `DELETE FROM stations WHERE id = ? AND client_id = ?`, id, clientID)
+		return err
+	})
+	return keys, err
+}
+
+// stationKeys reads the picture keys of a client's screen's contents. It works on the database or inside a transaction.
+func stationKeys(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, clientID, stationID int64) ([]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT k.picture_key FROM contents k JOIN stations s ON s.id = k.station_id WHERE k.station_id = ? AND s.client_id = ? AND k.picture_key IS NOT NULL FOR UPDATE`, stationID, clientID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var keys []string
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		keys = append(keys, key)
+	}
+	return keys, rows.Err()
 }
 
 func (s *Store) CountStationsByTemplate(ctx context.Context, clientID int64) (map[string]int, error) {
@@ -601,12 +681,12 @@ func (s *Store) CountStationsByTemplate(ctx context.Context, clientID int64) (ma
 
 // ---- contents (a screen's promo slides) ----
 
-// contentSelect leaves out the picture bytes, which can be up to 5 MB each.
-const contentSelect = `SELECT k.id, k.station_id, s.station_key, k.name, k.promo_title, k.price, k.old_price, k.currency, k.promo_start, k.promo_end, k.discount_percent, k.created_at, k.updated_at FROM contents k JOIN stations s ON s.id = k.station_id`
+// contentSelect leaves out the picture itself, which is in storage. The picture key is included.
+const contentSelect = `SELECT k.id, k.station_id, s.station_key, k.name, k.promo_title, k.price, k.old_price, k.currency, k.promo_start, k.promo_end, k.discount_percent, COALESCE(k.picture_key, ''), k.created_at, k.updated_at FROM contents k JOIN stations s ON s.id = k.station_id`
 
 func scanContent(row scanner) (Content, error) {
 	var c Content
-	err := row.Scan(&c.ID, &c.StationID, &c.StationKey, &c.Name, &c.PromoTitle, &c.Price, &c.OldPrice, &c.Currency, &c.PromoStart, &c.PromoEnd, &c.DiscountPercent, &c.CreatedAt, &c.UpdatedAt)
+	err := row.Scan(&c.ID, &c.StationID, &c.StationKey, &c.Name, &c.PromoTitle, &c.Price, &c.OldPrice, &c.Currency, &c.PromoStart, &c.PromoEnd, &c.DiscountPercent, &c.PictureKey, &c.CreatedAt, &c.UpdatedAt)
 	return c, err
 }
 
@@ -634,43 +714,83 @@ func (s *Store) GetContent(ctx context.Context, clientID, id int64) (Content, er
 	return c, notFound(err)
 }
 
-// SaveContent inserts when ID is 0 (StationID and pic must be set) and updates otherwise.
-// A nil pic keeps the saved picture.
-func (s *Store) SaveContent(ctx context.Context, c *Content, pic *Picture) error {
-	var picType, picData any // nil is stored as NULL, so COALESCE keeps the saved picture on update
+// SaveContent inserts when ID is 0 (StationID and pic must be set) and updates otherwise. A nil pic keeps the saved picture.
+// On an update it returns the picture key the content had before the change, read in the same transaction. The caller
+// deletes that object after the commit. On an insert it returns "".
+func (s *Store) SaveContent(ctx context.Context, c *Content, pic *Picture) (string, error) {
+	var picType, picKey any // nil is stored as NULL, so COALESCE keeps the saved picture on update
 	if pic != nil {
-		picType, picData = pic.Type, pic.Data
+		picType, picKey = pic.Type, pic.Key
 	}
 	if c.ID == 0 {
 		res, err := s.db.ExecContext(ctx,
-			`INSERT INTO contents (station_id, name, promo_title, price, old_price, currency, promo_start, promo_end, discount_percent, picture_type, picture) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			c.StationID, c.Name, c.PromoTitle, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.DiscountPercent, picType, picData)
+			`INSERT INTO contents (station_id, name, promo_title, price, old_price, currency, promo_start, promo_end, discount_percent, picture_type, picture_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			c.StationID, c.Name, c.PromoTitle, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.DiscountPercent, picType, picKey)
 		if err != nil {
-			return err
+			return "", err
 		}
 		c.ID, err = res.LastInsertId()
-		return err
+		return "", err
 	}
-	_, err := s.db.ExecContext(ctx,
-		`UPDATE contents SET name = ?, promo_title = ?, price = ?, old_price = ?, currency = ?, promo_start = ?, promo_end = ?, discount_percent = ?, picture_type = COALESCE(?, picture_type), picture = COALESCE(?, picture) WHERE id = ? AND station_id = ?`,
-		c.Name, c.PromoTitle, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.DiscountPercent, picType, picData, c.ID, c.StationID)
-	return err
+	var old string
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		err := tx.QueryRowContext(ctx, `SELECT COALESCE(picture_key, '') FROM contents WHERE id = ? AND station_id = ? FOR UPDATE`, c.ID, c.StationID).Scan(&old)
+		if err != nil {
+			return notFound(err)
+		}
+		_, err = tx.ExecContext(ctx,
+			`UPDATE contents SET name = ?, promo_title = ?, price = ?, old_price = ?, currency = ?, promo_start = ?, promo_end = ?, discount_percent = ?, picture_type = COALESCE(?, picture_type), picture_key = COALESCE(?, picture_key) WHERE id = ? AND station_id = ?`,
+			c.Name, c.PromoTitle, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.DiscountPercent, picType, picKey, c.ID, c.StationID)
+		return err
+	})
+	return old, err
 }
 
-// DeleteContent removes a content of the client's screens. It returns ErrNotFound for another client's content.
-func (s *Store) DeleteContent(ctx context.Context, clientID, id int64) error {
-	res, err := s.db.ExecContext(ctx, `DELETE k FROM contents k JOIN stations s ON s.id = k.station_id WHERE k.id = ? AND s.client_id = ?`, id, clientID)
-	if err != nil {
+// DeleteContent removes a content of the client's screens. It returns the content's picture key, read in the same
+// transaction, so the caller can delete the object after the commit. Another client's content is ErrNotFound.
+func (s *Store) DeleteContent(ctx context.Context, clientID, id int64) (string, error) {
+	var key string
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		err := tx.QueryRowContext(ctx, `SELECT COALESCE(k.picture_key, '') FROM contents k JOIN stations s ON s.id = k.station_id WHERE k.id = ? AND s.client_id = ? FOR UPDATE`, id, clientID).Scan(&key)
+		if err != nil {
+			return notFound(err)
+		}
+		_, err = tx.ExecContext(ctx, `DELETE FROM contents WHERE id = ?`, id)
 		return err
-	}
-	return oneRow(res)
+	})
+	return key, err
 }
 
-// ContentPicture returns the stored picture of a content of one screen. Another screen's content is ErrNotFound.
+// ContentPicture returns where a content's picture is kept, for one screen. Another screen's content is ErrNotFound.
+// A content with no picture key has an empty Key.
 func (s *Store) ContentPicture(ctx context.Context, stationID, id int64) (Picture, error) {
 	var p Picture
-	err := s.db.QueryRowContext(ctx, `SELECT picture_type, picture FROM contents WHERE id = ? AND station_id = ?`, id, stationID).Scan(&p.Type, &p.Data)
+	err := s.db.QueryRowContext(ctx, `SELECT picture_type, COALESCE(picture_key, '') FROM contents WHERE id = ? AND station_id = ?`, id, stationID).Scan(&p.Type, &p.Key)
 	return p, notFound(err)
+}
+
+// PictureKeyInUse tells whether any content still uses a picture key.
+func (s *Store) PictureKeyInUse(ctx context.Context, key string) (bool, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM contents WHERE picture_key = ?`, key).Scan(&n)
+	return n > 0, err
+}
+
+// ---- storage settings (one row: the Space that keeps promo pictures) ----
+
+// GetStorageSettings returns the saved Space setup. ErrNotFound means none is saved yet.
+func (s *Store) GetStorageSettings(ctx context.Context) (StorageSettings, error) {
+	var v StorageSettings
+	err := s.db.QueryRowContext(ctx, `SELECT endpoint, region, bucket, access_key, secret_enc, updated_at FROM storage_settings WHERE id = 1`).Scan(&v.Endpoint, &v.Region, &v.Bucket, &v.AccessKey, &v.SecretEnc, &v.UpdatedAt)
+	return v, notFound(err)
+}
+
+// SaveStorageSettings replaces the one settings row. The caller has already encrypted the secret.
+func (s *Store) SaveStorageSettings(ctx context.Context, v StorageSettings) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO storage_settings (id, endpoint, region, bucket, access_key, secret_enc) VALUES (1, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE endpoint = VALUES(endpoint), region = VALUES(region), bucket = VALUES(bucket), access_key = VALUES(access_key), secret_enc = VALUES(secret_enc)`,
+		v.Endpoint, v.Region, v.Bucket, v.AccessKey, v.SecretEnc)
+	return err
 }
 
 // ---- client API tokens (always inside one client) ----

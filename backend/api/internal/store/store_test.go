@@ -37,7 +37,7 @@ func uniq(prefix string) string {
 	return fmt.Sprintf("%s-%d", prefix, time.Now().UnixNano())
 }
 
-var testPNG = &Picture{Type: "image/png", Data: []byte("\x89PNG\r\n\x1a\nfirst")}
+var testPNG = &Picture{Type: "image/png", Key: "shared/first.png"}
 
 func TestStationLifecycle(t *testing.T) {
 	s := openTest(t)
@@ -73,7 +73,7 @@ func TestStationLifecycle(t *testing.T) {
 		t.Fatalf("unknown key error = %v, want ErrNotFound", err)
 	}
 
-	if err := s.DeleteStation(ctx, clientID, st.ID); err != nil {
+	if _, err := s.DeleteStation(ctx, clientID, st.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteGroup(ctx, clientID, g.ID); err != nil {
@@ -105,7 +105,7 @@ func TestClientsCannotSeeEachOthersItems(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := Content{StationID: st.ID, Name: "a promo", Currency: "IDR", Price: 1000}
-	if err := s.SaveContent(ctx, &c, testPNG); err != nil {
+	if _, err := s.SaveContent(ctx, &c, testPNG); err != nil {
 		t.Fatal(err)
 	}
 
@@ -121,7 +121,7 @@ func TestClientsCannotSeeEachOthersItems(t *testing.T) {
 	if _, err := s.GetContent(ctx, b, c.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("other client reading a content: err = %v, want ErrNotFound", err)
 	}
-	if err := s.DeleteContent(ctx, b, c.ID); !errors.Is(err, ErrNotFound) {
+	if _, err := s.DeleteContent(ctx, b, c.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("other client deleting a content: err = %v, want ErrNotFound", err)
 	}
 	if _, err := s.GetGroup(ctx, a, g.ID); err != nil {
@@ -155,9 +155,10 @@ func TestContentsAndPictures(t *testing.T) {
 	st := newStation(fmt.Sprintf("%032d", time.Now().UnixNano()))
 	other := newStation(fmt.Sprintf("%032d", time.Now().UnixNano()+1))
 
+	first := &Picture{Type: "image/png", Key: uniq("first") + ".png"}
 	c := Content{StationID: st.ID, Name: "Promo A", Currency: "IDR", Price: 150000, OldPrice: 200000, DiscountPercent: 25,
 		PromoStart: sql.NullTime{Time: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), Valid: true}}
-	if err := s.SaveContent(ctx, &c, testPNG); err != nil {
+	if _, err := s.SaveContent(ctx, &c, first); err != nil {
 		t.Fatal(err)
 	}
 	list, err := s.ListContents(ctx, st.ID)
@@ -167,21 +168,28 @@ func TestContentsAndPictures(t *testing.T) {
 
 	// an update with no picture keeps the saved picture
 	c.Name = "Promo B"
-	if err := s.SaveContent(ctx, &c, nil); err != nil {
+	if _, err := s.SaveContent(ctx, &c, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.ContentPicture(ctx, st.ID, c.ID)
-	if err != nil || got.Type != "image/png" || string(got.Data) != string(testPNG.Data) {
-		t.Fatalf("picture after a text-only update = %q, %v; want the saved png", got.Type, err)
+	if err != nil || got.Type != "image/png" || got.Key != first.Key {
+		t.Fatalf("picture after a text-only update = %+v, %v; want the saved png key", got, err)
 	}
 
-	// an update with a picture replaces it
-	jpeg := &Picture{Type: "image/jpeg", Data: []byte("\xff\xd8\xffsecond")}
-	if err := s.SaveContent(ctx, &c, jpeg); err != nil {
-		t.Fatal(err)
+	// an update with a picture replaces it and returns the old key, so the caller can delete that object
+	jpeg := &Picture{Type: "image/jpeg", Key: uniq("second") + ".jpg"}
+	old, err := s.SaveContent(ctx, &c, jpeg)
+	if err != nil || old != first.Key {
+		t.Fatalf("replace: old key = %q, %v; want %q", old, err, first.Key)
 	}
-	if got, err := s.ContentPicture(ctx, st.ID, c.ID); err != nil || got.Type != "image/jpeg" || string(got.Data) != string(jpeg.Data) {
-		t.Fatalf("picture after replace = %q, %v; want the new jpeg", got.Type, err)
+	if got, err := s.ContentPicture(ctx, st.ID, c.ID); err != nil || got.Type != "image/jpeg" || got.Key != jpeg.Key {
+		t.Fatalf("picture after replace = %+v, %v; want the new jpeg key", got, err)
+	}
+	if inUse, err := s.PictureKeyInUse(ctx, first.Key); err != nil || inUse {
+		t.Fatalf("old key in use = %v, %v; want false", inUse, err)
+	}
+	if inUse, err := s.PictureKeyInUse(ctx, jpeg.Key); err != nil || !inUse {
+		t.Fatalf("new key in use = %v, %v; want true", inUse, err)
 	}
 
 	// a picture is only found through its own screen
@@ -189,9 +197,10 @@ func TestContentsAndPictures(t *testing.T) {
 		t.Fatalf("picture through another screen: err = %v, want ErrNotFound", err)
 	}
 
-	// deleting the screen removes its contents
-	if err := s.DeleteStation(ctx, clientID, st.ID); err != nil {
-		t.Fatal(err)
+	// deleting the screen removes its contents and gives back their picture keys
+	keys, err := s.DeleteStation(ctx, clientID, st.ID)
+	if err != nil || len(keys) != 1 || keys[0] != jpeg.Key {
+		t.Fatalf("keys of a deleted screen = %v, %v; want the one picture key", keys, err)
 	}
 	var n int
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM contents WHERE id = ?`, c.ID).Scan(&n); err != nil || n != 0 {
@@ -470,8 +479,8 @@ func TestMigrationFromOldSchema(t *testing.T) {
 	if n := scalar(t, st, `SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'connections'`); n != 0 {
 		t.Fatal("connections table still exists")
 	}
-	if n := scalar(t, st, `SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('contents', 'api_tokens', 'station_groups')`); n != 3 {
-		t.Fatalf("new tables present = %d of 3", n)
+	if n := scalar(t, st, `SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('contents', 'api_tokens', 'station_groups', 'storage_settings')`); n != 4 {
+		t.Fatalf("new tables present = %d of 4", n)
 	}
 
 	// a second start changes nothing
@@ -480,5 +489,91 @@ func TestMigrationFromOldSchema(t *testing.T) {
 	}
 	if groups, err := st.ListGroups(ctx, clientA); err != nil || len(groups) != 1 || groups[0].StationCount != 2 {
 		t.Fatalf("groups after a second migrate = %+v, %v", groups, err)
+	}
+}
+
+// freshDatabase makes an empty database for one test and drops it at the end. It returns the DSN for that database.
+func freshDatabase(t *testing.T) string {
+	t.Helper()
+	dsn := os.Getenv("TEST_DATABASE_DSN")
+	if dsn == "" {
+		t.Skip("set TEST_DATABASE_DSN to run database tests")
+	}
+	cfg, err := mysql.ParseDSN(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := fmt.Sprintf("promo_fresh_%d", time.Now().UnixNano())
+	admin := cfg.Clone()
+	admin.DBName = ""
+	adminDB, err := sql.Open("mysql", admin.FormatDSN())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := adminDB.Exec("CREATE DATABASE `" + name + "`"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		adminDB.Exec("DROP DATABASE IF EXISTS `" + name + "`")
+		adminDB.Close()
+	})
+	cfg.DBName = name
+	return cfg.FormatDSN()
+}
+
+// TestPictureBlobIsDroppedOnlyWhenMoved: an old database keeps picture bytes in contents. Migrate keeps that column,
+// nullable, while a picture has no storage key, and drops it once every picture has one.
+func TestPictureBlobIsDroppedOnlyWhenMoved(t *testing.T) {
+	st, err := Open(freshDatabase(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	ctx := context.Background()
+	if err := st.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	clientID, err := st.CreateClient(ctx, "Old client", "old@example.com", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := Group{ClientID: clientID, Name: "Hall"}
+	if err := st.SaveGroup(ctx, &g); err != nil {
+		t.Fatal(err)
+	}
+	station := Station{ClientID: clientID, Name: "old screen", Template: "classic", Width: 1920, Height: 1080, GroupID: g.ID, SlideSeconds: 5, RefreshSeconds: 300, ItemsPerPage: 6, Key: fmt.Sprintf("%032d", time.Now().UnixNano())}
+	if err := st.SaveStation(ctx, &station); err != nil {
+		t.Fatal(err)
+	}
+	c := Content{StationID: station.ID, Name: "Old promo", Currency: "IDR", Price: 1000}
+	if _, err := st.SaveContent(ctx, &c, &Picture{Type: "image/png", Key: "old/key.png"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// an old database: the column is back, with the bytes in it and no storage key
+	if _, err := st.db.ExecContext(ctx, `ALTER TABLE contents ADD COLUMN picture MEDIUMBLOB NULL`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.db.ExecContext(ctx, `UPDATE contents SET picture = 'bytes', picture_key = NULL WHERE id = ?`, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Migrate(ctx); err != nil {
+		t.Fatalf("migrate refused an old database: %v", err)
+	}
+	if n := scalar(t, st, `SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contents' AND COLUMN_NAME = 'picture' AND IS_NULLABLE = 'YES'`); n != 1 {
+		t.Fatalf("picture column not kept, nullable: %d, want 1", n)
+	}
+
+	if _, err := st.db.ExecContext(ctx, `UPDATE contents SET picture_key = 'old/key.png' WHERE id = ?`, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := scalar(t, st, `SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contents' AND COLUMN_NAME = 'picture'`); n != 0 {
+		t.Fatalf("picture column after the move: %d, want 0", n)
+	}
+	if p, err := st.ContentPicture(ctx, station.ID, c.ID); err != nil || p.Key != "old/key.png" {
+		t.Fatalf("picture after the column is gone = %+v, %v", p, err)
 	}
 }

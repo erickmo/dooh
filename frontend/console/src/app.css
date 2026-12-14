@@ -120,3 +120,10 @@ a.stat-tile:hover {
   margin: 0 0 10px;
   font-weight: 600;
 }
+
+/* Storage page: the connection test passed (green text under the Space card). A failure uses .error. */
+.test-ok {
+  color: var(--ok-ink);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+}

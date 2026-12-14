@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,7 +16,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-sql-driver/mysql"
+
 	"promodisplay/internal/auth"
+	"promodisplay/internal/secret"
+	"promodisplay/internal/storage"
 	"promodisplay/internal/store"
 )
 
@@ -28,29 +33,90 @@ var (
 	testWEBP = append([]byte("RIFF\x00\x00\x00\x00WEBPVP8 "), bytes.Repeat([]byte{0}, 32)...)
 )
 
-// Runs only when TEST_DATABASE_DSN is set (a MariaDB test database).
+// setup gives the test a server on its own empty database, with a Space setup saved and a fake picture store.
+// It runs only when TEST_DATABASE_DSN is set (a MariaDB server).
 func setup(t *testing.T) (*httptest.Server, *store.Store, *auth.Tokens) {
+	t.Helper()
+	env := newTestServer(t, true)
+	return env.ts, env.st, env.tk
+}
+
+// testServer is one running server on its own database, with a fake picture store.
+type testServer struct {
+	ts   *httptest.Server
+	st   *store.Store
+	tk   *auth.Tokens
+	srv  *Server
+	objs *fakeObjects
+}
+
+// newTestServer starts a server on a new empty database. With configured, a Space setup is saved first.
+func newTestServer(t *testing.T, configured bool) *testServer {
 	t.Helper()
 	dsn := os.Getenv("TEST_DATABASE_DSN")
 	if dsn == "" {
 		t.Skip("set TEST_DATABASE_DSN to run server tests")
 	}
-	st, err := store.Open(dsn)
+	ctx := context.Background()
+	st, err := store.Open(freshDatabase(t, dsn))
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := st.Migrate(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	tk := auth.NewTokens(testSecret, time.Hour)
-	srv, err := New(Options{Store: st, Tokens: tk, ConsoleHost: "console.test", Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	if err := st.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	box, err := secret.NewBox(testSecret)
 	if err != nil {
 		t.Fatal(err)
 	}
+	tk := auth.NewTokens(testSecret, time.Hour)
+	srv, err := New(Options{Store: st, Tokens: tk, Secrets: box, ConsoleHost: "console.test", Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	objs := &fakeObjects{objects: map[string]string{}}
+	srv.newStorage = func(set storage.Settings) (storage.Objects, error) {
+		objs.settings = set
+		return objs, nil
+	}
+	if configured {
+		sealed, err := box.Seal("test-secret-key")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := st.SaveStorageSettings(ctx, store.StorageSettings{Endpoint: "https://sgp1.digitaloceanspaces.com", Region: "sgp1", Bucket: "dooh-test", AccessKey: "test-access", SecretEnc: sealed}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	ts := httptest.NewServer(srv.Routes())
 	t.Cleanup(ts.Close)
-	return ts, st, tk
+	return &testServer{ts: ts, st: st, tk: tk, srv: srv, objs: objs}
+}
+
+// freshDatabase makes an empty database for one test and drops it at the end. It returns the DSN for that database.
+func freshDatabase(t *testing.T, dsn string) string {
+	t.Helper()
+	cfg, err := mysql.ParseDSN(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := fmt.Sprintf("promo_srv_%d", time.Now().UnixNano())
+	admin := cfg.Clone()
+	admin.DBName = ""
+	adminDB, err := sql.Open("mysql", admin.FormatDSN())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := adminDB.Exec("CREATE DATABASE `" + name + "`"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		adminDB.Exec("DROP DATABASE IF EXISTS `" + name + "`")
+		adminDB.Close()
+	})
+	cfg.DBName = name
+	return cfg.FormatDSN()
 }
 
 func uniqEmail(prefix string) string {
@@ -609,17 +675,18 @@ func TestContentLifecycle(t *testing.T) {
 		t.Fatalf("content object = %v", out)
 	}
 
-	// the picture comes back with its real type and bytes
-	pcode, hdr, body := getRaw(t, ts, picPath)
-	if pcode != 200 || hdr.Get("Content-Type") != "image/png" || !bytes.Equal(body, testPNG) {
-		t.Fatalf("picture: status %d, type %q; want 200 image/png with the same bytes", pcode, hdr.Get("Content-Type"))
+	// the picture is a 302 to a signed link, and the link is never cached
+	pcode, hdr := getNoRedirect(t, ts, picPath)
+	firstLink := hdr.Get("Location")
+	if pcode != 302 || !strings.HasPrefix(firstLink, "https://spaces.example/") || hdr.Get("Cache-Control") != "no-store" {
+		t.Fatalf("picture: status %d, location %q, cache %q; want 302 to a signed link, no-store", pcode, firstLink, hdr.Get("Cache-Control"))
 	}
 	// the same picture id under another screen is not found
 	if pcode, _, _ := getRaw(t, ts, fmt.Sprintf("/station/%s/picture/%d", key2, cid)); pcode != 404 {
 		t.Fatalf("picture under another screen: status %d, want 404", pcode)
 	}
 	// the screen's promo list has it, with the picture path
-	pcode, _, body = getRaw(t, ts, "/station/"+key+"/promos")
+	pcode, _, body := getRaw(t, ts, "/station/"+key+"/promos")
 	var promos struct {
 		Promos []map[string]any `json:"promos"`
 	}
@@ -633,15 +700,15 @@ func TestContentLifecycle(t *testing.T) {
 	if code != 200 || out["promo_title"] != "Mid-season" || out["name"] != "Shoes" {
 		t.Fatalf("title-only update: status %d, body %v", code, out)
 	}
-	if _, hdr, body := getRaw(t, ts, picPath); hdr.Get("Content-Type") != "image/png" || !bytes.Equal(body, testPNG) {
-		t.Fatal("picture changed after a title-only update")
+	if _, hdr := getNoRedirect(t, ts, picPath); hdr.Get("Location") != firstLink {
+		t.Fatal("picture link changed after a title-only update")
 	}
 	// a new WebP picture replaces the old one
 	if code, out := upload(t, ts, "PUT", fmt.Sprintf("/api/v1/contents/%d", cid), api, map[string]string{}, testWEBP); code != 200 {
 		t.Fatalf("replace picture: status %d, body %v", code, out)
 	}
-	if _, hdr, _ := getRaw(t, ts, picPath); hdr.Get("Content-Type") != "image/webp" {
-		t.Fatalf("picture type after replace = %q, want image/webp", hdr.Get("Content-Type"))
+	if _, hdr := getNoRedirect(t, ts, picPath); hdr.Get("Location") == firstLink {
+		t.Fatal("picture link did not change after a replace")
 	}
 	// an end date before the saved start date is refused, even when only the end is sent
 	if code, out := upload(t, ts, "PUT", fmt.Sprintf("/api/v1/contents/%d", cid), api, map[string]string{"promo_end": "2026-11-30"}, nil); code != 400 || !strings.Contains(fmt.Sprint(out["error"]), "promo_end") {

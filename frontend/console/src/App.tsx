@@ -6,6 +6,7 @@ import Login from './pages/Login'
 import ClientsList from './pages/ClientsList'
 import ClientDetail from './pages/ClientDetail'
 import DashboardPage from './pages/DashboardPage'
+import StoragePage from './pages/StoragePage'
 
 function RequireAuth({ children }: { children: ReactNode }) {
   return getToken() ? children : <Navigate to="/login" replace />
@@ -35,6 +36,7 @@ export default function App() {
         <Route path="/clients" element={<ClientsList />} />
         <Route path="/clients/new" element={<Navigate to="/clients" replace />} />
         <Route path="/clients/:id" element={<ClientDetail />} />
+        <Route path="/storage" element={<StoragePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/clients" replace />} />
     </Routes>
