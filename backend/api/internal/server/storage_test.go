@@ -229,7 +229,7 @@ func TestPictureObjectsFollowTheirContents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if prefix := fmt.Sprintf("%d/%d/", clientID, sid); !strings.HasPrefix(first.Key, prefix) || !strings.HasSuffix(first.Key, ".png") || env.objs.objects[first.Key] != "image/png" {
+	if prefix := fmt.Sprintf("dooh/%d/%d/", clientID, sid); !strings.HasPrefix(first.Key, prefix) || !strings.HasSuffix(first.Key, ".png") || env.objs.objects[first.Key] != "image/png" {
 		t.Fatalf("first key %q: want prefix %q, a .png name, stored as image/png", first.Key, prefix)
 	}
 

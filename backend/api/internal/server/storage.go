@@ -185,14 +185,14 @@ func (s *Server) objects(ctx context.Context) (storage.Objects, error) {
 	return obj, nil
 }
 
-// pictureKey makes the object key: <client>/<station>/<16 random hex>.<ext>. A new key is made for every upload,
-// so a replaced picture gets a new link.
+// pictureKey makes the object key: dooh/<client>/<station>/<16 random hex>.<ext>. The dooh/ prefix keeps these
+// objects apart from other apps in the same Space. A new key is made for every upload, so a replaced picture gets a new link.
 func pictureKey(clientID, stationID int64, ctype string) (string, error) {
 	name, err := randomHex(8)
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%d/%d/%s.%s", clientID, stationID, name, pictureTypes[ctype]), nil
+	return fmt.Sprintf("dooh/%d/%d/%s.%s", clientID, stationID, name, pictureTypes[ctype]), nil
 }
 
 // saveContent saves a content row. With a picture (data not nil) the picture goes to the Space first, under a new
