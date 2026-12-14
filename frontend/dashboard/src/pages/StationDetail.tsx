@@ -129,6 +129,9 @@ export default function StationDetail() {
                 </div>
               }
             >
+              <p className="muted small">
+                No app to install. Open this address in any web browser on the screen (Chrome, Edge or Safari). Press F11 to show it full screen.
+              </p>
               <dl className="detail-grid">
                 <dt>Screen key</dt>
                 <dd>{dash(s.station_key)}</dd>
