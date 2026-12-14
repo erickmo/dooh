@@ -38,7 +38,7 @@ export default function App() {
         <Route path="/clients/:id" element={<ClientDetail />} />
         <Route path="/storage" element={<StoragePage />} />
       </Route>
-      <Route path="*" element={<Navigate to="/clients" replace />} />
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   )
 }
