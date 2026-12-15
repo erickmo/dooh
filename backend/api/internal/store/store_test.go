@@ -65,7 +65,7 @@ func TestStationLifecycle(t *testing.T) {
 	if err != nil || len(list) != 1 || list[0].StationCount != 1 {
 		t.Fatalf("ListGroups = %+v, %v; want one group with one screen", list, err)
 	}
-	if err := s.DeleteGroup(ctx, clientID, g.ID); !errors.Is(err, ErrInUse) {
+	if _, err := s.DeleteGroup(ctx, clientID, g.ID); !errors.Is(err, ErrInUse) {
 		t.Fatalf("deleting a group with a screen: err = %v, want ErrInUse", err)
 	}
 
@@ -73,13 +73,13 @@ func TestStationLifecycle(t *testing.T) {
 		t.Fatalf("unknown key error = %v, want ErrNotFound", err)
 	}
 
-	if _, err := s.DeleteStation(ctx, clientID, st.ID); err != nil {
+	if err := s.DeleteStation(ctx, clientID, st.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DeleteGroup(ctx, clientID, g.ID); err != nil {
+	if _, err := s.DeleteGroup(ctx, clientID, g.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DeleteGroup(ctx, clientID, g.ID); !errors.Is(err, ErrNotFound) {
+	if _, err := s.DeleteGroup(ctx, clientID, g.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("deleting a group twice: err = %v, want ErrNotFound", err)
 	}
 }
@@ -104,7 +104,7 @@ func TestClientsCannotSeeEachOthersItems(t *testing.T) {
 	if err := s.SaveStation(ctx, &st); err != nil {
 		t.Fatal(err)
 	}
-	c := Content{StationID: st.ID, Name: "a promo", Currency: "IDR", Price: 1000}
+	c := Content{GroupID: g.ID, Name: "a promo", Currency: "IDR", Price: 1000}
 	if _, err := s.SaveContent(ctx, &c, testPNG); err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestClientsCannotSeeEachOthersItems(t *testing.T) {
 	if list, _ := s.ListGroups(ctx, b); len(list) != 0 {
 		t.Fatalf("other client sees %d groups, want 0", len(list))
 	}
-	if err := s.DeleteGroup(ctx, b, g.ID); !errors.Is(err, ErrNotFound) {
+	if _, err := s.DeleteGroup(ctx, b, g.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("other client deleting a group: err = %v, want ErrNotFound", err)
 	}
 	if _, err := s.GetContent(ctx, b, c.ID); !errors.Is(err, ErrNotFound) {
@@ -140,7 +140,7 @@ func TestContentsAndPictures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := Group{ClientID: clientID, Name: "Hall"}
+	g := Group{ClientID: clientID, Name: "Hall", Template: "grid", SlideSeconds: 5, RefreshSeconds: 300, ItemsPerPage: 4}
 	if err := s.SaveGroup(ctx, &g); err != nil {
 		t.Fatal(err)
 	}
@@ -156,13 +156,13 @@ func TestContentsAndPictures(t *testing.T) {
 	other := newStation(fmt.Sprintf("%032d", time.Now().UnixNano()+1))
 
 	first := &Picture{Type: "image/png", Key: uniq("first") + ".png"}
-	c := Content{StationID: st.ID, Name: "Promo A", Currency: "IDR", Price: 150000, OldPrice: 200000, DiscountPercent: 25,
+	c := Content{GroupID: g.ID, Name: "Promo A", Currency: "IDR", Price: 150000, OldPrice: 200000, DiscountPercent: 25,
 		PromoStart: sql.NullTime{Time: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), Valid: true}}
 	if _, err := s.SaveContent(ctx, &c, first); err != nil {
 		t.Fatal(err)
 	}
-	list, err := s.ListContents(ctx, st.ID)
-	if err != nil || len(list) != 1 || list[0].StationKey != st.Key || list[0].Price != 150000 || list[0].PromoEnd.Valid {
+	list, err := s.ListContents(ctx, g.ID)
+	if err != nil || len(list) != 1 || list[0].GroupID != g.ID || list[0].Price != 150000 || list[0].PromoEnd.Valid {
 		t.Fatalf("ListContents = %+v, %v", list, err)
 	}
 
@@ -171,7 +171,7 @@ func TestContentsAndPictures(t *testing.T) {
 	if _, err := s.SaveContent(ctx, &c, nil); err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.ContentPicture(ctx, st.ID, c.ID)
+	got, err := s.ContentPicture(ctx, g.ID, c.ID)
 	if err != nil || got.Type != "image/png" || got.Key != first.Key {
 		t.Fatalf("picture after a text-only update = %+v, %v; want the saved png key", got, err)
 	}
@@ -182,7 +182,7 @@ func TestContentsAndPictures(t *testing.T) {
 	if err != nil || old != first.Key {
 		t.Fatalf("replace: old key = %q, %v; want %q", old, err, first.Key)
 	}
-	if got, err := s.ContentPicture(ctx, st.ID, c.ID); err != nil || got.Type != "image/jpeg" || got.Key != jpeg.Key {
+	if got, err := s.ContentPicture(ctx, g.ID, c.ID); err != nil || got.Type != "image/jpeg" || got.Key != jpeg.Key {
 		t.Fatalf("picture after replace = %+v, %v; want the new jpeg key", got, err)
 	}
 	if inUse, err := s.PictureKeyInUse(ctx, first.Key); err != nil || inUse {
@@ -192,19 +192,105 @@ func TestContentsAndPictures(t *testing.T) {
 		t.Fatalf("new key in use = %v, %v; want true", inUse, err)
 	}
 
-	// a picture is only found through its own screen
-	if _, err := s.ContentPicture(ctx, other.ID, c.ID); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("picture through another screen: err = %v, want ErrNotFound", err)
+	// a picture is only found through its own group
+	otherGroup := Group{ClientID: clientID, Name: "Hall two"}
+	if err := s.SaveGroup(ctx, &otherGroup); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ContentPicture(ctx, otherGroup.ID, c.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("picture through another group: err = %v, want ErrNotFound", err)
 	}
 
-	// deleting the screen removes its contents and gives back their picture keys
-	keys, err := s.DeleteStation(ctx, clientID, st.ID)
+	// deleting a screen keeps its group's contents: the group's other screen still shows them
+	if err := s.DeleteStation(ctx, clientID, st.ID); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := s.ListContents(ctx, g.ID); err != nil || len(list) != 1 {
+		t.Fatalf("contents after deleting one screen = %d, %v; want 1", len(list), err)
+	}
+
+	// a group with a screen cannot be deleted; once the screen is gone, the group takes its contents and returns their picture keys
+	if _, err := s.DeleteGroup(ctx, clientID, g.ID); !errors.Is(err, ErrInUse) {
+		t.Fatalf("deleting a group with a screen: err = %v, want ErrInUse", err)
+	}
+	if err := s.DeleteStation(ctx, clientID, other.ID); err != nil {
+		t.Fatal(err)
+	}
+	keys, err := s.DeleteGroup(ctx, clientID, g.ID)
 	if err != nil || len(keys) != 1 || keys[0] != jpeg.Key {
-		t.Fatalf("keys of a deleted screen = %v, %v; want the one picture key", keys, err)
+		t.Fatalf("keys of a deleted group = %v, %v; want the one picture key", keys, err)
 	}
 	var n int
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM contents WHERE id = ?`, c.ID).Scan(&n); err != nil || n != 0 {
-		t.Fatalf("contents after deleting their screen = %d, %v; want 0", n, err)
+		t.Fatalf("contents after deleting their group = %d, %v; want 0", n, err)
+	}
+}
+
+// TestContentsMoveToGroups: an old database has contents that belong to a screen. Migrate gives each one its
+// screen's group, drops the screen link, and adds the group link.
+func TestContentsMoveToGroups(t *testing.T) {
+	st, err := Open(freshDatabase(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	ctx := context.Background()
+	if err := st.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	clientID, err := st.CreateClient(ctx, "Old client", "old-move@example.com", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := Group{ClientID: clientID, Name: "Hall"}
+	if err := st.SaveGroup(ctx, &g); err != nil {
+		t.Fatal(err)
+	}
+	station := Station{ClientID: clientID, Name: "old screen", Template: "classic", Width: 1920, Height: 1080, GroupID: g.ID, SlideSeconds: 5, RefreshSeconds: 300, ItemsPerPage: 6, Key: fmt.Sprintf("%032d", time.Now().UnixNano())}
+	if err := st.SaveStation(ctx, &station); err != nil {
+		t.Fatal(err)
+	}
+	c := Content{GroupID: g.ID, Name: "Old promo", Currency: "IDR", Price: 1000}
+	if _, err := st.SaveContent(ctx, &c, &Picture{Type: "image/png", Key: "move/key.png"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// put back the old shape: contents point at the screen, not the group
+	for _, stmt := range []string{
+		`ALTER TABLE contents DROP FOREIGN KEY fk_content_group`,
+		`ALTER TABLE contents DROP COLUMN group_id`,
+		`ALTER TABLE contents ADD COLUMN station_id BIGINT NOT NULL DEFAULT 0`,
+		`UPDATE contents SET station_id = ?`,
+		`ALTER TABLE contents ADD CONSTRAINT fk_content_station FOREIGN KEY (station_id) REFERENCES stations (id) ON DELETE CASCADE`,
+	} {
+		var err error
+		if stmt == `UPDATE contents SET station_id = ?` {
+			_, err = st.db.ExecContext(ctx, stmt, station.ID)
+		} else {
+			_, err = st.db.ExecContext(ctx, stmt)
+		}
+		if err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+
+	if err := st.Migrate(ctx); err != nil {
+		t.Fatalf("migrate refused the old shape: %v", err)
+	}
+	if err := st.Migrate(ctx); err != nil {
+		t.Fatalf("second migrate: %v", err)
+	}
+	if n := scalar(t, st, `SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contents' AND COLUMN_NAME = 'station_id'`); n != 0 {
+		t.Fatalf("station_id still on contents: %d, want 0", n)
+	}
+	if n := scalar(t, st, `SELECT COUNT(*) FROM contents WHERE id = ? AND group_id = ?`, c.ID, g.ID); n != 1 {
+		t.Fatalf("content not moved to its screen's group: %d rows, want 1", n)
+	}
+	if n := scalar(t, st, `SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contents' AND CONSTRAINT_NAME = 'fk_content_group' AND REFERENCED_TABLE_NAME = 'station_groups'`); n != 1 {
+		t.Fatalf("group link on contents: %d, want 1", n)
+	}
+	if p, err := st.ContentPicture(ctx, g.ID, c.ID); err != nil || p.Key != "move/key.png" {
+		t.Fatalf("picture after the move = %+v, %v", p, err)
 	}
 }
 
@@ -545,7 +631,7 @@ func TestPictureBlobIsDroppedOnlyWhenMoved(t *testing.T) {
 	if err := st.SaveStation(ctx, &station); err != nil {
 		t.Fatal(err)
 	}
-	c := Content{StationID: station.ID, Name: "Old promo", Currency: "IDR", Price: 1000}
+	c := Content{GroupID: g.ID, Name: "Old promo", Currency: "IDR", Price: 1000}
 	if _, err := st.SaveContent(ctx, &c, &Picture{Type: "image/png", Key: "old/key.png"}); err != nil {
 		t.Fatal(err)
 	}
@@ -573,7 +659,7 @@ func TestPictureBlobIsDroppedOnlyWhenMoved(t *testing.T) {
 	if n := scalar(t, st, `SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contents' AND COLUMN_NAME = 'picture'`); n != 0 {
 		t.Fatalf("picture column after the move: %d, want 0", n)
 	}
-	if p, err := st.ContentPicture(ctx, station.ID, c.ID); err != nil || p.Key != "old/key.png" {
+	if p, err := st.ContentPicture(ctx, g.ID, c.ID); err != nil || p.Key != "old/key.png" {
 		t.Fatalf("picture after the column is gone = %+v, %v", p, err)
 	}
 }

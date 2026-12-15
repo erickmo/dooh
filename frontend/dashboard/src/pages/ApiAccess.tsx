@@ -12,7 +12,7 @@ import { useLoad } from '../data/useLoad'
 import { dateTime } from '../format'
 import type { ApiToken, CreatedApiToken } from '../types'
 
-// API access: tokens that let this client's own system add contents to a screen.
+// API access: tokens that let this client's own system add promo slides to a group.
 // A new token is shown once, in the card under the heading. Its value is never shown again.
 export default function ApiAccess() {
   const tokens = useLoad<ApiToken[]>('/admin/api-tokens')
@@ -42,7 +42,7 @@ export default function ApiAccess() {
 
   // The example runs against the same address as this dashboard, so the host is filled in here.
   const example = [
-    `curl -X POST ${window.location.origin}/api/v1/stations/STATION_ID/contents \\`,
+    `curl -X POST ${window.location.origin}/api/v1/groups/GROUP_ID/contents \\`,
     '  -H "Authorization: Bearer YOUR_TOKEN" \\',
     '  -F "name=Rice 5 kg" \\',
     '  -F "promo_title=Weekend deal" \\',
@@ -81,7 +81,7 @@ export default function ApiAccess() {
       <Breadcrumbs items={[{ label: 'API access' }]} />
       <PageHeader
         title="API access"
-        subtitle="Tokens let your own system add contents to a screen."
+        subtitle="Tokens let your own system add promo slides to a group."
         actions={
           <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
             <Plus size={16} aria-hidden="true" /> New token
@@ -129,7 +129,7 @@ export default function ApiAccess() {
           />
           <Pager start={list.start} pageLength={list.pageLength} total={total} onStart={list.setStart} onPageLength={list.setPageLength} />
         </section>
-        <Card title="Example request" subtitle="Adds one content to a screen. STATION_ID is the number in the screen's page address (/stations/number).">
+        <Card title="Example request" subtitle="Adds one promo slide to a group. GROUP_ID is the number in the group's page address (/groups/number).">
           <pre className="erp-pre">{example}</pre>
         </Card>
       </div>

@@ -197,12 +197,13 @@ func TestUploadsNeedStorageSetup(t *testing.T) {
 	tok, _ := clientToken(t, env, "Unset client", email)
 	api := makeToken(t, env.ts, tok)
 	sid, _ := makeScreen(t, env.ts, tok, "Unset screen")
+	gid := groupOfScreen(t, env.ts, tok, sid)
 
-	code, out := upload(t, env.ts, "POST", fmt.Sprintf("/api/v1/stations/%d/contents", sid), api, map[string]string{"name": "Shoes", "price": "1000"}, testPNG)
+	code, out := upload(t, env.ts, "POST", fmt.Sprintf("/api/v1/groups/%d/contents", gid), api, map[string]string{"name": "Shoes", "price": "1000"}, testPNG)
 	if code != 503 || out["error"] != storageNotSet {
 		t.Fatalf("upload with no storage: status %d, body %v; want 503 with the setup message", code, out)
 	}
-	if _, list := rawList(t, env.ts, fmt.Sprintf("/api/v1/stations/%d/contents", sid), api); len(list) != 0 {
+	if _, list := rawList(t, env.ts, fmt.Sprintf("/api/v1/groups/%d/contents", gid), api); len(list) != 0 {
 		t.Fatalf("a refused upload left %d contents", len(list))
 	}
 	if code, out := call(t, env.ts, "POST", "/api/console/storage/test", dev, nil); code != 422 || out["error"] != "Save the storage settings first." {
@@ -217,19 +218,20 @@ func TestPictureObjectsFollowTheirContents(t *testing.T) {
 	tok, clientID := clientToken(t, env, "Picture client", email)
 	api := makeToken(t, env.ts, tok)
 	sid, _ := makeScreen(t, env.ts, tok, "Pictures screen")
-	path := fmt.Sprintf("/api/v1/stations/%d/contents", sid)
+	gid := groupOfScreen(t, env.ts, tok, sid)
+	path := fmt.Sprintf("/api/v1/groups/%d/contents", gid)
 
-	// the upload is stored under <client>/<screen>/ with the picture's extension
+	// the upload is stored under <client>/<group>/ with the picture's extension
 	code, out := upload(t, env.ts, "POST", path, api, map[string]string{"name": "Shoes", "price": "1000"}, testPNG)
 	if code != 201 {
 		t.Fatalf("create content: status %d, body %v", code, out)
 	}
 	cid := int64(out["id"].(float64))
-	first, err := env.st.ContentPicture(ctx, sid, cid)
+	first, err := env.st.ContentPicture(ctx, gid, cid)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if prefix := fmt.Sprintf("dooh/%d/%d/", clientID, sid); !strings.HasPrefix(first.Key, prefix) || !strings.HasSuffix(first.Key, ".png") || env.objs.objects[first.Key] != "image/png" {
+	if prefix := fmt.Sprintf("dooh/%d/%d/", clientID, gid); !strings.HasPrefix(first.Key, prefix) || !strings.HasSuffix(first.Key, ".png") || env.objs.objects[first.Key] != "image/png" {
 		t.Fatalf("first key %q: want prefix %q, a .png name, stored as image/png", first.Key, prefix)
 	}
 
@@ -238,7 +240,7 @@ func TestPictureObjectsFollowTheirContents(t *testing.T) {
 	if code, out := upload(t, env.ts, "PUT", fmt.Sprintf("/api/v1/contents/%d", cid), api, map[string]string{}, testWEBP); code != 200 {
 		t.Fatalf("replace picture: status %d, body %v", code, out)
 	}
-	second, err := env.st.ContentPicture(ctx, sid, cid)
+	second, err := env.st.ContentPicture(ctx, gid, cid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,26 +260,37 @@ func TestPictureObjectsFollowTheirContents(t *testing.T) {
 		t.Fatalf("a text-only update made storage calls: %v", env.objs.calls[before:])
 	}
 
-	// deleting a screen deletes the objects of its contents, and leaves another screen's object alone
-	code, out = upload(t, env.ts, "POST", path, api, map[string]string{"name": "Hat", "price": "5"}, testJPEG)
+	// another group, with its own screen and picture
+	other, _ := makeScreen(t, env.ts, tok, "Other screen")
+	ogid := groupOfScreen(t, env.ts, tok, other)
+	code, out = upload(t, env.ts, "POST", fmt.Sprintf("/api/v1/groups/%d/contents", gid), api, map[string]string{"name": "Hat", "price": "5"}, testJPEG)
 	if code != 201 {
 		t.Fatalf("second content: status %d, body %v", code, out)
 	}
-	hatKey := mustKey(t, env, sid, int64(out["id"].(float64)))
-	other, _ := makeScreen(t, env.ts, tok, "Other screen")
-	code, out = upload(t, env.ts, "POST", fmt.Sprintf("/api/v1/stations/%d/contents", other), api, map[string]string{"name": "Bag", "price": "7"}, testPNG)
+	hatKey := mustKey(t, env, gid, int64(out["id"].(float64)))
+	code, out = upload(t, env.ts, "POST", fmt.Sprintf("/api/v1/groups/%d/contents", ogid), api, map[string]string{"name": "Bag", "price": "7"}, testPNG)
 	if code != 201 {
-		t.Fatalf("other screen content: status %d, body %v", code, out)
+		t.Fatalf("other group content: status %d, body %v", code, out)
 	}
-	otherKey := mustKey(t, env, other, int64(out["id"].(float64)))
+	otherKey := mustKey(t, env, ogid, int64(out["id"].(float64)))
+
+	// deleting a screen keeps its group's contents: the pictures stay
 	if code, _ := call(t, env.ts, "DELETE", fmt.Sprintf("/api/admin/stations/%d", sid), tok, nil); code != 204 {
 		t.Fatalf("delete screen: status %d, want 204", code)
 	}
+	if !env.objs.has(second.Key) || !env.objs.has(hatKey) {
+		t.Fatal("deleting a screen removed its group's pictures")
+	}
+
+	// deleting a group deletes the objects of its contents, and leaves another group's object alone
+	if code, _ := call(t, env.ts, "DELETE", fmt.Sprintf("/api/admin/groups/%d", gid), tok, nil); code != 204 {
+		t.Fatalf("delete group: status %d, want 204", code)
+	}
 	if env.objs.has(second.Key) || env.objs.has(hatKey) {
-		t.Fatal("deleting a screen left its picture objects behind")
+		t.Fatal("deleting a group left its picture objects behind")
 	}
 	if !env.objs.has(otherKey) {
-		t.Fatal("deleting a screen removed another screen's picture")
+		t.Fatal("deleting a group removed another group's picture")
 	}
 
 	// deleting a content deletes its object
@@ -290,9 +303,9 @@ func TestPictureObjectsFollowTheirContents(t *testing.T) {
 }
 
 // mustKey returns the picture key of a content, for the test.
-func mustKey(t *testing.T, env *testServer, stationID, contentID int64) string {
+func mustKey(t *testing.T, env *testServer, groupID, contentID int64) string {
 	t.Helper()
-	pic, err := env.st.ContentPicture(context.Background(), stationID, contentID)
+	pic, err := env.st.ContentPicture(context.Background(), groupID, contentID)
 	if err != nil || pic.Key == "" {
 		t.Fatalf("picture key of content %d = %q, %v", contentID, pic.Key, err)
 	}
@@ -308,8 +321,8 @@ func (f *fakeObjects) has(key string) bool {
 
 func TestFailedSaveRemovesItsUpload(t *testing.T) {
 	env := newTestServer(t, true)
-	// a screen that does not exist: the upload happens, then the database refuses the row
-	c := store.Content{StationID: 999999999, Name: "Ghost", Currency: "IDR", Price: 1}
+	// a group that does not exist: the upload happens, then the database refuses the row
+	c := store.Content{GroupID: 999999999, Name: "Ghost", Currency: "IDR", Price: 1}
 	if _, err := env.srv.saveContent(context.Background(), &c, 1, "image/png", testPNG); err == nil {
 		t.Fatal("a row for a screen that does not exist was saved")
 	}

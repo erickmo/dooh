@@ -1,4 +1,4 @@
-// Package store keeps clients, their sign-in accounts, station groups, screens, screen contents and client API tokens in MariaDB.
+// Package store keeps clients, their sign-in accounts, station groups (with their settings and contents), screens and client API tokens in MariaDB.
 package store
 
 import (
@@ -48,39 +48,44 @@ type User struct {
 
 // Group is a set of screens inside one client. It has a name only.
 type Group struct {
-	ID           int64
-	ClientID     int64
-	Name         string
-	StationCount int
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-}
-
-// Station is a screen. It is in one group and is drawn with one template.
-type Station struct {
 	ID             int64
 	ClientID       int64
-	ClientActive   bool
 	Name           string
 	Template       string
-	Width          int
-	Height         int
-	GroupID        int64
-	GroupName      string
 	SlideSeconds   int
 	RefreshSeconds int
 	ItemsPerPage   int
-	Key            string
+	StationCount   int
 	ContentCount   int
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 }
 
+// Station is a screen. It is in one group and is drawn with one template.
+type Station struct {
+	ID               int64
+	ClientID         int64
+	ClientActive     bool
+	Name             string
+	Template         string
+	Width            int
+	Height           int
+	GroupID          int64
+	GroupName        string
+	UseGroupSettings bool
+	SlideSeconds     int
+	RefreshSeconds   int
+	ItemsPerPage     int
+	Key              string
+	ContentCount     int
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
 // Content is one promo slide on a screen. The picture itself is in storage; PictureKey is its object key ("" when none).
 type Content struct {
 	ID              int64
-	StationID       int64
-	StationKey      string
+	GroupID         int64
 	Name            string
 	PromoTitle      string
 	Price           float64
@@ -174,6 +179,10 @@ var schema = []string{
 		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS template VARCHAR(40) NOT NULL DEFAULT 'classic'`,
+	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS slide_seconds INT NOT NULL DEFAULT 10`,
+	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS refresh_seconds INT NOT NULL DEFAULT 300`,
+	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS items_per_page TINYINT UNSIGNED NOT NULL DEFAULT 6`,
 	// The group foreign key is added in Migrate, after old screens get their group.
 	`CREATE TABLE IF NOT EXISTS stations (
 		id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -194,9 +203,12 @@ var schema = []string{
 	`ALTER TABLE stations ADD COLUMN IF NOT EXISTS client_id BIGINT NOT NULL DEFAULT 0`,
 	`ALTER TABLE stations ADD COLUMN IF NOT EXISTS group_id BIGINT NOT NULL DEFAULT 0`,
 	`ALTER TABLE stations CHANGE COLUMN IF EXISTS design template VARCHAR(40) NOT NULL`,
+	// on: the screen shows its group's template and timing; off: its own
+	`ALTER TABLE stations ADD COLUMN IF NOT EXISTS use_group_settings TINYINT(1) NOT NULL DEFAULT 0`,
+	// contents belong to a group; the foreign key to the group is added in Migrate, after old rows move
 	`CREATE TABLE IF NOT EXISTS contents (
 		id BIGINT AUTO_INCREMENT PRIMARY KEY,
-		station_id BIGINT NOT NULL,
+		group_id BIGINT NOT NULL,
 		name VARCHAR(100) NOT NULL,
 		promo_title VARCHAR(200) NOT NULL DEFAULT '',
 		price DECIMAL(14,2) NOT NULL,
@@ -209,9 +221,11 @@ var schema = []string{
 		picture_key VARCHAR(255) NULL,
 		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-		KEY ix_content_station (station_id),
-		CONSTRAINT fk_content_station FOREIGN KEY (station_id) REFERENCES stations (id) ON DELETE CASCADE
+		KEY ix_content_group (group_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	// older databases have station_id instead; moveContentsToGroups fills group_id from the screen, then drops station_id
+	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS group_id BIGINT NOT NULL DEFAULT 0`,
+	`ALTER TABLE contents ADD INDEX IF NOT EXISTS ix_content_group (group_id)`,
 	// older databases kept the picture bytes in contents; dropPictureBlob removes that column once every picture is in storage
 	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS picture_key VARCHAR(255) NULL`,
 	`ALTER TABLE contents ADD INDEX IF NOT EXISTS ix_content_picture (picture_key)`,
@@ -256,8 +270,58 @@ func (s *Store) Migrate(ctx context.Context) error {
 	if err := s.moveToDefaultGroups(ctx); err != nil {
 		return err
 	}
+	if err := s.moveContentsToGroups(ctx); err != nil {
+		return err
+	}
 	// Added last: the rows with group 0 must have their group first.
-	_, err := s.db.ExecContext(ctx, `ALTER TABLE stations ADD CONSTRAINT fk_station_group FOREIGN KEY IF NOT EXISTS (group_id) REFERENCES station_groups (id)`)
+	for _, stmt := range []string{
+		`ALTER TABLE stations ADD CONSTRAINT fk_station_group FOREIGN KEY IF NOT EXISTS (group_id) REFERENCES station_groups (id)`,
+		`ALTER TABLE contents ADD CONSTRAINT fk_content_group FOREIGN KEY IF NOT EXISTS (group_id) REFERENCES station_groups (id)`,
+	} {
+		if _, err := s.db.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// moveContentsToGroups gives each content its screen's group, then drops the screen link. Contents already have a
+// group are not touched. Once station_id is gone, this does nothing.
+func (s *Store) moveContentsToGroups(ctx context.Context) error {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contents' AND COLUMN_NAME = 'station_id'`).Scan(&n)
+	if err != nil || n == 0 {
+		return err
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE contents k JOIN stations st ON st.id = k.station_id SET k.group_id = st.group_id WHERE k.group_id = 0`); err != nil {
+		return err
+	}
+	// MariaDB may have named the link itself, so its name is looked up first (as in dropConnections)
+	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contents' AND COLUMN_NAME = 'station_id' AND REFERENCED_TABLE_NAME IS NOT NULL`)
+	if err != nil {
+		return err
+	}
+	var links []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			rows.Close()
+			return err
+		}
+		links = append(links, name)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, name := range links {
+		// the name comes from the catalog; quote it as one identifier
+		stmt := "ALTER TABLE contents DROP FOREIGN KEY `" + strings.ReplaceAll(name, "`", "``") + "`"
+		if _, err := s.db.ExecContext(ctx, stmt); err != nil {
+			return err
+		}
+	}
+	_, err = s.db.ExecContext(ctx, `ALTER TABLE contents DROP COLUMN IF EXISTS station_id`)
 	return err
 }
 
@@ -507,11 +571,11 @@ func (s *Store) SetClientLogin(ctx context.Context, clientID int64, email, passw
 
 // ---- station groups (always inside one client) ----
 
-const groupSelect = `SELECT g.id, g.client_id, g.name, (SELECT COUNT(*) FROM stations s WHERE s.group_id = g.id), g.created_at, g.updated_at FROM station_groups g`
+const groupSelect = `SELECT g.id, g.client_id, g.name, g.template, g.slide_seconds, g.refresh_seconds, g.items_per_page, (SELECT COUNT(*) FROM stations s WHERE s.group_id = g.id), (SELECT COUNT(*) FROM contents k WHERE k.group_id = g.id), g.created_at, g.updated_at FROM station_groups g`
 
 func scanGroup(row scanner) (Group, error) {
 	var g Group
-	err := row.Scan(&g.ID, &g.ClientID, &g.Name, &g.StationCount, &g.CreatedAt, &g.UpdatedAt)
+	err := row.Scan(&g.ID, &g.ClientID, &g.Name, &g.Template, &g.SlideSeconds, &g.RefreshSeconds, &g.ItemsPerPage, &g.StationCount, &g.ContentCount, &g.CreatedAt, &g.UpdatedAt)
 	return g, err
 }
 
@@ -538,39 +602,81 @@ func (s *Store) GetGroup(ctx context.Context, clientID, id int64) (Group, error)
 	return g, notFound(err)
 }
 
-// SaveGroup inserts when ID is 0, and renames otherwise. Updates only touch the client's own rows.
+// SaveGroup inserts when ID is 0, and updates otherwise. Updates only touch the client's own rows.
 func (s *Store) SaveGroup(ctx context.Context, g *Group) error {
 	if g.ID == 0 {
-		res, err := s.db.ExecContext(ctx, `INSERT INTO station_groups (client_id, name) VALUES (?, ?)`, g.ClientID, g.Name)
+		res, err := s.db.ExecContext(ctx,
+			`INSERT INTO station_groups (client_id, name, template, slide_seconds, refresh_seconds, items_per_page) VALUES (?, ?, ?, ?, ?, ?)`,
+			g.ClientID, g.Name, g.Template, g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage)
 		if err != nil {
 			return err
 		}
 		g.ID, err = res.LastInsertId()
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `UPDATE station_groups SET name = ? WHERE id = ? AND client_id = ?`, g.Name, g.ID, g.ClientID)
+	_, err := s.db.ExecContext(ctx,
+		`UPDATE station_groups SET name = ?, template = ?, slide_seconds = ?, refresh_seconds = ?, items_per_page = ? WHERE id = ? AND client_id = ?`,
+		g.Name, g.Template, g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage, g.ID, g.ClientID)
 	return err
 }
 
-// DeleteGroup removes a group. It returns ErrInUse while the group still has screens.
-func (s *Store) DeleteGroup(ctx context.Context, clientID, id int64) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM station_groups WHERE id = ? AND client_id = ?`, id, clientID)
-	if hasMySQLError(err, 1451) {
-		return ErrInUse
-	}
-	if err != nil {
+// DeleteGroup removes a group and its contents. It returns the picture keys of those contents, read in the same
+// transaction, so the caller can delete the objects after the commit. It returns ErrInUse while screens still use the group.
+func (s *Store) DeleteGroup(ctx context.Context, clientID, id int64) ([]string, error) {
+	var keys []string
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		var found int64
+		if err := tx.QueryRowContext(ctx, `SELECT id FROM station_groups WHERE id = ? AND client_id = ? FOR UPDATE`, id, clientID).Scan(&found); err != nil {
+			return notFound(err)
+		}
+		var err error
+		if keys, err = groupKeys(ctx, tx, id); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM contents WHERE group_id = ?`, id); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `DELETE FROM station_groups WHERE id = ? AND client_id = ?`, id, clientID)
+		if hasMySQLError(err, 1451) {
+			return ErrInUse
+		}
 		return err
+	})
+	return keys, err
+}
+
+// groupKeys reads the picture keys of a group's contents, locked for the delete that follows.
+func groupKeys(ctx context.Context, tx *sql.Tx, groupID int64) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT picture_key FROM contents WHERE group_id = ? AND picture_key IS NOT NULL FOR UPDATE`, groupID)
+	if err != nil {
+		return nil, err
 	}
-	return oneRow(res)
+	defer rows.Close()
+	var keys []string
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		keys = append(keys, key)
+	}
+	return keys, rows.Err()
 }
 
 // ---- screens (always inside one client) ----
 
-const stationSelect = `SELECT s.id, s.client_id, cl.active, s.name, s.template, s.width, s.height, s.group_id, g.name, s.slide_seconds, s.refresh_seconds, s.items_per_page, s.station_key, (SELECT COUNT(*) FROM contents k WHERE k.station_id = s.id), s.created_at, s.updated_at FROM stations s JOIN station_groups g ON g.id = s.group_id JOIN clients cl ON cl.id = s.client_id`
+// stationSelect gives the screen's effective timing and layout: the group's when the screen uses group settings,
+// otherwise its own. The screen keeps its own values, so switching the setting off brings them back.
+const stationSelect = `SELECT s.id, s.client_id, cl.active, s.name, s.width, s.height, s.group_id, g.name, s.use_group_settings,
+IF(s.use_group_settings, g.template, s.template), IF(s.use_group_settings, g.slide_seconds, s.slide_seconds),
+IF(s.use_group_settings, g.refresh_seconds, s.refresh_seconds), IF(s.use_group_settings, g.items_per_page, s.items_per_page),
+s.station_key, (SELECT COUNT(*) FROM contents k WHERE k.group_id = s.group_id), s.created_at, s.updated_at
+FROM stations s JOIN station_groups g ON g.id = s.group_id JOIN clients cl ON cl.id = s.client_id`
 
 func scanStation(row scanner) (Station, error) {
 	var st Station
-	err := row.Scan(&st.ID, &st.ClientID, &st.ClientActive, &st.Name, &st.Template, &st.Width, &st.Height, &st.GroupID, &st.GroupName, &st.SlideSeconds, &st.RefreshSeconds, &st.ItemsPerPage, &st.Key, &st.ContentCount, &st.CreatedAt, &st.UpdatedAt)
+	err := row.Scan(&st.ID, &st.ClientID, &st.ClientActive, &st.Name, &st.Width, &st.Height, &st.GroupID, &st.GroupName, &st.UseGroupSettings,
+		&st.Template, &st.SlideSeconds, &st.RefreshSeconds, &st.ItemsPerPage, &st.Key, &st.ContentCount, &st.CreatedAt, &st.UpdatedAt)
 	return st, err
 }
 
@@ -607,8 +713,8 @@ func (s *Store) GetStationByKey(ctx context.Context, key string) (Station, error
 func (s *Store) SaveStation(ctx context.Context, st *Station) error {
 	if st.ID == 0 {
 		res, err := s.db.ExecContext(ctx,
-			`INSERT INTO stations (client_id, name, template, width, height, group_id, slide_seconds, refresh_seconds, items_per_page, station_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			st.ClientID, st.Name, st.Template, st.Width, st.Height, st.GroupID, st.SlideSeconds, st.RefreshSeconds, st.ItemsPerPage, st.Key)
+			`INSERT INTO stations (client_id, name, template, width, height, group_id, slide_seconds, refresh_seconds, items_per_page, use_group_settings, station_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			st.ClientID, st.Name, st.Template, st.Width, st.Height, st.GroupID, st.SlideSeconds, st.RefreshSeconds, st.ItemsPerPage, st.UseGroupSettings, st.Key)
 		if err != nil {
 			return err
 		}
@@ -616,8 +722,8 @@ func (s *Store) SaveStation(ctx context.Context, st *Station) error {
 		return err
 	}
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE stations SET name = ?, template = ?, width = ?, height = ?, group_id = ?, slide_seconds = ?, refresh_seconds = ?, items_per_page = ? WHERE id = ? AND client_id = ?`,
-		st.Name, st.Template, st.Width, st.Height, st.GroupID, st.SlideSeconds, st.RefreshSeconds, st.ItemsPerPage, st.ID, st.ClientID)
+		`UPDATE stations SET name = ?, template = ?, width = ?, height = ?, group_id = ?, slide_seconds = ?, refresh_seconds = ?, items_per_page = ?, use_group_settings = ? WHERE id = ? AND client_id = ?`,
+		st.Name, st.Template, st.Width, st.Height, st.GroupID, st.SlideSeconds, st.RefreshSeconds, st.ItemsPerPage, st.UseGroupSettings, st.ID, st.ClientID)
 	return err
 }
 
@@ -626,43 +732,15 @@ func (s *Store) SetStationKey(ctx context.Context, clientID, id int64, key strin
 	return err
 }
 
-// DeleteStation removes a screen and its contents. It returns the picture keys of those contents, read in the same
-// transaction, so the caller can delete the objects after the commit.
-func (s *Store) DeleteStation(ctx context.Context, clientID, id int64) ([]string, error) {
-	var keys []string
-	err := s.inTx(ctx, func(tx *sql.Tx) error {
-		var err error
-		if keys, err = stationKeys(ctx, tx, clientID, id); err != nil {
-			return err
-		}
-		_, err = tx.ExecContext(ctx, `DELETE FROM stations WHERE id = ? AND client_id = ?`, id, clientID)
-		return err
-	})
-	return keys, err
+// DeleteStation removes a screen. Its group's contents stay: other screens in the group still show them.
+func (s *Store) DeleteStation(ctx context.Context, clientID, id int64) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM stations WHERE id = ? AND client_id = ?`, id, clientID)
+	return err
 }
 
-// stationKeys reads the picture keys of a client's screen's contents. It works on the database or inside a transaction.
-func stationKeys(ctx context.Context, q interface {
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-}, clientID, stationID int64) ([]string, error) {
-	rows, err := q.QueryContext(ctx, `SELECT k.picture_key FROM contents k JOIN stations s ON s.id = k.station_id WHERE k.station_id = ? AND s.client_id = ? AND k.picture_key IS NOT NULL FOR UPDATE`, stationID, clientID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var keys []string
-	for rows.Next() {
-		var key string
-		if err := rows.Scan(&key); err != nil {
-			return nil, err
-		}
-		keys = append(keys, key)
-	}
-	return keys, rows.Err()
-}
-
+// CountStationsByTemplate counts a client's screens by the template each one shows (its group's, when it uses group settings).
 func (s *Store) CountStationsByTemplate(ctx context.Context, clientID int64) (map[string]int, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT template, COUNT(*) FROM stations WHERE client_id = ? GROUP BY template`, clientID)
+	rows, err := s.db.QueryContext(ctx, `SELECT t.template, COUNT(*) FROM (SELECT IF(s.use_group_settings, g.template, s.template) AS template FROM stations s JOIN station_groups g ON g.id = s.group_id WHERE s.client_id = ?) t GROUP BY t.template`, clientID)
 	if err != nil {
 		return nil, err
 	}
@@ -679,20 +757,20 @@ func (s *Store) CountStationsByTemplate(ctx context.Context, clientID int64) (ma
 	return out, rows.Err()
 }
 
-// ---- contents (a screen's promo slides) ----
+// ---- contents (a station group's promo slides, shown on every screen in the group) ----
 
 // contentSelect leaves out the picture itself, which is in storage. The picture key is included.
-const contentSelect = `SELECT k.id, k.station_id, s.station_key, k.name, k.promo_title, k.price, k.old_price, k.currency, k.promo_start, k.promo_end, k.discount_percent, COALESCE(k.picture_key, ''), k.created_at, k.updated_at FROM contents k JOIN stations s ON s.id = k.station_id`
+const contentSelect = `SELECT k.id, k.group_id, k.name, k.promo_title, k.price, k.old_price, k.currency, k.promo_start, k.promo_end, k.discount_percent, COALESCE(k.picture_key, ''), k.created_at, k.updated_at FROM contents k`
 
 func scanContent(row scanner) (Content, error) {
 	var c Content
-	err := row.Scan(&c.ID, &c.StationID, &c.StationKey, &c.Name, &c.PromoTitle, &c.Price, &c.OldPrice, &c.Currency, &c.PromoStart, &c.PromoEnd, &c.DiscountPercent, &c.PictureKey, &c.CreatedAt, &c.UpdatedAt)
+	err := row.Scan(&c.ID, &c.GroupID, &c.Name, &c.PromoTitle, &c.Price, &c.OldPrice, &c.Currency, &c.PromoStart, &c.PromoEnd, &c.DiscountPercent, &c.PictureKey, &c.CreatedAt, &c.UpdatedAt)
 	return c, err
 }
 
-// ListContents returns a screen's contents, oldest first.
-func (s *Store) ListContents(ctx context.Context, stationID int64) ([]Content, error) {
-	rows, err := s.db.QueryContext(ctx, contentSelect+` WHERE k.station_id = ? ORDER BY k.created_at, k.id`, stationID)
+// ListContents returns a group's contents, oldest first.
+func (s *Store) ListContents(ctx context.Context, groupID int64) ([]Content, error) {
+	rows, err := s.db.QueryContext(ctx, contentSelect+` WHERE k.group_id = ? ORDER BY k.created_at, k.id`, groupID)
 	if err != nil {
 		return nil, err
 	}
@@ -710,11 +788,11 @@ func (s *Store) ListContents(ctx context.Context, stationID int64) ([]Content, e
 
 // GetContent returns ErrNotFound for a content of another client too.
 func (s *Store) GetContent(ctx context.Context, clientID, id int64) (Content, error) {
-	c, err := scanContent(s.db.QueryRowContext(ctx, contentSelect+` WHERE k.id = ? AND s.client_id = ?`, id, clientID))
+	c, err := scanContent(s.db.QueryRowContext(ctx, contentSelect+` JOIN station_groups g ON g.id = k.group_id WHERE k.id = ? AND g.client_id = ?`, id, clientID))
 	return c, notFound(err)
 }
 
-// SaveContent inserts when ID is 0 (StationID and pic must be set) and updates otherwise. A nil pic keeps the saved picture.
+// SaveContent inserts when ID is 0 (GroupID and pic must be set) and updates otherwise. A nil pic keeps the saved picture.
 // On an update it returns the picture key the content had before the change, read in the same transaction. The caller
 // deletes that object after the commit. On an insert it returns "".
 func (s *Store) SaveContent(ctx context.Context, c *Content, pic *Picture) (string, error) {
@@ -724,8 +802,8 @@ func (s *Store) SaveContent(ctx context.Context, c *Content, pic *Picture) (stri
 	}
 	if c.ID == 0 {
 		res, err := s.db.ExecContext(ctx,
-			`INSERT INTO contents (station_id, name, promo_title, price, old_price, currency, promo_start, promo_end, discount_percent, picture_type, picture_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			c.StationID, c.Name, c.PromoTitle, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.DiscountPercent, picType, picKey)
+			`INSERT INTO contents (group_id, name, promo_title, price, old_price, currency, promo_start, promo_end, discount_percent, picture_type, picture_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			c.GroupID, c.Name, c.PromoTitle, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.DiscountPercent, picType, picKey)
 		if err != nil {
 			return "", err
 		}
@@ -734,24 +812,24 @@ func (s *Store) SaveContent(ctx context.Context, c *Content, pic *Picture) (stri
 	}
 	var old string
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
-		err := tx.QueryRowContext(ctx, `SELECT COALESCE(picture_key, '') FROM contents WHERE id = ? AND station_id = ? FOR UPDATE`, c.ID, c.StationID).Scan(&old)
+		err := tx.QueryRowContext(ctx, `SELECT COALESCE(picture_key, '') FROM contents WHERE id = ? AND group_id = ? FOR UPDATE`, c.ID, c.GroupID).Scan(&old)
 		if err != nil {
 			return notFound(err)
 		}
 		_, err = tx.ExecContext(ctx,
-			`UPDATE contents SET name = ?, promo_title = ?, price = ?, old_price = ?, currency = ?, promo_start = ?, promo_end = ?, discount_percent = ?, picture_type = COALESCE(?, picture_type), picture_key = COALESCE(?, picture_key) WHERE id = ? AND station_id = ?`,
-			c.Name, c.PromoTitle, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.DiscountPercent, picType, picKey, c.ID, c.StationID)
+			`UPDATE contents SET name = ?, promo_title = ?, price = ?, old_price = ?, currency = ?, promo_start = ?, promo_end = ?, discount_percent = ?, picture_type = COALESCE(?, picture_type), picture_key = COALESCE(?, picture_key) WHERE id = ? AND group_id = ?`,
+			c.Name, c.PromoTitle, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.DiscountPercent, picType, picKey, c.ID, c.GroupID)
 		return err
 	})
 	return old, err
 }
 
-// DeleteContent removes a content of the client's screens. It returns the content's picture key, read in the same
+// DeleteContent removes a content of the client's groups. It returns the content's picture key, read in the same
 // transaction, so the caller can delete the object after the commit. Another client's content is ErrNotFound.
 func (s *Store) DeleteContent(ctx context.Context, clientID, id int64) (string, error) {
 	var key string
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
-		err := tx.QueryRowContext(ctx, `SELECT COALESCE(k.picture_key, '') FROM contents k JOIN stations s ON s.id = k.station_id WHERE k.id = ? AND s.client_id = ? FOR UPDATE`, id, clientID).Scan(&key)
+		err := tx.QueryRowContext(ctx, `SELECT COALESCE(k.picture_key, '') FROM contents k JOIN station_groups g ON g.id = k.group_id WHERE k.id = ? AND g.client_id = ? FOR UPDATE`, id, clientID).Scan(&key)
 		if err != nil {
 			return notFound(err)
 		}
@@ -761,11 +839,11 @@ func (s *Store) DeleteContent(ctx context.Context, clientID, id int64) (string, 
 	return key, err
 }
 
-// ContentPicture returns where a content's picture is kept, for one screen. Another screen's content is ErrNotFound.
+// ContentPicture returns where a content's picture is kept, for one group. Another group's content is ErrNotFound.
 // A content with no picture key has an empty Key.
-func (s *Store) ContentPicture(ctx context.Context, stationID, id int64) (Picture, error) {
+func (s *Store) ContentPicture(ctx context.Context, groupID, id int64) (Picture, error) {
 	var p Picture
-	err := s.db.QueryRowContext(ctx, `SELECT picture_type, COALESCE(picture_key, '') FROM contents WHERE id = ? AND station_id = ?`, id, stationID).Scan(&p.Type, &p.Key)
+	err := s.db.QueryRowContext(ctx, `SELECT picture_type, COALESCE(picture_key, '') FROM contents WHERE id = ? AND group_id = ?`, id, groupID).Scan(&p.Type, &p.Key)
 	return p, notFound(err)
 }
 

@@ -2,34 +2,19 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import Breadcrumbs from '../components/Breadcrumbs'
 import ConfirmDialog from '../components/ConfirmDialog'
-import DataTable, { type Column } from '../components/DataTable'
 import { LoadMessage } from '../components/AsyncCard'
 import { Card, PageHeader } from '../components/ui'
 import { api, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
-import { dash, money } from '../format'
-import type { Content, Station, Template } from '../types'
+import { dash } from '../format'
+import type { Station, Template } from '../types'
 import StationDialog from './StationDialog'
-
-// "2026-12-01 to 2026-12-31", or an em dash when neither date is set.
-function dateRange(c: Content): string {
-  return c.promo_start || c.promo_end ? `${dash(c.promo_start)} to ${dash(c.promo_end)}` : '—'
-}
-
-const contentColumns: Column<Content>[] = [
-  { key: 'name', header: 'Name', render: (c) => c.name },
-  { key: 'promo_title', header: 'Promo title', render: (c) => dash(c.promo_title) },
-  { key: 'price', header: 'Price', align: 'end', nowrap: true, render: (c) => money(c.price, c.currency) },
-  { key: 'old_price', header: 'Old price', align: 'end', nowrap: true, render: (c) => (Number(c.old_price) > 0 ? money(c.old_price, c.currency) : '—') },
-  { key: 'dates', header: 'Dates', nowrap: true, render: dateRange },
-]
 
 export default function StationDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const station = useLoad<Station>(`/admin/stations/${id}`)
   const templates = useLoad<Template[]>('/admin/templates')
-  const contents = useLoad<Content[]>(`/admin/stations/${id}/contents`)
   const [copied, setCopied] = useState(false)
   const [keyOpen, setKeyOpen] = useState(false)
   const [keyBusy, setKeyBusy] = useState(false)
@@ -103,6 +88,8 @@ export default function StationDetail() {
                 <dd>{s.name}</dd>
                 <dt>Group</dt>
                 <dd>{dash(s.group_name)}</dd>
+                <dt>Settings</dt>
+                <dd>{s.use_group_settings ? `From the group “${s.group_name}”` : 'This screen’s own'}</dd>
                 <dt>Template</dt>
                 <dd>{templateName}</dd>
                 <dt>Screen size</dt>
@@ -140,17 +127,12 @@ export default function StationDetail() {
               </dl>
             </Card>
             <Card
-              title="Contents"
+              title="Promo slides"
               span="full"
-              subtitle={<>Contents are added through the API. See <Link to="/api-access">API access</Link>.</>}
+              subtitle={`The promo slides belong to the group “${dash(s.group_name)}” and show on every screen in it.`}
+              action={<Link className="btn-outline" to={`/groups/${s.group_id}`}>Open the group</Link>}
             >
-              {contents.error && <LoadMessage state={contents} failText="Could not load the contents." />}
-              <DataTable
-                rows={contents.data ?? []}
-                columns={contentColumns}
-                loading={contents.loading && contents.data === undefined}
-                empty={contents.error ? null : 'No contents yet.'}
-              />
+              <p className="muted small">Add, change and delete promo slides on the group page. The API works the same way. See <Link to="/api-access">API access</Link>.</p>
             </Card>
           </div>
           <div className="promo-danger">

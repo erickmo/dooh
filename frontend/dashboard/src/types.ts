@@ -1,9 +1,15 @@
 // Shapes returned by the admin API (contract v3). Secrets are never returned.
 
+// A station group: its layout and timing (screens inherit them when they turn on group settings), and its promo slides.
 export type Group = {
   id: number
   name: string
+  template: string
+  slide_seconds: number
+  refresh_seconds: number
+  items_per_page: number
   station_count: number
+  content_count: number
   created_at: string
   updated_at: string
 }
@@ -16,6 +22,7 @@ export type Station = {
   height: number
   group_id: number
   group_name: string
+  use_group_settings: boolean
   slide_seconds: number
   refresh_seconds: number
   items_per_page: number
@@ -32,10 +39,10 @@ export type Template = {
   station_count: number
 }
 
-// One promo slide. Read only in this dashboard: contents are added through the API.
+// One promo slide. It belongs to a station group and shows on every screen in that group.
 export type Content = {
   id: number
-  station_id: number
+  group_id: number
   name: string
   promo_title: string
   price: number
@@ -44,7 +51,6 @@ export type Content = {
   promo_start: string | null
   promo_end: string | null
   discount_percent: number
-  picture: string
   created_at: string
   updated_at: string
 }

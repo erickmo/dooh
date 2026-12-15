@@ -43,7 +43,7 @@ func TestAPIDocsArePublicAndHaveNoScripts(t *testing.T) {
 		t.Fatalf("content type = %q, want text/html", ct)
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, "/api/v1/stations/{station_id}/contents") {
+	if !strings.Contains(body, "/api/v1/groups/{group_id}/contents") {
 		t.Fatal("guide does not name the content endpoint")
 	}
 	if strings.Contains(strings.ToLower(body), "<script") {

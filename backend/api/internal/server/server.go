@@ -136,16 +136,19 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/admin/stations/{id}", s.client(s.updateStation))
 	mux.HandleFunc("DELETE /api/admin/stations/{id}", s.client(s.deleteStation))
 	mux.HandleFunc("POST /api/admin/stations/{id}/new-key", s.client(s.newStationKey))
-	mux.HandleFunc("GET /api/admin/stations/{id}/contents", s.client(s.listStationContents))
+	mux.HandleFunc("GET /api/admin/groups/{id}/contents", s.client(s.listGroupContents))
+	mux.HandleFunc("POST /api/admin/groups/{id}/contents", s.client(s.createContent))
+	mux.HandleFunc("PUT /api/admin/contents/{id}", s.client(s.updateContent))
+	mux.HandleFunc("DELETE /api/admin/contents/{id}", s.client(s.deleteContent))
 	mux.HandleFunc("GET /api/admin/api-tokens", s.client(s.listAPITokens))
 	mux.HandleFunc("POST /api/admin/api-tokens", s.client(s.createAPIToken))
 	mux.HandleFunc("DELETE /api/admin/api-tokens/{id}", s.client(s.deleteAPIToken))
 
 	// content API: a client's own system adds and changes promo slides, with a client API token
-	mux.HandleFunc("GET /api/v1/stations/{id}/contents", s.apiClient(s.listAPIContents))
-	mux.HandleFunc("POST /api/v1/stations/{id}/contents", s.apiClient(s.createAPIContent))
-	mux.HandleFunc("PUT /api/v1/contents/{id}", s.apiClient(s.updateAPIContent))
-	mux.HandleFunc("DELETE /api/v1/contents/{id}", s.apiClient(s.deleteAPIContent))
+	mux.HandleFunc("GET /api/v1/groups/{id}/contents", s.apiClient(s.listGroupContents))
+	mux.HandleFunc("POST /api/v1/groups/{id}/contents", s.apiClient(s.createContent))
+	mux.HandleFunc("PUT /api/v1/contents/{id}", s.apiClient(s.updateContent))
+	mux.HandleFunc("DELETE /api/v1/contents/{id}", s.apiClient(s.deleteContent))
 
 	// developer console API: manage clients
 	mux.HandleFunc("GET /api/console/clients", s.developer(s.listClients))
@@ -409,15 +412,56 @@ func (s *Server) listTemplates(w http.ResponseWriter, r *http.Request) {
 // ---- station groups (client dashboard) ----
 
 type groupDTO struct {
-	ID           int64     `json:"id"`
-	Name         string    `json:"name"`
-	StationCount int       `json:"station_count"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID             int64     `json:"id"`
+	Name           string    `json:"name"`
+	Template       string    `json:"template"`
+	SlideSeconds   int       `json:"slide_seconds"`
+	RefreshSeconds int       `json:"refresh_seconds"`
+	ItemsPerPage   int       `json:"items_per_page"`
+	StationCount   int       `json:"station_count"`
+	ContentCount   int       `json:"content_count"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
 }
 
 func toGroupDTO(g store.Group) groupDTO {
-	return groupDTO{ID: g.ID, Name: g.Name, StationCount: g.StationCount, CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt}
+	return groupDTO{
+		ID: g.ID, Name: g.Name, Template: g.Template, SlideSeconds: g.SlideSeconds, RefreshSeconds: g.RefreshSeconds,
+		ItemsPerPage: g.ItemsPerPage, StationCount: g.StationCount, ContentCount: g.ContentCount,
+		CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
+	}
+}
+
+// groupInput is the group form: a name, plus the layout and timing that screens inherit.
+type groupInput struct {
+	Name           string `json:"name"`
+	Template       string `json:"template"`
+	SlideSeconds   int    `json:"slide_seconds"`
+	RefreshSeconds int    `json:"refresh_seconds"`
+	ItemsPerPage   int    `json:"items_per_page"`
+}
+
+// checkGroup tidies the group form and returns a message for the first problem, or "".
+func checkGroup(in *groupInput) string {
+	if msg := checkGroupName(&in.Name); msg != "" {
+		return msg
+	}
+	return checkTiming(in.Template, in.SlideSeconds, in.RefreshSeconds, in.ItemsPerPage)
+}
+
+// checkTiming returns a message for the first bad layout or timing value, or "".
+func checkTiming(template string, slide, refresh, items int) string {
+	switch {
+	case !validTemplate(template):
+		return "Pick a template."
+	case slide < 2 || slide > 120:
+		return "Slide time must be 2 to 120 seconds."
+	case refresh < 30 || refresh > 3600:
+		return "Refresh time must be 30 to 3600 seconds."
+	case !validGridSize(items):
+		return "Pick how many items per page: 1, 2, 3, 4, 6, 8, 9 or 12."
+	}
+	return ""
 }
 
 // checkGroupName tidies the group name and returns a message when it is not usable, or "".
@@ -442,18 +486,20 @@ func (s *Server) listGroups(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+// createGroup makes a group. A field that is not sent gets the default: classic, 10 s a slide, 300 s refresh, 6 items.
 func (s *Server) createGroup(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Name string `json:"name"`
-	}
+	in := groupInput{Template: "classic", SlideSeconds: 10, RefreshSeconds: 300, ItemsPerPage: 6}
 	if !decode(w, r, &in) {
 		return
 	}
-	if msg := checkGroupName(&in.Name); msg != "" {
+	if msg := checkGroup(&in); msg != "" {
 		writeError(w, http.StatusUnprocessableEntity, msg)
 		return
 	}
-	g := store.Group{ClientID: clientID(r), Name: in.Name}
+	g := store.Group{
+		ClientID: clientID(r), Name: in.Name, Template: in.Template,
+		SlideSeconds: in.SlideSeconds, RefreshSeconds: in.RefreshSeconds, ItemsPerPage: in.ItemsPerPage,
+	}
 	if err := s.store.SaveGroup(r.Context(), &g); err != nil {
 		s.fail(w, err)
 		return
@@ -478,17 +524,17 @@ func (s *Server) updateGroup(w http.ResponseWriter, r *http.Request) {
 	if s.lookupFailed(w, err, "Group not found.") {
 		return
 	}
-	var in struct {
-		Name string `json:"name"`
-	}
+	// a field that is not sent keeps its saved value
+	in := groupInput{Name: g.Name, Template: g.Template, SlideSeconds: g.SlideSeconds, RefreshSeconds: g.RefreshSeconds, ItemsPerPage: g.ItemsPerPage}
 	if !decode(w, r, &in) {
 		return
 	}
-	if msg := checkGroupName(&in.Name); msg != "" {
+	if msg := checkGroup(&in); msg != "" {
 		writeError(w, http.StatusUnprocessableEntity, msg)
 		return
 	}
-	g.Name = in.Name
+	g.Name, g.Template = in.Name, in.Template
+	g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage = in.SlideSeconds, in.RefreshSeconds, in.ItemsPerPage
 	if err := s.store.SaveGroup(r.Context(), &g); err != nil {
 		s.fail(w, err)
 		return
@@ -501,7 +547,7 @@ func (s *Server) deleteGroup(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	err := s.store.DeleteGroup(r.Context(), clientID(r), id)
+	keys, err := s.store.DeleteGroup(r.Context(), clientID(r), id)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "Group not found.")
@@ -510,6 +556,9 @@ func (s *Server) deleteGroup(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		s.fail(w, err)
 	default:
+		for _, key := range keys {
+			s.dropPicture(r.Context(), key)
+		}
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -525,26 +574,27 @@ func (s *Server) reloadGroup(w http.ResponseWriter, r *http.Request, id int64, s
 // ---- screens (client dashboard) ----
 
 type stationDTO struct {
-	ID             int64     `json:"id"`
-	Name           string    `json:"name"`
-	Template       string    `json:"template"`
-	Width          int       `json:"width"`
-	Height         int       `json:"height"`
-	GroupID        int64     `json:"group_id"`
-	GroupName      string    `json:"group_name"`
-	SlideSeconds   int       `json:"slide_seconds"`
-	RefreshSeconds int       `json:"refresh_seconds"`
-	ItemsPerPage   int       `json:"items_per_page"`
-	StationKey     string    `json:"station_key"`
-	ScreenPath     string    `json:"screen_path"`
-	ContentCount   int       `json:"content_count"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	ID               int64     `json:"id"`
+	Name             string    `json:"name"`
+	UseGroupSettings bool      `json:"use_group_settings"`
+	Template         string    `json:"template"`
+	Width            int       `json:"width"`
+	Height           int       `json:"height"`
+	GroupID          int64     `json:"group_id"`
+	GroupName        string    `json:"group_name"`
+	SlideSeconds     int       `json:"slide_seconds"`
+	RefreshSeconds   int       `json:"refresh_seconds"`
+	ItemsPerPage     int       `json:"items_per_page"`
+	StationKey       string    `json:"station_key"`
+	ScreenPath       string    `json:"screen_path"`
+	ContentCount     int       `json:"content_count"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
 
 func toStationDTO(st store.Station) stationDTO {
 	return stationDTO{
-		ID: st.ID, Name: st.Name, Template: st.Template, Width: st.Width, Height: st.Height,
+		ID: st.ID, Name: st.Name, UseGroupSettings: st.UseGroupSettings, Template: st.Template, Width: st.Width, Height: st.Height,
 		GroupID: st.GroupID, GroupName: st.GroupName,
 		SlideSeconds: st.SlideSeconds, RefreshSeconds: st.RefreshSeconds, ItemsPerPage: st.ItemsPerPage,
 		StationKey: st.Key, ScreenPath: "/station/" + st.Key + "/", ContentCount: st.ContentCount,
@@ -553,14 +603,15 @@ func toStationDTO(st store.Station) stationDTO {
 }
 
 type stationInput struct {
-	Name           string `json:"name"`
-	Template       string `json:"template"`
-	Width          int    `json:"width"`
-	Height         int    `json:"height"`
-	GroupID        int64  `json:"group_id"`
-	SlideSeconds   int    `json:"slide_seconds"`
-	RefreshSeconds int    `json:"refresh_seconds"`
-	ItemsPerPage   int    `json:"items_per_page"`
+	Name             string `json:"name"`
+	UseGroupSettings bool   `json:"use_group_settings"`
+	Template         string `json:"template"`
+	Width            int    `json:"width"`
+	Height           int    `json:"height"`
+	GroupID          int64  `json:"group_id"`
+	SlideSeconds     int    `json:"slide_seconds"`
+	RefreshSeconds   int    `json:"refresh_seconds"`
+	ItemsPerPage     int    `json:"items_per_page"`
 }
 
 // checkStation returns a message for the first problem, or "". The error is for database failures.
@@ -570,16 +621,11 @@ func (s *Server) checkStation(r *http.Request, in *stationInput) (string, error)
 	switch {
 	case in.Name == "" || len(in.Name) > 100:
 		return "Give the screen a name (up to 100 characters).", nil
-	case !validTemplate(in.Template):
-		return "Pick a template.", nil
 	case in.Width < 320 || in.Width > 7680 || in.Height < 320 || in.Height > 4320:
 		return "Screen size must be 320 to 7680 wide and 320 to 4320 high.", nil
-	case in.SlideSeconds < 2 || in.SlideSeconds > 120:
-		return "Slide time must be 2 to 120 seconds.", nil
-	case in.RefreshSeconds < 30 || in.RefreshSeconds > 3600:
-		return "Refresh time must be 30 to 3600 seconds.", nil
-	case !validGridSize(in.ItemsPerPage):
-		return "Pick how many items per page: 1, 2, 3, 4, 6, 8, 9 or 12.", nil
+	}
+	if msg := checkTiming(in.Template, in.SlideSeconds, in.RefreshSeconds, in.ItemsPerPage); msg != "" {
+		return msg, nil
 	}
 	_, err := s.store.GetGroup(r.Context(), clientID(r), in.GroupID)
 	if errors.Is(err, store.ErrNotFound) {
@@ -622,7 +668,8 @@ func (s *Server) createStation(w http.ResponseWriter, r *http.Request) {
 	}
 	st := store.Station{
 		ClientID: clientID(r), Name: in.Name, Template: in.Template, Width: in.Width, Height: in.Height,
-		GroupID: in.GroupID, SlideSeconds: in.SlideSeconds, RefreshSeconds: in.RefreshSeconds, ItemsPerPage: in.ItemsPerPage, Key: key,
+		GroupID: in.GroupID, SlideSeconds: in.SlideSeconds, RefreshSeconds: in.RefreshSeconds, ItemsPerPage: in.ItemsPerPage,
+		UseGroupSettings: in.UseGroupSettings, Key: key,
 	}
 	if err := s.store.SaveStation(r.Context(), &st); err != nil {
 		s.fail(w, err)
@@ -664,6 +711,7 @@ func (s *Server) updateStation(w http.ResponseWriter, r *http.Request) {
 	st.Name, st.Template, st.Width, st.Height = in.Name, in.Template, in.Width, in.Height
 	st.GroupID, st.SlideSeconds, st.RefreshSeconds = in.GroupID, in.SlideSeconds, in.RefreshSeconds
 	st.ItemsPerPage = in.ItemsPerPage
+	st.UseGroupSettings = in.UseGroupSettings
 	if err := s.store.SaveStation(r.Context(), &st); err != nil {
 		s.fail(w, err)
 		return
@@ -680,13 +728,9 @@ func (s *Server) deleteStation(w http.ResponseWriter, r *http.Request) {
 	if s.lookupFailed(w, err, "Screen not found.") {
 		return
 	}
-	keys, err := s.store.DeleteStation(r.Context(), clientID(r), id)
-	if err != nil {
+	if err := s.store.DeleteStation(r.Context(), clientID(r), id); err != nil {
 		s.fail(w, err)
 		return
-	}
-	for _, key := range keys {
-		s.dropPicture(r.Context(), key)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -711,24 +755,6 @@ func (s *Server) newStationKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.reloadStation(w, r, id, http.StatusOK)
-}
-
-// listStationContents shows a screen's contents on the client dashboard. The list is read-only: contents come through the API.
-func (s *Server) listStationContents(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r)
-	if !ok {
-		return
-	}
-	st, err := s.store.GetStation(r.Context(), clientID(r), id)
-	if s.lookupFailed(w, err, "Screen not found.") {
-		return
-	}
-	list, err := s.store.ListContents(r.Context(), st.ID)
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, toContentDTOs(list))
 }
 
 func (s *Server) reloadStation(w http.ResponseWriter, r *http.Request, id int64, status int) {
@@ -811,7 +837,7 @@ func (s *Server) deleteAPIToken(w http.ResponseWriter, r *http.Request) {
 
 type contentDTO struct {
 	ID              int64     `json:"id"`
-	StationID       int64     `json:"station_id"`
+	GroupID         int64     `json:"group_id"`
 	Name            string    `json:"name"`
 	PromoTitle      string    `json:"promo_title"`
 	Price           float64   `json:"price"`
@@ -820,19 +846,29 @@ type contentDTO struct {
 	PromoStart      *string   `json:"promo_start"`
 	PromoEnd        *string   `json:"promo_end"`
 	DiscountPercent float64   `json:"discount_percent"`
-	Picture         string    `json:"picture"`
+	Picture         string    `json:"picture,omitempty"` // only in a screen's promo list: the picture path on that screen's address
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
 }
 
 func toContentDTO(c store.Content) contentDTO {
 	return contentDTO{
-		ID: c.ID, StationID: c.StationID, Name: c.Name, PromoTitle: c.PromoTitle,
+		ID: c.ID, GroupID: c.GroupID, Name: c.Name, PromoTitle: c.PromoTitle,
 		Price: c.Price, OldPrice: c.OldPrice, Currency: c.Currency,
 		PromoStart: dateText(c.PromoStart), PromoEnd: dateText(c.PromoEnd), DiscountPercent: c.DiscountPercent,
-		Picture:   "/station/" + c.StationKey + "/picture/" + strconv.FormatInt(c.ID, 10),
 		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
+}
+
+// toPromoDTOs gives a screen its group's promos. Each picture path is on the screen's own address.
+func toPromoDTOs(list []store.Content, screenKey string) []contentDTO {
+	out := make([]contentDTO, 0, len(list))
+	for _, c := range list {
+		dto := toContentDTO(c)
+		dto.Picture = "/station/" + screenKey + "/picture/" + strconv.FormatInt(c.ID, 10)
+		out = append(out, dto)
+	}
+	return out
 }
 
 // toContentDTOs makes the list for JSON: an empty list is [], not null.
@@ -853,18 +889,18 @@ func dateText(d sql.NullTime) *string {
 	return &text
 }
 
-// apiStation finds a screen of the token's client. Another client's screen is "Not found".
-func (s *Server) apiStation(w http.ResponseWriter, r *http.Request) (store.Station, bool) {
-	st, err := s.store.GetStation(r.Context(), clientID(r), idFrom(r))
+// ownGroup finds a group of the request's client by the {id} path value. Another client's group is "Not found".
+func (s *Server) ownGroup(w http.ResponseWriter, r *http.Request) (store.Group, bool) {
+	g, err := s.store.GetGroup(r.Context(), clientID(r), idFrom(r))
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "Not found")
-		return st, false
+		return g, false
 	}
 	if err != nil {
 		s.fail(w, err)
-		return st, false
+		return g, false
 	}
-	return st, true
+	return g, true
 }
 
 // idFrom reads the {id} path value. A value that is not a number gives 0, which no row has, so it is "Not found".
@@ -873,13 +909,13 @@ func idFrom(r *http.Request) int64 {
 	return id
 }
 
-// listAPIContents returns a screen's contents, oldest first.
-func (s *Server) listAPIContents(w http.ResponseWriter, r *http.Request) {
-	st, ok := s.apiStation(w, r)
+// listGroupContents returns a group's contents, oldest first. The dashboard and the API both use it.
+func (s *Server) listGroupContents(w http.ResponseWriter, r *http.Request) {
+	g, ok := s.ownGroup(w, r)
 	if !ok {
 		return
 	}
-	list, err := s.store.ListContents(r.Context(), st.ID)
+	list, err := s.store.ListContents(r.Context(), g.ID)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -887,16 +923,16 @@ func (s *Server) listAPIContents(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, toContentDTOs(list))
 }
 
-// createAPIContent adds a promo slide to a screen. The picture is required.
-func (s *Server) createAPIContent(w http.ResponseWriter, r *http.Request) {
-	st, ok := s.apiStation(w, r)
+// createContent adds a promo slide to a group, from the dashboard or the API. The picture is required.
+func (s *Server) createContent(w http.ResponseWriter, r *http.Request) {
+	g, ok := s.ownGroup(w, r)
 	if !ok {
 		return
 	}
 	if !readUpload(w, r) {
 		return
 	}
-	c := store.Content{StationID: st.ID, Currency: "IDR"}
+	c := store.Content{GroupID: g.ID, Currency: "IDR"}
 	if msg := readContentForm(&c, r.MultipartForm.Value, true); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
@@ -916,8 +952,8 @@ func (s *Server) createAPIContent(w http.ResponseWriter, r *http.Request) {
 	s.reloadContent(w, r, c.ID, http.StatusCreated)
 }
 
-// updateAPIContent changes the fields that are sent. A picture that is sent replaces the saved one.
-func (s *Server) updateAPIContent(w http.ResponseWriter, r *http.Request) {
+// updateContent changes the fields that are sent. A picture that is sent replaces the saved one.
+func (s *Server) updateContent(w http.ResponseWriter, r *http.Request) {
 	c, err := s.store.GetContent(r.Context(), clientID(r), idFrom(r))
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "Not found")
@@ -949,7 +985,7 @@ func (s *Server) updateAPIContent(w http.ResponseWriter, r *http.Request) {
 	s.reloadContent(w, r, c.ID, http.StatusOK)
 }
 
-func (s *Server) deleteAPIContent(w http.ResponseWriter, r *http.Request) {
+func (s *Server) deleteContent(w http.ResponseWriter, r *http.Request) {
 	key, err := s.store.DeleteContent(r.Context(), clientID(r), idFrom(r))
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "Not found")
@@ -1160,13 +1196,13 @@ func (s *Server) stationPromos(w http.ResponseWriter, r *http.Request) {
 		turnedOff(w)
 		return
 	}
-	list, err := s.store.ListContents(r.Context(), st.ID)
+	list, err := s.store.ListContents(r.Context(), st.GroupID)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
 	noStore(w)
-	writeJSON(w, http.StatusOK, map[string]any{"updated_at": time.Now().UTC(), "promos": toContentDTOs(list)})
+	writeJSON(w, http.StatusOK, map[string]any{"updated_at": time.Now().UTC(), "promos": toPromoDTOs(list, st.Key)})
 }
 
 // stationPicture sends the player to a short signed link to the picture in the Space. The link is never cached.
@@ -1179,7 +1215,7 @@ func (s *Server) stationPicture(w http.ResponseWriter, r *http.Request) {
 		turnedOff(w)
 		return
 	}
-	pic, err := s.store.ContentPicture(r.Context(), st.ID, idFrom(r))
+	pic, err := s.store.ContentPicture(r.Context(), st.GroupID, idFrom(r))
 	if errors.Is(err, store.ErrNotFound) || (err == nil && pic.Key == "") {
 		writeError(w, http.StatusNotFound, "Not found.")
 		return

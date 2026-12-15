@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import Select from '../components/Select'
 import Dialog from '../components/Dialog'
+import Switch from '../components/Switch'
 import { LoadMessage } from '../components/AsyncCard'
 import { Field } from '../components/ui'
 import { api, ApiError, errorText } from '../api'
@@ -23,13 +24,15 @@ type Draft = {
   width: string
   height: string
   group_id: string
+  // on: the group's template and timing are used; the fields for them are hidden
+  inherit: boolean
   template: string
   slide_seconds: string
   refresh_seconds: string
   items_per_page: string
 }
 
-// A new screen starts in the given group (or the first group) and the first template.
+// A new screen starts in the given group (or the first group), the first template, and its own settings.
 function startDraft(station: Station | undefined, templates: Template[], groups: Group[], groupId: number | undefined): Draft {
   if (!station) {
     return {
@@ -38,6 +41,7 @@ function startDraft(station: Station | undefined, templates: Template[], groups:
       width: '1920',
       height: '1080',
       group_id: String(groupId ?? groups[0]?.id ?? ''),
+      inherit: false,
       template: templates[0]?.id ?? '',
       slide_seconds: '5',
       refresh_seconds: '300',
@@ -51,6 +55,7 @@ function startDraft(station: Station | undefined, templates: Template[], groups:
     width: String(station.width),
     height: String(station.height),
     group_id: String(station.group_id),
+    inherit: station.use_group_settings,
     template: station.template,
     slide_seconds: String(station.slide_seconds),
     refresh_seconds: String(station.refresh_seconds),
@@ -95,15 +100,21 @@ function StationForm({
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string>()
   const [busy, setBusy] = useState(false)
+  const selectedGroup = groups.find((g) => String(g.id) === draft.group_id)
 
   // Typing clears the old error, so the message does not stay after the fix.
-  const set = (key: keyof Draft, value: string) => {
+  const set = (key: Exclude<keyof Draft, 'inherit'>, value: string) => {
     setDraft((d) => ({ ...d, [key]: value }))
     setErrors((e) => {
       const next = { ...e }
       delete next[key]
       return next
     })
+    setFormError(undefined)
+  }
+
+  function setInherit(on: boolean) {
+    setDraft((d) => ({ ...d, inherit: on }))
     setFormError(undefined)
   }
 
@@ -124,15 +135,27 @@ function StationForm({
     setBusy(true)
     setErrors({})
     setFormError(undefined)
+    // With group settings on, the group's template and timing are sent, so the screen keeps the values it shows
+    const timing = draft.inherit && selectedGroup
+      ? {
+          template: selectedGroup.template,
+          slide_seconds: selectedGroup.slide_seconds,
+          refresh_seconds: selectedGroup.refresh_seconds,
+          items_per_page: selectedGroup.items_per_page,
+        }
+      : {
+          template: draft.template,
+          slide_seconds: Number(draft.slide_seconds),
+          refresh_seconds: Number(draft.refresh_seconds),
+          items_per_page: Number(draft.items_per_page),
+        }
     const body = {
       name: draft.name.trim(),
-      template: draft.template,
       width: Number(draft.width),
       height: Number(draft.height),
       group_id: draft.group_id ? Number(draft.group_id) : null,
-      slide_seconds: Number(draft.slide_seconds),
-      refresh_seconds: Number(draft.refresh_seconds),
-      items_per_page: Number(draft.items_per_page),
+      use_group_settings: draft.inherit,
+      ...timing,
     }
     try {
       const saved = station
@@ -148,7 +171,7 @@ function StationForm({
 
   return (
     <Dialog open title={station ? 'Edit station' : 'New station'} onDismiss={onClose}>
-      <p className="muted">Name, group, template, size and timing.</p>
+      <p className="muted">Name, group, size, and the template and timing (or the group’s).</p>
       <form id="station-form" onSubmit={onSubmit} noValidate>
         <div className="form-fields">
           <Field label="Name" required error={errors.name}>
@@ -164,16 +187,6 @@ function StationForm({
               invalid={!!errors.group_id}
             />
           </Field>
-          <Field label="Template" required error={errors.template}>
-            <Select
-              options={templates.map((t) => ({ value: t.id, label: t.name }))}
-              value={draft.template}
-              onChange={(v) => set('template', v)}
-              searchable={false}
-              ariaLabel="Template"
-              invalid={!!errors.template}
-            />
-          </Field>
           <Field label="Screen size" error={errors.width ?? errors.height}>
             <Select options={SIZES} value={draft.size} onChange={pickSize} searchable={false} ariaLabel="Screen size" invalid={!!(errors.width ?? errors.height)} />
           </Field>
@@ -187,23 +200,45 @@ function StationForm({
               </Field>
             </>
           )}
-          <Field label="Seconds per slide" hint="2 to 120" error={errors.slide_seconds}>
-            <input className="ctl" type="number" inputMode="numeric" value={draft.slide_seconds} onChange={(e) => set('slide_seconds', e.target.value)} />
-          </Field>
-          <Field label="Refresh every (seconds)" hint="How often the screen checks for new promos. 30 to 3600." error={errors.refresh_seconds}>
-            <input className="ctl" type="number" inputMode="numeric" value={draft.refresh_seconds} onChange={(e) => set('refresh_seconds', e.target.value)} />
-          </Field>
-          {draft.template === 'grid' && (
-            <Field label="Items per page" hint="Promos shown together on each page. Pages change every slide time." error={errors.items_per_page}>
-              <Select
-                options={ITEMS_PER_PAGE.map((n) => ({ value: String(n), label: String(n) }))}
-                value={draft.items_per_page}
-                onChange={(v) => set('items_per_page', v)}
-                searchable={false}
-                ariaLabel="Items per page"
-                invalid={!!errors.items_per_page}
-              />
-            </Field>
+          <div className="field full">
+            <Switch checked={draft.inherit} onChange={setInherit} label="Use group settings" />
+            <span className="hint muted small">
+              {draft.inherit
+                ? `Template and timing come from the group “${selectedGroup?.name ?? ''}”. Change them on the group page.`
+                : 'Turn on to use the group’s template and timing. Turn off to set this screen’s own.'}
+            </span>
+          </div>
+          {!draft.inherit && (
+            <>
+              <Field label="Template" required error={errors.template}>
+                <Select
+                  options={templates.map((t) => ({ value: t.id, label: t.name }))}
+                  value={draft.template}
+                  onChange={(v) => set('template', v)}
+                  searchable={false}
+                  ariaLabel="Template"
+                  invalid={!!errors.template}
+                />
+              </Field>
+              <Field label="Seconds per slide" hint="2 to 120" error={errors.slide_seconds}>
+                <input className="ctl" type="number" inputMode="numeric" value={draft.slide_seconds} onChange={(e) => set('slide_seconds', e.target.value)} />
+              </Field>
+              <Field label="Refresh every (seconds)" hint="How often the screen checks for new promos. 30 to 3600." error={errors.refresh_seconds}>
+                <input className="ctl" type="number" inputMode="numeric" value={draft.refresh_seconds} onChange={(e) => set('refresh_seconds', e.target.value)} />
+              </Field>
+              {draft.template === 'grid' && (
+                <Field label="Items per page" hint="Promos shown together on each page. Pages change every slide time." error={errors.items_per_page}>
+                  <Select
+                    options={ITEMS_PER_PAGE.map((n) => ({ value: String(n), label: String(n) }))}
+                    value={draft.items_per_page}
+                    onChange={(v) => set('items_per_page', v)}
+                    searchable={false}
+                    ariaLabel="Items per page"
+                    invalid={!!errors.items_per_page}
+                  />
+                </Field>
+              )}
+            </>
           )}
         </div>
         {formError && <p className="error" role="alert">{formError}</p>}
