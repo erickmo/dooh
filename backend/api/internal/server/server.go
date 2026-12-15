@@ -120,6 +120,9 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/login", s.login)
 	mux.HandleFunc("POST /api/account/password", s.client(s.changePassword))
 
+	// public API guide: no data, no secrets
+	mux.HandleFunc("GET /docs/api", s.apiDocs)
+
 	// client dashboard API: each client sees only its own groups, screens and API tokens
 	mux.HandleFunc("GET /api/admin/templates", s.client(s.listTemplates))
 	mux.HandleFunc("GET /api/admin/groups", s.client(s.listGroups))

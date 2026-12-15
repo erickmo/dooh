@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Promo Display API</title>
+<style>
+body { font-family: system-ui, Arial, sans-serif; color: #1d2330; background: #fff; margin: 0; line-height: 1.5; }
+main { max-width: 860px; margin: 0 auto; padding: 24px 20px 64px; }
+h1 { font-size: 28px; margin: 0 0 8px; }
+h2 { font-size: 20px; margin: 36px 0 10px; border-bottom: 1px solid #dde1ea; padding-bottom: 6px; }
+h3 { font-size: 16px; margin: 22px 0 6px; }
+p, li { font-size: 15px; }
+code, pre { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+code { background: #f1f3f8; padding: 1px 5px; border-radius: 4px; }
+pre { background: #f1f3f8; padding: 12px 14px; border-radius: 6px; overflow-x: auto; white-space: pre; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 8px 0 12px; }
+th, td { border: 1px solid #dde1ea; padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: #f6f7fb; }
+.ep { font-weight: 600; }
+.note { background: #fff8e6; border: 1px solid #f0d98a; padding: 10px 12px; border-radius: 6px; font-size: 14px; }
+.method { display: inline-block; min-width: 56px; font-weight: 700; font-family: ui-monospace, Consolas, monospace; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Promo Display API</h1>
+<p>Use this API to add, change and remove promo slides on your screens from your own system. Your system sends HTTP requests. Nothing here runs in a web browser.</p>
+
+<div class="note">
+<strong>Test address.</strong> The base address is <code>https://dooh-dashboard.vernon.id</code>. It is a test address for now.
+</div>
+
+<h2>Contents</h2>
+<ol>
+<li><a href="#basics">How requests work</a></li>
+<li><a href="#token">Step 1: Get an API token</a></li>
+<li><a href="#screens">Step 2: Find the screen id</a></li>
+<li><a href="#endpoints">Step 3: Endpoints for promo slides</a></li>
+<li><a href="#fields">Fields for a promo slide</a></li>
+<li><a href="#object">Promo slide object</a></li>
+<li><a href="#errors">Errors</a></li>
+<li><a href="#examples">Examples with curl</a></li>
+<li><a href="#security">Security notes</a></li>
+</ol>
+
+<h2 id="basics">How requests work</h2>
+<ul>
+<li>Every request goes to the base address over HTTPS.</li>
+<li>Responses are JSON, except a successful delete, which has no body.</li>
+<li>Send <code>multipart/form-data</code> when you create or change a promo slide, because the picture is a file. Use JSON for the token steps.</li>
+<li>Each API token belongs to one client. It can only read and change that client's screens and promo slides.</li>
+</ul>
+
+<h2 id="token">Step 1: Get an API token</h2>
+<p>You need a token before you can use the promo slide endpoints. There are two ways to get one.</p>
+<h3>Way A: in the client dashboard</h3>
+<p>Sign in to the client dashboard. Open <strong>API access</strong>, choose <strong>New token</strong>, and give it a name. The token is shown once. Copy it and keep it safe.</p>
+<h3>Way B: from your own system</h3>
+<p><span class="method">POST</span> <code>/api/login</code> with your client email and password:</p>
+<pre>{"email": "you@example.com", "password": "your password"}</pre>
+<p>The answer contains a short-lived <code>token</code>, its <code>expires_at</code> time, and your <code>role</code>. Use that token as a Bearer token in the next call:</p>
+<p><span class="method">POST</span> <code>/api/admin/api-tokens</code> with the header <code>Authorization: Bearer SESSION_TOKEN</code> and the body:</p>
+<pre>{"name": "Shop system"}</pre>
+<p>The answer is <code>{"id": 12, "name": "Shop system", "token": "...", "created_at": "..."}</code>. The <code>token</code> value is shown only in this answer. Store it at once.</p>
+<p>Sign-in is limited. After 10 wrong tries from one address, sign-in is blocked for 10 minutes.</p>
+
+<h2 id="screens">Step 2: Find the screen id</h2>
+<p>Every promo slide belongs to one screen. You need the screen's <code>id</code> for the endpoints below.</p>
+<p><span class="method">GET</span> <code>/api/admin/stations</code> with the header <code>Authorization: Bearer SESSION_TOKEN</code> returns your screens. Each screen has an <code>id</code>, a <code>name</code>, a <code>template</code> and a <code>content_count</code>.</p>
+<p>This step uses the session token from Step 1, Way B. It does not use the API token.</p>
+
+<h2 id="endpoints">Step 3: Endpoints for promo slides</h2>
+<p>All these endpoints need the header <code>Authorization: Bearer YOUR_API_TOKEN</code>.</p>
+
+<table>
+<tr><th>Request</th><th>What it does</th><th>Success</th></tr>
+<tr><td><span class="method">GET</span> <code>/api/v1/stations/{station_id}/contents</code></td><td>List the promo slides of a screen, oldest first.</td><td>200, a list of promo slide objects</td></tr>
+<tr><td><span class="method">POST</span> <code>/api/v1/stations/{station_id}/contents</code></td><td>Add a promo slide to a screen. Send multipart form data. The <code>picture</code> file is required.</td><td>201, the new promo slide object</td></tr>
+<tr><td><span class="method">PUT</span> <code>/api/v1/contents/{id}</code></td><td>Change a promo slide. Send multipart form data. Only the fields you send change. A <code>picture</code> you send replaces the old one.</td><td>200, the changed promo slide object</td></tr>
+<tr><td><span class="method">DELETE</span> <code>/api/v1/contents/{id}</code></td><td>Delete a promo slide and its picture.</td><td>204, no body</td></tr>
+</table>
+
+<p>A screen or promo slide that belongs to another client returns <code>404</code>, the same as one that does not exist.</p>
+
+<h2 id="fields">Fields for a promo slide</h2>
+<p>Send these as form fields (multipart). Text values are trimmed of spaces at the start and end.</p>
+<table>
+<tr><th>Field</th><th>Needed</th><th>Rule</th></tr>
+<tr><td><code>name</code></td><td>Yes on create</td><td>1 to 100 characters.</td></tr>
+<tr><td><code>promo_title</code></td><td>No</td><td>Up to 200 characters.</td></tr>
+<tr><td><code>price</code></td><td>Yes on create</td><td>A number from 0 to 999999999.99. Example: <code>150000</code>.</td></tr>
+<tr><td><code>old_price</code></td><td>No</td><td>A number from 0 to 999999999.99. Use 0 or leave out when there is no old price.</td></tr>
+<tr><td><code>currency</code></td><td>No</td><td>3 capital letters. Default: <code>IDR</code>.</td></tr>
+<tr><td><code>promo_start</code></td><td>No</td><td>A date, <code>YYYY-MM-DD</code>.</td></tr>
+<tr><td><code>promo_end</code></td><td>No</td><td>A date, <code>YYYY-MM-DD</code>. Not before <code>promo_start</code>.</td></tr>
+<tr><td><code>discount_percent</code></td><td>No</td><td>A number from 0 to 100. Use 0 or leave out when there is no discount.</td></tr>
+<tr><td><code>picture</code></td><td>Yes on create. Optional on change.</td><td>A file of type JPEG, PNG or WebP. At most 5 MB. The type is checked from the file itself, not from the name or the sent type.</td></tr>
+</table>
+
+<h2 id="object">Promo slide object</h2>
+<pre>{
+  "id": 501,
+  "station_id": 123,
+  "name": "Shoe sale",
+  "promo_title": "Weekend deal",
+  "price": 150000,
+  "old_price": 200000,
+  "currency": "IDR",
+  "promo_start": "2026-12-20",
+  "promo_end": "2026-12-27",
+  "discount_percent": 25,
+  "picture": "/station/SCREEN_KEY/picture/501",
+  "created_at": "2026-12-15T10:00:00Z",
+  "updated_at": "2026-12-15T10:00:00Z"
+}</pre>
+<ul>
+<li><code>promo_start</code> and <code>promo_end</code> are <code>null</code> when not set.</li>
+<li><code>old_price</code> and <code>discount_percent</code> are <code>0</code> when not set.</li>
+<li><code>picture</code> is a path on the screen address. It shows the picture on the screen.</li>
+</ul>
+
+<h2 id="errors">Errors</h2>
+<p>An error answer is JSON: <code>{"error": "message"}</code>.</p>
+<table>
+<tr><th>Status</th><th>When</th><th>Message (example)</th></tr>
+<tr><td>400</td><td>A field is wrong, the picture is missing, or the form is too big</td><td><code>price must be a number from 0 to 999999999.99.</code></td></tr>
+<tr><td>401</td><td>The token is missing or not valid</td><td><code>The API token is missing or not valid.</code></td></tr>
+<tr><td>403</td><td>The client is turned off</td><td><code>This client is turned off.</code></td></tr>
+<tr><td>404</td><td>The screen or promo slide does not exist, or belongs to another client</td><td><code>Not found</code></td></tr>
+<tr><td>422</td><td>A token name is missing or too long</td><td><code>Give the token a name (up to 100 characters).</code></td></tr>
+<tr><td>429</td><td>Too many wrong sign-in tries (sign-in only)</td><td><code>Too many wrong tries. Wait 10 minutes and try again.</code></td></tr>
+<tr><td>502</td><td>The picture could not be saved. Try again.</td><td><code>The picture could not be saved. Try again.</code></td></tr>
+<tr><td>503</td><td>Picture storage is not set up on this server yet</td><td><code>Picture storage is not set up. The developer sets it in the console.</code></td></tr>
+</table>
+
+<h2 id="examples">Examples with curl</h2>
+<p>Replace <code>YOUR_API_TOKEN</code> with your token, and <code>123</code> with your screen id.</p>
+
+<h3>List the promo slides of a screen</h3>
+<pre>curl -H "Authorization: Bearer YOUR_API_TOKEN" \
+  https://dooh-dashboard.vernon.id/api/v1/stations/123/contents</pre>
+
+<h3>Add a promo slide</h3>
+<pre>curl -X POST -H "Authorization: Bearer YOUR_API_TOKEN" \
+  -F "name=Shoe sale" \
+  -F "promo_title=Weekend deal" \
+  -F "price=150000" \
+  -F "old_price=200000" \
+  -F "promo_start=2026-12-20" \
+  -F "promo_end=2026-12-27" \
+  -F "discount_percent=25" \
+  -F "picture=@shoe.jpg;type=image/jpeg" \
+  https://dooh-dashboard.vernon.id/api/v1/stations/123/contents</pre>
+
+<h3>Change the price of a promo slide (the picture stays)</h3>
+<pre>curl -X PUT -H "Authorization: Bearer YOUR_API_TOKEN" \
+  -F "price=129000" \
+  https://dooh-dashboard.vernon.id/api/v1/contents/501</pre>
+
+<h3>Delete a promo slide</h3>
+<pre>curl -X DELETE -H "Authorization: Bearer YOUR_API_TOKEN" \
+  https://dooh-dashboard.vernon.id/api/v1/contents/501</pre>
+
+<h2 id="security">Security notes</h2>
+<ul>
+<li>Keep the API token secret. Anyone with it can change your screens. Do not put it in a web page, a mobile app, or a public code repository.</li>
+<li>If a token leaks, revoke it at once: in the client dashboard under <strong>API access</strong>, or with <code>DELETE /api/admin/api-tokens/{id}</code> using a session token.</li>
+<li>This API is for server-to-server calls. It does not allow calls from a web page in a browser (no cross-origin access).</li>
+<li>Pictures are checked by their content. Files that are not JPEG, PNG or WebP are refused.</li>
+<li>Use HTTPS only.</li>
+</ul>
+
+</main>
+</body>
+</html>
