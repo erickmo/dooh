@@ -837,11 +837,19 @@ func (s *Store) SaveContent(ctx context.Context, c *Content, pic *Picture) (stri
 func (s *Store) DeleteContent(ctx context.Context, clientID, id int64) (string, error) {
 	var key string
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
-		err := tx.QueryRowContext(ctx, `SELECT COALESCE(k.picture_key, '') FROM contents k JOIN station_groups g ON g.id = k.group_id WHERE k.id = ? AND g.client_id = ? FOR UPDATE`, id, clientID).Scan(&key)
-		if err != nil {
+		// Lock the group first, the same order as DeleteGroup, so the two cannot deadlock.
+		var gid int64
+		if err := tx.QueryRowContext(ctx, `SELECT k.group_id FROM contents k JOIN station_groups g ON g.id = k.group_id WHERE k.id = ? AND g.client_id = ?`, id, clientID).Scan(&gid); err != nil {
 			return notFound(err)
 		}
-		_, err = tx.ExecContext(ctx, `DELETE FROM contents WHERE id = ?`, id)
+		var locked int64
+		if err := tx.QueryRowContext(ctx, `SELECT id FROM station_groups WHERE id = ? FOR UPDATE`, gid).Scan(&locked); err != nil {
+			return notFound(err)
+		}
+		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(picture_key, '') FROM contents WHERE id = ? AND group_id = ? FOR UPDATE`, id, gid).Scan(&key); err != nil {
+			return notFound(err)
+		}
+		_, err := tx.ExecContext(ctx, `DELETE FROM contents WHERE id = ?`, id)
 		return err
 	})
 	return key, err

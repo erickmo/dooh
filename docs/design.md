@@ -18,12 +18,12 @@ Stations only talk to the master. A station never holds anything but its station
 1. **Master server**
    - **Station groups**: name only. One group has many stations.
    - **Stations**: name, template, screen width and height, group, settings (slide seconds, refresh seconds, items per page), station key. A station uses one template.
-   - **Contents**: one promo slide each. Fields: name, promo title, price, old price, currency, promo dates, discount percent, picture. Set only through the Content API. The picture is stored in the database.
+   - **Contents**: one promo slide each. Fields: name, promo title, price, old price, currency, promo dates, discount percent, picture. Set only through the Content API. The picture is stored in object storage (DigitalOcean Space); the database keeps only its object key.
    - **Client API tokens**: created and revoked in the client dashboard. Valid for that client only. Only a SHA-256 hash is stored. The token is shown once, at creation.
    - **Admin page**: password protected. Manage station groups, stations, templates and API tokens. Contents are read-only here.
    - **Station API**: gives each station its settings, its promo list and its pictures.
    - **Content API**: lets a client add, change and delete contents with its API token.
-   - **Picture route**: serves the stored picture of a content. Stations never get any other address.
+   - **Picture route**: answers with a short signed link to the stored picture of a content. Stations never get any other address.
 2. **Templates**: one file per template. Takes the common promo format and the screen size, and draws the slides. Each template also sets its own animation. New template = new file.
 3. **Station page**: opens in the screen's browser with the station key in the address. Reads its settings and promos, shows slides, refreshes itself.
 
@@ -37,7 +37,7 @@ Stations only talk to the master. A station never holds anything but its station
 
 - `GET /station/{key}/config`: name, template, width, height, slide_seconds, refresh_seconds, items_per_page
 - `GET /station/{key}/promos`: list of promos in the common format
-- `GET /station/{key}/picture/{content_id}`: the master serves the stored picture of that content from its own database. Only contents of this station can be fetched. It never fetches an address sent by the station, so no open proxy.
+- `GET /station/{key}/picture/{content_id}`: answers 302 to a short signed link to the picture in object storage (DigitalOcean Spaces). Only contents of this screen's group can be fetched; other contents give 404. 503 while storage is not set (Storage page in the console) or the link cannot be made. It never fetches an address set by a client.
 
 ## Admin API (admin password)
 
@@ -56,7 +56,7 @@ The master reads the database. There is no outside data source and no cache.
 
 ## Stack (chosen by you)
 
-- **MariaDB** holds station groups, stations, contents (with their pictures) and API token hashes.
+- **MariaDB** holds station groups, stations, contents (with the object key of each picture) and API token hashes.
 - **Go** backend (standard library HTTP, one database driver). Serves the API, the station pages and the dashboard files.
 - **React** dashboard, built from the ui1 desktop template (`Vernon-ui-dashboard-1/ui1/desktop`, sidebar layout): same components, same tokens, same list and detail patterns.
 - **Station page**: plain JavaScript served by the Go server (no React), so a cheap screen box stays light.
@@ -76,7 +76,7 @@ The master reads the database. There is no outside data source and no cache.
 - **Screen size**: each screen has its own width and height. Presets: 1920×1080 (wide) and 1080×1920 (tall). The template scales to fit.
 - **Promo source**: each promo is a content added through the API. No outside data source.
 - **Station key**: random. Shown in the admin page. Can be made new again.
-- **Picture storage**: the picture is stored in the database, uploaded with the content. No fetching from any other address.
+- **Picture storage**: the picture is uploaded with the content to object storage (DigitalOcean Space, set on the console Storage page). The database keeps only its object key. No fetching from any other address.
 - **Animation**: products slide one after another, each shown for the screen's slide time (default 5 seconds). Classic slides in from the right. Bold slides up from the bottom. The picture slowly zooms out, and the text rises in. A progress bar shows time left. A screen can turn animation off when the reduce-motion setting is on.
 
 ## Open for later
