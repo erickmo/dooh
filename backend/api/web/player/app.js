@@ -158,7 +158,9 @@
     try {
       cfg = await getJSON(base + '/config');
     } catch (e) {
-      say(e.status === 404 ? 'This screen link is not valid. Ask the admin for a new link.' : 'Cannot reach the server. Trying again soon.');
+      // 403: the client is turned off. Wait here until it is on again.
+      if (e.status === 403) say('Waiting for promos. Trying again soon.');
+      else say(e.status === 404 ? 'This screen link is not valid. Ask the admin for a new link.' : 'Cannot reach the server. Trying again soon.');
       setTimeout(start, 30000);
       return;
     }

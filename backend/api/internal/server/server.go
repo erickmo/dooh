@@ -169,7 +169,8 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /player/", http.StripPrefix("/player/", http.FileServerFS(web.PlayerFS())))
 	// older links used /admin/; send them to the home page
 	mux.HandleFunc("GET /admin/{rest...}", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/"+r.PathValue("rest"), http.StatusMovedPermanently)
+		// drop leading slashes, so an encoded "/" cannot turn the target into another site
+		http.Redirect(w, r, "/"+strings.TrimLeft(r.PathValue("rest"), "/\\"), http.StatusMovedPermanently)
 	})
 	mux.HandleFunc("GET /", s.app)
 	return nosniff(mux)
@@ -1137,6 +1138,10 @@ func (s *Server) screenPage(w http.ResponseWriter, r *http.Request) {
 func (s *Server) stationConfig(w http.ResponseWriter, r *http.Request) {
 	st, ok := s.stationByKey(w, r)
 	if !ok {
+		return
+	}
+	if !st.ClientActive {
+		turnedOff(w)
 		return
 	}
 	noStore(w)

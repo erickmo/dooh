@@ -374,6 +374,9 @@ func TestClientsAreSeparatedAndRolesAreEnforced(t *testing.T) {
 	if code, _ := call(t, ts, "GET", "/station/"+key+"/promos", "", nil); code != 403 {
 		t.Fatalf("turned-off client screen promos: status %d, want 403", code)
 	}
+	if code, _ := call(t, ts, "GET", "/station/"+key+"/config", "", nil); code != 403 {
+		t.Fatalf("turned-off client screen config: status %d, want 403", code)
+	}
 
 	// a bad or missing token is refused
 	if code, _ := call(t, ts, "GET", "/api/admin/groups", "", nil); code != 401 {
