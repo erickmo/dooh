@@ -9,9 +9,10 @@ import { Card, PageHeader } from '../components/ui'
 import { api, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
 import { count, dash, money } from '../format'
-import type { Content, Group, Station, Template } from '../types'
+import type { Content, Group, Section, Station, Template } from '../types'
 import ContentDialog from './ContentDialog'
 import GroupDialog from './GroupDialog'
+import SectionDialog from './SectionDialog'
 import StationDialog from './StationDialog'
 
 // "2026-12-01 to 2026-12-31", or an em dash when neither date is set.
@@ -27,7 +28,7 @@ const contentColumns: Column<Content>[] = [
   { key: 'dates', header: 'Dates', nowrap: true, render: dateRange },
 ]
 
-// One station group: its layout and timing, its promo slides (add, edit, delete), its screens, and delete.
+// One station group: its layout and timing, its sections and promo slides (add, edit, delete), its screens, and delete.
 export default function GroupDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -35,8 +36,14 @@ export default function GroupDetail() {
   const stations = useLoad<Station[]>('/admin/stations')
   const templates = useLoad<Template[]>('/admin/templates')
   const contents = useLoad<Content[]>(`/admin/groups/${id}/contents`)
+  const sections = useLoad<Section[]>(`/admin/groups/${id}/sections`)
   const [editing, setEditing] = useState(false)
   const [creating, setCreating] = useState(false)
+  // undefined section: a new section; a section: that section's rename dialog
+  const [sectionDialog, setSectionDialog] = useState<{ section?: Section } | null>(null)
+  const [sectionDelete, setSectionDelete] = useState<Section>()
+  const [sectionDeleteBusy, setSectionDeleteBusy] = useState(false)
+  const [sectionDeleteError, setSectionDeleteError] = useState<string>()
   // undefined content: a new promo slide; a content: that slide's edit dialog
   const [contentDialog, setContentDialog] = useState<{ content?: Content } | null>(null)
   const [contentDelete, setContentDelete] = useState<Content>()
@@ -83,6 +90,29 @@ export default function GroupDetail() {
     }
   }
 
+  // Its promo slides move to "No section", and a screen that showed only this section shows all of them again.
+  async function removeSection() {
+    if (!sectionDelete) return
+    setSectionDeleteBusy(true)
+    setSectionDeleteError(undefined)
+    try {
+      await api('DELETE', `/admin/sections/${sectionDelete.id}`)
+      setSectionDelete(undefined)
+      sections.reload()
+      contents.reload()
+    } catch (err) {
+      setSectionDeleteError(errorText(err))
+    } finally {
+      setSectionDeleteBusy(false)
+    }
+  }
+
+  const allContents = contents.data ?? []
+  const sectionList = sections.data ?? []
+  const inSection = (sectionID: number) => allContents.filter((c) => c.section_id === sectionID)
+  const withoutSection = allContents.filter((c) => c.section_id === 0)
+  const emptyNoSection = sectionList.length > 0 ? 'No promo slides without a section.' : 'No promo slides yet. Add one with New promo slide.'
+
   return (
     <>
       <Breadcrumbs items={[{ label: 'Station groups', to: '/groups' }, { label: g?.name ?? 'Station group' }]} />
@@ -120,21 +150,54 @@ export default function GroupDetail() {
             <Card
               title="Promo slides"
               span="full"
-              subtitle="Every screen in this group shows these slides."
+              subtitle="Every screen in this group can show these slides. Sections group them, for example Product promo or Membership invitation."
               action={
-                <button type="button" className="btn-primary" onClick={() => setContentDialog({})}>
-                  <Plus size={16} aria-hidden="true" /> New promo slide
-                </button>
+                <div className="promo-actions">
+                  <button type="button" className="btn-outline" onClick={() => setSectionDialog({})}>
+                    <Plus size={16} aria-hidden="true" /> New section
+                  </button>
+                  <button type="button" className="btn-primary" onClick={() => setContentDialog({})}>
+                    <Plus size={16} aria-hidden="true" /> New promo slide
+                  </button>
+                </div>
               }
             >
               {contents.error && <LoadMessage state={contents} failText="Could not load the promo slides." />}
-              <DataTable
-                rows={contents.data ?? []}
-                columns={contentColumns}
-                onRowClick={(c) => setContentDialog({ content: c })}
-                loading={contents.loading && contents.data === undefined}
-                empty={contents.error ? null : 'No promo slides yet. Add one with New promo slide.'}
-              />
+              {sections.error && <LoadMessage state={sections} failText="Could not load the sections." />}
+              {sectionList.map((sec) => (
+                <div className="section-block" key={sec.id}>
+                  <div className="section-head">
+                    <h3>{sec.name}</h3>
+                    <span className="muted small">{count(inSection(sec.id).length, 'promo slide', 'promo slides')}</span>
+                    <div className="section-actions">
+                      <button type="button" className="btn-outline" onClick={() => setSectionDialog({ section: sec })}>Rename</button>
+                      <button type="button" className="btn-outline" onClick={() => setSectionDelete(sec)}>Delete</button>
+                    </div>
+                  </div>
+                  <DataTable
+                    rows={inSection(sec.id)}
+                    columns={contentColumns}
+                    onRowClick={(c) => setContentDialog({ content: c })}
+                    loading={contents.loading && contents.data === undefined}
+                    empty={contents.error ? null : 'No promo slides in this section yet.'}
+                  />
+                </div>
+              ))}
+              <div className="section-block">
+                {sectionList.length > 0 && (
+                  <div className="section-head">
+                    <h3>No section</h3>
+                    <span className="muted small">{count(withoutSection.length, 'promo slide', 'promo slides')}</span>
+                  </div>
+                )}
+                <DataTable
+                  rows={withoutSection}
+                  columns={contentColumns}
+                  onRowClick={(c) => setContentDialog({ content: c })}
+                  loading={contents.loading && contents.data === undefined}
+                  empty={contents.error ? null : emptyNoSection}
+                />
+              </div>
             </Card>
             <Card
               title="Stations in this group"
@@ -191,6 +254,7 @@ export default function GroupDetail() {
       {contentDialog && g && (
         <ContentDialog
           groupId={Number(id)}
+          sections={sectionList}
           content={contentDialog.content}
           onSaved={() => {
             setContentDialog(null)
@@ -204,6 +268,31 @@ export default function GroupDetail() {
         />
       )}
 
+      {sectionDialog && (
+        <SectionDialog
+          groupId={Number(id)}
+          section={sectionDialog.section}
+          onSaved={() => {
+            setSectionDialog(null)
+            sections.reload()
+          }}
+          onClose={() => setSectionDialog(null)}
+        />
+      )}
+      <ConfirmDialog
+        open={!!sectionDelete}
+        title="Delete this section?"
+        message="Its promo slides stay in this group with no section. Screens that showed only this section show every section again."
+        confirmLabel="Delete"
+        danger
+        busy={sectionDeleteBusy}
+        error={sectionDeleteError}
+        onConfirm={removeSection}
+        onCancel={() => {
+          setSectionDelete(undefined)
+          setSectionDeleteError(undefined)
+        }}
+      />
       <ConfirmDialog
         open={!!contentDelete}
         title="Delete this promo slide?"

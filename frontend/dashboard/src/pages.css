@@ -4160,3 +4160,25 @@ textarea.ctl {
 .switch.on .switch-thumb {
   transform: translateX(18px);
 }
+
+/* A section of a station group on its group page: heading row, then its promo slides. */
+.section-block + .section-block {
+  margin-top: 20px;
+}
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+.section-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.section-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}

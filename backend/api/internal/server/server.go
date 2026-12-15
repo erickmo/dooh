@@ -136,6 +136,11 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/admin/stations/{id}", s.client(s.updateStation))
 	mux.HandleFunc("DELETE /api/admin/stations/{id}", s.client(s.deleteStation))
 	mux.HandleFunc("POST /api/admin/stations/{id}/new-key", s.client(s.newStationKey))
+	mux.HandleFunc("GET /api/admin/groups/{id}/sections", s.client(s.listSections))
+	mux.HandleFunc("POST /api/admin/groups/{id}/sections", s.client(s.createSection))
+	mux.HandleFunc("PUT /api/admin/sections/{id}", s.client(s.updateSection))
+	mux.HandleFunc("DELETE /api/admin/sections/{id}", s.client(s.deleteSection))
+	mux.HandleFunc("PUT /api/admin/stations/{id}/shown-section", s.client(s.setShownSection))
 	mux.HandleFunc("GET /api/admin/groups/{id}/contents", s.client(s.listGroupContents))
 	mux.HandleFunc("POST /api/admin/groups/{id}/contents", s.client(s.createContent))
 	mux.HandleFunc("PUT /api/admin/contents/{id}", s.client(s.updateContent))
@@ -145,6 +150,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("DELETE /api/admin/api-tokens/{id}", s.client(s.deleteAPIToken))
 
 	// content API: a client's own system adds and changes promo slides, with a client API token
+	mux.HandleFunc("GET /api/v1/groups/{id}/sections", s.apiClient(s.listSections))
 	mux.HandleFunc("GET /api/v1/groups/{id}/contents", s.apiClient(s.listGroupContents))
 	mux.HandleFunc("POST /api/v1/groups/{id}/contents", s.apiClient(s.createContent))
 	mux.HandleFunc("PUT /api/v1/contents/{id}", s.apiClient(s.updateContent))
@@ -571,6 +577,163 @@ func (s *Server) reloadGroup(w http.ResponseWriter, r *http.Request, id int64, s
 	writeJSON(w, status, toGroupDTO(g))
 }
 
+// ---- sections (client dashboard and content API) ----
+
+// sectionDTO is one part of a station group. content_count counts the promos in it.
+type sectionDTO struct {
+	ID           int64     `json:"id"`
+	GroupID      int64     `json:"group_id"`
+	Name         string    `json:"name"`
+	ContentCount int       `json:"content_count"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+func toSectionDTO(sec store.Section) sectionDTO {
+	return sectionDTO{ID: sec.ID, GroupID: sec.GroupID, Name: sec.Name, ContentCount: sec.ContentCount, CreatedAt: sec.CreatedAt, UpdatedAt: sec.UpdatedAt}
+}
+
+type sectionInput struct {
+	Name string `json:"name"`
+}
+
+// checkSectionName tidies the section name and returns a message when it is not usable, or "".
+func checkSectionName(name *string) string {
+	*name = strings.TrimSpace(*name)
+	if n := utf8.RuneCountInString(*name); n < 1 || n > 100 {
+		return "Give the section a name (1 to 100 characters)."
+	}
+	return ""
+}
+
+// sectionFits writes the error and returns false when a section is not one of the group's sections. 0 means no section.
+func (s *Server) sectionFits(w http.ResponseWriter, r *http.Request, groupID, sectionID int64) bool {
+	if sectionID == 0 {
+		return true
+	}
+	sec, err := s.store.GetSection(r.Context(), clientID(r), sectionID)
+	if errors.Is(err, store.ErrNotFound) || (err == nil && sec.GroupID != groupID) {
+		writeError(w, http.StatusBadRequest, "Pick a section of this group.")
+		return false
+	}
+	if err != nil {
+		s.fail(w, err)
+		return false
+	}
+	return true
+}
+
+func (s *Server) listSections(w http.ResponseWriter, r *http.Request) {
+	g, ok := s.ownGroup(w, r)
+	if !ok {
+		return
+	}
+	list, err := s.store.ListSections(r.Context(), g.ID)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	out := make([]sectionDTO, 0, len(list))
+	for _, sec := range list {
+		out = append(out, toSectionDTO(sec))
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) createSection(w http.ResponseWriter, r *http.Request) {
+	g, ok := s.ownGroup(w, r)
+	if !ok {
+		return
+	}
+	var in sectionInput
+	if !decode(w, r, &in) {
+		return
+	}
+	if msg := checkSectionName(&in.Name); msg != "" {
+		writeError(w, http.StatusUnprocessableEntity, msg)
+		return
+	}
+	sec := store.Section{GroupID: g.ID, Name: in.Name}
+	if err := s.store.SaveSection(r.Context(), &sec); err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.reloadSection(w, r, sec.ID, http.StatusCreated)
+}
+
+func (s *Server) updateSection(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	sec, err := s.store.GetSection(r.Context(), clientID(r), id)
+	if s.lookupFailed(w, err, "Section not found.") {
+		return
+	}
+	var in sectionInput
+	if !decode(w, r, &in) {
+		return
+	}
+	if msg := checkSectionName(&in.Name); msg != "" {
+		writeError(w, http.StatusUnprocessableEntity, msg)
+		return
+	}
+	sec.Name = in.Name
+	if err := s.store.SaveSection(r.Context(), &sec); err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.reloadSection(w, r, id, http.StatusOK)
+}
+
+func (s *Server) deleteSection(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	err := s.store.DeleteSection(r.Context(), clientID(r), id)
+	if s.lookupFailed(w, err, "Section not found.") {
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) reloadSection(w http.ResponseWriter, r *http.Request, id int64, status int) {
+	sec, err := s.store.GetSection(r.Context(), clientID(r), id)
+	if s.lookupFailed(w, err, "Section not found.") {
+		return
+	}
+	writeJSON(w, status, toSectionDTO(sec))
+}
+
+// shownSectionInput is the screen's choice: one section of its group, or 0 for every section.
+type shownSectionInput struct {
+	SectionID int64 `json:"section_id"`
+}
+
+func (s *Server) setShownSection(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	st, err := s.store.GetStation(r.Context(), clientID(r), id)
+	if s.lookupFailed(w, err, "Screen not found.") {
+		return
+	}
+	var in shownSectionInput
+	if !decode(w, r, &in) {
+		return
+	}
+	if !s.sectionFits(w, r, st.GroupID, in.SectionID) {
+		return
+	}
+	if err := s.store.SetShownSection(r.Context(), clientID(r), id, in.SectionID); err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.reloadStation(w, r, id, http.StatusOK)
+}
+
 // ---- screens (client dashboard) ----
 
 // ownSettingsDTO is the screen's own layout and timing. They are kept while the screen uses group settings.
@@ -592,6 +755,7 @@ type stationDTO struct {
 	Height         int       `json:"height"`
 	GroupID        int64     `json:"group_id"`
 	GroupName      string    `json:"group_name"`
+	ShownSectionID int64     `json:"shown_section_id"` // 0 when the screen shows every section
 	SlideSeconds   int       `json:"slide_seconds"`
 	RefreshSeconds int       `json:"refresh_seconds"`
 	ItemsPerPage   int       `json:"items_per_page"`
@@ -607,7 +771,7 @@ func toStationDTO(st store.Station) stationDTO {
 		ID: st.ID, Name: st.Name, UseGroupSettings: st.UseGroupSettings,
 		OwnSettings: ownSettingsDTO{Template: st.OwnTemplate, SlideSeconds: st.OwnSlideSeconds, RefreshSeconds: st.OwnRefreshSeconds, ItemsPerPage: st.OwnItemsPerPage},
 		Template:    st.Template, Width: st.Width, Height: st.Height,
-		GroupID: st.GroupID, GroupName: st.GroupName,
+		GroupID: st.GroupID, GroupName: st.GroupName, ShownSectionID: st.ShownSectionID,
 		SlideSeconds: st.SlideSeconds, RefreshSeconds: st.RefreshSeconds, ItemsPerPage: st.ItemsPerPage,
 		StationKey: st.Key, ScreenPath: "/station/" + st.Key + "/", ContentCount: st.ContentCount,
 		CreatedAt: st.CreatedAt, UpdatedAt: st.UpdatedAt,
@@ -721,6 +885,9 @@ func (s *Server) updateStation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st.Name, st.Template, st.Width, st.Height = in.Name, in.Template, in.Width, in.Height
+	if st.GroupID != in.GroupID {
+		st.ShownSectionID = 0 // sections belong to one group: a moved screen shows every section of its new group
+	}
 	st.GroupID, st.SlideSeconds, st.RefreshSeconds = in.GroupID, in.SlideSeconds, in.RefreshSeconds
 	st.ItemsPerPage = in.ItemsPerPage
 	st.UseGroupSettings = in.UseGroupSettings
@@ -850,6 +1017,7 @@ func (s *Server) deleteAPIToken(w http.ResponseWriter, r *http.Request) {
 type contentDTO struct {
 	ID              int64     `json:"id"`
 	GroupID         int64     `json:"group_id"`
+	SectionID       int64     `json:"section_id"` // 0 when the promo is in no section
 	Name            string    `json:"name"`
 	PromoTitle      string    `json:"promo_title"`
 	Price           float64   `json:"price"`
@@ -865,7 +1033,7 @@ type contentDTO struct {
 
 func toContentDTO(c store.Content) contentDTO {
 	return contentDTO{
-		ID: c.ID, GroupID: c.GroupID, Name: c.Name, PromoTitle: c.PromoTitle,
+		ID: c.ID, GroupID: c.GroupID, SectionID: c.SectionID, Name: c.Name, PromoTitle: c.PromoTitle,
 		Price: c.Price, OldPrice: c.OldPrice, Currency: c.Currency,
 		PromoStart: dateText(c.PromoStart), PromoEnd: dateText(c.PromoEnd), DiscountPercent: c.DiscountPercent,
 		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
@@ -949,6 +1117,9 @@ func (s *Server) createContent(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	if !s.sectionFits(w, r, g.ID, c.SectionID) {
+		return
+	}
 	data, ctype, msg := readPicture(r)
 	if msg == "" && data == nil {
 		msg = "picture is required. Send the file in the picture field."
@@ -980,6 +1151,9 @@ func (s *Server) updateContent(w http.ResponseWriter, r *http.Request) {
 	}
 	if msg := readContentForm(&c, r.MultipartForm.Value, false); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	if !s.sectionFits(w, r, c.GroupID, c.SectionID) {
 		return
 	}
 	data, ctype, msg := readPicture(r)
@@ -1121,6 +1295,13 @@ func readContentForm(c *store.Content, form url.Values, create bool) string {
 	if c.PromoStart.Valid && c.PromoEnd.Valid && c.PromoEnd.Time.Before(c.PromoStart.Time) {
 		return "promo_end must not be before promo_start."
 	}
+	if v, ok := sent("section_id"); ok || create {
+		n, err := strconv.ParseInt(zeroIfEmpty(v), 10, 64)
+		if err != nil || n < 0 {
+			return "section_id must be a section number, or 0 for no section."
+		}
+		c.SectionID = n
+	}
 	if v, ok := sent("discount_percent"); ok {
 		p, good := amount(zeroIfEmpty(v), 100)
 		if !good {
@@ -1212,6 +1393,15 @@ func (s *Server) stationPromos(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.fail(w, err)
 		return
+	}
+	if st.ShownSectionID != 0 {
+		var one []store.Content
+		for _, c := range list {
+			if c.SectionID == st.ShownSectionID {
+				one = append(one, c)
+			}
+		}
+		list = one
 	}
 	noStore(w)
 	writeJSON(w, http.StatusOK, map[string]any{"updated_at": time.Now().UTC(), "promos": toPromoDTOs(list, st.Key)})

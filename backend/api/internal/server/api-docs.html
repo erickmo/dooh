@@ -76,6 +76,7 @@ th { background: #f6f7fb; }
 
 <table>
 <tr><th>Request</th><th>What it does</th><th>Success</th></tr>
+<tr><td><span class="method">GET</span> <code>/api/v1/groups/{group_id}/sections</code></td><td>List the sections of a group, oldest first. Use an <code>id</code> here as <code>section_id</code> on a promo slide.</td><td>200, a list of section objects</td></tr>
 <tr><td><span class="method">GET</span> <code>/api/v1/groups/{group_id}/contents</code></td><td>List the promo slides of a group, oldest first.</td><td>200, a list of promo slide objects</td></tr>
 <tr><td><span class="method">POST</span> <code>/api/v1/groups/{group_id}/contents</code></td><td>Add a promo slide to a group. Send multipart form data. The <code>picture</code> file is required.</td><td>201, the new promo slide object</td></tr>
 <tr><td><span class="method">PUT</span> <code>/api/v1/contents/{id}</code></td><td>Change a promo slide. Send multipart form data. Only the fields you send change. A <code>picture</code> you send replaces the old one.</td><td>200, the changed promo slide object</td></tr>
@@ -88,6 +89,7 @@ th { background: #f6f7fb; }
 <p>Send these as form fields (multipart). Text values are trimmed of spaces at the start and end.</p>
 <table>
 <tr><th>Field</th><th>Needed</th><th>Rule</th></tr>
+<tr><td><code>section_id</code></td><td>No</td><td>The <code>id</code> of a section of the same group. Use 0 or leave out for no section.</td></tr>
 <tr><td><code>name</code></td><td>Yes on create</td><td>1 to 100 characters.</td></tr>
 <tr><td><code>promo_title</code></td><td>No</td><td>Up to 200 characters.</td></tr>
 <tr><td><code>price</code></td><td>Yes on create</td><td>A number from 0 to 999999999.99. Example: <code>150000</code>.</td></tr>
@@ -103,6 +105,7 @@ th { background: #f6f7fb; }
 <pre>{
   "id": 501,
   "group_id": 45,
+  "section_id": 0,
   "name": "Shoe sale",
   "promo_title": "Weekend deal",
   "price": 150000,

@@ -3,11 +3,12 @@ import { Link, useNavigate, useParams } from 'react-router'
 import Breadcrumbs from '../components/Breadcrumbs'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { LoadMessage } from '../components/AsyncCard'
-import { Card, PageHeader } from '../components/ui'
+import Select from '../components/Select'
+import { Card, Field, PageHeader } from '../components/ui'
 import { api, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
 import { dash } from '../format'
-import type { Station, Template } from '../types'
+import type { Section, Station, Template } from '../types'
 import StationDialog from './StationDialog'
 
 export default function StationDetail() {
@@ -23,10 +24,23 @@ export default function StationDetail() {
   const [editing, setEditing] = useState(false)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string>()
+  const [shownError, setShownError] = useState<string>()
 
   const s = station.data
+  const sections = useLoad<Section[]>(s ? `/admin/groups/${s.group_id}/sections` : null)
   const templateName = s ? dash(templates.data?.find((t) => t.id === s.template)?.name ?? s.template) : '—'
   const screenUrl = s ? `${window.location.origin}${s.screen_path}` : ''
+
+  // 0 means every section of the group; any other value is one section of it
+  async function pickSection(value: string) {
+    setShownError(undefined)
+    try {
+      await api('PUT', `/admin/stations/${id}/shown-section`, { section_id: Number(value) })
+      station.reload()
+    } catch (err) {
+      setShownError(errorText(err))
+    }
+  }
 
   async function copyLink() {
     try {
@@ -127,9 +141,26 @@ export default function StationDetail() {
               </dl>
             </Card>
             <Card
+              title="Sections on this screen"
+              span="full"
+              subtitle="A screen shows every section of its group, or just one of them."
+            >
+              {sections.error && <LoadMessage state={sections} failText="Could not load the sections." />}
+              <Field label="Show on this screen" hint="The screen changes at its next refresh.">
+                <Select
+                  options={[{ value: '0', label: 'All sections' }, ...(sections.data ?? []).map((sec) => ({ value: String(sec.id), label: sec.name }))]}
+                  value={String(s.shown_section_id)}
+                  onChange={pickSection}
+                  searchable={false}
+                  ariaLabel="Show on this screen"
+                />
+              </Field>
+              {shownError && <p className="error" role="alert">{shownError}</p>}
+            </Card>
+            <Card
               title="Promo slides"
               span="full"
-              subtitle={`The promo slides belong to the group “${dash(s.group_name)}” and show on every screen in it.`}
+              subtitle={`The promo slides belong to the group “${dash(s.group_name)}”.`}
               action={<Link className="btn-outline" to={`/groups/${s.group_id}`}>Open the group</Link>}
             >
               <p className="muted small">Add, change and delete promo slides on the group page. The API works the same way. See <Link to="/api-access">API access</Link>.</p>

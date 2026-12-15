@@ -2,7 +2,7 @@
 
 Approved by the owner on 2026-12-12. The screens, the three designs (Classic, Bold, Grid) and the admin page are built to this doc.
 
-Revised 2026-12-13: data model v3 (station groups, contents through the API, templates; connections removed).
+Revised 2026-12-15: sections inside station groups; a screen can show one section. Earlier: data model v3 (station groups, contents through the API, templates; connections removed).
 
 ## What it is
 
@@ -17,8 +17,9 @@ Stations only talk to the master. A station never holds anything but its station
 
 1. **Master server**
    - **Station groups**: name only. One group has many stations.
-   - **Stations**: name, template, screen width and height, group, settings (slide seconds, refresh seconds, items per page), station key. A station uses one template.
-   - **Contents**: one promo slide each. Fields: name, promo title, price, old price, currency, promo dates, discount percent, picture. Set only through the Content API. The picture is stored in object storage (DigitalOcean Space); the database keeps only its object key.
+   - **Stations**: name, template, screen width and height, group, settings (slide seconds, refresh seconds, items per page), station key, and the one section it shows (or all). A station uses one template.
+   - **Sections**: parts of one station group, for one kind of promo (for example Product promo or Membership invitation). A section has a name only. Deleting a section moves its promos to no section.
+   - **Contents**: one promo slide each. Fields: section (or none), name, promo title, price, old price, currency, promo dates, discount percent, picture. Set only through the Content API. The picture is stored in object storage (DigitalOcean Space); the database keeps only its object key.
    - **Client API tokens**: created and revoked in the client dashboard. Valid for that client only. Only a SHA-256 hash is stored. The token is shown once, at creation.
    - **Admin page**: password protected. Manage station groups, stations, templates and API tokens. Contents are read-only here.
    - **Station API**: gives each station its settings, its promo list and its pictures.
@@ -141,11 +142,19 @@ All errors return JSON `{"error": "message"}` with a fitting status (400, 401, 4
   - `GET /api/admin/groups/{id}/contents` → the group's promo slides, oldest first.
   - `POST /api/admin/groups/{id}/contents`, `multipart/form-data` → created. Same fields and rules as the Content API below.
   - `PUT /api/admin/contents/{id}`, `DELETE /api/admin/contents/{id}`: same as the Content API below.
+- Sections (inside one station group)
+  - `GET /api/admin/groups/{id}/sections` → `[{id, group_id, name, content_count, created_at, updated_at}]`, oldest first. The same list is at `GET /api/v1/groups/{id}/sections` for the Content API.
+  - `POST /api/admin/groups/{id}/sections` body `{name}` → created (201).
+  - `PUT /api/admin/sections/{id}` body `{name}` → renamed. Its promos stay where they are.
+  - `DELETE /api/admin/sections/{id}` → 204. Its promos go to no section (`section_id` 0). A screen that showed only this section shows all sections again.
+  - Name 1–100 characters. Another client's section is "Not found".
+  - A promo's `section_id` must be a section of the same group, or 0 for no section. Anything else → 400 "Pick a section of this group."
 - Stations
   - `GET /api/admin/stations` → list
   - `POST /api/admin/stations` body `{name, template, width, height, group_id, slide_seconds, refresh_seconds, items_per_page}` → created, with a new `station_key`
   - `GET|PUT|DELETE /api/admin/stations/{id}`
   - `POST /api/admin/stations/{id}/new-key` → station with a new key. The old key stops working.
+  - `PUT /api/admin/stations/{id}/shown-section` body `{section_id}` → station. `0` shows every section of the screen's group; otherwise one of its sections. Moving a screen to another group resets this to 0. The screen's promo list (`GET /station/<key>/promos`) gives only that section's promos.
   - `use_group_settings` (boolean): when true, the screen shows its group's `template`, `slide_seconds`, `refresh_seconds` and `items_per_page`. `own_settings` always holds the screen's own four values, kept while the switch is on, so turning it off brings them back. The four top-level values are the effective ones (what the screen shows).
   - Fields returned: `id, name, template, width, height, group_id, group_name, slide_seconds, refresh_seconds, items_per_page, station_key, screen_path, content_count, created_at, updated_at`. `screen_path` is `/station/<key>/`.
   - Limits: name 1–100 characters. width 320–7680, height 320–4320. slide_seconds 2–120. refresh_seconds 30–3600. items_per_page is one of 1, 2, 3, 4, 6, 8, 9, 12 (default 6). template is one of classic, bold, grid. group_id must be one of this client's groups.
@@ -164,14 +173,15 @@ The token is created and revoked in the client dashboard (API access). It works 
 - Station or content of another client → 404 `{"error": "Not found"}`.
 - `GET /api/v1/groups/{group_id}/contents` → list, oldest first.
 - `POST /api/v1/groups/{group_id}/contents`, `multipart/form-data` → 201 with the content object.
-  - Text fields: `name` (required, 1–100 characters); `promo_title` (optional, up to 200); `price` (required, 0 to 999999999.99); `old_price` (optional, same range); `currency` (optional, 3 capital letters, default `IDR`); `promo_start` and `promo_end` (optional `YYYY-MM-DD`; end not before start); `discount_percent` (optional, 0 to 100).
+  - Text fields: `section_id` (optional: a section of this group, or `0` for none); `name` (required, 1–100 characters); `promo_title` (optional, up to 200); `price` (required, 0 to 999999999.99); `old_price` (optional, same range); `currency` (optional, 3 capital letters, default `IDR`); `promo_start` and `promo_end` (optional `YYYY-MM-DD`; end not before start); `discount_percent` (optional, 0 to 100).
   - File field `picture` (required): `image/jpeg`, `image/png` or `image/webp`, up to 5 MB. The real file type is checked, not only the sent type.
   - Bad input → 400 `{"error": "..."}` naming the field.
 - `PUT /api/v1/contents/{id}`, `multipart/form-data`: any field optional; only the sent fields change. A new `picture` replaces the old one. → 200 with the content object.
 - `DELETE /api/v1/contents/{id}` → 204, no body.
 
 Content object (used by the admin list and the Content API):
-`{id, group_id, name, promo_title, price, old_price, currency, promo_start, promo_end, discount_percent, created_at, updated_at}`
+`{id, group_id, section_id, name, promo_title, price, old_price, currency, promo_start, promo_end, discount_percent, created_at, updated_at}`
+- `section_id` is the section the promo is in, or `0` for no section. Send it on create or update to move the promo. It is optional on create (default `0`).
 - The admin and Content API replies have no picture path. A screen's promo list adds `picture`: the path `/station/<key>/picture/<id>` on that screen's own address.
 - `promo_start` and `promo_end` are `YYYY-MM-DD` or `null`.
 - `old_price` and `discount_percent` are numbers (0 when not set).

@@ -14,6 +14,16 @@ export type Group = {
   updated_at: string
 }
 
+// A part of a station group, for one kind of promo (for example product promos or membership invitations).
+export type Section = {
+  id: number
+  group_id: number
+  name: string
+  content_count: number
+  created_at: string
+  updated_at: string
+}
+
 export type Station = {
   id: number
   name: string
@@ -22,6 +32,8 @@ export type Station = {
   height: number
   group_id: number
   group_name: string
+  // the one section the screen shows; 0 shows every section of the group
+  shown_section_id: number
   use_group_settings: boolean
   // the screen's own layout and timing, kept while it uses group settings
   own_settings: { template: string; slide_seconds: number; refresh_seconds: number; items_per_page: number }
@@ -45,6 +57,8 @@ export type Template = {
 export type Content = {
   id: number
   group_id: number
+  // the section the promo is in; 0 when it is in no section
+  section_id: number
   name: string
   promo_title: string
   price: number

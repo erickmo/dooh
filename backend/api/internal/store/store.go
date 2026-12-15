@@ -61,6 +61,16 @@ type Group struct {
 	UpdatedAt      time.Time
 }
 
+// Section is a part of a station group, for one kind of promo (for example product promos or membership invitations).
+type Section struct {
+	ID           int64
+	GroupID      int64
+	Name         string
+	ContentCount int
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
 // Station is a screen. It is in one group and is drawn with one template.
 type Station struct {
 	ID               int64
@@ -82,6 +92,8 @@ type Station struct {
 	SlideSeconds   int
 	RefreshSeconds int
 	ItemsPerPage   int
+	// ShownSectionID is the one section the screen shows. 0 shows every section of the group.
+	ShownSectionID int64
 	Key            string
 	ContentCount   int
 	CreatedAt      time.Time
@@ -92,6 +104,7 @@ type Station struct {
 type Content struct {
 	ID              int64
 	GroupID         int64
+	SectionID       int64 // 0 when the promo is in no section
 	Name            string
 	PromoTitle      string
 	Price           float64
@@ -235,6 +248,19 @@ var schema = []string{
 	// older databases kept the picture bytes in contents; dropPictureBlob removes that column once every picture is in storage
 	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS picture_key VARCHAR(255) NULL`,
 	`ALTER TABLE contents ADD INDEX IF NOT EXISTS ix_content_picture (picture_key)`,
+	// sections are the parts of a station group; deleting the group deletes them. A promo with section 0 is in none.
+	`CREATE TABLE IF NOT EXISTS sections (
+		id BIGINT AUTO_INCREMENT PRIMARY KEY,
+		group_id BIGINT NOT NULL,
+		name VARCHAR(100) NOT NULL,
+		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+		KEY ix_section_group (group_id),
+		CONSTRAINT fk_section_group FOREIGN KEY (group_id) REFERENCES station_groups (id) ON DELETE CASCADE
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS section_id BIGINT NOT NULL DEFAULT 0`,
+	// 0 shows every section of the screen's group
+	`ALTER TABLE stations ADD COLUMN IF NOT EXISTS shown_section_id BIGINT NOT NULL DEFAULT 0`,
 	`CREATE TABLE IF NOT EXISTS storage_settings (
 		id TINYINT UNSIGNED PRIMARY KEY,
 		endpoint VARCHAR(255) NOT NULL,
@@ -677,14 +703,14 @@ const stationSelect = `SELECT s.id, s.client_id, cl.active, s.name, s.width, s.h
 s.template, s.slide_seconds, s.refresh_seconds, s.items_per_page,
 IF(s.use_group_settings, g.template, s.template), IF(s.use_group_settings, g.slide_seconds, s.slide_seconds),
 IF(s.use_group_settings, g.refresh_seconds, s.refresh_seconds), IF(s.use_group_settings, g.items_per_page, s.items_per_page),
-s.station_key, (SELECT COUNT(*) FROM contents k WHERE k.group_id = s.group_id), s.created_at, s.updated_at
+s.station_key, (SELECT COUNT(*) FROM contents k WHERE k.group_id = s.group_id), s.created_at, s.updated_at, s.shown_section_id
 FROM stations s JOIN station_groups g ON g.id = s.group_id JOIN clients cl ON cl.id = s.client_id`
 
 func scanStation(row scanner) (Station, error) {
 	var st Station
 	err := row.Scan(&st.ID, &st.ClientID, &st.ClientActive, &st.Name, &st.Width, &st.Height, &st.GroupID, &st.GroupName, &st.UseGroupSettings,
 		&st.OwnTemplate, &st.OwnSlideSeconds, &st.OwnRefreshSeconds, &st.OwnItemsPerPage,
-		&st.Template, &st.SlideSeconds, &st.RefreshSeconds, &st.ItemsPerPage, &st.Key, &st.ContentCount, &st.CreatedAt, &st.UpdatedAt)
+		&st.Template, &st.SlideSeconds, &st.RefreshSeconds, &st.ItemsPerPage, &st.Key, &st.ContentCount, &st.CreatedAt, &st.UpdatedAt, &st.ShownSectionID)
 	return st, err
 }
 
@@ -730,8 +756,8 @@ func (s *Store) SaveStation(ctx context.Context, st *Station) error {
 		return err
 	}
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE stations SET name = ?, template = ?, width = ?, height = ?, group_id = ?, slide_seconds = ?, refresh_seconds = ?, items_per_page = ?, use_group_settings = ? WHERE id = ? AND client_id = ?`,
-		st.Name, st.Template, st.Width, st.Height, st.GroupID, st.SlideSeconds, st.RefreshSeconds, st.ItemsPerPage, st.UseGroupSettings, st.ID, st.ClientID)
+		`UPDATE stations SET name = ?, template = ?, width = ?, height = ?, group_id = ?, slide_seconds = ?, refresh_seconds = ?, items_per_page = ?, use_group_settings = ?, shown_section_id = ? WHERE id = ? AND client_id = ?`,
+		st.Name, st.Template, st.Width, st.Height, st.GroupID, st.SlideSeconds, st.RefreshSeconds, st.ItemsPerPage, st.UseGroupSettings, st.ShownSectionID, st.ID, st.ClientID)
 	return err
 }
 
@@ -768,11 +794,11 @@ func (s *Store) CountStationsByTemplate(ctx context.Context, clientID int64) (ma
 // ---- contents (a station group's promo slides, shown on every screen in the group) ----
 
 // contentSelect leaves out the picture itself, which is in storage. The picture key is included.
-const contentSelect = `SELECT k.id, k.group_id, k.name, k.promo_title, k.price, k.old_price, k.currency, k.promo_start, k.promo_end, k.discount_percent, COALESCE(k.picture_key, ''), k.created_at, k.updated_at FROM contents k`
+const contentSelect = `SELECT k.id, k.group_id, k.section_id, k.name, k.promo_title, k.price, k.old_price, k.currency, k.promo_start, k.promo_end, k.discount_percent, COALESCE(k.picture_key, ''), k.created_at, k.updated_at FROM contents k`
 
 func scanContent(row scanner) (Content, error) {
 	var c Content
-	err := row.Scan(&c.ID, &c.GroupID, &c.Name, &c.PromoTitle, &c.Price, &c.OldPrice, &c.Currency, &c.PromoStart, &c.PromoEnd, &c.DiscountPercent, &c.PictureKey, &c.CreatedAt, &c.UpdatedAt)
+	err := row.Scan(&c.ID, &c.GroupID, &c.SectionID, &c.Name, &c.PromoTitle, &c.Price, &c.OldPrice, &c.Currency, &c.PromoStart, &c.PromoEnd, &c.DiscountPercent, &c.PictureKey, &c.CreatedAt, &c.UpdatedAt)
 	return c, err
 }
 
@@ -810,8 +836,8 @@ func (s *Store) SaveContent(ctx context.Context, c *Content, pic *Picture) (stri
 	}
 	if c.ID == 0 {
 		res, err := s.db.ExecContext(ctx,
-			`INSERT INTO contents (group_id, name, promo_title, price, old_price, currency, promo_start, promo_end, discount_percent, picture_type, picture_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			c.GroupID, c.Name, c.PromoTitle, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.DiscountPercent, picType, picKey)
+			`INSERT INTO contents (group_id, section_id, name, promo_title, price, old_price, currency, promo_start, promo_end, discount_percent, picture_type, picture_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			c.GroupID, c.SectionID, c.Name, c.PromoTitle, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.DiscountPercent, picType, picKey)
 		if err != nil {
 			return "", err
 		}
@@ -825,8 +851,8 @@ func (s *Store) SaveContent(ctx context.Context, c *Content, pic *Picture) (stri
 			return notFound(err)
 		}
 		_, err = tx.ExecContext(ctx,
-			`UPDATE contents SET name = ?, promo_title = ?, price = ?, old_price = ?, currency = ?, promo_start = ?, promo_end = ?, discount_percent = ?, picture_type = COALESCE(?, picture_type), picture_key = COALESCE(?, picture_key) WHERE id = ? AND group_id = ?`,
-			c.Name, c.PromoTitle, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.DiscountPercent, picType, picKey, c.ID, c.GroupID)
+			`UPDATE contents SET section_id = ?, name = ?, promo_title = ?, price = ?, old_price = ?, currency = ?, promo_start = ?, promo_end = ?, discount_percent = ?, picture_type = COALESCE(?, picture_type), picture_key = COALESCE(?, picture_key) WHERE id = ? AND group_id = ?`,
+			c.SectionID, c.Name, c.PromoTitle, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.DiscountPercent, picType, picKey, c.ID, c.GroupID)
 		return err
 	})
 	return old, err
@@ -868,6 +894,85 @@ func (s *Store) PictureKeyInUse(ctx context.Context, key string) (bool, error) {
 	var n int
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM contents WHERE picture_key = ?`, key).Scan(&n)
 	return n > 0, err
+}
+
+// ---- sections (the parts of one station group) ----
+
+const sectionSelect = `SELECT sec.id, sec.group_id, sec.name, (SELECT COUNT(*) FROM contents k WHERE k.section_id = sec.id), sec.created_at, sec.updated_at FROM sections sec`
+
+func scanSection(row scanner) (Section, error) {
+	var sec Section
+	err := row.Scan(&sec.ID, &sec.GroupID, &sec.Name, &sec.ContentCount, &sec.CreatedAt, &sec.UpdatedAt)
+	return sec, err
+}
+
+// ListSections returns a group's sections, oldest first.
+func (s *Store) ListSections(ctx context.Context, groupID int64) ([]Section, error) {
+	rows, err := s.db.QueryContext(ctx, sectionSelect+` WHERE sec.group_id = ? ORDER BY sec.id`, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Section
+	for rows.Next() {
+		sec, err := scanSection(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, sec)
+	}
+	return out, rows.Err()
+}
+
+// GetSection returns ErrNotFound for another client's section too.
+func (s *Store) GetSection(ctx context.Context, clientID, id int64) (Section, error) {
+	sec, err := scanSection(s.db.QueryRowContext(ctx, sectionSelect+` JOIN station_groups g ON g.id = sec.group_id WHERE sec.id = ? AND g.client_id = ?`, id, clientID))
+	return sec, notFound(err)
+}
+
+// SaveSection inserts when ID is 0, and renames otherwise. The caller has checked that the client owns the group.
+func (s *Store) SaveSection(ctx context.Context, sec *Section) error {
+	if sec.ID == 0 {
+		res, err := s.db.ExecContext(ctx, `INSERT INTO sections (group_id, name) VALUES (?, ?)`, sec.GroupID, sec.Name)
+		if err != nil {
+			return err
+		}
+		sec.ID, err = res.LastInsertId()
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE sections SET name = ? WHERE id = ?`, sec.Name, sec.ID)
+	return err
+}
+
+// DeleteSection removes a section. Its promos stay in the group with no section, and a screen that showed only this
+// section shows every section again. Another client's section is ErrNotFound.
+func (s *Store) DeleteSection(ctx context.Context, clientID, id int64) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		// Lock the group first, the same order as DeleteContent and DeleteGroup, so they cannot deadlock.
+		var gid int64
+		if err := tx.QueryRowContext(ctx, `SELECT sec.group_id FROM sections sec JOIN station_groups g ON g.id = sec.group_id WHERE sec.id = ? AND g.client_id = ?`, id, clientID).Scan(&gid); err != nil {
+			return notFound(err)
+		}
+		var locked int64
+		if err := tx.QueryRowContext(ctx, `SELECT id FROM station_groups WHERE id = ? FOR UPDATE`, gid).Scan(&locked); err != nil {
+			return notFound(err)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE contents SET section_id = 0 WHERE section_id = ?`, id); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE stations SET shown_section_id = 0 WHERE shown_section_id = ?`, id); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `DELETE FROM sections WHERE id = ?`, id)
+		return err
+	})
+}
+
+// SetShownSection sets the one section a screen shows. 0 shows every section. The caller has checked that the
+// section belongs to the screen's group.
+func (s *Store) SetShownSection(ctx context.Context, clientID, stationID, sectionID int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE stations SET shown_section_id = ? WHERE id = ? AND client_id = ?`, sectionID, stationID, clientID)
+	return err
 }
 
 // ---- storage settings (one row: the Space that keeps promo pictures) ----

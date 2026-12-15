@@ -1,14 +1,16 @@
 import { useState, type FormEvent } from 'react'
 import Dialog from '../components/Dialog'
+import Select from '../components/Select'
 import { Field } from '../components/ui'
 import { api, errorText } from '../api'
-import type { Content } from '../types'
+import type { Content, Section } from '../types'
 
 // The picture limit and types match the server: JPEG, PNG or WebP, 5 MB or less. The server checks the file again.
 const MAX_PICTURE = 5 * 1024 * 1024
 const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
 type Draft = {
+  section_id: string // "0" for no section
   name: string
   promo_title: string
   price: string
@@ -19,12 +21,13 @@ type Draft = {
   discount_percent: string
 }
 
-// A new promo slide starts empty, in IDR. An edit starts from the saved values.
+// A new promo slide starts empty, in IDR and in no section. An edit starts from the saved values.
 function startDraft(c: Content | undefined): Draft {
   if (!c) {
-    return { name: '', promo_title: '', price: '', old_price: '', currency: 'IDR', promo_start: '', promo_end: '', discount_percent: '' }
+    return { section_id: '0', name: '', promo_title: '', price: '', old_price: '', currency: 'IDR', promo_start: '', promo_end: '', discount_percent: '' }
   }
   return {
+    section_id: String(c.section_id),
     name: c.name,
     promo_title: c.promo_title,
     price: String(c.price),
@@ -40,12 +43,14 @@ function startDraft(c: Content | undefined): Draft {
 // onDelete, when given, offers Delete on an existing slide.
 export default function ContentDialog({
   groupId,
+  sections,
   content,
   onSaved,
   onDelete,
   onClose,
 }: {
   groupId: number
+  sections: Section[]
   content?: Content
   onSaved: (c: Content) => void
   onDelete?: () => void
@@ -86,6 +91,7 @@ export default function ContentDialog({
     setBusy(true)
     setFormError(undefined)
     const form = new FormData()
+    form.set('section_id', draft.section_id)
     form.set('name', draft.name.trim())
     form.set('promo_title', draft.promo_title.trim())
     form.set('price', draft.price.trim())
@@ -111,6 +117,15 @@ export default function ContentDialog({
       <p className="muted">The slide shows on every screen in this group.</p>
       <form id="content-form" onSubmit={onSubmit} noValidate>
         <div className="form-fields">
+          <Field label="Section" hint="The part of this group the promo belongs to.">
+            <Select
+              options={[{ value: '0', label: 'No section' }, ...sections.map((s) => ({ value: String(s.id), label: s.name }))]}
+              value={draft.section_id}
+              onChange={(v) => set('section_id', v)}
+              searchable={false}
+              ariaLabel="Section"
+            />
+          </Field>
           <Field label="Name" required hint="For you. 1 to 100 characters.">
             <input className="ctl" value={draft.name} onChange={(e) => set('name', e.target.value)} />
           </Field>
