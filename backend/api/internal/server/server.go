@@ -573,28 +573,40 @@ func (s *Server) reloadGroup(w http.ResponseWriter, r *http.Request, id int64, s
 
 // ---- screens (client dashboard) ----
 
+// ownSettingsDTO is the screen's own layout and timing. They are kept while the screen uses group settings.
+type ownSettingsDTO struct {
+	Template       string `json:"template"`
+	SlideSeconds   int    `json:"slide_seconds"`
+	RefreshSeconds int    `json:"refresh_seconds"`
+	ItemsPerPage   int    `json:"items_per_page"`
+}
+
 type stationDTO struct {
-	ID               int64     `json:"id"`
-	Name             string    `json:"name"`
-	UseGroupSettings bool      `json:"use_group_settings"`
-	Template         string    `json:"template"`
-	Width            int       `json:"width"`
-	Height           int       `json:"height"`
-	GroupID          int64     `json:"group_id"`
-	GroupName        string    `json:"group_name"`
-	SlideSeconds     int       `json:"slide_seconds"`
-	RefreshSeconds   int       `json:"refresh_seconds"`
-	ItemsPerPage     int       `json:"items_per_page"`
-	StationKey       string    `json:"station_key"`
-	ScreenPath       string    `json:"screen_path"`
-	ContentCount     int       `json:"content_count"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
+	ID               int64          `json:"id"`
+	Name             string         `json:"name"`
+	UseGroupSettings bool           `json:"use_group_settings"`
+	OwnSettings      ownSettingsDTO `json:"own_settings"`
+	// the template and timing the screen shows: the group's when it uses group settings, else its own
+	Template       string    `json:"template"`
+	Width          int       `json:"width"`
+	Height         int       `json:"height"`
+	GroupID        int64     `json:"group_id"`
+	GroupName      string    `json:"group_name"`
+	SlideSeconds   int       `json:"slide_seconds"`
+	RefreshSeconds int       `json:"refresh_seconds"`
+	ItemsPerPage   int       `json:"items_per_page"`
+	StationKey     string    `json:"station_key"`
+	ScreenPath     string    `json:"screen_path"`
+	ContentCount   int       `json:"content_count"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
 }
 
 func toStationDTO(st store.Station) stationDTO {
 	return stationDTO{
-		ID: st.ID, Name: st.Name, UseGroupSettings: st.UseGroupSettings, Template: st.Template, Width: st.Width, Height: st.Height,
+		ID: st.ID, Name: st.Name, UseGroupSettings: st.UseGroupSettings,
+		OwnSettings: ownSettingsDTO{Template: st.OwnTemplate, SlideSeconds: st.OwnSlideSeconds, RefreshSeconds: st.OwnRefreshSeconds, ItemsPerPage: st.OwnItemsPerPage},
+		Template:    st.Template, Width: st.Width, Height: st.Height,
 		GroupID: st.GroupID, GroupName: st.GroupName,
 		SlideSeconds: st.SlideSeconds, RefreshSeconds: st.RefreshSeconds, ItemsPerPage: st.ItemsPerPage,
 		StationKey: st.Key, ScreenPath: "/station/" + st.Key + "/", ContentCount: st.ContentCount,

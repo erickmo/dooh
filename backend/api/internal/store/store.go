@@ -73,13 +73,19 @@ type Station struct {
 	GroupID          int64
 	GroupName        string
 	UseGroupSettings bool
-	SlideSeconds     int
-	RefreshSeconds   int
-	ItemsPerPage     int
-	Key              string
-	ContentCount     int
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
+	// Own* are the screen's own layout and timing. They are kept while UseGroupSettings is on.
+	OwnTemplate       string
+	OwnSlideSeconds   int
+	OwnRefreshSeconds int
+	OwnItemsPerPage   int
+	// Template, SlideSeconds, RefreshSeconds and ItemsPerPage are the effective values the screen shows.
+	SlideSeconds   int
+	RefreshSeconds int
+	ItemsPerPage   int
+	Key            string
+	ContentCount   int
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 // Content is one promo slide on a screen. The picture itself is in storage; PictureKey is its object key ("" when none).
@@ -668,6 +674,7 @@ func groupKeys(ctx context.Context, tx *sql.Tx, groupID int64) ([]string, error)
 // stationSelect gives the screen's effective timing and layout: the group's when the screen uses group settings,
 // otherwise its own. The screen keeps its own values, so switching the setting off brings them back.
 const stationSelect = `SELECT s.id, s.client_id, cl.active, s.name, s.width, s.height, s.group_id, g.name, s.use_group_settings,
+s.template, s.slide_seconds, s.refresh_seconds, s.items_per_page,
 IF(s.use_group_settings, g.template, s.template), IF(s.use_group_settings, g.slide_seconds, s.slide_seconds),
 IF(s.use_group_settings, g.refresh_seconds, s.refresh_seconds), IF(s.use_group_settings, g.items_per_page, s.items_per_page),
 s.station_key, (SELECT COUNT(*) FROM contents k WHERE k.group_id = s.group_id), s.created_at, s.updated_at
@@ -676,6 +683,7 @@ FROM stations s JOIN station_groups g ON g.id = s.group_id JOIN clients cl ON cl
 func scanStation(row scanner) (Station, error) {
 	var st Station
 	err := row.Scan(&st.ID, &st.ClientID, &st.ClientActive, &st.Name, &st.Width, &st.Height, &st.GroupID, &st.GroupName, &st.UseGroupSettings,
+		&st.OwnTemplate, &st.OwnSlideSeconds, &st.OwnRefreshSeconds, &st.OwnItemsPerPage,
 		&st.Template, &st.SlideSeconds, &st.RefreshSeconds, &st.ItemsPerPage, &st.Key, &st.ContentCount, &st.CreatedAt, &st.UpdatedAt)
 	return st, err
 }

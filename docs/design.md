@@ -135,15 +135,18 @@ All errors return JSON `{"error": "message"}` with a fitting status (400, 401, 4
 ### Admin API (`/api/admin/...`, header `Authorization: Bearer <token>`)
 
 - Station groups
-  - `GET /api/admin/groups` → `[{id, name, station_count, created_at, updated_at}]`
-  - `POST /api/admin/groups` body `{name}` → created
-  - `GET|PUT|DELETE /api/admin/groups/{id}`. Delete returns 409 if the group still has stations.
+  - `GET /api/admin/groups` → `[{id, name, template, slide_seconds, refresh_seconds, items_per_page, station_count, content_count, created_at, updated_at}]`
+  - `POST /api/admin/groups` body `{name, template, slide_seconds, refresh_seconds, items_per_page}` → created. A field that is not sent gets the default: classic, 10, 300, 6.
+  - `GET|PUT|DELETE /api/admin/groups/{id}`. A PUT keeps the saved value of any field it does not send. Delete returns 409 if the group still has stations. Otherwise it removes the group's promo slides and their pictures.
+  - `GET /api/admin/groups/{id}/contents` → the group's promo slides, oldest first.
+  - `POST /api/admin/groups/{id}/contents`, `multipart/form-data` → created. Same fields and rules as the Content API below.
+  - `PUT /api/admin/contents/{id}`, `DELETE /api/admin/contents/{id}`: same as the Content API below.
 - Stations
   - `GET /api/admin/stations` → list
   - `POST /api/admin/stations` body `{name, template, width, height, group_id, slide_seconds, refresh_seconds, items_per_page}` → created, with a new `station_key`
   - `GET|PUT|DELETE /api/admin/stations/{id}`
   - `POST /api/admin/stations/{id}/new-key` → station with a new key. The old key stops working.
-  - `GET /api/admin/stations/{id}/contents` → read-only list of contents (see Content object below)
+  - `use_group_settings` (boolean): when true, the screen shows its group's `template`, `slide_seconds`, `refresh_seconds` and `items_per_page`. `own_settings` always holds the screen's own four values, kept while the switch is on, so turning it off brings them back. The four top-level values are the effective ones (what the screen shows).
   - Fields returned: `id, name, template, width, height, group_id, group_name, slide_seconds, refresh_seconds, items_per_page, station_key, screen_path, content_count, created_at, updated_at`. `screen_path` is `/station/<key>/`.
   - Limits: name 1–100 characters. width 320–7680, height 320–4320. slide_seconds 2–120. refresh_seconds 30–3600. items_per_page is one of 1, 2, 3, 4, 6, 8, 9, 12 (default 6). template is one of classic, bold, grid. group_id must be one of this client's groups.
 - Templates
@@ -159,8 +162,8 @@ The token is created and revoked in the client dashboard (API access). It works 
 
 - Missing or unknown token → 401. Token of a turned-off client → 403 `{"error": "This client is turned off."}`.
 - Station or content of another client → 404 `{"error": "Not found"}`.
-- `GET /api/v1/stations/{station_id}/contents` → list, oldest first.
-- `POST /api/v1/stations/{station_id}/contents`, `multipart/form-data` → 201 with the content object.
+- `GET /api/v1/groups/{group_id}/contents` → list, oldest first.
+- `POST /api/v1/groups/{group_id}/contents`, `multipart/form-data` → 201 with the content object.
   - Text fields: `name` (required, 1–100 characters); `promo_title` (optional, up to 200); `price` (required, 0 to 999999999.99); `old_price` (optional, same range); `currency` (optional, 3 capital letters, default `IDR`); `promo_start` and `promo_end` (optional `YYYY-MM-DD`; end not before start); `discount_percent` (optional, 0 to 100).
   - File field `picture` (required): `image/jpeg`, `image/png` or `image/webp`, up to 5 MB. The real file type is checked, not only the sent type.
   - Bad input → 400 `{"error": "..."}` naming the field.
@@ -168,8 +171,8 @@ The token is created and revoked in the client dashboard (API access). It works 
 - `DELETE /api/v1/contents/{id}` → 204, no body.
 
 Content object (used by the admin list and the Content API):
-`{id, station_id, name, promo_title, price, old_price, currency, promo_start, promo_end, discount_percent, picture, created_at, updated_at}`
-- `picture` is the screen path `/station/<key>/picture/<id>`.
+`{id, group_id, name, promo_title, price, old_price, currency, promo_start, promo_end, discount_percent, created_at, updated_at}`
+- The admin and Content API replies have no picture path. A screen's promo list adds `picture`: the path `/station/<key>/picture/<id>` on that screen's own address.
 - `promo_start` and `promo_end` are `YYYY-MM-DD` or `null`.
 - `old_price` and `discount_percent` are numbers (0 when not set).
 
@@ -178,7 +181,7 @@ Content object (used by the admin list and the Content API):
 - `GET /station/{key}/` → the player page (HTML)
 - `GET /station/{key}/config` → `{name, template, width, height, slide_seconds, refresh_seconds, items_per_page}`
 - `GET /station/{key}/promos` → `{updated_at, promos: [...]}`. Each promo is a content, with `id, name, picture, price, old_price, currency, promo_title, promo_start, promo_end, discount_percent`. `picture` is a path on the master. Order: `created_at`, then `id`. Dates are `YYYY-MM-DD` or `null`.
-- `GET /station/{key}/picture/{content_id}` → the stored picture bytes, with the stored type. 404 unless the content belongs to this station.
+- `GET /station/{key}/picture/{content_id}` → a short signed link to the stored picture (302). 404 unless the content belongs to this screen's group.
 - Unknown key → 404 with no other detail.
 
 ### Dashboard

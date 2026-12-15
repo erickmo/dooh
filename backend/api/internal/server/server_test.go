@@ -891,6 +891,12 @@ func TestScreensInheritGroupSettingsOrKeepTheirOwn(t *testing.T) {
 		t.Fatalf("switch on: status %d, body %v", code, out)
 	}
 	check("inherits the group", "bold", 7, 120, 6)
+	// the screen's own settings are kept while it inherits: the reply still shows them
+	if code, out := call(t, ts, "GET", fmt.Sprintf("/api/admin/stations/%d", sid), tok, nil); code != 200 {
+		t.Fatalf("read screen: status %d, body %v", code, out)
+	} else if own, _ := out["own_settings"].(map[string]any); own["template"] != "grid" || own["slide_seconds"] != 9.0 || own["refresh_seconds"] != 60.0 || own["items_per_page"] != 4.0 {
+		t.Fatalf("own settings while inheriting = %v; want grid 9/60/4", out["own_settings"])
+	}
 	if templateCount("bold") != 1 || templateCount("grid") != 0 {
 		t.Fatal("templates page does not count the inherited template")
 	}
@@ -962,5 +968,58 @@ func TestGroupContentsShowOnEveryScreenOfTheGroup(t *testing.T) {
 	}
 	if _, list := rawList(t, ts, fmt.Sprintf("/api/admin/groups/%d/contents", gid), tok); len(list) != 1 || list[0]["picture"] != nil {
 		t.Fatalf("dashboard list of the group = %v; want one promo and no picture path", list)
+	}
+}
+
+// TestDashboardContentRoutesAreScoped: the dashboard's content routes give another client's session "Not found", and
+// the owner's session can change and delete its own promo slide.
+func TestDashboardContentRoutesAreScoped(t *testing.T) {
+	ts, st, tk := setup(t)
+	ctx := context.Background()
+	hash, err := auth.HashPassword("correct-horse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	emailA, emailB := uniqEmail("scopeA"), uniqEmail("scopeB")
+	if _, err := st.CreateClient(ctx, "Scope A", emailA, hash); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateClient(ctx, "Scope B", emailB, hash); err != nil {
+		t.Fatal(err)
+	}
+	tokA, tokB := tokenFor(t, st, tk, emailA), tokenFor(t, st, tk, emailB)
+
+	code, out := call(t, ts, "POST", "/api/admin/groups", tokA, map[string]any{"name": "A hall"})
+	if code != 201 {
+		t.Fatalf("create group: status %d, body %v", code, out)
+	}
+	gid := int64(out["id"].(float64))
+	code, out = upload(t, ts, "POST", fmt.Sprintf("/api/admin/groups/%d/contents", gid), tokA, map[string]string{"name": "Shoes", "price": "1000"}, testPNG)
+	if code != 201 {
+		t.Fatalf("A creates a promo slide: status %d, body %v", code, out)
+	}
+	cid := int64(out["id"].(float64))
+
+	if code, out := upload(t, ts, "POST", fmt.Sprintf("/api/admin/groups/%d/contents", gid), tokB, map[string]string{"name": "Hat", "price": "5"}, testPNG); code != 404 || out["error"] != "Not found" {
+		t.Fatalf("B adds to A's group: status %d, body %v; want 404 Not found", code, out)
+	}
+	if code, out := call(t, ts, "GET", fmt.Sprintf("/api/admin/groups/%d/contents", gid), tokB, nil); code != 404 || out["error"] != "Not found" {
+		t.Fatalf("B lists A's group: status %d, body %v; want 404 Not found", code, out)
+	}
+	if code, out := upload(t, ts, "PUT", fmt.Sprintf("/api/admin/contents/%d", cid), tokB, map[string]string{"name": "Hat"}, nil); code != 404 || out["error"] != "Not found" {
+		t.Fatalf("B changes A's promo slide: status %d, body %v; want 404 Not found", code, out)
+	}
+	if code, out := call(t, ts, "DELETE", fmt.Sprintf("/api/admin/contents/%d", cid), tokB, nil); code != 404 || out["error"] != "Not found" {
+		t.Fatalf("B deletes A's promo slide: status %d, body %v; want 404 Not found", code, out)
+	}
+	if _, list := rawList(t, ts, fmt.Sprintf("/api/admin/groups/%d/contents", gid), tokA); len(list) != 1 {
+		t.Fatalf("A's promo slides after B's attempts = %d, want 1", len(list))
+	}
+
+	if code, out := upload(t, ts, "PUT", fmt.Sprintf("/api/admin/contents/%d", cid), tokA, map[string]string{"promo_title": "Sale"}, nil); code != 200 {
+		t.Fatalf("A changes its promo slide: status %d, body %v", code, out)
+	}
+	if code, _ := call(t, ts, "DELETE", fmt.Sprintf("/api/admin/contents/%d", cid), tokA, nil); code != 204 {
+		t.Fatalf("A deletes its promo slide: status %d, want 204", code)
 	}
 }

@@ -23,6 +23,8 @@ export type Station = {
   group_id: number
   group_name: string
   use_group_settings: boolean
+  // the screen's own layout and timing, kept while it uses group settings
+  own_settings: { template: string; slide_seconds: number; refresh_seconds: number; items_per_page: number }
   slide_seconds: number
   refresh_seconds: number
   items_per_page: number

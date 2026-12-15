@@ -49,6 +49,8 @@ function startDraft(station: Station | undefined, templates: Template[], groups:
     }
   }
   const preset = SIZES.find((p) => p.size?.[0] === station.width && p.size?.[1] === station.height)
+  // the screen's own layout and timing, not the group's: they come back when the switch is turned off
+  const own = station.own_settings
   return {
     name: station.name,
     size: preset?.value ?? 'custom',
@@ -56,10 +58,10 @@ function startDraft(station: Station | undefined, templates: Template[], groups:
     height: String(station.height),
     group_id: String(station.group_id),
     inherit: station.use_group_settings,
-    template: station.template,
-    slide_seconds: String(station.slide_seconds),
-    refresh_seconds: String(station.refresh_seconds),
-    items_per_page: String(station.items_per_page),
+    template: own.template,
+    slide_seconds: String(own.slide_seconds),
+    refresh_seconds: String(own.refresh_seconds),
+    items_per_page: String(own.items_per_page),
   }
 }
 
@@ -135,27 +137,17 @@ function StationForm({
     setBusy(true)
     setErrors({})
     setFormError(undefined)
-    // With group settings on, the group's template and timing are sent, so the screen keeps the values it shows
-    const timing = draft.inherit && selectedGroup
-      ? {
-          template: selectedGroup.template,
-          slide_seconds: selectedGroup.slide_seconds,
-          refresh_seconds: selectedGroup.refresh_seconds,
-          items_per_page: selectedGroup.items_per_page,
-        }
-      : {
-          template: draft.template,
-          slide_seconds: Number(draft.slide_seconds),
-          refresh_seconds: Number(draft.refresh_seconds),
-          items_per_page: Number(draft.items_per_page),
-        }
+    // Always the screen's own layout and timing. With group settings on, the screen shows the group's instead.
     const body = {
       name: draft.name.trim(),
       width: Number(draft.width),
       height: Number(draft.height),
       group_id: draft.group_id ? Number(draft.group_id) : null,
       use_group_settings: draft.inherit,
-      ...timing,
+      template: draft.template,
+      slide_seconds: Number(draft.slide_seconds),
+      refresh_seconds: Number(draft.refresh_seconds),
+      items_per_page: Number(draft.items_per_page),
     }
     try {
       const saved = station
