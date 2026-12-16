@@ -144,7 +144,7 @@ func TestGroupLogoIsSavedShownAndRemoved(t *testing.T) {
 	if !strings.HasPrefix(first, fmt.Sprintf("dooh/%d/%d/", clientID, gid)) || !env.objs.has(first) {
 		t.Fatalf("logo key %q is not kept in the Space", first)
 	}
-	if _, _, cfg := getRaw(t, env.ts, "/station/"+key+"/config"); !strings.Contains(string(cfg), fmt.Sprintf(`"logo":"/station/%s/logo"`, key)) {
+	if _, _, cfg := getRaw(t, env.ts, "/station/"+key+"/config"); !strings.Contains(string(cfg), fmt.Sprintf(`"logo":"/station/%s/logo?v=`, key)) {
 		t.Fatalf("config %s does not point at the logo", cfg)
 	}
 	if code, _ := getNoRedirect(t, env.ts, "/station/"+key+"/logo"); code != 302 {

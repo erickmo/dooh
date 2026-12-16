@@ -52,6 +52,7 @@ type Server struct {
 	storageMu  sync.Mutex
 	storageAt  time.Time       // the saved settings time that storageObj was built from
 	storageObj storage.Objects // cached client, rebuilt when the settings are saved again
+	screens    screenHub       // the open screens, woken after each save
 }
 
 func New(o Options) (*Server, error) {
@@ -183,6 +184,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /station/{key}/promos", s.stationPromos)
 	mux.HandleFunc("GET /station/{key}/picture/{id}", s.stationPicture)
 	mux.HandleFunc("GET /station/{key}/logo", s.stationLogo)
+	mux.HandleFunc("GET /station/{key}/events", s.stationEvents)
 
 	mux.Handle("GET /player/", http.StripPrefix("/player/", http.FileServerFS(web.PlayerFS())))
 	// older links used /admin/; send them to the home page
@@ -191,7 +193,7 @@ func (s *Server) Routes() http.Handler {
 		http.Redirect(w, r, "/"+strings.TrimLeft(r.PathValue("rest"), "/\\"), http.StatusMovedPermanently)
 	})
 	mux.HandleFunc("GET /", s.app)
-	return nosniff(mux)
+	return nosniff(s.announce(mux))
 }
 
 func nosniff(h http.Handler) http.Handler {
@@ -1172,7 +1174,8 @@ func toPromoDTOs(list []store.Content, screenKey string) []contentDTO {
 	out := make([]contentDTO, 0, len(list))
 	for _, c := range list {
 		dto := toContentDTO(c)
-		dto.Picture = "/station/" + screenKey + "/picture/" + strconv.FormatInt(c.ID, 10)
+		// the time in the address changes with each save, so a new picture is fetched and not the old one from the cache
+		dto.Picture = "/station/" + screenKey + "/picture/" + strconv.FormatInt(c.ID, 10) + "?v=" + strconv.FormatInt(c.UpdatedAt.Unix(), 10)
 		out = append(out, dto)
 	}
 	return out
@@ -1502,7 +1505,8 @@ func (s *Server) stationConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	logo := ""
 	if st.LogoKey != "" {
-		logo = "/station/" + st.Key + "/logo"
+		// the key in the address changes when the logo does, so the screen sees a new logo and shows it
+		logo = "/station/" + st.Key + "/logo?v=" + url.QueryEscape(st.LogoKey)
 	}
 	noStore(w)
 	writeJSON(w, http.StatusOK, map[string]any{

@@ -113,8 +113,8 @@
     stage.style.transform = 'translate(-50%, -50%) scale(' + k + ')';
   };
 
-  const buildStage = () => {
-    if (stage) return;
+  // The stage's HTML for the current settings.
+  const stageHTML = () => {
     const orientation = cfg.width >= cfg.height ? 'wide' : 'tall';
     // the footer shows the group's logo and news ticker, when it has either. The logo sits on the side the group picked.
     const news = cfg.news.join('   •   ');
@@ -133,13 +133,30 @@
     const look = (cfg.accent ? '--accent:' + cfg.accent + ';' : '') +
       (cfg.footer_text ? '--foot-text:' + cfg.footer_text + ';' : '') +
       (cfg.background && plain ? 'background:' + cfg.background + ';color:' + readableOn(cfg.background) + ';' : '');
-    screenEl.innerHTML = '<div class="stage ' + cfg.template + ' ' + orientation + (footed ? ' has-foot' : '') +
+    return '<div class="stage ' + cfg.template + ' ' + orientation + (footed ? ' has-foot' : '') +
       '" style="width:' + cfg.width + 'px;height:' + cfg.height + 'px;--slide-ms:' + cfg.slide_seconds * 1000 + 'ms;' + look + '">' +
       '<div class="track"></div><div class="progress"><i></i></div>' + foot + '</div>';
-    stage = screenEl.firstElementChild;
-    track = stage.querySelector('.track');
-    bar = stage.querySelector('.progress i');
+  };
+
+  // A new stage fades in on top of the old one, so a change never jumps. The old stage is removed when the fade ends.
+  const FADE_MS = 700;
+  const mountStage = (html, slides) => {
+    const old = stage;
+    const wrap = document.createElement('div');
+    wrap.innerHTML = html;
+    const el = wrap.firstElementChild;
+    el.querySelector('.track').innerHTML = slides;
+    screenEl.querySelectorAll('.msg').forEach((m) => m.remove());
+    screenEl.appendChild(el);
+    stage = el;
+    track = el.querySelector('.track');
+    bar = el.querySelector('.progress i');
+    items = Array.from(track.children);
     fit();
+    el.classList.add('entering');
+    void el.offsetWidth; // apply the start state first, so the fade runs
+    el.classList.remove('entering');
+    if (old) setTimeout(() => old.remove(), FADE_MS);
   };
 
   const showItem = (n) => {
@@ -176,18 +193,21 @@
       say('No promos right now. This screen updates by itself.');
       return;
     }
-    buildStage();
-    track.innerHTML = slidesOf(promos).map((slide) => '<div class="item">' + templates[cfg.template](slide) + '</div>').join('');
-    items = Array.from(track.children);
+    const slides = slidesOf(promos).map((slide) => '<div class="item">' + templates[cfg.template](slide) + '</div>').join('');
+    mountStage(stageHTML(), slides);
     showItem(Math.min(index, items.length - 1));
   };
 
+  // Reads the settings and the promos. When either changed, the screen shows the new version with a fade. Otherwise nothing moves.
   const refresh = async () => {
     try {
+      const fresh = await getJSON(base + '/config');
       const data = await getJSON(base + '/promos');
-      const sig = JSON.stringify(data.promos);
+      const sig = JSON.stringify([fresh, data.promos]);
       if (sig !== lastSig) {
         lastSig = sig;
+        cfg = fresh;
+        document.title = cfg.name;
         list = data.promos;
         render(list);
       }
@@ -199,6 +219,19 @@
         say('Waiting for promos. Trying again soon.');
       }
     }
+  };
+
+  // The server writes "changed" after each save. The screen then reads again, shortly after the last save of a burst.
+  // The timer in start() stays as a backup for when the connection drops.
+  const listen = () => {
+    let soon = null;
+    const check = () => {
+      clearTimeout(soon);
+      soon = setTimeout(refresh, 300);
+    };
+    const events = new EventSource(base + '/events');
+    events.addEventListener('changed', check);
+    events.addEventListener('open', check); // catches saves made while the connection was down
   };
 
   const start = async () => {
@@ -218,6 +251,7 @@
     document.title = cfg.name;
     await refresh();
     setInterval(refresh, cfg.refresh_seconds * 1000);
+    listen();
   };
 
   window.addEventListener('resize', fit);
