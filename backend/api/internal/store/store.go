@@ -48,22 +48,25 @@ type User struct {
 
 // Group is a set of screens inside one client. It has a name only.
 type Group struct {
-	ID             int64
-	ClientID       int64
-	Name           string
-	Template       string
-	SlideSeconds   int
-	RefreshSeconds int
-	ItemsPerPage   int
-	News           string // footer news, one item per line
-	Color          string // a color theme id, or "" for the template's own colors
-	LogoKey        string // object key of the logo in the Space, "" when none
-	SplitLeft      int64  // the section for the left grid of the split template, 0 when none
-	SplitRight     int64  // the section for the right grid
-	StationCount   int
-	ContentCount   int
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	ID              int64
+	ClientID        int64
+	Name            string
+	Template        string
+	SlideSeconds    int
+	RefreshSeconds  int
+	ItemsPerPage    int
+	News            string // footer news, one item per line
+	Color           string // accent color as #rrggbb, or "" for the template's own colors
+	BackgroundColor string // screen background as #rrggbb, or "" for the template's own
+	FooterTextColor string // footer text as #rrggbb, or "" for white
+	LogoSide        string // "left" or "right": where the logo sits in the footer
+	LogoKey         string // object key of the logo in the Space, "" when none
+	SplitLeft       int64  // the section for the left grid of the split template, 0 when none
+	SplitRight      int64  // the section for the right grid
+	StationCount    int
+	ContentCount    int
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }
 
 // Section is a part of a station group, for one kind of promo (for example product promos or membership invitations).
@@ -100,15 +103,18 @@ type Station struct {
 	// ShownSectionID is the one section the screen shows. 0 shows every section of the group.
 	ShownSectionID int64
 	// The group's branding and split sections, as the screen gets them.
-	News         string
-	Color        string
-	LogoKey      string
-	SplitLeft    int64
-	SplitRight   int64
-	Key          string
-	ContentCount int
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	News            string
+	Color           string
+	BackgroundColor string
+	FooterTextColor string
+	LogoSide        string
+	LogoKey         string
+	SplitLeft       int64
+	SplitRight      int64
+	Key             string
+	ContentCount    int
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }
 
 // Content is one promo slide on a screen. The picture itself is in storage; PictureKey is its object key ("" when none).
@@ -213,9 +219,14 @@ var schema = []string{
 	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS slide_seconds INT NOT NULL DEFAULT 10`,
 	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS refresh_seconds INT NOT NULL DEFAULT 300`,
 	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS items_per_page TINYINT UNSIGNED NOT NULL DEFAULT 6`,
-	// branding: footer news, a color theme, and the logo's object key (kept in the Space like a picture)
+	// branding: footer news, colors, the logo side, and the logo's object key (kept in the Space like a picture)
 	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS news VARCHAR(1000) NOT NULL DEFAULT ''`,
 	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS color VARCHAR(20) NOT NULL DEFAULT ''`,
+	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS background_color VARCHAR(20) NOT NULL DEFAULT ''`,
+	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS footer_text_color VARCHAR(20) NOT NULL DEFAULT ''`,
+	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS logo_side VARCHAR(10) NOT NULL DEFAULT 'left'`,
+	// the first color choices were names; they become their hex colors (matches nothing once done)
+	`UPDATE station_groups SET color = CASE color WHEN 'red' THEN '#b91c1c' WHEN 'green' THEN '#15803d' WHEN 'blue' THEN '#1d4ed8' WHEN 'purple' THEN '#7e22ce' END WHERE color IN ('red', 'green', 'blue', 'purple')`,
 	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS logo_key VARCHAR(255) NOT NULL DEFAULT ''`,
 	// the two sections the split template shows, one per grid; 0 means none
 	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS split_left BIGINT NOT NULL DEFAULT 0`,
@@ -621,11 +632,11 @@ func (s *Store) SetClientLogin(ctx context.Context, clientID int64, email, passw
 
 // ---- station groups (always inside one client) ----
 
-const groupSelect = `SELECT g.id, g.client_id, g.name, g.template, g.slide_seconds, g.refresh_seconds, g.items_per_page, g.news, g.color, g.logo_key, g.split_left, g.split_right, (SELECT COUNT(*) FROM stations s WHERE s.group_id = g.id), (SELECT COUNT(*) FROM contents k WHERE k.group_id = g.id), g.created_at, g.updated_at FROM station_groups g`
+const groupSelect = `SELECT g.id, g.client_id, g.name, g.template, g.slide_seconds, g.refresh_seconds, g.items_per_page, g.news, g.color, g.background_color, g.footer_text_color, g.logo_side, g.logo_key, g.split_left, g.split_right, (SELECT COUNT(*) FROM stations s WHERE s.group_id = g.id), (SELECT COUNT(*) FROM contents k WHERE k.group_id = g.id), g.created_at, g.updated_at FROM station_groups g`
 
 func scanGroup(row scanner) (Group, error) {
 	var g Group
-	err := row.Scan(&g.ID, &g.ClientID, &g.Name, &g.Template, &g.SlideSeconds, &g.RefreshSeconds, &g.ItemsPerPage, &g.News, &g.Color, &g.LogoKey, &g.SplitLeft, &g.SplitRight, &g.StationCount, &g.ContentCount, &g.CreatedAt, &g.UpdatedAt)
+	err := row.Scan(&g.ID, &g.ClientID, &g.Name, &g.Template, &g.SlideSeconds, &g.RefreshSeconds, &g.ItemsPerPage, &g.News, &g.Color, &g.BackgroundColor, &g.FooterTextColor, &g.LogoSide, &g.LogoKey, &g.SplitLeft, &g.SplitRight, &g.StationCount, &g.ContentCount, &g.CreatedAt, &g.UpdatedAt)
 	return g, err
 }
 
@@ -656,8 +667,8 @@ func (s *Store) GetGroup(ctx context.Context, clientID, id int64) (Group, error)
 func (s *Store) SaveGroup(ctx context.Context, g *Group) error {
 	if g.ID == 0 {
 		res, err := s.db.ExecContext(ctx,
-			`INSERT INTO station_groups (client_id, name, template, slide_seconds, refresh_seconds, items_per_page, news, color, split_left, split_right) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			g.ClientID, g.Name, g.Template, g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage, g.News, g.Color, g.SplitLeft, g.SplitRight)
+			`INSERT INTO station_groups (client_id, name, template, slide_seconds, refresh_seconds, items_per_page, news, color, background_color, footer_text_color, logo_side, split_left, split_right) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			g.ClientID, g.Name, g.Template, g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage, g.News, g.Color, g.BackgroundColor, g.FooterTextColor, g.LogoSide, g.SplitLeft, g.SplitRight)
 		if err != nil {
 			return err
 		}
@@ -666,8 +677,8 @@ func (s *Store) SaveGroup(ctx context.Context, g *Group) error {
 	}
 	// the logo is not written here: SetGroupLogo owns it
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE station_groups SET name = ?, template = ?, slide_seconds = ?, refresh_seconds = ?, items_per_page = ?, news = ?, color = ?, split_left = ?, split_right = ? WHERE id = ? AND client_id = ?`,
-		g.Name, g.Template, g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage, g.News, g.Color, g.SplitLeft, g.SplitRight, g.ID, g.ClientID)
+		`UPDATE station_groups SET name = ?, template = ?, slide_seconds = ?, refresh_seconds = ?, items_per_page = ?, news = ?, color = ?, background_color = ?, footer_text_color = ?, logo_side = ?, split_left = ?, split_right = ? WHERE id = ? AND client_id = ?`,
+		g.Name, g.Template, g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage, g.News, g.Color, g.BackgroundColor, g.FooterTextColor, g.LogoSide, g.SplitLeft, g.SplitRight, g.ID, g.ClientID)
 	return err
 }
 
@@ -744,7 +755,7 @@ s.template, s.slide_seconds, s.refresh_seconds, s.items_per_page,
 IF(s.use_group_settings, g.template, s.template), IF(s.use_group_settings, g.slide_seconds, s.slide_seconds),
 IF(s.use_group_settings, g.refresh_seconds, s.refresh_seconds), IF(s.use_group_settings, g.items_per_page, s.items_per_page),
 s.station_key, (SELECT COUNT(*) FROM contents k WHERE k.group_id = s.group_id), s.created_at, s.updated_at, s.shown_section_id,
-g.news, g.color, g.logo_key, g.split_left, g.split_right
+g.news, g.color, g.background_color, g.footer_text_color, g.logo_side, g.logo_key, g.split_left, g.split_right
 FROM stations s JOIN station_groups g ON g.id = s.group_id JOIN clients cl ON cl.id = s.client_id`
 
 func scanStation(row scanner) (Station, error) {
@@ -752,7 +763,7 @@ func scanStation(row scanner) (Station, error) {
 	err := row.Scan(&st.ID, &st.ClientID, &st.ClientActive, &st.Name, &st.Width, &st.Height, &st.GroupID, &st.GroupName, &st.UseGroupSettings,
 		&st.OwnTemplate, &st.OwnSlideSeconds, &st.OwnRefreshSeconds, &st.OwnItemsPerPage,
 		&st.Template, &st.SlideSeconds, &st.RefreshSeconds, &st.ItemsPerPage, &st.Key, &st.ContentCount, &st.CreatedAt, &st.UpdatedAt, &st.ShownSectionID,
-		&st.News, &st.Color, &st.LogoKey, &st.SplitLeft, &st.SplitRight)
+		&st.News, &st.Color, &st.BackgroundColor, &st.FooterTextColor, &st.LogoSide, &st.LogoKey, &st.SplitLeft, &st.SplitRight)
 	return st, err
 }
 

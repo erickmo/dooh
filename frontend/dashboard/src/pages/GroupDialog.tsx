@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Plus, X } from 'lucide-react'
 import Dialog from '../components/Dialog'
 import Select from '../components/Select'
+import ColorPicker, { type ColorOption } from '../components/ColorPicker'
+import FileDropzone from '../components/FileDropzone'
 import { LoadMessage } from '../components/AsyncCard'
 import { Field } from '../components/ui'
 import { api, ApiError, errorText } from '../api'
@@ -10,17 +13,36 @@ import type { Group, Section, Template } from '../types'
 // Promos per page for the grid and split templates.
 const ITEMS_PER_PAGE = [1, 2, 3, 4, 6, 8, 9, 12]
 
-// Accent colors a group can pick. The ids must match colorThemes on the server.
-const COLORS = [
+// Preset colors. Each list starts with the default, whose value is "". The server accepts any #rrggbb color.
+const ACCENTS: ColorOption[] = [
   { value: '', label: 'Template colors' },
-  { value: 'red', label: 'Red' },
-  { value: 'green', label: 'Green' },
-  { value: 'blue', label: 'Blue' },
-  { value: 'purple', label: 'Purple' },
+  { value: '#b91c1c', label: 'Red' },
+  { value: '#ea580c', label: 'Orange' },
+  { value: '#15803d', label: 'Green' },
+  { value: '#0f766e', label: 'Teal' },
+  { value: '#1d4ed8', label: 'Blue' },
+  { value: '#7e22ce', label: 'Purple' },
+]
+const BACKGROUNDS: ColorOption[] = [
+  { value: '', label: 'Template background' },
+  { value: '#ffffff', label: 'White' },
+  { value: '#eef0f3', label: 'Light gray' },
+  { value: '#1e3a5f', label: 'Navy' },
+  { value: '#000000', label: 'Black' },
+]
+const FOOTER_TEXTS: ColorOption[] = [
+  { value: '', label: 'White' },
+  { value: '#101828', label: 'Dark' },
+  { value: '#facc15', label: 'Yellow' },
+]
+const LOGO_SIDES = [
+  { value: 'left', label: 'Left' },
+  { value: 'right', label: 'Right' },
 ]
 
 const LOGO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 const MAX_LOGO = 5 * 1024 * 1024
+const NEWS_LIMIT = 1000
 
 type Draft = {
   name: string
@@ -28,16 +50,24 @@ type Draft = {
   slide_seconds: string
   refresh_seconds: string
   items_per_page: string
-  news: string
   color: string
+  background_color: string
+  footer_text_color: string
+  logo_side: string
   split_left: string
   split_right: string
 }
 
+// One row of the footer news list. The id keeps each row's input in place when rows are added or removed.
+type NewsItem = { id: number; text: string }
+
 // A new group starts with the classic layout, 10 seconds a slide, a 300 second refresh and 6 items.
 function startDraft(group: Group | undefined): Draft {
   if (!group) {
-    return { name: '', template: 'classic', slide_seconds: '10', refresh_seconds: '300', items_per_page: '6', news: '', color: '', split_left: '0', split_right: '0' }
+    return {
+      name: '', template: 'classic', slide_seconds: '10', refresh_seconds: '300', items_per_page: '6',
+      color: '', background_color: '', footer_text_color: '', logo_side: 'left', split_left: '0', split_right: '0',
+    }
   }
   return {
     name: group.name,
@@ -45,11 +75,21 @@ function startDraft(group: Group | undefined): Draft {
     slide_seconds: String(group.slide_seconds),
     refresh_seconds: String(group.refresh_seconds),
     items_per_page: String(group.items_per_page),
-    news: group.news,
     color: group.color,
+    background_color: group.background_color,
+    footer_text_color: group.footer_text_color,
+    logo_side: group.logo_side,
     split_left: String(group.split_left),
     split_right: String(group.split_right),
   }
+}
+
+// The saved news, one row per line.
+function startNews(group: Group | undefined): NewsItem[] {
+  return (group?.news ?? '')
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((text, i) => ({ id: i + 1, text }))
 }
 
 function dialogTitle(group: Group | undefined) {
@@ -81,6 +121,7 @@ export default function GroupDialog({ group, onSaved, onClose }: { group?: Group
 
 function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; templates: Template[]; onSaved: (g: Group) => void; onClose: () => void }) {
   const [draft, setDraft] = useState(() => startDraft(group))
+  const [news, setNews] = useState(() => startNews(group))
   // a new group is saved once; after that a retry (for example after a failed logo) edits it, not a second copy
   const [saved, setSaved] = useState<Group | undefined>(group)
   const [logo, setLogo] = useState<File>()
@@ -90,12 +131,6 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
   const [busy, setBusy] = useState(false)
   const sections = useLoad<Section[]>(saved ? `/admin/groups/${saved.id}/sections` : null)
   const sectionOptions = (sections.data ?? []).map((s) => ({ value: String(s.id), label: s.name }))
-
-  // Show the picked logo before saving. The old preview URL is freed when the logo changes.
-  const preview = useMemo(() => (logo ? URL.createObjectURL(logo) : undefined), [logo])
-  useEffect(() => () => {
-    if (preview) URL.revokeObjectURL(preview)
-  }, [preview])
 
   // Typing clears the old error, so the message does not stay after the fix.
   const set = (key: keyof Draft, value: string) => {
@@ -108,18 +143,20 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
     setFormError(undefined)
   }
 
+  function changeNews(items: NewsItem[]) {
+    setNews(items)
+    setErrors((e) => {
+      const next = { ...e }
+      delete next.news
+      return next
+    })
+    setFormError(undefined)
+  }
+
   function pickLogo(file: File | undefined) {
     setFormError(undefined)
     setRemoveLogo(false)
-    if (file && !LOGO_TYPES.includes(file.type)) {
-      setFormError('The logo must be a JPEG, PNG or WebP image.')
-      setLogo(undefined)
-    } else if (file && file.size > MAX_LOGO) {
-      setFormError('The logo must be 5 MB or less.')
-      setLogo(undefined)
-    } else {
-      setLogo(file)
-    }
+    setLogo(file)
   }
 
   async function onSubmit(e: FormEvent) {
@@ -133,8 +170,11 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
       slide_seconds: Number(draft.slide_seconds),
       refresh_seconds: Number(draft.refresh_seconds),
       items_per_page: Number(draft.items_per_page),
-      news: draft.news,
+      news: news.map((n) => n.text.trim()).filter((t) => t !== '').join('\n'),
       color: draft.color,
+      background_color: draft.background_color,
+      footer_text_color: draft.footer_text_color,
+      logo_side: draft.logo_side,
       split_left: Number(draft.split_left),
       split_right: Number(draft.split_right),
     }
@@ -251,29 +291,137 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
           <section className="pane" aria-labelledby="group-look-title">
             <h3 id="group-look-title" className="pane-title">Look and news</h3>
             <div className="form-fields">
-              <Field label="Color" hint="Labels, badges, the footer and the progress bar use this color. Template colors keeps each template's own colors." error={errors.color}>
-                <Select options={COLORS} value={draft.color} onChange={(v) => set('color', v)} searchable={false} ariaLabel="Color" invalid={!!errors.color} />
+              <ColorPicker
+                label="Accent color"
+                value={draft.color}
+                options={ACCENTS}
+                onChange={(v) => set('color', v)}
+                hint="Labels, badges, the footer and the progress bar use this color."
+                error={errors.color}
+              />
+              <ColorPicker
+                label="Background color"
+                value={draft.background_color}
+                options={BACKGROUNDS}
+                onChange={(v) => set('background_color', v)}
+                hint="Shows behind the slides on Classic, Grid and Two grids. The text turns white or dark to read on it."
+                error={errors.background_color}
+              />
+              <ColorPicker
+                label="Footer text color"
+                value={draft.footer_text_color}
+                options={FOOTER_TEXTS}
+                onChange={(v) => set('footer_text_color', v)}
+                hint="The news and any text in the footer."
+                error={errors.footer_text_color}
+              />
+              <Field label="Logo side" hint="Where the logo sits in the footer." error={errors.logo_side}>
+                <Select
+                  options={LOGO_SIDES}
+                  value={draft.logo_side}
+                  onChange={(v) => set('logo_side', v)}
+                  searchable={false}
+                  ariaLabel="Logo side"
+                  invalid={!!errors.logo_side}
+                />
               </Field>
-              <Field label="Footer news" hint="One news item per line. It scrolls along the bottom of every screen in this group. Up to 1000 characters." error={errors.news}>
-                <textarea className="ctl" rows={4} value={draft.news} onChange={(e) => set('news', e.target.value)} />
-              </Field>
-              <Field label="Logo" hint="JPEG, PNG or WebP, 5 MB or less. It shows in the footer of every screen in this group.">
-                <input className="ctl" type="file" accept={LOGO_TYPES.join(',')} onChange={(e) => pickLogo(e.target.files?.[0])} />
-              </Field>
-              {(preview || (saved?.logo && !removeLogo) || removeLogo) && (
-                <div className="logo-block">
-                  {preview && <img className="logo-preview" src={preview} alt="Logo to save" />}
-                  {!preview && saved?.logo && !removeLogo && <span className="muted small">A logo is saved for this group.</span>}
-                  {!preview && saved?.logo && !removeLogo && (
+              <NewsList items={news} onChange={changeNews} error={errors.news} />
+              <fieldset className="group-field">
+                <legend>Logo</legend>
+                <FileDropzone
+                  label="Logo"
+                  file={logo}
+                  onFile={pickLogo}
+                  onReject={setFormError}
+                  accept={LOGO_TYPES}
+                  acceptLabel="a JPEG, PNG or WebP image"
+                  maxBytes={MAX_LOGO}
+                  maxLabel="5 MB"
+                  hint="JPEG, PNG or WebP, 5 MB or less. It shows in the footer of every screen in this group."
+                />
+                {saved?.logo && !removeLogo && !logo && (
+                  <div className="logo-saved">
+                    <span className="muted small">A logo is saved for this group.</span>
                     <button type="button" className="btn-outline" onClick={() => setRemoveLogo(true)}>Remove the saved logo</button>
-                  )}
-                  {removeLogo && <span className="muted small">The logo is removed when you save.</span>}
-                </div>
-              )}
+                  </div>
+                )}
+                {removeLogo && <span className="muted small">The saved logo is removed when you save.</span>}
+              </fieldset>
             </div>
           </section>
         </div>
       </form>
     </Dialog>
+  )
+}
+
+// The footer news as a list: one row per item. Enter adds a row under the current one.
+function NewsList({ items, onChange, error }: { items: NewsItem[]; onChange: (items: NewsItem[]) => void; error?: string }) {
+  // the row to focus once it is on screen (set when a row is added)
+  const focusNew = useRef<number | undefined>(undefined)
+  const used = Array.from(items.map((i) => i.text.trim()).filter((t) => t !== '').join('\n')).length
+
+  function addAfter(index: number) {
+    const id = Math.max(0, ...items.map((i) => i.id)) + 1
+    focusNew.current = id
+    const next = [...items]
+    next.splice(index + 1, 0, { id, text: '' })
+    onChange(next)
+  }
+
+  function onKey(e: KeyboardEvent<HTMLInputElement>, index: number) {
+    if (e.key === 'Enter') {
+      e.preventDefault() // a form Enter would send the whole form
+      addAfter(index)
+    }
+  }
+
+  return (
+    <fieldset className="group-field">
+      <legend>Footer news</legend>
+      {items.length === 0 && <p className="muted small">No news yet.</p>}
+      {items.length > 0 && (
+        <ul className="news-rows">
+          {items.map((item, i) => (
+            <li key={item.id} className="news-row">
+              <input
+                className="ctl"
+                aria-label={`News item ${i + 1}`}
+                value={item.text}
+                ref={(el) => {
+                  if (el && focusNew.current === item.id) {
+                    el.focus()
+                    focusNew.current = undefined
+                  }
+                }}
+                onChange={(e) => onChange(items.map((x) => (x.id === item.id ? { ...x, text: e.target.value } : x)))}
+                onKeyDown={(e) => onKey(e, i)}
+              />
+              <button
+                type="button"
+                className="icon-btn small"
+                aria-label={`Remove news item ${i + 1}`}
+                onClick={() => onChange(items.filter((x) => x.id !== item.id))}
+              >
+                <X size={14} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="news-foot">
+        <button type="button" className="btn-outline" onClick={() => addAfter(items.length - 1)}>
+          <Plus size={14} /> Add news item
+        </button>
+        <span className={`small ${used > NEWS_LIMIT ? 'err' : 'muted'}`}>
+          {used} of {NEWS_LIMIT} characters
+        </span>
+      </div>
+      {error ? (
+        <span className="err" role="alert">{error}</span>
+      ) : (
+        <span className="hint muted small">One item per row. They scroll along the bottom of every screen in this group.</span>
+      )}
+    </fieldset>
   )
 }

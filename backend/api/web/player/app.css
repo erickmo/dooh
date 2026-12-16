@@ -50,7 +50,7 @@ html, body { margin:0; height:100%; background:#000; overflow:hidden; font-famil
 .page-grid { position:absolute; inset:0; box-sizing:border-box; display:grid; gap:2cqw; padding:2.4cqw 2.4cqw 3.6cqw;
   grid-template-columns:repeat(var(--cols, 1), minmax(0, 1fr)); grid-template-rows:repeat(var(--rows, 1), minmax(0, 1fr)); }
 .gcard { position:relative; display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; container-type:inline-size;
-  background:#fff; border-radius:1.6cqw; box-shadow:0 .4cqw 1.2cqw rgba(0,0,0,.12);
+  background:#fff; color:#1d1d1f; border-radius:1.6cqw; box-shadow:0 .4cqw 1.2cqw rgba(0,0,0,.12);
   --scheme:3.2cqw; --name:6cqw; --now:9.5cqw; --was:3.8cqw; --dates:3cqw; }
 .gcard .pic { flex:1 1 0; min-height:0; }
 .gcard .info { flex:0 0 auto; justify-content:flex-start; gap:1.4cqw; padding:3.4cqw 4cqw 4.2cqw; }
@@ -65,7 +65,7 @@ html, body { margin:0; height:100%; background:#000; overflow:hidden; font-famil
 .stage.tall .two-grids { flex-direction:column; }
 .pane { position:relative; flex:1 1 0; min-width:0; min-height:0; background:#dfe4ec; border-radius:2.4cqw; }
 .pane .page-grid { inset:1.6cqw; padding:0; }
-.pane .none { position:absolute; inset:0; display:grid; place-items:center; font-size:3.4cqw; opacity:.6; }
+.pane .none { position:absolute; inset:0; display:grid; place-items:center; font-size:3.4cqw; color:#1d1d1f; opacity:.6; }
 
 /* template: hero (full picture, a white price card on it) */
 .stage.hero { background:#0b1220; color:#1d1d1f; }
@@ -102,7 +102,7 @@ html, body { margin:0; height:100%; background:#000; overflow:hidden; font-famil
 .stage.has-foot { --foot:4.8cqw; }
 .stage.has-foot .track, .stage.has-foot .progress { bottom:var(--foot); }
 .foot { position:absolute; left:0; right:0; bottom:0; z-index:2; height:var(--foot); box-sizing:border-box; display:flex; align-items:center; gap:2.4cqw; padding:0 2.4cqw;
-  background:var(--accent, #101828); color:#fff; overflow:hidden; }
+  background:var(--accent, #101828); color:var(--foot-text, #fff); overflow:hidden; }
 .foot .logo { flex:0 0 auto; height:72%; max-width:16cqw; box-sizing:border-box; padding:.6cqw 1.2cqw; border-radius:1cqw; background:#fff; object-fit:contain; }
 .ticker { flex:1 1 auto; min-width:0; overflow:hidden; font-size:3cqw; font-weight:600; white-space:nowrap; }
 .tick-track { display:inline-flex; width:max-content; animation:tick var(--tick, 20s) linear infinite; }

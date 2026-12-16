@@ -116,17 +116,25 @@
   const buildStage = () => {
     if (stage) return;
     const orientation = cfg.width >= cfg.height ? 'wide' : 'tall';
-    // the footer shows the group's logo and news ticker, when it has either
+    // the footer shows the group's logo and news ticker, when it has either. The logo sits on the side the group picked.
     const news = cfg.news.join('   •   ');
     const footed = cfg.logo || news;
-    const foot = !footed ? '' : '<div class="foot">' +
-      (cfg.logo ? '<img class="logo" src="' + esc(cfg.logo) + '" alt="" onerror="this.remove()">' : '') +
-      (news ? '<div class="ticker" style="--tick:' + Math.max(8, news.length * 0.2) + 's"><div class="tick-track">' +
-        '<span>' + esc(news) + '</span><span aria-hidden="true">' + esc(news) + '</span></div></div>' : '') +
-      '</div>';
-    const accent = cfg.accent ? '--accent:' + cfg.accent + ';' : '';
+    const logo = cfg.logo ? '<img class="logo" src="' + esc(cfg.logo) + '" alt="" onerror="this.remove()">' : '';
+    const ticker = news ? '<div class="ticker" style="--tick:' + Math.max(8, news.length * 0.2) + 's"><div class="tick-track">' +
+      '<span>' + esc(news) + '</span><span aria-hidden="true">' + esc(news) + '</span></div></div>' : '';
+    const foot = !footed ? '' : '<div class="foot">' + (cfg.logo_side === 'right' ? ticker + logo : logo + ticker) + '</div>';
+    // the group's colors, each one only when the group set it: accent and footer text on every template; the screen
+    // background only where the background shows (classic, grid, split). There the text turns white or dark to read on it.
+    const readableOn = (hex) => {
+      const n = parseInt(hex.slice(1), 16);
+      return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 < 140 ? '#ffffff' : '#1d1d1f';
+    };
+    const plain = ['classic', 'grid', 'split'].includes(cfg.template);
+    const look = (cfg.accent ? '--accent:' + cfg.accent + ';' : '') +
+      (cfg.footer_text ? '--foot-text:' + cfg.footer_text + ';' : '') +
+      (cfg.background && plain ? 'background:' + cfg.background + ';color:' + readableOn(cfg.background) + ';' : '');
     screenEl.innerHTML = '<div class="stage ' + cfg.template + ' ' + orientation + (footed ? ' has-foot' : '') +
-      '" style="width:' + cfg.width + 'px;height:' + cfg.height + 'px;--slide-ms:' + cfg.slide_seconds * 1000 + 'ms;' + accent + '">' +
+      '" style="width:' + cfg.width + 'px;height:' + cfg.height + 'px;--slide-ms:' + cfg.slide_seconds * 1000 + 'ms;' + look + '">' +
       '<div class="track"></div><div class="progress"><i></i></div>' + foot + '</div>';
     stage = screenEl.firstElementChild;
     track = stage.querySelector('.track');

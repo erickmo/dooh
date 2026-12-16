@@ -88,8 +88,8 @@ var templates = []template{{"classic", "Classic"}, {"bold", "Bold"}, {"grid", "G
 // Promos per page for the grid template. Each number splits into rows and columns cleanly.
 var gridSizes = []int{1, 2, 3, 4, 6, 8, 9, 12}
 
-// colorThemes are the accent colors a group can pick: id → color. "" keeps each template's own colors.
-var colorThemes = map[string]string{"red": "#b91c1c", "green": "#15803d", "blue": "#1d4ed8", "purple": "#7e22ce"}
+// hexColor is a color as the group pickers send it: #rrggbb in lower case.
+var hexColor = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 
 // newsLimit is the most characters the footer news can hold.
 const newsLimit = 1000
@@ -427,27 +427,31 @@ func (s *Server) listTemplates(w http.ResponseWriter, r *http.Request) {
 // ---- station groups (client dashboard) ----
 
 type groupDTO struct {
-	ID             int64     `json:"id"`
-	Name           string    `json:"name"`
-	Template       string    `json:"template"`
-	SlideSeconds   int       `json:"slide_seconds"`
-	RefreshSeconds int       `json:"refresh_seconds"`
-	ItemsPerPage   int       `json:"items_per_page"`
-	News           string    `json:"news"`
-	Color          string    `json:"color"`
-	Logo           bool      `json:"logo"` // true when the group has a logo
-	SplitLeft      int64     `json:"split_left"`
-	SplitRight     int64     `json:"split_right"`
-	StationCount   int       `json:"station_count"`
-	ContentCount   int       `json:"content_count"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	ID              int64     `json:"id"`
+	Name            string    `json:"name"`
+	Template        string    `json:"template"`
+	SlideSeconds    int       `json:"slide_seconds"`
+	RefreshSeconds  int       `json:"refresh_seconds"`
+	ItemsPerPage    int       `json:"items_per_page"`
+	News            string    `json:"news"`
+	Color           string    `json:"color"`
+	BackgroundColor string    `json:"background_color"`
+	FooterTextColor string    `json:"footer_text_color"`
+	LogoSide        string    `json:"logo_side"`
+	Logo            bool      `json:"logo"` // true when the group has a logo
+	SplitLeft       int64     `json:"split_left"`
+	SplitRight      int64     `json:"split_right"`
+	StationCount    int       `json:"station_count"`
+	ContentCount    int       `json:"content_count"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
 }
 
 func toGroupDTO(g store.Group) groupDTO {
 	return groupDTO{
 		ID: g.ID, Name: g.Name, Template: g.Template, SlideSeconds: g.SlideSeconds, RefreshSeconds: g.RefreshSeconds,
 		ItemsPerPage: g.ItemsPerPage, News: g.News, Color: g.Color, Logo: g.LogoKey != "",
+		BackgroundColor: g.BackgroundColor, FooterTextColor: g.FooterTextColor, LogoSide: g.LogoSide,
 		SplitLeft: g.SplitLeft, SplitRight: g.SplitRight, StationCount: g.StationCount, ContentCount: g.ContentCount,
 		CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
 	}
@@ -455,15 +459,18 @@ func toGroupDTO(g store.Group) groupDTO {
 
 // groupInput is the group form: a name, plus the layout, timing and branding that screens inherit.
 type groupInput struct {
-	Name           string `json:"name"`
-	Template       string `json:"template"`
-	SlideSeconds   int    `json:"slide_seconds"`
-	RefreshSeconds int    `json:"refresh_seconds"`
-	ItemsPerPage   int    `json:"items_per_page"`
-	News           string `json:"news"`
-	Color          string `json:"color"`
-	SplitLeft      int64  `json:"split_left"`
-	SplitRight     int64  `json:"split_right"`
+	Name            string `json:"name"`
+	Template        string `json:"template"`
+	SlideSeconds    int    `json:"slide_seconds"`
+	RefreshSeconds  int    `json:"refresh_seconds"`
+	ItemsPerPage    int    `json:"items_per_page"`
+	News            string `json:"news"`
+	Color           string `json:"color"`
+	BackgroundColor string `json:"background_color"`
+	FooterTextColor string `json:"footer_text_color"`
+	LogoSide        string `json:"logo_side"`
+	SplitLeft       int64  `json:"split_left"`
+	SplitRight      int64  `json:"split_right"`
 }
 
 // checkGroup tidies the group form and returns a message for the first problem, or "".
@@ -474,8 +481,17 @@ func checkGroup(in *groupInput) string {
 	if utf8.RuneCountInString(in.News) > newsLimit {
 		return "The news can be up to 1000 characters."
 	}
-	if _, ok := colorThemes[in.Color]; !ok && in.Color != "" {
-		return "Pick a color from the list."
+	for _, c := range []*string{&in.Color, &in.BackgroundColor, &in.FooterTextColor} {
+		*c = strings.ToLower(*c)
+		if *c != "" && !hexColor.MatchString(*c) {
+			return "Pick each color from its picker."
+		}
+	}
+	if in.LogoSide == "" {
+		in.LogoSide = "left"
+	}
+	if in.LogoSide != "left" && in.LogoSide != "right" {
+		return "The logo side is left or right."
 	}
 	return checkTiming(in.Template, in.SlideSeconds, in.RefreshSeconds, in.ItemsPerPage)
 }
@@ -565,7 +581,7 @@ func (s *Server) createGroup(w http.ResponseWriter, r *http.Request) {
 	g := store.Group{
 		ClientID: clientID(r), Name: in.Name, Template: in.Template,
 		SlideSeconds: in.SlideSeconds, RefreshSeconds: in.RefreshSeconds, ItemsPerPage: in.ItemsPerPage,
-		News: in.News, Color: in.Color, SplitLeft: in.SplitLeft, SplitRight: in.SplitRight,
+		News: in.News, Color: in.Color, BackgroundColor: in.BackgroundColor, FooterTextColor: in.FooterTextColor, LogoSide: in.LogoSide, SplitLeft: in.SplitLeft, SplitRight: in.SplitRight,
 	}
 	if err := s.store.SaveGroup(r.Context(), &g); err != nil {
 		s.fail(w, err)
@@ -594,7 +610,7 @@ func (s *Server) updateGroup(w http.ResponseWriter, r *http.Request) {
 	// a field that is not sent keeps its saved value
 	in := groupInput{
 		Name: g.Name, Template: g.Template, SlideSeconds: g.SlideSeconds, RefreshSeconds: g.RefreshSeconds, ItemsPerPage: g.ItemsPerPage,
-		News: g.News, Color: g.Color, SplitLeft: g.SplitLeft, SplitRight: g.SplitRight,
+		News: g.News, Color: g.Color, BackgroundColor: g.BackgroundColor, FooterTextColor: g.FooterTextColor, LogoSide: g.LogoSide, SplitLeft: g.SplitLeft, SplitRight: g.SplitRight,
 	}
 	if !decode(w, r, &in) {
 		return
@@ -605,6 +621,7 @@ func (s *Server) updateGroup(w http.ResponseWriter, r *http.Request) {
 	g.Name, g.Template = in.Name, in.Template
 	g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage = in.SlideSeconds, in.RefreshSeconds, in.ItemsPerPage
 	g.News, g.Color, g.SplitLeft, g.SplitRight = in.News, in.Color, in.SplitLeft, in.SplitRight
+	g.BackgroundColor, g.FooterTextColor, g.LogoSide = in.BackgroundColor, in.FooterTextColor, in.LogoSide
 	if err := s.store.SaveGroup(r.Context(), &g); err != nil {
 		s.fail(w, err)
 		return
@@ -1491,7 +1508,7 @@ func (s *Server) stationConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"name": st.Name, "template": st.Template, "width": st.Width, "height": st.Height,
 		"slide_seconds": st.SlideSeconds, "refresh_seconds": st.RefreshSeconds, "items_per_page": st.ItemsPerPage,
-		"logo": logo, "news": newsLines(st.News), "accent": colorThemes[st.Color], "split": []int64{st.SplitLeft, st.SplitRight},
+		"logo": logo, "news": newsLines(st.News), "accent": st.Color, "background": st.BackgroundColor, "footer_text": st.FooterTextColor, "logo_side": st.LogoSide, "split": []int64{st.SplitLeft, st.SplitRight},
 	})
 }
 

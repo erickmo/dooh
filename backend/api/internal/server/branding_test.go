@@ -100,8 +100,8 @@ func TestGroupBrandingReachesTheScreen(t *testing.T) {
 	if code, out := call(t, env.ts, "PUT", group, tok, map[string]string{"news": strings.Repeat("a", 1001)}); code != 422 {
 		t.Fatalf("news of 1001 characters: status %d, body %v; want 422", code, out)
 	}
-	code, out := call(t, env.ts, "PUT", group, tok, map[string]string{"news": "Store opens at 9\n\n  Free coffee on Monday  \n", "color": "red"})
-	if code != 200 || out["color"] != "red" || out["news"] == "" {
+	code, out := call(t, env.ts, "PUT", group, tok, map[string]string{"news": "Store opens at 9\n\n  Free coffee on Monday  \n", "color": "#b91c1c"})
+	if code != 200 || out["color"] != "#b91c1c" || out["news"] == "" {
 		t.Fatalf("save branding: status %d, body %v", code, out)
 	}
 	cfg := func() string {
@@ -186,5 +186,29 @@ func TestGroupLogoIsSavedShownAndRemoved(t *testing.T) {
 	}
 	if env.objs.has(sg.LogoKey) {
 		t.Fatal("logo object of a deleted group is still in the Space")
+	}
+}
+
+// TestGroupLookReachesTheScreen: the background, footer text color and logo side reach the screen. A bad color or
+// logo side is refused, and the colors are saved in lower case.
+func TestGroupLookReachesTheScreen(t *testing.T) {
+	env := newTestServer(t, true)
+	tok, _ := clientToken(t, env, "Look client", uniqEmail("look"))
+	sid, key := makeScreen(t, env.ts, tok, "Look screen")
+	gid := groupOfScreen(t, env.ts, tok, sid)
+	group := fmt.Sprintf("/api/admin/groups/%d", gid)
+
+	for _, body := range []map[string]string{{"background_color": "blue"}, {"footer_text_color": "#12345"}, {"logo_side": "top"}} {
+		if code, out := call(t, env.ts, "PUT", group, tok, body); code != 422 {
+			t.Fatalf("%v: status %d, body %v; want 422", body, code, out)
+		}
+	}
+	code, out := call(t, env.ts, "PUT", group, tok, map[string]string{"background_color": "#EEF0F3", "footer_text_color": "#FFFFFF", "logo_side": "right"})
+	if code != 200 || out["background_color"] != "#eef0f3" || out["footer_text_color"] != "#ffffff" || out["logo_side"] != "right" {
+		t.Fatalf("save look: status %d, body %v", code, out)
+	}
+	_, _, body := getRaw(t, env.ts, "/station/"+key+"/config")
+	if c := string(body); !strings.Contains(c, `"background":"#eef0f3"`) || !strings.Contains(c, `"footer_text":"#ffffff"`) || !strings.Contains(c, `"logo_side":"right"`) {
+		t.Fatalf("config = %s; want the background, footer text and right logo side", c)
 	}
 }

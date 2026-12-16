@@ -11,6 +11,9 @@ export type Group = {
   items_per_page: number
   news: string
   color: string
+  background_color: string
+  footer_text_color: string
+  logo_side: string
   logo: boolean
   split_left: number
   split_right: number
