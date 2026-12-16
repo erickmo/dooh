@@ -6,18 +6,18 @@ import Dialog from '../components/Dialog'
 import { LoadMessage } from '../components/AsyncCard'
 import { Badge, Card, Field, PageHeader } from '../components/ui'
 import { api, errorText } from '../api'
+import { useDialogUrl } from '../data/dialogUrl'
 import { useLoad } from '../data/useLoad'
 import { dash } from '../format'
 import type { Client } from '../types'
 
-// Which popup is open. Forms live in popups opened from the buttons at the top, not inline on the page.
-type OpenDialog = 'name' | 'signin' | 'off' | null
-
+// Forms live in popups opened from the buttons at the top, not inline on the page.
+// Each popup has its own address: ?dialog=edit-name, change-sign-in or turn-off.
 export default function ClientDetail() {
   const { id } = useParams()
   const client = useLoad<Client>(`/console/clients/${id}`)
   const c = client.data
-  const [open, setOpen] = useState<OpenDialog>(null)
+  const { dialog, open, close } = useDialogUrl()
   const [toggleError, setToggleError] = useState<string>()
   const [busy, setBusy] = useState(false)
 
@@ -28,7 +28,7 @@ export default function ClientDetail() {
     setToggleError(undefined)
     try {
       await api('PUT', `/console/clients/${c.id}`, { name: c.name, active })
-      setOpen(null)
+      close()
       client.reload()
     } catch (err) {
       setToggleError(errorText(err))
@@ -37,9 +37,8 @@ export default function ClientDetail() {
     }
   }
 
-  const close = () => setOpen(null)
   const saved = () => {
-    setOpen(null)
+    close()
     client.reload()
   }
 
@@ -52,17 +51,17 @@ export default function ClientDetail() {
         subtitle={c && (c.active ? 'This client can sign in and its screens show promos.' : 'This client cannot sign in. Its screens show the waiting message.')}
         actions={c && (
           <>
-            <button type="button" className="btn-outline" onClick={() => setOpen('name')}>Edit name</button>
-            <button type="button" className="btn-outline" onClick={() => setOpen('signin')}>Change sign-in</button>
+            <button type="button" className="btn-outline" onClick={() => open('edit-name')}>Edit name</button>
+            <button type="button" className="btn-outline" onClick={() => open('change-sign-in')}>Change sign-in</button>
             {c.active ? (
-              <button type="button" className="btn-danger" onClick={() => setOpen('off')}>Turn off</button>
+              <button type="button" className="btn-danger" onClick={() => open('turn-off')}>Turn off</button>
             ) : (
               <button type="button" className="btn-primary" onClick={() => setActive(true)} disabled={busy}>Turn on</button>
             )}
           </>
         )}
       />
-      {open !== 'off' && toggleError && <p className="error" role="alert">{toggleError}</p>}
+      {dialog !== 'turn-off' && toggleError && <p className="error" role="alert">{toggleError}</p>}
       {!c && <LoadMessage state={client} failText="Could not load this client." />}
       {c && (
         <div className="detail-cards">
@@ -81,11 +80,11 @@ export default function ClientDetail() {
         </div>
       )}
 
-      {c && open === 'name' && <NameDialog client={c} onSaved={saved} onClose={close} />}
-      {c && open === 'signin' && <SignInDialog client={c} onSaved={saved} onClose={close} />}
+      {c && dialog === 'edit-name' && <NameDialog client={c} onSaved={saved} onClose={close} />}
+      {c && dialog === 'change-sign-in' && <SignInDialog client={c} onSaved={saved} onClose={close} />}
       {c && (
         <ConfirmDialog
-          open={open === 'off'}
+          open={dialog === 'turn-off'}
           title="Turn this client off?"
           message="The client cannot sign in, and its screens show the waiting message right away. You can turn it on again later."
           confirmLabel="Turn off"

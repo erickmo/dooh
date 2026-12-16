@@ -3,6 +3,7 @@ import Breadcrumbs from '../components/Breadcrumbs'
 import { LoadMessage } from '../components/AsyncCard'
 import { Card, PageHeader } from '../components/ui'
 import { api, errorText } from '../api'
+import { useDialogUrl } from '../data/dialogUrl'
 import { useLoad } from '../data/useLoad'
 import { dash } from '../format'
 import type { StorageSettings } from '../types'
@@ -11,10 +12,11 @@ import StorageDialog from './StorageDialog'
 type TestResult = { ok: boolean; message: string }
 
 // Where promo pictures are kept: the DigitalOcean Space. The secret key is never shown, only whether one is saved.
+// The change dialog has its own address: ?dialog=change-storage.
 export default function StoragePage() {
   const storage = useLoad<StorageSettings>('/console/storage')
   const s = storage.data
-  const [dialogOpen, setDialogOpen] = useState(false)
+  const { dialog, open, close } = useDialogUrl()
   const [testing, setTesting] = useState(false)
   const [test, setTest] = useState<TestResult>()
 
@@ -33,7 +35,7 @@ export default function StoragePage() {
 
   // After a save the settings are loaded again, and an old test result is dropped.
   function saved() {
-    setDialogOpen(false)
+    close()
     setTest(undefined)
     storage.reload()
   }
@@ -53,7 +55,7 @@ export default function StoragePage() {
                 <button type="button" className="btn-outline" onClick={runTest} disabled={testing}>
                   Test connection
                 </button>
-                <button type="button" className="btn-primary" onClick={() => setDialogOpen(true)}>
+                <button type="button" className="btn-primary" onClick={() => open('change-storage')}>
                   Change storage
                 </button>
               </>
@@ -79,7 +81,7 @@ export default function StoragePage() {
           </p>
         )}
       </div>
-      {s && dialogOpen && <StorageDialog settings={s} onSaved={saved} onClose={() => setDialogOpen(false)} />}
+      {s && dialog === 'change-storage' && <StorageDialog settings={s} onSaved={saved} onClose={close} />}
     </>
   )
 }

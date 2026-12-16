@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Plus } from 'lucide-react'
 import DataTable, { Pager, type Column } from '../components/DataTable'
@@ -6,15 +5,17 @@ import Breadcrumbs from '../components/Breadcrumbs'
 import { LoadMessage } from '../components/AsyncCard'
 import { Badge, PageHeader } from '../components/ui'
 import NewClientDialog from './ClientNew'
+import { useDialogUrl } from '../data/dialogUrl'
 import { useListPage } from '../data/useListPage'
 import { useLoad } from '../data/useLoad'
 import { count, dash } from '../format'
 import type { Client } from '../types'
 
+// New client has its own address: ?dialog=new-client.
 export default function ClientsList() {
   const navigate = useNavigate()
   const clients = useLoad<Client[]>('/console/clients')
-  const [creating, setCreating] = useState(false)
+  const { dialog, open, close } = useDialogUrl()
 
   const columns: Column<Client>[] = [
     { key: 'name', header: 'Name', sortBy: (c) => c.name, render: (c) => c.name },
@@ -38,7 +39,7 @@ export default function ClientsList() {
         title="Clients"
         subtitle={clients.data && count(clients.data.length, 'client', 'clients')}
         actions={
-          <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
+          <button type="button" className="btn-primary" onClick={() => open('new-client')}>
             <Plus size={16} aria-hidden="true" /> New client
           </button>
         }
@@ -57,13 +58,10 @@ export default function ClientsList() {
         />
         <Pager start={list.start} pageLength={list.pageLength} total={total} onStart={list.setStart} onPageLength={list.setPageLength} />
       </section>
-      {creating && (
+      {dialog === 'new-client' && (
         <NewClientDialog
-          onCreated={(c) => {
-            setCreating(false)
-            navigate(`/clients/${c.id}`)
-          }}
-          onClose={() => setCreating(false)}
+          onCreated={(c) => navigate(`/clients/${c.id}`)}
+          onClose={close}
         />
       )}
     </>
