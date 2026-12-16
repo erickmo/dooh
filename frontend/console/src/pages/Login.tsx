@@ -51,13 +51,15 @@ export default function Login() {
         <Logo height={36} />
         <h1>Developer sign in</h1>
         <p className="muted">Sign in to add clients and turn their sign-in on or off.</p>
+        <p className="muted">Clients do not sign in here. Use the dashboard address you were sent.</p>
         <form onSubmit={onSubmit} noValidate>
-          <Field label="Email" error={error}>
+          <Field label="Email">
             <input className="ctl" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
           <Field label="Password">
             <input className="ctl" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
+          {error && <p className="error" role="alert">{error}</p>}
           <button type="submit" className="btn-primary" disabled={busy}>Sign in</button>
         </form>
         {QUICK_EMAIL && QUICK_PWD && (

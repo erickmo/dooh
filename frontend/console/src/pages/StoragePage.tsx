@@ -46,13 +46,17 @@ export default function StoragePage() {
       <PageHeader title="Storage" subtitle="Where promo pictures are kept (DigitalOcean Space)" />
       <div className="row">
         {!s && <LoadMessage state={storage} failText="Could not load the storage settings." />}
-        {s && !s.configured && <p className="alert alert-warning">Pictures cannot be uploaded until storage is set up.</p>}
+        {s && !s.configured && (
+          <p className="alert alert-warning">
+            Pictures cannot be uploaded until storage is set up. Use Change storage, then Test connection.
+          </p>
+        )}
         {s && (
           <Card
             title="Space"
             footer={
               <>
-                <button type="button" className="btn-outline" onClick={runTest} disabled={testing}>
+                <button type="button" className="btn-outline" onClick={runTest} disabled={testing || !s.configured}>
                   Test connection
                 </button>
                 <button type="button" className="btn-primary" onClick={() => open('change-storage')}>

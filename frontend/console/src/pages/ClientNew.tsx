@@ -6,12 +6,14 @@ import type { Client } from '../types'
 
 type Draft = { name: string; email: string; password: string }
 
-// New client: a popup form. Give the starting password to the client.
+// New client: a popup form. After it is created, the popup shows the sign-in details to give the client.
 export default function NewClientDialog({ onCreated, onClose }: { onCreated: (c: Client) => void; onClose: () => void }) {
   const [draft, setDraft] = useState<Draft>({ name: '', email: '', password: '' })
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({})
   const [formError, setFormError] = useState<string>()
   const [busy, setBusy] = useState(false)
+  // Set once the client exists. The password is shown here once, because the client page does not show it.
+  const [done, setDone] = useState<{ client: Client; password: string }>()
 
   function set(key: keyof Draft, value: string) {
     setDraft((d) => ({ ...d, [key]: value }))
@@ -33,16 +35,35 @@ export default function NewClientDialog({ onCreated, onClose }: { onCreated: (c:
     setFormError(undefined)
     try {
       const c = await api<Client>('POST', '/console/clients', { name: draft.name.trim(), email: draft.email.trim(), password: draft.password })
-      onCreated(c)
+      setDone({ client: c, password: draft.password })
+      setBusy(false)
     } catch (err) {
       setFormError(errorText(err))
       setBusy(false)
     }
   }
 
+  if (done) {
+    return (
+      <Dialog key="done" open title="Client created" onDismiss={() => onCreated(done.client)}>
+        <p>Send these sign-in details to {done.client.name}. Also give them the client dashboard web address. This console does not show it.</p>
+        <dl className="detail-grid">
+          <dt>Sign-in email</dt>
+          <dd>{done.client.email}</dd>
+          <dt>Starting password</dt>
+          <dd>{done.password}</dd>
+        </dl>
+        <p className="muted">You will not see this password again. If it is lost, use Change sign-in on the client page.</p>
+        <div className="dialog-actions">
+          <button type="button" className="btn-primary" onClick={() => onCreated(done.client)}>Open client</button>
+        </div>
+      </Dialog>
+    )
+  }
+
   return (
-    <Dialog open title="New client" onDismiss={onClose}>
-      <p className="muted">Name, sign-in email and a starting password.</p>
+    <Dialog key="form" open title="New client" onDismiss={onClose}>
+      <p className="muted">Name, sign-in email and a starting password. The client uses them to sign in to its own dashboard.</p>
       <form id="new-client-form" onSubmit={onSubmit} noValidate>
         <div className="form-fields">
           <Field label="Name" required error={errors.name}>

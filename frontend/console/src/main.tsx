@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router'
 import './index.css'
 import './pages.css'
 import './app.css'
+import './guide.css'
 import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(

@@ -1,11 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import Breadcrumbs from '../components/Breadcrumbs'
 import ConfirmDialog from '../components/ConfirmDialog'
 import Dialog from '../components/Dialog'
-import { LoadMessage } from '../components/AsyncCard'
 import { Badge, Card, Field, PageHeader } from '../components/ui'
-import { api, errorText } from '../api'
+import { ApiError, api, errorText } from '../api'
 import { useDialogUrl } from '../data/dialogUrl'
 import { useLoad } from '../data/useLoad'
 import { dash } from '../format'
@@ -62,7 +61,17 @@ export default function ClientDetail() {
         )}
       />
       {dialog !== 'turn-off' && toggleError && <p className="error" role="alert">{toggleError}</p>}
-      {!c && <LoadMessage state={client} failText="Could not load this client." />}
+      {!c && (
+        <p className="muted">
+          {client.error ? `This client could not be loaded: ${client.error}` : 'Loading…'}{' '}
+          {client.error && (
+            <>
+              <button type="button" className="btn-outline dash-retry" onClick={client.reload}>Try again</button>{' '}
+              <Link to="/clients">Back to clients</Link>
+            </>
+          )}
+        </p>
+      )}
       {c && (
         <div className="detail-cards">
           <Card title="Client">
@@ -141,29 +150,35 @@ function NameDialog({ client, onSaved, onClose }: { client: Client; onSaved: () 
   )
 }
 
+// Each field shows its own problem. A problem that is not about one field (for example a server failure) shows at the top of the form.
+type SignInErrors = { email?: string; password?: string }
+
 function SignInDialog({ client, onSaved, onClose }: { client: Client; onSaved: () => void; onClose: () => void }) {
   const [email, setEmail] = useState(client.email)
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string>()
+  const [errors, setErrors] = useState<SignInErrors>({})
+  const [formError, setFormError] = useState<string>()
   const [busy, setBusy] = useState(false)
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!email.trim()) {
-      setError('Enter the sign-in email.')
-      return
-    }
-    if (password.length < 8) {
-      setError('The password must be at least 8 characters.')
+    const next: SignInErrors = {}
+    if (!email.trim()) next.email = 'Enter the sign-in email.'
+    if (password.length < 8) next.password = 'The password must be at least 8 characters.'
+    if (next.email || next.password) {
+      setErrors(next)
       return
     }
     setBusy(true)
-    setError(undefined)
+    setErrors({})
+    setFormError(undefined)
     try {
       await api('POST', `/console/clients/${client.id}/reset-password`, { email: email.trim(), password })
       onSaved()
     } catch (err) {
-      setError(errorText(err))
+      // 409 means another sign-in already uses this email, so it is an email problem.
+      if (err instanceof ApiError && err.status === 409) setErrors({ email: errorText(err) })
+      else setFormError(errorText(err))
     } finally {
       setBusy(false)
     }
@@ -171,16 +186,17 @@ function SignInDialog({ client, onSaved, onClose }: { client: Client; onSaved: (
 
   return (
     <Dialog open title="Change sign-in" onDismiss={onClose}>
-      <p className="muted">Set a new password. The client's current password stops working.</p>
+      <p className="muted">Set the sign-in email and a new password. The client's old password stops working.</p>
       <form id="signin-form" onSubmit={onSubmit} noValidate>
         <div className="form-fields">
-          <Field label="Sign-in email" error={error}>
-            <input className="ctl" type="email" autoComplete="off" value={email} onChange={(e) => { setEmail(e.target.value); setError(undefined) }} />
+          <Field label="Sign-in email" error={errors.email}>
+            <input className="ctl" type="email" autoComplete="off" value={email} onChange={(e) => { setEmail(e.target.value); setErrors({}); setFormError(undefined) }} />
           </Field>
-          <Field label="New password" hint="At least 8 characters. Give it to the client.">
-            <input className="ctl" type="text" autoComplete="off" value={password} onChange={(e) => { setPassword(e.target.value); setError(undefined) }} />
+          <Field label="New password" error={errors.password} hint="At least 8 characters. Give it to the client.">
+            <input className="ctl" type="text" autoComplete="off" value={password} onChange={(e) => { setPassword(e.target.value); setErrors({}); setFormError(undefined) }} />
           </Field>
         </div>
+        {formError && <p className="error" role="alert">{formError}</p>}
       </form>
       <div className="dialog-actions">
         <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>

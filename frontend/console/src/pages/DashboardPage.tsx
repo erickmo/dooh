@@ -50,6 +50,15 @@ export default function DashboardPage() {
         </div>
       </section>
       {clients.error && <LoadMessage state={clients} failText="Could not load the dashboard." />}
+      {clients.data && list.length === 0 && (
+        <Card title="Start here" footer={<Link to="/clients?dialog=new-client" className="btn-primary">New client</Link>}>
+          <ol className="start-steps">
+            <li>Add a client. Give it a name, a sign-in email and a starting password.</li>
+            <li>Send the client its sign-in email and starting password. Also give it the client dashboard web address.</li>
+            <li>The client signs in and sets up its station groups, promo slides and screens.</li>
+          </ol>
+        </Card>
+      )}
       <Card title="Newest clients" action={<Link to="/clients" className="btn-outline">All clients</Link>}>
         <DataTable
           rows={newest}

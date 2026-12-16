@@ -74,16 +74,16 @@ export default function StorageDialog({ settings, onSaved, onClose }: { settings
           <Field label="Endpoint" required full error={errors.endpoint} hint="For example https://sgp1.digitaloceanspaces.com">
             <input className="ctl" type="url" autoComplete="off" value={draft.endpoint} onChange={(e) => set('endpoint', e.target.value)} />
           </Field>
-          <Field label="Region" required error={errors.region}>
+          <Field label="Region" required error={errors.region} hint="The short code in the endpoint address, for example sgp1.">
             <input className="ctl" autoComplete="off" value={draft.region} onChange={(e) => set('region', e.target.value)} />
           </Field>
-          <Field label="Bucket" required error={errors.bucket}>
+          <Field label="Bucket" required error={errors.bucket} hint="The name of your Space. A Space is also called a bucket.">
             <input className="ctl" autoComplete="off" value={draft.bucket} onChange={(e) => set('bucket', e.target.value)} />
           </Field>
-          <Field label="Access key" required error={errors.access_key}>
+          <Field label="Access key" required error={errors.access_key} hint="Create the key in your DigitalOcean account, under the Spaces access keys.">
             <input className="ctl" autoComplete="off" value={draft.access_key} onChange={(e) => set('access_key', e.target.value)} />
           </Field>
-          <Field label="Secret key" required={!settings.secret_saved} error={errors.secret_key}>
+          <Field label="Secret key" required={!settings.secret_saved} error={errors.secret_key} hint="DigitalOcean shows it once, when the key is created. Keep it safe.">
             <input
               className="ctl"
               type="password"
