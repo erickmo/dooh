@@ -74,7 +74,6 @@ function PasswordDialog({ onSaved, onClose }: { onSaved: () => void; onClose: ()
 
   return (
     <Dialog open title="Change password" onDismiss={onClose}>
-      <p className="muted">At least 8 characters.</p>
       <form id="password-form" onSubmit={onSubmit} noValidate>
         <div className="form-fields">
           <Field label="Current password" error={errors.current}>

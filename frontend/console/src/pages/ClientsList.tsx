@@ -44,6 +44,7 @@ export default function ClientsList() {
           </button>
         }
       />
+      <p className="muted">A client is one customer. It signs in to its own dashboard and sees only its own station groups and screens.</p>
       {clients.error && <LoadMessage state={clients} failText="Could not load clients." />}
       <section className="card">
         <DataTable

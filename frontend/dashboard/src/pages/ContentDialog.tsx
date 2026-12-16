@@ -114,7 +114,7 @@ export default function ContentDialog({
 
   return (
     <Dialog open title={content ? 'Edit promo slide' : 'New promo slide'} onDismiss={onClose} size="lg">
-      <p className="muted">The slide shows on every screen in this group.</p>
+      <p className="muted">Every screen in this group can show this slide. A screen set to one section shows only that section’s slides. Two grids screens show only their two chosen sections.</p>
       <form id="content-form" onSubmit={onSubmit} noValidate>
         <div className="form-fields">
           <Field label="Section" hint="The part of this group the promo belongs to.">
@@ -126,7 +126,7 @@ export default function ContentDialog({
               ariaLabel="Section"
             />
           </Field>
-          <Field label="Name" required hint="For you. 1 to 100 characters.">
+          <Field label="Name" required hint="Shown on the screen under the promo title. 1 to 100 characters.">
             <input className="ctl" value={draft.name} onChange={(e) => set('name', e.target.value)} />
           </Field>
           <Field label="Promo title" hint="Up to 200 characters.">

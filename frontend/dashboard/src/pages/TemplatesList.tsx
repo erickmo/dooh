@@ -13,6 +13,7 @@ export default function TemplatesList() {
     <>
       <Breadcrumbs items={[{ label: 'Templates' }]} />
       <PageHeader title="Templates" subtitle={templates.data && count(templates.data.length, 'template', 'templates')} />
+      <p className="muted">A template is a look a screen can use. Pick one on a station group, or on a screen that does not use group settings.</p>
       <LoadMessage state={templates} failText="Could not load templates." />
       {templates.data?.length === 0 && <p className="muted">No templates found.</p>}
       <div className="design-cards">

@@ -34,6 +34,7 @@ export default function GroupsList() {
           </button>
         }
       />
+      <p className="muted">A station group holds the look, timing, logo, colours, news and promo slides. Every screen belongs to one group.</p>
       {groups.error && <LoadMessage state={groups} failText="Could not load station groups." />}
       <section className="card">
         <DataTable

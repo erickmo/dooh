@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router'
 import DataTable, { type Column } from '../components/DataTable'
+import FlowDiagram from '../components/FlowDiagram'
 import { Card, PageHeader } from '../components/ui'
 import { useLoad } from '../data/useLoad'
 import { dash } from '../format'
@@ -84,6 +85,9 @@ export default function DashboardPage() {
           </ol>
         </Card>
       )}
+      <Card className="dashboard-card" title="How it fits together">
+        <FlowDiagram />
+      </Card>
       <Card className="dashboard-card" title="Newest screens" action={<Link to="/stations" className="btn-outline">All screens</Link>}>
         <DataTable
           rows={newest}

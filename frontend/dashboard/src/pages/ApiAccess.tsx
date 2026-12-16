@@ -83,7 +83,7 @@ export default function ApiAccess() {
       <Breadcrumbs items={[{ label: 'API access' }]} />
       <PageHeader
         title="API access"
-        subtitle="Tokens let your own system add promo slides to a group."
+        subtitle="A token lets your own system add promo slides to a group. Tokens are optional: you can also add promo slides by hand on the group page."
         actions={
           <button type="button" className="btn-primary" onClick={() => open('new-token')}>
             <Plus size={16} aria-hidden="true" /> New token

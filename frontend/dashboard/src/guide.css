@@ -6,6 +6,44 @@
   gap: 8px;
 }
 
+/* How it fits together: the small picture on the Dashboard. Colours come from the app tokens in index.css. */
+.flow-wrap {
+  overflow-x: auto;
+}
+
+.flow-diagram {
+  display: block;
+  width: 100%;
+  min-width: 560px;
+  height: auto;
+}
+
+.flow-step {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.flow-title {
+  font-size: 14px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+
+.flow-note {
+  font-size: 12px;
+  fill: var(--ink-2);
+}
+
+.flow-line {
+  stroke: var(--ink-3);
+  stroke-width: 2;
+}
+
+.flow-arrow-head {
+  fill: var(--ink-3);
+}
+
 .start-done {
   color: var(--ok-ink, #067647);
   font-weight: 600;

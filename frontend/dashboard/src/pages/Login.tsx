@@ -47,12 +47,13 @@ export default function Login() {
         <h1>Sign in</h1>
         <p className="muted">Sign in to see your station groups, screens and templates.</p>
         <form onSubmit={onSubmit} noValidate>
-          <Field label="Email" error={error}>
+          <Field label="Email">
             <input className="ctl" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
           <Field label="Password">
             <input className="ctl" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
+          {error && <p className="error" role="alert">{error}</p>}
           <button type="submit" className="btn-primary" disabled={busy}>Sign in</button>
         </form>
       </section>
