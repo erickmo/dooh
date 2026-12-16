@@ -9,7 +9,7 @@ export type DialogProps = {
   /** One line under the title. */
   description?: ReactNode
   onDismiss: () => void
-  /** sm: 380px. md: 520px (the default). lg: 720px. xl: 920px wide and a fixed height, so the body scrolls and the size never changes. */
+  /** sm: 380px. md: 520px (the default). lg: 720px. xl: 1120px wide and a fixed height (800px at most), so the body scrolls and the size never changes. */
   size?: DialogSize
   /** Buttons at the bottom: the primary action last. */
   footer?: ReactNode

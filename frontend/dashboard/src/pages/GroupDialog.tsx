@@ -229,16 +229,7 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
               <Field label="Name" required error={errors.name}>
                 <input className="ctl" value={draft.name} onChange={(e) => set('name', e.target.value)} />
               </Field>
-              <Field label="Template" required error={errors.template}>
-                <Select
-                  options={templates.map((t) => ({ value: t.id, label: t.name }))}
-                  value={draft.template}
-                  onChange={(v) => set('template', v)}
-                  searchable={false}
-                  ariaLabel="Template"
-                  invalid={!!errors.template}
-                />
-              </Field>
+              <TemplatePicker templates={templates} value={draft.template} onChange={(v) => set('template', v)} error={errors.template} />
               <Field label="Seconds per slide" hint="2 to 120" error={errors.slide_seconds}>
                 <input className="ctl" type="number" inputMode="numeric" value={draft.slide_seconds} onChange={(e) => set('slide_seconds', e.target.value)} />
               </Field>
@@ -307,27 +298,18 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
                 hint="Shows behind the slides on Classic, Grid and Two grids. The text turns white or dark to read on it."
                 error={errors.background_color}
               />
-              <ColorPicker
-                label="Footer text color"
-                value={draft.footer_text_color}
-                options={FOOTER_TEXTS}
-                onChange={(v) => set('footer_text_color', v)}
-                hint="The news and any text in the footer."
-                error={errors.footer_text_color}
-              />
-              <Field label="Logo side" hint="Where the logo sits in the footer." error={errors.logo_side}>
-                <Select
-                  options={LOGO_SIDES}
-                  value={draft.logo_side}
-                  onChange={(v) => set('logo_side', v)}
-                  searchable={false}
-                  ariaLabel="Logo side"
-                  invalid={!!errors.logo_side}
-                />
-              </Field>
-              <NewsList items={news} onChange={changeNews} error={errors.news} />
-              <fieldset className="group-field">
+              <fieldset className="group-field group-box">
                 <legend>Logo</legend>
+                <Field label="Logo side" hint="Where the logo sits in the footer." error={errors.logo_side}>
+                  <Select
+                    options={LOGO_SIDES}
+                    value={draft.logo_side}
+                    onChange={(v) => set('logo_side', v)}
+                    searchable={false}
+                    ariaLabel="Logo side"
+                    invalid={!!errors.logo_side}
+                  />
+                </Field>
                 <FileDropzone
                   label="Logo"
                   file={logo}
@@ -347,11 +329,51 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
                 )}
                 {removeLogo && <span className="muted small">The saved logo is removed when you save.</span>}
               </fieldset>
+              <fieldset className="group-field group-box">
+                <legend>Footer</legend>
+                <ColorPicker
+                  label="Footer text color"
+                  value={draft.footer_text_color}
+                  options={FOOTER_TEXTS}
+                  onChange={(v) => set('footer_text_color', v)}
+                  hint="The news and any text in the footer."
+                  error={errors.footer_text_color}
+                />
+                <NewsList items={news} onChange={changeNews} error={errors.news} />
+              </fieldset>
             </div>
           </section>
         </div>
       </form>
     </Dialog>
+  )
+}
+
+// The template as a row of pictures, one per template. Each picture is public/thumbs/<template id>.png.
+function TemplatePicker({ templates, value, onChange, error }: { templates: Template[]; value: string; onChange: (id: string) => void; error?: string }) {
+  return (
+    <fieldset className="group-field">
+      <legend>Template</legend>
+      <div className="template-grid" role="radiogroup" aria-label="Template">
+        {templates.map((t) => {
+          const selected = t.id === value
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              className={`template-option${selected ? ' selected' : ''}`}
+              onClick={() => onChange(t.id)}
+            >
+              <img src={`/thumbs/${t.id}.png`} alt="" />
+              <span>{t.name}</span>
+            </button>
+          )
+        })}
+      </div>
+      {error && <span className="err" role="alert">{error}</span>}
+    </fieldset>
   )
 }
 
@@ -378,7 +400,7 @@ function NewsList({ items, onChange, error }: { items: NewsItem[]; onChange: (it
 
   return (
     <fieldset className="group-field">
-      <legend>Footer news</legend>
+      <legend>News</legend>
       {items.length === 0 && <p className="muted small">No news yet.</p>}
       {items.length > 0 && (
         <ul className="news-rows">
