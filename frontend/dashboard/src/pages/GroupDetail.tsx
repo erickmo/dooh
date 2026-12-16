@@ -69,11 +69,12 @@ export default function GroupDetail() {
     }
   }
 
-  async function removeContent() {
+  async function removeContent(target: Content | undefined) {
+    if (!target) return
     setContentDeleteBusy(true)
     setContentDeleteError(undefined)
     try {
-      await api('DELETE', `/admin/contents/${item}`)
+      await api('DELETE', `/admin/contents/${target.id}`)
       close()
       contents.reload()
     } catch (err) {
@@ -84,11 +85,12 @@ export default function GroupDetail() {
   }
 
   // Its promo slides move to "No section", and a screen that showed only this section shows all of them again.
-  async function removeSection() {
+  async function removeSection(target: Section | undefined) {
+    if (!target) return
     setSectionDeleteBusy(true)
     setSectionDeleteError(undefined)
     try {
-      await api('DELETE', `/admin/sections/${item}`)
+      await api('DELETE', `/admin/sections/${target.id}`)
       close()
       sections.reload()
       contents.reload()
@@ -107,6 +109,9 @@ export default function GroupDetail() {
   // The slide or section named in the address. Undefined until the list has loaded, or when the address names none.
   const editingContent = dialog === 'edit-content' ? allContents.find((c) => c.id === item) : undefined
   const renamingSection = dialog === 'rename-section' ? sectionList.find((s) => s.id === item) : undefined
+  // A delete confirm opens only for a row in this group's list, so a crafted address cannot name another row.
+  const deletingContent = dialog === 'delete-content' ? allContents.find((c) => c.id === item) : undefined
+  const deletingSection = dialog === 'delete-section' ? sectionList.find((s) => s.id === item) : undefined
 
   return (
     <>
@@ -272,28 +277,28 @@ export default function GroupDetail() {
         />
       )}
       <ConfirmDialog
-        open={dialog === 'delete-section'}
-        title="Delete this section?"
+        open={!!deletingSection}
+        title={`Delete section "${deletingSection?.name ?? ''}"?`}
         message="Its promo slides stay in this group with no section. Screens that showed only this section show every section again."
         confirmLabel="Delete"
         danger
         busy={sectionDeleteBusy}
         error={sectionDeleteError}
-        onConfirm={removeSection}
+        onConfirm={() => removeSection(deletingSection)}
         onCancel={() => {
           close()
           setSectionDeleteError(undefined)
         }}
       />
       <ConfirmDialog
-        open={dialog === 'delete-content'}
-        title="Delete this promo slide?"
+        open={!!deletingContent}
+        title={`Delete promo slide "${deletingContent?.name ?? ''}"?`}
         message="The slide and its picture are removed from every screen in this group. This cannot be undone."
         confirmLabel="Delete"
         danger
         busy={contentDeleteBusy}
         error={contentDeleteError}
-        onConfirm={removeContent}
+        onConfirm={() => removeContent(deletingContent)}
         onCancel={() => {
           close()
           setContentDeleteError(undefined)

@@ -50,7 +50,7 @@ export default function GroupsList() {
       </section>
       {dialog === 'new-group' && (
         <GroupDialog
-          onSaved={(g) => navigate(`/groups/${g.id}`)}
+          onSaved={(g) => navigate(`/groups/${g.id}`, { replace: true })}
           onClose={close}
         />
       )}

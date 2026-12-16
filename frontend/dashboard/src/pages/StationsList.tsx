@@ -55,7 +55,7 @@ export default function StationsList() {
       </section>
       {dialog === 'new-station' && (
         <StationDialog
-          onSaved={(s) => navigate(`/stations/${s.id}`)}
+          onSaved={(s) => navigate(`/stations/${s.id}`, { replace: true })}
           onClose={close}
         />
       )}

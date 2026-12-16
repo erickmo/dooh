@@ -60,7 +60,7 @@ export default function ClientsList() {
       </section>
       {dialog === 'new-client' && (
         <NewClientDialog
-          onCreated={(c) => navigate(`/clients/${c.id}`)}
+          onCreated={(c) => navigate(`/clients/${c.id}`, { replace: true })}
           onClose={close}
         />
       )}
