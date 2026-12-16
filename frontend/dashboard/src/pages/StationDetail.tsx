@@ -163,6 +163,9 @@ export default function StationDetail() {
               subtitle={`The promo slides belong to the group “${dash(s.group_name)}”.`}
               action={<Link className="btn-outline" to={`/groups/${s.group_id}`}>Open the group</Link>}
             >
+              {s.content_count === 0 && (
+                <p className="alert alert-warning">This group has no promo slides yet. This screen shows “No promos right now” until you add one on the group page.</p>
+              )}
               <p className="muted small">Add, change and delete promo slides on the group page. The API works the same way. See <Link to="/api-access">API access</Link>.</p>
             </Card>
           </div>

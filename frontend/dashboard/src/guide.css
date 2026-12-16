@@ -1,0 +1,13 @@
+/* Dashboard start steps: the numbered list on the Dashboard until the first group, promo slide and screen exist. */
+.start-steps {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+}
+
+.start-done {
+  color: var(--ok-ink, #067647);
+  font-weight: 600;
+  margin-left: 6px;
+}

@@ -39,6 +39,22 @@ export default function DashboardPage() {
     { key: 'size', header: 'Screen size', nowrap: true, render: (s) => `${s.width} × ${s.height}` },
   ]
 
+  // Start steps for a new client, in order. A step is done when its data exists.
+  // The card waits until all three lists have loaded, so it does not flash on the way in.
+  const ready = groups.data !== undefined && stations.data !== undefined && templates.data !== undefined
+  const hasGroup = (groups.data?.length ?? 0) > 0
+  const hasSlides = (groups.data ?? []).some((g) => g.content_count > 0)
+  const hasScreen = (stations.data?.length ?? 0) > 0
+  // With no slides yet, the button opens the first group's promo slide popup straight from its address.
+  const firstGroup = groups.data?.[0]
+  const next = !hasGroup
+    ? { label: 'New station group', to: '/groups?dialog=new-group' }
+    : !hasSlides
+      ? { label: 'Add promo slides', to: firstGroup ? `/groups/${firstGroup.id}?dialog=new-content` : '/groups' }
+      : !hasScreen
+        ? { label: 'New station', to: '/stations?dialog=new-station' }
+        : undefined
+
   return (
     <>
       <section className="dash-hero">
@@ -49,13 +65,32 @@ export default function DashboardPage() {
           <KpiCard label="Templates" hint="Looks a screen can use." to="/templates" value={templates.data?.length} error={templates.error} onRetry={templates.reload} />
         </div>
       </section>
+      {ready && next && (
+        <Card className="dashboard-card" title="Start here" footer={<Link to={next.to} className="btn-primary">{next.label}</Link>}>
+          <ol className="start-steps">
+            <li>
+              Make a station group. It holds the look, timing, logo, colours, news and promo slides.
+              {hasGroup && <span className="start-done">Done</span>}
+            </li>
+            <li>
+              Add promo slides to the group, on its page.
+              {hasSlides && <span className="start-done">Done</span>}
+            </li>
+            <li>
+              Add a screen and pick its group.
+              {hasScreen && <span className="start-done">Done</span>}
+            </li>
+            <li>Open the screen’s link in the web browser of the TV.</li>
+          </ol>
+        </Card>
+      )}
       <Card className="dashboard-card" title="Newest screens" action={<Link to="/stations" className="btn-outline">All screens</Link>}>
         <DataTable
           rows={newest}
           columns={columns}
           onRowClick={(s) => navigate(`/stations/${s.id}`)}
           loading={stations.loading && stations.data === undefined}
-          empty={stations.error ? null : 'No screens yet. Add one under Stations.'}
+          empty={stations.error ? null : 'No screens yet. Add one under Stations, after you make a station group.'}
         />
       </Card>
     </>

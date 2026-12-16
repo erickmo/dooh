@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import Select from '../components/Select'
 import Dialog from '../components/Dialog'
 import Switch from '../components/Switch'
@@ -169,7 +170,14 @@ function StationForm({
           <Field label="Name" required error={errors.name}>
             <input className="ctl" value={draft.name} onChange={(e) => set('name', e.target.value)} />
           </Field>
-          <Field label="Group" required error={errors.group_id} hint={groups.length === 0 ? 'Add a station group first.' : undefined}>
+          {groups.length === 0 && (
+            <div className="field full">
+              <p className="alert alert-warning">
+                A screen needs a station group. <Link to="/groups?dialog=new-group">Add a station group</Link> first, then click New station again.
+              </p>
+            </div>
+          )}
+          <Field label="Group" required error={errors.group_id}>
             <Select
               options={groups.map((g) => ({ value: String(g.id), label: g.name }))}
               value={draft.group_id}
@@ -197,7 +205,7 @@ function StationForm({
             <span className="hint muted small">
               {draft.inherit
                 ? `Template and timing come from the group “${selectedGroup?.name ?? ''}”. Change them on the group page.`
-                : 'Turn on to use the group’s template and timing. Turn off to set this screen’s own.'}
+                : 'Turn on to use the group’s template and timing. Turn off to set this screen’s own.'} The logo, colours and news always come from the group.
             </span>
           </div>
           {!draft.inherit && (
@@ -237,7 +245,7 @@ function StationForm({
       </form>
       <div className="dialog-actions">
         <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
-        <button type="submit" form="station-form" className="btn-primary" disabled={busy}>Save</button>
+        <button type="submit" form="station-form" className="btn-primary" disabled={busy || groups.length === 0}>Save</button>
       </div>
     </Dialog>
   )

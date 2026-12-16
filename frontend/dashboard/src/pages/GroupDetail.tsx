@@ -105,7 +105,7 @@ export default function GroupDetail() {
   const sectionList = sections.data ?? []
   const inSection = (sectionID: number) => allContents.filter((c) => c.section_id === sectionID)
   const withoutSection = allContents.filter((c) => c.section_id === 0)
-  const emptyNoSection = sectionList.length > 0 ? 'No promo slides without a section.' : 'No promo slides yet. Add one with New promo slide.'
+  const emptyNoSection = sectionList.length > 0 ? 'No promo slides without a section.' : 'No promo slides yet.'
   // The slide or section named in the address. Undefined until the list has loaded, or when the address names none.
   const editingContent = dialog === 'edit-content' ? allContents.find((c) => c.id === item) : undefined
   const renamingSection = dialog === 'rename-section' ? sectionList.find((s) => s.id === item) : undefined
@@ -163,6 +163,9 @@ export default function GroupDetail() {
               }
             >
               {contents.error && <LoadMessage state={contents} failText="Could not load the promo slides." />}
+              {contents.data?.length === 0 && (
+                <p className="alert alert-warning">No promo slides yet. Until you add one, screens in this group show “No promos right now.” Add one with New promo slide.</p>
+              )}
               {sections.error && <LoadMessage state={sections} failText="Could not load the sections." />}
               {sectionList.map((sec) => (
                 <div className="section-block" key={sec.id}>
