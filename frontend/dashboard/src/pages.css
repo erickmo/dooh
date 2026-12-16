@@ -4113,6 +4113,7 @@ textarea.ctl {
 .template-option img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: calc(var(--radius) - 2px); }
 .template-option.selected { border-color: var(--brand); }
 .template-option:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.template-tag { display: block; color: var(--ink-2); font-size: calc(12px * var(--text-scale)); font-weight: 500; }
 .group-field .err { color: var(--danger-ink); font-weight: 600; }
 .color-code { color: var(--ink-2); font-weight: 400; }
 .swatch { display: inline-block; padding: 0; cursor: pointer; position: relative; overflow: hidden; }

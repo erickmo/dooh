@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -80,11 +81,19 @@ func New(o Options) (*Server, error) {
 
 // Templates the server accepts. Adding one also needs a matching template in the player.
 type template struct {
-	ID   string
-	Name string
+	ID       string
+	Name     string
+	Sections int // sections of the group the look shows, one grid each; 1 for a look that shows one
 }
 
-var templates = []template{{"classic", "Classic"}, {"bold", "Bold"}, {"grid", "Grid"}, {"hero", "Hero"}, {"sale", "Sale"}, {"banner", "Banner"}, {"split", "Two grids"}}
+var templates = []template{
+	{"classic", "Classic", 1}, {"bold", "Bold", 1}, {"grid", "Grid", 1}, {"hero", "Hero", 1}, {"sale", "Sale", 1}, {"banner", "Banner", 1},
+	{"split", "Two grids", 2},
+	{"two-side", "Side by side", 2}, {"two-side-left", "Side by side, left big", 2}, {"two-side-right", "Side by side, right big", 2},
+	{"two-stack", "Top and bottom", 2}, {"two-stack-top", "Top and bottom, top big", 2}, {"two-stack-bottom", "Top and bottom, bottom big", 2},
+	{"three-columns", "Three columns", 3}, {"three-rows", "Three rows", 3}, {"three-big-left", "Big left", 3},
+	{"three-big-right", "Big right", 3}, {"three-big-top", "Big top", 3}, {"three-big-bottom", "Big bottom", 3},
+}
 
 // Promos per page for the grid template. Each number splits into rows and columns cleanly.
 var gridSizes = []int{1, 2, 3, 4, 6, 8, 9, 12}
@@ -111,6 +120,21 @@ func validTemplate(id string) bool {
 		}
 	}
 	return false
+}
+
+// sectionCount is how many sections of its group a look shows, one grid each. 1 for the looks that show one section.
+func sectionCount(id string) int {
+	for _, t := range templates {
+		if t.ID == id {
+			return t.Sections
+		}
+	}
+	return 1
+}
+
+// sectionPicks gives the group's picked sections for a look, in grid order.
+func sectionPicks(id string, left, right, third int64) []int64 {
+	return []int64{left, right, third}[:sectionCount(id)]
 }
 
 // Picture limits for content uploads. The real type is sniffed from the bytes; the sent type is not trusted.
@@ -420,10 +444,11 @@ func (s *Server) listTemplates(w http.ResponseWriter, r *http.Request) {
 		ID           string `json:"id"`
 		Name         string `json:"name"`
 		StationCount int    `json:"station_count"`
+		Sections     int    `json:"sections"`
 	}
 	out := make([]row, 0, len(templates))
 	for _, t := range templates {
-		out = append(out, row{t.ID, t.Name, counts[t.ID]})
+		out = append(out, row{t.ID, t.Name, counts[t.ID], t.Sections})
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -445,6 +470,7 @@ type groupDTO struct {
 	Logo            bool      `json:"logo"` // true when the group has a logo
 	SplitLeft       int64     `json:"split_left"`
 	SplitRight      int64     `json:"split_right"`
+	SplitThird      int64     `json:"split_third"`
 	StationCount    int       `json:"station_count"`
 	ContentCount    int       `json:"content_count"`
 	CreatedAt       time.Time `json:"created_at"`
@@ -456,7 +482,7 @@ func toGroupDTO(g store.Group) groupDTO {
 		ID: g.ID, Name: g.Name, Template: g.Template, SlideSeconds: g.SlideSeconds, RefreshSeconds: g.RefreshSeconds,
 		ItemsPerPage: g.ItemsPerPage, News: g.News, Color: g.Color, Logo: g.LogoKey != "",
 		BackgroundColor: g.BackgroundColor, FooterTextColor: g.FooterTextColor, LogoSide: g.LogoSide,
-		SplitLeft: g.SplitLeft, SplitRight: g.SplitRight, StationCount: g.StationCount, ContentCount: g.ContentCount,
+		SplitLeft: g.SplitLeft, SplitRight: g.SplitRight, SplitThird: g.SplitThird, StationCount: g.StationCount, ContentCount: g.ContentCount,
 		CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
 	}
 }
@@ -475,6 +501,7 @@ type groupInput struct {
 	LogoSide        string `json:"logo_side"`
 	SplitLeft       int64  `json:"split_left"`
 	SplitRight      int64  `json:"split_right"`
+	SplitThird      int64  `json:"split_third"`
 }
 
 // checkGroup tidies the group form and returns a message for the first problem, or "".
@@ -500,11 +527,11 @@ func checkGroup(in *groupInput) string {
 	return checkTiming(in.Template, in.SlideSeconds, in.RefreshSeconds, in.ItemsPerPage)
 }
 
-// validGroup checks a whole group form, including the two sections of the split template. It writes the answer
+// validGroup checks a whole group form, including the sections a look shows. It writes the answer
 // and returns false on a problem. groupID is 0 for a new group, which has no sections yet.
 func (s *Server) validGroup(w http.ResponseWriter, r *http.Request, groupID int64, in *groupInput) bool {
 	msg := checkGroup(in)
-	if msg == "" && in.Template == "split" {
+	if msg == "" && sectionCount(in.Template) > 1 {
 		var err error
 		if msg, err = s.splitMsg(r, groupID, in); err != nil {
 			s.fail(w, err)
@@ -518,13 +545,16 @@ func (s *Server) validGroup(w http.ResponseWriter, r *http.Request, groupID int6
 	return true
 }
 
-// splitMsg checks that the split template has two different sections of this group. It returns a message for the
-// first problem, or "".
+// splitMsg checks that a look with sections has a different section of this group for each grid. It returns a
+// message for the first problem, or "".
 func (s *Server) splitMsg(r *http.Request, groupID int64, in *groupInput) (string, error) {
-	if in.SplitLeft == 0 || in.SplitRight == 0 || in.SplitLeft == in.SplitRight {
-		return "Pick two different sections, one for each grid.", nil
+	picks := sectionPicks(in.Template, in.SplitLeft, in.SplitRight, in.SplitThird)
+	for i, id := range picks {
+		if id == 0 || slices.Index(picks, id) != i {
+			return "Pick a different section for each grid.", nil
+		}
 	}
-	for _, id := range []int64{in.SplitLeft, in.SplitRight} {
+	for _, id := range picks {
 		sec, err := s.store.GetSection(r.Context(), clientID(r), id)
 		if errors.Is(err, store.ErrNotFound) || (err == nil && sec.GroupID != groupID) {
 			return "Pick sections of this group.", nil
@@ -585,7 +615,7 @@ func (s *Server) createGroup(w http.ResponseWriter, r *http.Request) {
 	g := store.Group{
 		ClientID: clientID(r), Name: in.Name, Template: in.Template,
 		SlideSeconds: in.SlideSeconds, RefreshSeconds: in.RefreshSeconds, ItemsPerPage: in.ItemsPerPage,
-		News: in.News, Color: in.Color, BackgroundColor: in.BackgroundColor, FooterTextColor: in.FooterTextColor, LogoSide: in.LogoSide, SplitLeft: in.SplitLeft, SplitRight: in.SplitRight,
+		News: in.News, Color: in.Color, BackgroundColor: in.BackgroundColor, FooterTextColor: in.FooterTextColor, LogoSide: in.LogoSide, SplitLeft: in.SplitLeft, SplitRight: in.SplitRight, SplitThird: in.SplitThird,
 	}
 	if err := s.store.SaveGroup(r.Context(), &g); err != nil {
 		s.fail(w, err)
@@ -614,7 +644,7 @@ func (s *Server) updateGroup(w http.ResponseWriter, r *http.Request) {
 	// a field that is not sent keeps its saved value
 	in := groupInput{
 		Name: g.Name, Template: g.Template, SlideSeconds: g.SlideSeconds, RefreshSeconds: g.RefreshSeconds, ItemsPerPage: g.ItemsPerPage,
-		News: g.News, Color: g.Color, BackgroundColor: g.BackgroundColor, FooterTextColor: g.FooterTextColor, LogoSide: g.LogoSide, SplitLeft: g.SplitLeft, SplitRight: g.SplitRight,
+		News: g.News, Color: g.Color, BackgroundColor: g.BackgroundColor, FooterTextColor: g.FooterTextColor, LogoSide: g.LogoSide, SplitLeft: g.SplitLeft, SplitRight: g.SplitRight, SplitThird: g.SplitThird,
 	}
 	if !decode(w, r, &in) {
 		return
@@ -624,7 +654,7 @@ func (s *Server) updateGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	g.Name, g.Template = in.Name, in.Template
 	g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage = in.SlideSeconds, in.RefreshSeconds, in.ItemsPerPage
-	g.News, g.Color, g.SplitLeft, g.SplitRight = in.News, in.Color, in.SplitLeft, in.SplitRight
+	g.News, g.Color, g.SplitLeft, g.SplitRight, g.SplitThird = in.News, in.Color, in.SplitLeft, in.SplitRight, in.SplitThird
 	g.BackgroundColor, g.FooterTextColor, g.LogoSide = in.BackgroundColor, in.FooterTextColor, in.LogoSide
 	if err := s.store.SaveGroup(r.Context(), &g); err != nil {
 		s.fail(w, err)
@@ -1514,7 +1544,7 @@ func (s *Server) stationConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"name": st.Name, "template": st.Template, "width": st.Width, "height": st.Height,
 		"slide_seconds": st.SlideSeconds, "refresh_seconds": st.RefreshSeconds, "items_per_page": st.ItemsPerPage,
-		"logo": logo, "news": newsLines(st.News), "accent": st.Color, "background": st.BackgroundColor, "footer_text": st.FooterTextColor, "logo_side": st.LogoSide, "split": []int64{st.SplitLeft, st.SplitRight},
+		"logo": logo, "news": newsLines(st.News), "accent": st.Color, "background": st.BackgroundColor, "footer_text": st.FooterTextColor, "logo_side": st.LogoSide, "split": sectionPicks(st.Template, st.SplitLeft, st.SplitRight, st.SplitThird),
 	})
 }
 
@@ -1560,12 +1590,13 @@ func (s *Server) stationPromos(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	// the split template shows its two sections; other templates show the screen's one section, or all
+	// a look with sections shows its picked sections; other looks show the screen's one section, or all
 	var kept []store.Content
+	picks := sectionPicks(st.Template, st.SplitLeft, st.SplitRight, st.SplitThird)
 	for _, c := range list {
 		switch {
-		case st.Template == "split":
-			if c.SectionID == st.SplitLeft || c.SectionID == st.SplitRight {
+		case sectionCount(st.Template) > 1:
+			if slices.Contains(picks, c.SectionID) {
 				kept = append(kept, c)
 			}
 		case st.ShownSectionID == 0 || c.SectionID == st.ShownSectionID:

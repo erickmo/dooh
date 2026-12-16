@@ -8,10 +8,15 @@ import { LoadMessage } from '../components/AsyncCard'
 import { Field } from '../components/ui'
 import { api, ApiError, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
+import SectionFilter from '../components/SectionFilter'
+import { sectionsOf, sectionTag } from '../data/sections'
 import type { Group, Section, Station, Template } from '../types'
 
-// Promos per page for the grid and split templates.
+// Promos per page for the grid and the looks with sections.
 const ITEMS_PER_PAGE = [1, 2, 3, 4, 6, 8, 9, 12]
+// The section picks of a look with sections, one per grid in grid order, and their labels.
+const GRID_FIELDS = ['split_left', 'split_right', 'split_third'] as const
+const gridLabels = (n: number) => (n === 2 ? ['Left or top grid', 'Right or bottom grid'] : ['Grid 1', 'Grid 2', 'Grid 3'])
 
 // Preset colors. Each list starts with the default, whose value is "". The server accepts any #rrggbb color.
 const ACCENTS: ColorOption[] = [
@@ -56,6 +61,7 @@ type Draft = {
   logo_side: string
   split_left: string
   split_right: string
+  split_third: string
 }
 
 // One row of the footer news list. The id keeps each row's input in place when rows are added or removed.
@@ -75,6 +81,7 @@ type Body = {
   logo_side: string
   split_left: number
   split_right: number
+  split_third: number
 }
 
 // A change waiting for the owner to confirm: the body to save, and the screens it reaches.
@@ -85,7 +92,7 @@ function startDraft(group: Group | undefined): Draft {
   if (!group) {
     return {
       name: '', template: 'classic', slide_seconds: '10', refresh_seconds: '300', items_per_page: '6',
-      color: '', background_color: '', footer_text_color: '', logo_side: 'left', split_left: '0', split_right: '0',
+      color: '', background_color: '', footer_text_color: '', logo_side: 'left', split_left: '0', split_right: '0', split_third: '0',
     }
   }
   return {
@@ -100,6 +107,7 @@ function startDraft(group: Group | undefined): Draft {
     logo_side: group.logo_side,
     split_left: String(group.split_left),
     split_right: String(group.split_right),
+    split_third: String(group.split_third),
   }
 }
 
@@ -150,6 +158,7 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
   const [busy, setBusy] = useState(false)
   const sections = useLoad<Section[]>(saved ? `/admin/groups/${saved.id}/sections` : null)
   const sectionOptions = (sections.data ?? []).map((s) => ({ value: String(s.id), label: s.name }))
+  const sectionCount = sectionsOf(templates, draft.template)
   // The change waiting for the owner to confirm. Null when not reviewing.
   const [review, setReview] = useState<Review | null>(null)
   const reviewRef = useRef<HTMLDivElement>(null)
@@ -221,6 +230,7 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
       logo_side: draft.logo_side,
       split_left: Number(draft.split_left),
       split_right: Number(draft.split_right),
+      split_third: Number(draft.split_third),
     }
     // A template change reaches every screen that uses group settings. Those are listed before saving.
     if (saved && body.template !== saved.template) {
@@ -340,7 +350,7 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
               <Field label="Refresh every (seconds)" hint="How often the screen checks for new promos. 30 to 3600." error={errors.refresh_seconds}>
                 <input className="ctl" type="number" inputMode="numeric" value={draft.refresh_seconds} onChange={(e) => set('refresh_seconds', e.target.value)} />
               </Field>
-              {(draft.template === 'grid' || draft.template === 'split') && (
+              {(draft.template === 'grid' || sectionCount > 1) && (
                 <Field label="Items per page" hint="Promos shown together on each page. Pages change every slide time." error={errors.items_per_page}>
                   <Select
                     options={ITEMS_PER_PAGE.map((n) => ({ value: String(n), label: String(n) }))}
@@ -352,32 +362,25 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
                   />
                 </Field>
               )}
-              {draft.template === 'split' && (
+              {sectionCount > 1 && (
                 <>
-                  <Field
-                    label="Left or top grid"
-                    hint={sectionOptions.length < 2 ? 'Make two sections on the group page first. Each grid shows one section.' : 'Each grid shows the promos of one section.'}
-                    error={errors.split_left}
-                  >
-                    <Select
-                      options={sectionOptions}
-                      value={draft.split_left}
-                      onChange={(v) => set('split_left', v)}
-                      searchable={false}
-                      ariaLabel="Left or top grid section"
-                      invalid={!!errors.split_left}
-                    />
-                  </Field>
-                  <Field label="Right or bottom grid" error={errors.split_right}>
-                    <Select
-                      options={sectionOptions}
-                      value={draft.split_right}
-                      onChange={(v) => set('split_right', v)}
-                      searchable={false}
-                      ariaLabel="Right or bottom grid section"
-                      invalid={!!errors.split_right}
-                    />
-                  </Field>
+                  {GRID_FIELDS.slice(0, sectionCount).map((key, i) => (
+                    <Field
+                      key={key}
+                      label={gridLabels(sectionCount)[i]}
+                      hint={i === 0 ? (sectionOptions.length < sectionCount ? `Make ${sectionCount} sections on the group page first. Each grid shows the promos of one section.` : 'Each grid shows the promos of one section.') : undefined}
+                      error={errors[key]}
+                    >
+                      <Select
+                        options={sectionOptions}
+                        value={draft[key]}
+                        onChange={(v) => set(key, v)}
+                        searchable={false}
+                        ariaLabel={`${gridLabels(sectionCount)[i]} section`}
+                        invalid={!!errors[key]}
+                      />
+                    </Field>
+                  ))}
                 </>
               )}
             </div>
@@ -453,13 +456,17 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
   )
 }
 
-// The template as a row of pictures, one per template. Each picture is public/thumbs/<template id>.png.
+// The template as a row of pictures, one per template. Each picture is public/thumbs/<template id>.png. A filter
+// shows the looks with one, two or three sections, and each picture is tagged with its section count.
 function TemplatePicker({ templates, value, onChange, error }: { templates: Template[]; value: string; onChange: (id: string) => void; error?: string }) {
+  const [sections, setSections] = useState(0)
+  const shown = templates.filter((t) => sections === 0 || t.sections === sections)
   return (
     <fieldset className="group-field">
       <legend>Template</legend>
+      <SectionFilter templates={templates} value={sections} onChange={setSections} />
       <div className="template-grid" role="radiogroup" aria-label="Template">
-        {templates.map((t) => {
+        {shown.map((t) => {
           const selected = t.id === value
           return (
             <button
@@ -472,6 +479,7 @@ function TemplatePicker({ templates, value, onChange, error }: { templates: Temp
             >
               <img src={`/thumbs/${t.id}.png`} alt="" />
               <span>{t.name}</span>
+              <small className="template-tag">{sectionTag(t.sections)}</small>
             </button>
           )
         })}

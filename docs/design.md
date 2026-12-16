@@ -74,6 +74,7 @@ The master reads the database. There is no outside data source and no cache.
 
 - **Audience**: shoppers in a store. Big picture, big price.
 - **Two grids template** (`split`, added 2026-12-16): the screen is split into two grids, one per section of the group (side by side on a wide screen, one above the other on a tall screen). The group picks the two sections. Each slide shows one page from each grid; a grid with fewer pages starts again while the other is still going. The screen's own "show one section" pick does not apply here.
+- **Looks with sections** (added 2026-12-16): six looks with two grids (`two-side` Side by side, `two-side-left`, `two-side-right`, `two-stack` Top and bottom, `two-stack-top`, `two-stack-bottom`) and six with three grids (`three-columns`, `three-rows`, `three-big-left`, `three-big-right`, `three-big-top`, `three-big-bottom`). Each has a fixed layout, set in `backend/api/web/player/app.css`, and its grid shares are in `LAYOUTS` in `backend/api/web/player/app.js`. The group picks one section per grid, in grid order (`split_left`, `split_right`, `split_third`). Each look is tagged with its section count (`sections` in the templates list) and the dashboard can filter by it. Each slide shows one page from each grid, as for Two grids.
 - **Branding per group** (added 2026-12-16): each group can set a logo, footer news (a ticker along the bottom of the screen, one item per line) an accent color (any color, or the template's own colors; the labels, badges, footer and progress bar use it), a background color (shows on Classic, Grid and Two grids only; the text turns white or dark to read on it), a footer text color, and the logo side (left or right of the footer). Screens of the group show the same branding.
 - **Hero, Sale and Banner templates** (added 2026-12-16): Hero has the full picture with a white price card on it. Sale is red, with a big yellow panel showing the discount (or the word SALE when the promo has no discount), then the picture and price. Banner has the full picture with a dark strip along the bottom for the name and price.
 - **Grid template**: one page of promos per slide. The number per page is set per screen (1, 2, 3, 4, 6, 8, 9 or 12). Rows and columns follow the screen shape; a last page with fewer promos fills only the cells it needs.
@@ -140,12 +141,12 @@ All errors return JSON `{"error": "message"}` with a fitting status (400, 401, 4
 ### Admin API (`/api/admin/...`, header `Authorization: Bearer <token>`)
 
 - Station groups
-  - `GET /api/admin/groups` → `[{id, name, template, slide_seconds, refresh_seconds, items_per_page, news, color, background_color, footer_text_color, logo_side, logo, split_left, split_right, station_count, content_count, created_at, updated_at}]`
-  - `POST /api/admin/groups` body `{name, template, slide_seconds, refresh_seconds, items_per_page, news, color, background_color, footer_text_color, logo_side, split_left, split_right}` → created. A field that is not sent gets the default: classic, 10, 300, 6, no news, template colors, left logo, no sections.
+  - `GET /api/admin/groups` → `[{id, name, template, slide_seconds, refresh_seconds, items_per_page, news, color, background_color, footer_text_color, logo_side, logo, split_left, split_right, split_third, station_count, content_count, created_at, updated_at}]`
+  - `POST /api/admin/groups` body `{name, template, slide_seconds, refresh_seconds, items_per_page, news, color, background_color, footer_text_color, logo_side, split_left, split_right, split_third}` → created. A field that is not sent gets the default: classic, 10, 300, 6, no news, template colors, left logo, no sections.
   - `GET|PUT|DELETE /api/admin/groups/{id}`. A PUT keeps the saved value of any field it does not send. Delete returns 409 if the group still has stations. Otherwise it removes the group's promo slides, their pictures and the logo.
   - Branding (applies to every screen of the group, whatever its own settings): `news` is the footer news, one item per line, up to 1000 characters. `color`, `background_color` and `footer_text_color` are `""` (the default) or a color as `#rrggbb`. `logo_side` is `left` or `right`. Anything else → 422.
   - `PUT /api/admin/groups/{id}/logo`, `multipart/form-data` with the image in the `picture` field (JPEG, PNG or WebP, 5 MB or less) → the group (200). A new logo replaces the old one. `DELETE /api/admin/groups/{id}/logo` → the group (200), with no logo.
-  - Split template (`template` = `split`): `split_left` and `split_right` must be two different sections of this group, else 422. Deleting one of those sections sets its pick back to 0.
+  - Looks with sections (`template` with 2 or 3 sections, see the templates list): one pick for each grid (`split_left`, `split_right`, and `split_third` for three), each a different section of this group, else 422. Picks beyond the look's count are ignored. Deleting a picked section sets its pick back to 0.
   - `GET /api/admin/groups/{id}/contents` → the group's promo slides, oldest first.
   - `POST /api/admin/groups/{id}/contents`, `multipart/form-data` → created. Same fields and rules as the Content API below.
   - `PUT /api/admin/contents/{id}`, `DELETE /api/admin/contents/{id}`: same as the Content API below.
@@ -166,7 +167,7 @@ All errors return JSON `{"error": "message"}` with a fitting status (400, 401, 4
   - Fields returned: `id, name, template, width, height, group_id, group_name, slide_seconds, refresh_seconds, items_per_page, station_key, screen_path, content_count, created_at, updated_at`. `screen_path` is `/station/<key>/`.
   - Limits: name 1–100 characters. width 320–7680, height 320–4320. slide_seconds 2–120. refresh_seconds 30–3600. items_per_page is one of 1, 2, 3, 4, 6, 8, 9, 12 (default 6). template is one of classic, bold, grid, hero, sale, banner, split. group_id must be one of this client's groups.
 - Templates
-  - `GET /api/admin/templates` → `[{id, name, station_count}]`. Ids `classic` (Classic), `bold` (Bold), `grid` (Grid), `hero` (Hero), `sale` (Sale), `banner` (Banner) and `split` (Two grids).
+  - `GET /api/admin/templates` → `[{id, name, sections, station_count}]`. `sections` is how many sections of the group the look shows: 1 for `classic` (Classic), `bold` (Bold), `grid` (Grid), `hero` (Hero), `sale` (Sale) and `banner` (Banner); 2 for `split` (Two grids) and the six two-grid looks; 3 for the six three-grid looks.
 - API tokens
   - `GET /api/admin/api-tokens` → `[{id, name, created_at, last_used_at}]`. Never the token value.
   - `POST /api/admin/api-tokens` body `{name}` → `{id, name, token, created_at}`. `token` is shown only in this response.
@@ -196,7 +197,7 @@ Content object (used by the admin list and the Content API):
 ### Station API (no login, the key in the address is the only access)
 
 - `GET /station/{key}/` → the player page (HTML)
-- `GET /station/{key}/config` → `{name, template, width, height, slide_seconds, refresh_seconds, items_per_page, logo, news, accent, background, footer_text, logo_side, split}`. `logo` is the logo's path, or `""`. `news` is a list of items. `accent`, `background` and `footer_text` are a color as `#rrggbb`, or `""`. `logo_side` is `left` or `right`. `split` is the two section ids of the split template.
+- `GET /station/{key}/config` → `{name, template, width, height, slide_seconds, refresh_seconds, items_per_page, logo, news, accent, background, footer_text, logo_side, split}`. `logo` is the logo's path, or `""`. `news` is a list of items. `accent`, `background` and `footer_text` are a color as `#rrggbb`, or `""`. `logo_side` is `left` or `right`. `split` is the section ids of the look's grids, in grid order (two or three for a look with sections; the first two for the others).
 - `GET /station/{key}/logo` → a short signed link to the group's logo (302). 404 when the group has no logo.
 - `GET /station/{key}/promos` → `{updated_at, promos: [...]}`. Each promo is a content, with `id, name, picture, price, old_price, currency, promo_title, promo_start, promo_end, discount_percent`. `picture` is a path on the master. Order: `created_at`, then `id`. Dates are `YYYY-MM-DD` or `null`.
 - `GET /station/{key}/picture/{content_id}` → a short signed link to the stored picture (302). 404 unless the content belongs to this screen's group.
