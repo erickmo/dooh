@@ -83,7 +83,7 @@ type template struct {
 	Name string
 }
 
-var templates = []template{{"classic", "Classic"}, {"bold", "Bold"}, {"grid", "Grid"}}
+var templates = []template{{"classic", "Classic"}, {"bold", "Bold"}, {"grid", "Grid"}, {"hero", "Hero"}, {"sale", "Sale"}, {"banner", "Banner"}}
 
 // Promos per page for the grid template. Each number splits into rows and columns cleanly.
 var gridSizes = []int{1, 2, 3, 4, 6, 8, 9, 12}

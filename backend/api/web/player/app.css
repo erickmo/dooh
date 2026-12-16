@@ -58,6 +58,37 @@ html, body { margin:0; height:100%; background:#000; overflow:hidden; font-famil
 .stage.grid .gcard .scheme { color:#e4572e; }
 .stage.grid .gcard .now { color:#1b7f5b; }
 
+/* template: hero (full picture, a white price card on it) */
+.stage.hero { background:#0b1220; color:#1d1d1f; }
+.stage.hero .pic { position:absolute; inset:0; }
+.stage.hero .info { position:absolute; left:5cqw; bottom:6cqw; width:42%; box-sizing:border-box; background:#fff; border-radius:2cqw; box-shadow:0 1cqw 3cqw rgba(0,0,0,.35); }
+.stage.hero.tall .info { width:80%; }
+.stage.hero .scheme { color:#0f766e; }
+.stage.hero .now { color:#b91c1c; }
+
+/* template: sale (red, a yellow panel with the discount, then the picture and price) */
+.stage.sale { background:#b91c1c; color:#fff; }
+.stage.sale .off { flex:0 0 30%; min-width:0; display:flex; flex-direction:column; justify-content:center; align-items:center; background:#facc15; color:#7f1d1d; }
+.stage.sale .off-num { font-size:14cqw; font-weight:900; line-height:1; }
+.stage.sale .off-word { font-size:4.5cqw; font-weight:800; letter-spacing:.2em; }
+.stage.sale .pic { flex-basis:30%; min-width:0; }
+.stage.sale.wide .off { flex-basis:34%; }
+.stage.sale.wide .off-num { font-size:11cqw; }
+.stage.sale.wide .pic { flex-basis:26%; }
+.stage.sale.wide { --now:6cqw; }
+.stage.sale .scheme { color:#fde68a; }
+.stage.sale .now { color:#facc15; }
+.stage.sale .progress { background:rgba(255,255,255,.2); }
+.stage.sale .progress i { background:#facc15; }
+
+/* template: banner (full picture, a dark strip along the bottom with the name and price) */
+.stage.banner { background:#000; color:#fff; }
+.stage.banner .pic { position:absolute; inset:0; }
+.stage.banner .info { position:absolute; left:0; right:0; bottom:0; height:36%; box-sizing:border-box; flex-direction:row; flex-wrap:wrap; align-items:center; column-gap:4cqw; padding:0 5cqw; background:rgba(10,12,20,.9); }
+.stage.banner.tall .info { height:26%; }
+.stage.banner .name { flex:1 1 auto; }
+.stage.banner .scheme, .stage.banner .now { color:#facc15; }
+
 /* progress bar and animations. The slide time is set per screen in --slide-ms. */
 .progress { position:absolute; left:0; right:0; bottom:0; height:1.2cqw; min-height:4px; z-index:3; background:rgba(0,0,0,.08); }
 .progress i { display:block; height:100%; width:0; background:#e4572e; animation:fill var(--slide-ms, 5000ms) linear forwards; }

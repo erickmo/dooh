@@ -1,6 +1,6 @@
 # Promo Display: Design (approved)
 
-Approved by the owner on 2026-12-12. The screens, the three designs (Classic, Bold, Grid) and the admin page are built to this doc.
+Approved by the owner on 2026-12-12. The screens, the six designs (Classic, Bold, Grid, Hero, Sale, Banner; the last three were added on 2026-12-16) and the admin page are built to this doc.
 
 Revised 2026-12-15: sections inside station groups; a screen can show one section. Earlier: data model v3 (station groups, contents through the API, templates; connections removed).
 
@@ -73,12 +73,13 @@ The master reads the database. There is no outside data source and no cache.
 ## My calls (change any of them)
 
 - **Audience**: shoppers in a store. Big picture, big price.
+- **Hero, Sale and Banner templates** (added 2026-12-16): Hero has the full picture with a white price card on it. Sale is red, with a big yellow panel showing the discount (or the word SALE when the promo has no discount), then the picture and price. Banner has the full picture with a dark strip along the bottom for the name and price.
 - **Grid template**: one page of promos per slide. The number per page is set per screen (1, 2, 3, 4, 6, 8, 9 or 12). Rows and columns follow the screen shape; a last page with fewer promos fills only the cells it needs.
 - **Screen size**: each screen has its own width and height. Presets: 1920×1080 (wide) and 1080×1920 (tall). The template scales to fit.
 - **Promo source**: each promo is a content added through the API. No outside data source.
 - **Station key**: random. Shown in the admin page. Can be made new again.
 - **Picture storage**: the picture is uploaded with the content to object storage (DigitalOcean Space, set on the console Storage page). The database keeps only its object key. No fetching from any other address.
-- **Animation**: products slide one after another, each shown for the screen's slide time (default 5 seconds). Classic slides in from the right. Bold slides up from the bottom. The picture slowly zooms out, and the text rises in. A progress bar shows time left. A screen can turn animation off when the reduce-motion setting is on.
+- **Animation**: products slide one after another, each shown for the screen's slide time (default 5 seconds). Classic slides in from the right. Bold slides up from the bottom. Hero, Sale and Banner slide in from the right, like Classic. The picture slowly zooms out, and the text rises in. A progress bar shows time left. A screen can turn animation off when the reduce-motion setting is on.
 
 ## Open for later
 
@@ -157,9 +158,9 @@ All errors return JSON `{"error": "message"}` with a fitting status (400, 401, 4
   - `PUT /api/admin/stations/{id}/shown-section` body `{section_id}` → station. `0` shows every section of the screen's group; otherwise one of its sections. Moving a screen to another group resets this to 0. The screen's promo list (`GET /station/<key>/promos`) gives only that section's promos.
   - `use_group_settings` (boolean): when true, the screen shows its group's `template`, `slide_seconds`, `refresh_seconds` and `items_per_page`. `own_settings` always holds the screen's own four values, kept while the switch is on, so turning it off brings them back. The four top-level values are the effective ones (what the screen shows).
   - Fields returned: `id, name, template, width, height, group_id, group_name, slide_seconds, refresh_seconds, items_per_page, station_key, screen_path, content_count, created_at, updated_at`. `screen_path` is `/station/<key>/`.
-  - Limits: name 1–100 characters. width 320–7680, height 320–4320. slide_seconds 2–120. refresh_seconds 30–3600. items_per_page is one of 1, 2, 3, 4, 6, 8, 9, 12 (default 6). template is one of classic, bold, grid. group_id must be one of this client's groups.
+  - Limits: name 1–100 characters. width 320–7680, height 320–4320. slide_seconds 2–120. refresh_seconds 30–3600. items_per_page is one of 1, 2, 3, 4, 6, 8, 9, 12 (default 6). template is one of classic, bold, grid, hero, sale, banner. group_id must be one of this client's groups.
 - Templates
-  - `GET /api/admin/templates` → `[{id, name, station_count}]`. Ids `classic` (Classic), `bold` (Bold) and `grid` (Grid).
+  - `GET /api/admin/templates` → `[{id, name, station_count}]`. Ids `classic` (Classic), `bold` (Bold), `grid` (Grid), `hero` (Hero), `sale` (Sale) and `banner` (Banner).
 - API tokens
   - `GET /api/admin/api-tokens` → `[{id, name, created_at, last_used_at}]`. Never the token value.
   - `POST /api/admin/api-tokens` body `{name}` → `{id, name, token, created_at}`. `token` is shown only in this response.

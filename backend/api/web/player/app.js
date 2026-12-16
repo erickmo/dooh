@@ -64,9 +64,17 @@
     return best;
   };
 
+  // The big number on the Sale template: the discount, or SALE when the promo has none.
+  const offOf = (p) => (p.discount_percent > 0
+    ? '<span class="off-num">-' + Math.round(p.discount_percent) + '%</span><span class="off-word">OFF</span>'
+    : '<span class="off-word">SALE</span>');
+
   const templates = {
     classic: (list) => picBlock(list[0]) + infoBlock(list[0]),
     bold: (list) => picBlock(list[0]) + badgeOf(list[0]) + infoBlock(list[0]),
+    hero: (list) => picBlock(list[0]) + infoBlock(list[0]),
+    sale: (list) => '<div class="off">' + offOf(list[0]) + '</div>' + picBlock(list[0]) + infoBlock(list[0]),
+    banner: (list) => picBlock(list[0]) + infoBlock(list[0]),
     grid: (list) => {
       const [cols, rows] = gridSplit(list.length);
       return '<div class="page-grid" style="--cols:' + cols + ';--rows:' + rows + '">' +

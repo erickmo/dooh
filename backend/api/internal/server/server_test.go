@@ -466,10 +466,10 @@ func TestTemplatesReplaceDesignsAndConnectionsAreGone(t *testing.T) {
 	tok := tokenFor(t, st, tk, email)
 
 	code, list := rawList(t, ts, "/api/admin/templates", tok)
-	if code != 200 || len(list) != 3 {
-		t.Fatalf("templates: status %d, %d items; want 3", code, len(list))
+	if code != 200 || len(list) != 6 {
+		t.Fatalf("templates: status %d, %d items; want 6", code, len(list))
 	}
-	for i, id := range []string{"classic", "bold", "grid"} {
+	for i, id := range []string{"classic", "bold", "grid", "hero", "sale", "banner"} {
 		if list[i]["id"] != id {
 			t.Fatalf("template %d id = %v, want %s", i, list[i]["id"], id)
 		}

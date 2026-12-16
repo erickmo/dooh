@@ -5,7 +5,7 @@ import { useLoad } from '../data/useLoad'
 import { count } from '../format'
 import type { Template } from '../types'
 
-// Read only: templates are fixed looks (Classic, Bold, Grid). One card per template, no row click, no actions.
+// Read only: templates are fixed looks (Classic, Bold, Grid, Hero, Sale, Banner). One card per template, no row click, no actions.
 export default function TemplatesList() {
   const templates = useLoad<Template[]>('/admin/templates')
 
