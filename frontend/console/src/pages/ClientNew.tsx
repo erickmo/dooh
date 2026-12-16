@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import Dialog from '../components/Dialog'
 import { Field } from '../components/ui'
 import { api, errorText } from '../api'
+import { LoadMessage } from '../components/AsyncCard'
 import { useLoad } from '../data/useLoad'
 import type { Client, DashboardAddress } from '../types'
 
@@ -57,6 +58,7 @@ export default function NewClientDialog({ onCreated, onClose }: { onCreated: (c:
           <dt>Starting password</dt>
           <dd>{done.password}</dd>
         </dl>
+        {address.error && <LoadMessage state={address} failText="Could not load the dashboard address." />}
         {address.data !== undefined &&
           (savedAddress ? (
             <p>
@@ -71,7 +73,8 @@ export default function NewClientDialog({ onCreated, onClose }: { onCreated: (c:
               <a href="/dashboard?dialog=dashboard-address" target="_blank" rel="noopener noreferrer">
                 Set it on the Dashboard page
               </a>{' '}
-              (opens in a new tab). This popup stays open.
+              (opens in a new tab). This popup stays open. After you save it there,{' '}
+              <button type="button" className="btn-outline" onClick={() => address.reload()}>Check again</button>
             </p>
           ))}
         <p className="muted">You will not see this password again. If it is lost, use Change sign-in on the client page.</p>

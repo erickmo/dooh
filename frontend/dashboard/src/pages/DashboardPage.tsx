@@ -38,6 +38,7 @@ export default function DashboardPage() {
     { key: 'name', header: 'Name', render: (s) => s.name },
     { key: 'template', header: 'Template', render: templateName },
     { key: 'size', header: 'Screen size', nowrap: true, render: (s) => `${s.width} × ${s.height}` },
+    { key: 'slides', header: 'Group promo slides', nowrap: true, render: (s) => s.content_count },
   ]
 
   // Start steps for a new client, in order. A step is done when its data exists.
@@ -63,7 +64,7 @@ export default function DashboardPage() {
         <div className="dash-kpis">
           <KpiCard label="Station groups" hint="Groups that hold your screens." to="/groups" value={groups.data?.length} error={groups.error} onRetry={groups.reload} />
           <KpiCard label="Screens" hint="Screens that show promos." to="/stations" value={stations.data?.length} error={stations.error} onRetry={stations.reload} />
-          <KpiCard label="Templates" hint="Looks a screen can use." to="/templates" value={templates.data?.length} error={templates.error} onRetry={templates.reload} />
+          <KpiCard label="Looks to pick from" hint="Choose one for each screen that does not use group settings." to="/templates" value={templates.data?.length} error={templates.error} onRetry={templates.reload} />
         </div>
       </section>
       {ready && next && (
@@ -96,7 +97,7 @@ export default function DashboardPage() {
           columns={columns}
           onRowClick={(s) => navigate(`/stations/${s.id}`)}
           loading={stations.loading && stations.data === undefined}
-          empty={stations.error ? null : 'No screens yet. Add one under Stations, after you make a station group.'}
+          empty={stations.error ? 'Could not load the screens. Reload the page to try again.' : 'No screens yet. Add one under Screens, after you make a station group.'}
         />
       </Card>
     </>

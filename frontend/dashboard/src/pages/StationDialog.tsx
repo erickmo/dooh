@@ -10,9 +10,9 @@ import type { Group, Station, Template } from '../types'
 
 // Screen size presets. Custom shows the width and height fields.
 const SIZES: { value: string; label: string; size?: [number, number] }[] = [
-  { value: '1920x1080', label: 'Wide', size: [1920, 1080] },
-  { value: '1080x1920', label: 'Tall', size: [1080, 1920] },
-  { value: 'custom', label: 'Custom' },
+  { value: '1920x1080', label: 'Wide (1920 × 1080)', size: [1920, 1080] },
+  { value: '1080x1920', label: 'Tall (1080 × 1920)', size: [1080, 1920] },
+  { value: 'custom', label: 'Custom size (type it below)' },
 ]
 
 // Promos per page for the grid template.
@@ -72,8 +72,8 @@ export default function StationDialog({ station, groupId, onSaved, onClose }: { 
   const groups = useLoad<Group[]>('/admin/groups')
   if (!templates.data || !groups.data) {
     return (
-      <Dialog open title={station ? 'Edit station' : 'New station'} onDismiss={onClose}>
-        <LoadMessage state={!templates.data ? templates : groups} />
+      <Dialog open title={station ? 'Edit screen' : 'New screen'} onDismiss={onClose}>
+        <LoadMessage state={!templates.data ? templates : groups} failText={!templates.data ? 'Could not load the templates.' : 'Could not load the groups.'} />
         <div className="dialog-actions">
           <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
         </div>
@@ -164,7 +164,7 @@ function StationForm({
   }
 
   return (
-    <Dialog open title={station ? 'Edit station' : 'New station'} onDismiss={onClose}>
+    <Dialog open title={station ? 'Edit screen' : 'New screen'} onDismiss={onClose}>
       <p className="muted">Name, group, size, and the template and timing (or the group’s).</p>
       <form id="station-form" onSubmit={onSubmit} noValidate>
         <div className="form-fields">
@@ -178,7 +178,12 @@ function StationForm({
               </p>
             </div>
           )}
-          <Field label="Group" required error={errors.group_id}>
+          {station && station.shown_section_id !== 0 && draft.group_id !== String(station.group_id) && (
+            <div className="field full">
+              <p className="alert alert-warning">Moving this screen to another group clears its section. It will show every section of the new group.</p>
+            </div>
+          )}
+          <Field label="Group" required error={errors.group_id} hint="The screen shows this group’s promo slides. Its logo, colours and news always come from the group.">
             <Select
               options={groups.map((g) => ({ value: String(g.id), label: g.name }))}
               value={draft.group_id}

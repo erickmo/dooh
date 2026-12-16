@@ -128,7 +128,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 onClick={() => setMenuOpen((o) => !o)}
               >
                 <User size={18} />
-                <span>Client</span>
+                <span>Your account</span>
               </button>
               {menuOpen && (
                 <div className="user-dropdown" role="menu">

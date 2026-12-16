@@ -26,6 +26,8 @@ export default function StationDetail() {
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string>()
   const [shownError, setShownError] = useState<string>()
+  // The "Saved" note names the screen it was shown for, so it never shows on another screen.
+  const [savedFor, setSavedFor] = useState<string>()
 
   const s = station.data
   const sections = useLoad<Section[]>(s ? `/admin/groups/${s.group_id}/sections` : null)
@@ -35,8 +37,10 @@ export default function StationDetail() {
   // 0 means every section of the group; any other value is one section of it
   async function pickSection(value: string) {
     setShownError(undefined)
+    setSavedFor(undefined)
     try {
       await api('PUT', `/admin/stations/${id}/shown-section`, { section_id: Number(value) })
+      setSavedFor(id)
       station.reload()
     } catch (err) {
       setShownError(errorText(err))
@@ -84,10 +88,10 @@ export default function StationDetail() {
 
   return (
     <>
-      <Breadcrumbs items={[{ label: 'Stations', to: '/stations' }, { label: s?.name ?? 'Screen' }]} />
+      <Breadcrumbs items={[{ label: 'Screens', to: '/stations' }, { label: s?.name ?? 'Screen' }]} />
       <PageHeader
         title={s?.name ?? 'Screen'}
-        subtitle={s && `Screens · ${dash(s.group_name)}`}
+        subtitle={s && `In the group “${dash(s.group_name)}”`}
         actions={
           s && (
             <button type="button" className="btn-primary" onClick={() => open('edit-station')}>
@@ -141,7 +145,7 @@ export default function StationDetail() {
             >
               {copyFailed && <p className="alert alert-warning" role="alert">Copy did not work. Select the address below and copy it by hand.</p>}
               <p className="muted small">
-                No app to install. On the TV, open this address in its web browser (Chrome, Edge or Safari), then press F11 for full screen. Preview here opens the screen on this computer only.
+                No app to install. On the TV, open this address in its web browser (Chrome, Edge or Safari), then press F11 for full screen. Preview here opens the screen on this computer only. New key makes the old link stop working, so give the TV the new link.
               </p>
               <dl className="detail-grid">
                 <dt>Screen key</dt>
@@ -175,11 +179,12 @@ export default function StationDetail() {
                 />
               </Field>
               {shownError && <p className="error" role="alert">{shownError}</p>}
+              {savedFor === id && s.template !== 'split' &&<p className="saved-note" role="status">Saved. The screen changes at its next refresh.</p>}
             </Card>
             <Card
               title="Promo slides"
               span="full"
-              subtitle={`The promo slides belong to the group “${dash(s.group_name)}”.`}
+              subtitle={`The group “${dash(s.group_name)}” has ${s.content_count === 1 ? '1 promo slide' : `${s.content_count} promo slides`}. Every screen of the group can show them.`}
               action={<Link className="btn-outline" to={`/groups/${s.group_id}`}>Open the group</Link>}
             >
               {s.content_count === 0 && (

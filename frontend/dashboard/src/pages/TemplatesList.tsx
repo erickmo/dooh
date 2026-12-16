@@ -6,6 +6,17 @@ import { count } from '../format'
 import type { Template } from '../types'
 
 // Read only: templates are fixed looks (Classic, Bold, Grid, Hero, Sale, Banner, Two grids). One card per template, no row click, no actions.
+// What each look does on the screen, in plain words. Ids match the server (classic, bold, grid, hero, sale, banner, split).
+const DESCRIPTIONS: Record<string, string> = {
+  classic: 'One promo at a time. Each slides in from the right.',
+  bold: 'One promo at a time. Each slides up from the bottom.',
+  grid: 'A page of promos at once. Choose how many per page on each screen.',
+  hero: 'The full picture, with a white price card on it.',
+  sale: 'Red, with a big yellow panel for the discount (or SALE when there is none), then the picture and price.',
+  banner: 'The full picture, with a dark strip along the bottom for the name and price.',
+  split: 'Two grids. The screen is split in two, one grid for each section the group picks.',
+}
+
 export default function TemplatesList() {
   const templates = useLoad<Template[]>('/admin/templates')
 
@@ -23,7 +34,8 @@ export default function TemplatesList() {
             <img className="design-thumb" src={`/thumbs/${t.id}.png`} alt={`Preview of the ${t.name} template`} />
             <div className="design-body">
               <h2>{t.name}</h2>
-              <p className="muted">{t.station_count === 0 ? 'Not used on any screen yet' : `Used on ${count(t.station_count, 'screen', 'screens')}`}</p>
+              <p>{DESCRIPTIONS[t.id] ?? ''}</p>
+              <p className="muted">{t.station_count === 0 ? 'Not on any screen yet. Pick it on a station group, or on a screen that does not use group settings.' : `Used on ${count(t.station_count, 'screen', 'screens')}`}</p>
             </div>
           </Card>
         ))}

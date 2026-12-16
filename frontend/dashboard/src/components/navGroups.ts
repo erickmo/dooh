@@ -7,10 +7,10 @@ export type NavGroup = { title: string; items: NavItem[] }
 // Dashboard is the menu item above the groups (see AppShell). Each group is a collapsible section (see SidebarGroup).
 export const NAV_GROUPS: NavGroup[] = [
   {
-    title: 'Screens',
+    title: 'Set up',
     items: [
       { to: '/groups', label: 'Station groups', icon: Layers },
-      { to: '/stations', label: 'Stations', icon: Monitor },
+      { to: '/stations', label: 'Screens', icon: Monitor },
       { to: '/templates', label: 'Templates', icon: LayoutTemplate },
     ],
   },

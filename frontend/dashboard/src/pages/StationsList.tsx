@@ -24,22 +24,24 @@ export default function StationsList() {
     { key: 'group', header: 'Group', sortBy: (s) => s.group_name, render: (s) => dash(s.group_name) },
     { key: 'template', header: 'Template', sortBy: templateName, render: templateName },
     { key: 'size', header: 'Screen size', nowrap: true, render: (s) => `${s.width} × ${s.height}` },
+    { key: 'slides', header: 'Group promo slides', nowrap: true, sortBy: (s) => s.content_count, render: (s) => s.content_count },
+    { key: 'settings', header: 'Settings', nowrap: true, render: (s) => (s.use_group_settings ? 'Group' : 'Own') },
   ]
   const { list, sortKey, sortOrder, page, total } = useListPage(stations.data, columns)
 
   return (
     <>
-      <Breadcrumbs items={[{ label: 'Stations' }]} />
+      <Breadcrumbs items={[{ label: 'Screens' }]} />
       <PageHeader
-        title="Stations"
+        title="Screens"
         subtitle={stations.data && count(stations.data.length, 'screen', 'screens')}
         actions={
           <button type="button" className="btn-primary" onClick={() => open('new-station')}>
-            <Plus size={16} aria-hidden="true" /> New station
+            <Plus size={16} aria-hidden="true" /> New screen
           </button>
         }
       />
-      <p className="muted">A station is one TV screen. It belongs to one station group and shows that group’s promo slides.</p>
+      <p className="muted">A screen is one TV. It belongs to one station group and shows that group’s promo slides.</p>
       {stations.error && <LoadMessage state={stations} failText="Could not load screens." />}
       <section className="card">
         <DataTable
@@ -50,7 +52,7 @@ export default function StationsList() {
           onSort={list.toggleSort}
           onRowClick={(s) => navigate(`/stations/${s.id}`)}
           loading={stations.loading && stations.data === undefined}
-          empty={stations.error ? null : 'No screens yet. Add one with New station.'}
+          empty={stations.error ? null : 'No screens yet. Add one with New screen.'}
         />
         <Pager start={list.start} pageLength={list.pageLength} total={total} onStart={list.setStart} onPageLength={list.setPageLength} />
       </section>

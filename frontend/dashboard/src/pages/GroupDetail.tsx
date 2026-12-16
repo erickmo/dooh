@@ -170,7 +170,7 @@ export default function GroupDetail() {
                 <dt>Template</dt>
                 <dd>{templateName(g.template)}</dd>
                 <dt>Seconds per slide</dt>
-                <dd>{g.slide_seconds}</dd>
+                <dd>{g.slide_seconds} seconds</dd>
                 <dt>Refresh every</dt>
                 <dd>{g.refresh_seconds} seconds</dd>
                 {g.template === 'grid' && (
@@ -237,11 +237,11 @@ export default function GroupDetail() {
               </div>
             </Card>
             <Card
-              title="Stations in this group"
+              title="Screens in this group"
               span="full"
               action={
                 <button type="button" className="btn-primary" onClick={() => open('new-station')}>
-                  <Plus size={16} aria-hidden="true" /> New station
+                  <Plus size={16} aria-hidden="true" /> New screen
                 </button>
               }
             >
@@ -251,7 +251,7 @@ export default function GroupDetail() {
                 columns={stationColumns}
                 onRowClick={(s) => navigate(`/stations/${s.id}`)}
                 loading={stations.loading && stations.data === undefined}
-                empty={stations.error ? null : 'No screens in this group yet. Add one with New station.'}
+                empty={stations.error ? null : 'No screens in this group yet. Add one with New screen.'}
               />
             </Card>
           </div>

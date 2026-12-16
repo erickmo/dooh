@@ -33,11 +33,11 @@ export default function ApiAccess() {
     { key: 'used', header: 'Last used', nowrap: true, sortBy: (t) => t.last_used_at ?? '', render: (t) => dateTime(t.last_used_at) },
     {
       key: 'revoke',
-      header: <span className="sr-only">Revoke</span>,
+      header: <span className="sr-only">Action</span>,
       align: 'end',
       render: (t) => (
         <button type="button" className="btn-outline danger" onClick={() => open('revoke-token', t.id)}>
-          Revoke
+          Delete
         </button>
       ),
     },
@@ -87,7 +87,7 @@ export default function ApiAccess() {
       <Breadcrumbs items={[{ label: 'API access' }]} />
       <PageHeader
         title="API access"
-        subtitle="A token lets your own system add promo slides to a group. Tokens are optional: you can also add promo slides by hand on the group page."
+        subtitle="A token lets your own system add promo slides to a group. A token works like a password, so keep it secret. Tokens are optional: you can also add promo slides by hand on the group page."
         actions={
           <button type="button" className="btn-primary" onClick={() => open('new-token')}>
             <Plus size={16} aria-hidden="true" /> New token
@@ -151,6 +151,7 @@ export default function ApiAccess() {
             </dl>
           )}
           <pre className="erp-pre">{example}</pre>
+          <p className="muted small">Replace YOUR_TOKEN with your token, and GROUP_ID with the ID of one group above. Each -F line is one field of the promo slide.</p>
         </Card>
       </div>
 
@@ -168,9 +169,9 @@ export default function ApiAccess() {
       )}
       <ConfirmDialog
         open={!!revoking}
-        title="Revoke this token?"
-        message={`${revoking?.name ?? 'This token'} stops working straight away. Any system that uses it must get a new token.`}
-        confirmLabel="Revoke"
+        title="Delete this token?"
+        message={`${revoking?.name ?? 'This token'} stops working straight away. Any system that uses it must get a new token. This cannot be undone.`}
+        confirmLabel="Delete"
         danger
         busy={revokeBusy}
         error={revokeError}

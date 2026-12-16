@@ -114,7 +114,7 @@ export default function ContentDialog({
 
   return (
     <Dialog open title={content ? 'Edit promo slide' : 'New promo slide'} onDismiss={onClose} size="lg">
-      <p className="muted">Every screen in this group can show this slide. A screen set to one section shows only that section’s slides. Two grids screens show only their two chosen sections.</p>
+      <p className="muted">Any screen in this group can show this promo slide. A screen that shows one section shows only that section’s slides. A Two grids screen shows only its two chosen sections.</p>
       <form id="content-form" onSubmit={onSubmit} noValidate>
         <div className="form-fields">
           <Field label="Section" hint="The part of this group the promo belongs to.">
@@ -129,19 +129,19 @@ export default function ContentDialog({
           <Field label="Name" required hint="Shown on the screen under the promo title. 1 to 100 characters.">
             <input className="ctl" value={draft.name} onChange={(e) => set('name', e.target.value)} />
           </Field>
-          <Field label="Promo title" hint="Up to 200 characters.">
+          <Field label="Promo title" hint="For example Weekend sale. Up to 200 characters.">
             <input className="ctl" value={draft.promo_title} onChange={(e) => set('promo_title', e.target.value)} />
           </Field>
-          <Field label="Price" required hint="A number from 0 to 999999999.99.">
+          <Field label="Price" required hint="The price the customer pays now. Numbers only, for example 65000.">
             <input className="ctl" inputMode="decimal" value={draft.price} onChange={(e) => set('price', e.target.value)} />
           </Field>
-          <Field label="Old price" hint="Leave empty when there is no old price.">
+          <Field label="Old price" hint="The higher price before the sale. Leave empty when there is no old price.">
             <input className="ctl" inputMode="decimal" value={draft.old_price} onChange={(e) => set('old_price', e.target.value)} />
           </Field>
-          <Field label="Currency" hint="3 capital letters.">
+          <Field label="Currency" hint="Three capital letters, for example IDR for rupiah.">
             <input className="ctl" maxLength={3} value={draft.currency} onChange={(e) => set('currency', e.target.value)} />
           </Field>
-          <Field label="Discount (%)" hint="0 to 100. Leave empty when there is no discount.">
+          <Field label="Discount (%)" hint="Shown on the slide. The Sale template makes it the big number. 0 to 100. Leave empty when there is no discount.">
             <input className="ctl" inputMode="decimal" value={draft.discount_percent} onChange={(e) => set('discount_percent', e.target.value)} />
           </Field>
           <Field label="Promo starts" hint="Leave empty for no start date.">
