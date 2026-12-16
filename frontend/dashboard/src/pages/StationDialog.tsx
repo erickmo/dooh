@@ -33,7 +33,7 @@ type Draft = {
   items_per_page: string
 }
 
-// A new screen starts in the given group (or the first group), the first template, and its own settings.
+// A new screen starts in the given group (or the first group), with the group's settings on, and the first template.
 function startDraft(station: Station | undefined, templates: Template[], groups: Group[], groupId: number | undefined): Draft {
   if (!station) {
     return {
@@ -42,7 +42,7 @@ function startDraft(station: Station | undefined, templates: Template[], groups:
       width: '1920',
       height: '1080',
       group_id: String(groupId ?? groups[0]?.id ?? ''),
-      inherit: false,
+      inherit: true,
       template: templates[0]?.id ?? '',
       slide_seconds: '5',
       refresh_seconds: '300',
@@ -204,7 +204,7 @@ function StationForm({
             <Switch checked={draft.inherit} onChange={setInherit} label="Use group settings" />
             <span className="hint muted small">
               {draft.inherit
-                ? `Template and timing come from the group “${selectedGroup?.name ?? ''}”. Change them on the group page.`
+                ? `Template and timing come from ${selectedGroup ? `the group “${selectedGroup.name}”` : 'the group'}. Change them on the group page.`
                 : 'Turn on to use the group’s template and timing. Turn off to set this screen’s own.'} The logo, colours and news always come from the group.
             </span>
           </div>
