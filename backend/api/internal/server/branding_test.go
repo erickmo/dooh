@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -83,6 +84,99 @@ func TestTwoGridsShowTwoSectionsOfTheGroup(t *testing.T) {
 	if _, out := call(t, env.ts, "GET", group, tok, nil); out["split_left"] != 0.0 || out["split_right"] != float64(right) {
 		t.Fatalf("after delete: split_left %v, split_right %v; want 0 and %d", out["split_left"], out["split_right"], right)
 	}
+}
+
+// TestSectionLooksPickOneSectionForEachGrid: a three-section look needs three different sections of its group. A
+// screen shows only those three, and switching to a two-section look shows only its first two picks.
+func TestSectionLooksPickOneSectionForEachGrid(t *testing.T) {
+	env := newTestServer(t, true)
+	tok, _ := clientToken(t, env, "Three client", uniqEmail("three"))
+	api := makeToken(t, env.ts, tok)
+	sid, key := makeScreen(t, env.ts, tok, "Three screen")
+	gid := groupOfScreen(t, env.ts, tok, sid)
+	group := fmt.Sprintf("/api/admin/groups/%d", gid)
+
+	newSection := func(name string) int64 {
+		code, out := call(t, env.ts, "POST", fmt.Sprintf("/api/admin/groups/%d/sections", gid), tok, map[string]string{"name": name})
+		if code != 201 {
+			t.Fatalf("create section %s: status %d, body %v", name, code, out)
+		}
+		return int64(out["id"].(float64))
+	}
+	a, b, c, d := newSection("A"), newSection("B"), newSection("C"), newSection("D")
+	for _, p := range []struct {
+		name    string
+		section int64
+	}{{"One", a}, {"Two", b}, {"Three", c}, {"Four", d}} {
+		if code, out := upload(t, env.ts, "POST", fmt.Sprintf("/api/v1/groups/%d/contents", gid), api,
+			map[string]string{"name": p.name, "price": "1000", "section_id": fmt.Sprint(p.section)}, testPNG); code != 201 {
+			t.Fatalf("add %s: status %d, body %v", p.name, code, out)
+		}
+	}
+
+	// picks are the grids in order: left (or top), right (or bottom), third
+	pick := func(template string, picks ...int64) (int, map[string]any) {
+		body := map[string]any{"template": template}
+		for i, id := range picks {
+			body[[]string{"split_left", "split_right", "split_third"}[i]] = id
+		}
+		return call(t, env.ts, "PUT", group, tok, body)
+	}
+	if code, out := pick("three-big-left", a, b); code != 422 {
+		t.Fatalf("two picks for a three-section look: status %d, body %v; want 422", code, out)
+	}
+	if code, out := pick("three-big-left", a, a, b); code != 422 {
+		t.Fatalf("a section twice: status %d, body %v; want 422", code, out)
+	}
+	if code, out := pick("three-big-left", a, b, c); code != 200 || out["split_third"] != float64(c) {
+		t.Fatalf("three picks: status %d, body %v", code, out)
+	}
+
+	// the screen takes its group's settings, so it gets the three picks and shows only their promos
+	if code, out := call(t, env.ts, "PUT", fmt.Sprintf("/api/admin/stations/%d", sid), tok, map[string]any{
+		"name": "Three screen", "template": "classic", "width": 1920, "height": 1080, "group_id": gid,
+		"slide_seconds": 5, "refresh_seconds": 300, "items_per_page": 6, "use_group_settings": true,
+	}); code != 200 || out["template"] != "three-big-left" {
+		t.Fatalf("screen takes group settings: status %d, body %v", code, out)
+	}
+	_, _, cfg := getRaw(t, env.ts, "/station/"+key+"/config")
+	if !strings.Contains(string(cfg), fmt.Sprintf(`"split":[%d,%d,%d]`, a, b, c)) {
+		t.Fatalf("config %s does not carry the three sections", cfg)
+	}
+	if got := screenPromoNames(t, env.ts, key); got != "[One Two Three]" {
+		t.Fatalf("three-section screen shows %s; want One, Two and Three only", got)
+	}
+
+	// a two-section look uses only its first two picks
+	if code, out := pick("split", a, b); code != 200 {
+		t.Fatalf("switch to two grids: status %d, body %v", code, out)
+	}
+	_, _, cfg = getRaw(t, env.ts, "/station/"+key+"/config")
+	if !strings.Contains(string(cfg), fmt.Sprintf(`"split":[%d,%d]`, a, b)) {
+		t.Fatalf("config %s after switching does not carry two sections", cfg)
+	}
+	if got := screenPromoNames(t, env.ts, key); got != "[One Two]" {
+		t.Fatalf("two-grid screen shows %s; want One and Two only", got)
+	}
+}
+
+// screenPromoNames returns the names of the promos a screen gets, in order, as fmt prints them.
+func screenPromoNames(t *testing.T, ts *httptest.Server, key string) string {
+	t.Helper()
+	_, _, promos := getRaw(t, ts, "/station/"+key+"/promos")
+	var reply struct {
+		Promos []struct {
+			Name string `json:"name"`
+		} `json:"promos"`
+	}
+	if err := json.Unmarshal(promos, &reply); err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, p := range reply.Promos {
+		names = append(names, p.Name)
+	}
+	return fmt.Sprint(names)
 }
 
 // TestGroupBrandingReachesTheScreen: footer news, a color and the logo reach the group's screens. A bad color or

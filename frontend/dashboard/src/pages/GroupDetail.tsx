@@ -10,6 +10,7 @@ import { Card, PageHeader } from '../components/ui'
 import { api, errorText } from '../api'
 import { useDialogUrl } from '../data/dialogUrl'
 import { useLoad } from '../data/useLoad'
+import { sectionsOf } from '../data/sections'
 import { count, dash, money } from '../format'
 import type { Content, Group, Section, Station, Template } from '../types'
 import ContentDialog from './ContentDialog'
@@ -155,12 +156,10 @@ export default function GroupDetail() {
                 </dd>
                 <dt>News</dt>
                 <dd>{dash(g.news.split('\n').map((t) => t.trim()).filter((t) => t !== '').join(' • '))}</dd>
-                {g.template === 'split' && (
+                {sectionsOf(templates.data, g.template) > 1 && (
                   <>
-                    <dt>Left section</dt>
-                    <dd>{sectionName(g.split_left)}</dd>
-                    <dt>Right section</dt>
-                    <dd>{sectionName(g.split_right)}</dd>
+                    <dt>Grid sections</dt>
+                    <dd>{[g.split_left, g.split_right, g.split_third].slice(0, sectionsOf(templates.data, g.template)).map((id) => sectionName(id)).join(', ')}</dd>
                   </>
                 )}
               </dl>

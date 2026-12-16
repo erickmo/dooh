@@ -6,6 +6,7 @@ import { LoadMessage } from '../components/AsyncCard'
 import { Field } from '../components/ui'
 import { api, ApiError, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
+import { sectionsOf } from '../data/sections'
 import type { Group, Station, Template } from '../types'
 
 // Screen size presets. Custom shows the width and height fields.
@@ -232,7 +233,7 @@ function StationForm({
               <Field label="Refresh every (seconds)" hint="How often the screen checks for new promos. 30 to 3600." error={errors.refresh_seconds}>
                 <input className="ctl" type="number" inputMode="numeric" value={draft.refresh_seconds} onChange={(e) => set('refresh_seconds', e.target.value)} />
               </Field>
-              {(draft.template === 'grid' || draft.template === 'split') && (
+              {(draft.template === 'grid' || sectionsOf(templates, draft.template) > 1) && (
                 <Field label="Items per page" hint="Promos shown together on each page. Pages change every slide time." error={errors.items_per_page}>
                   <Select
                     options={ITEMS_PER_PAGE.map((n) => ({ value: String(n), label: String(n) }))}

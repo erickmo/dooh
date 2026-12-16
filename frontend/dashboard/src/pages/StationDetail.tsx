@@ -8,6 +8,7 @@ import { Card, Field, PageHeader } from '../components/ui'
 import { api, errorText } from '../api'
 import { useDialogUrl } from '../data/dialogUrl'
 import { useLoad } from '../data/useLoad'
+import { sectionsOf } from '../data/sections'
 import { dash } from '../format'
 import type { Section, Station, Template } from '../types'
 import StationDialog from './StationDialog'
@@ -163,8 +164,8 @@ export default function StationDetail() {
               <Field
                 label="Show on this screen"
                 hint={
-                  s.template === 'split'
-                    ? 'Two grids shows the two sections the group picks, so this choice has no effect.'
+                  sectionsOf(templates.data, s.template) > 1
+                    ? 'This look shows the sections the group picks, so this choice has no effect.'
                     : sections.data?.length === 0
                       ? 'This group has no sections yet. Add sections on the group page.'
                       : 'The screen changes at its next refresh.'
@@ -179,7 +180,7 @@ export default function StationDetail() {
                 />
               </Field>
               {shownError && <p className="error" role="alert">{shownError}</p>}
-              {savedFor === id && s.template !== 'split' &&<p className="saved-note" role="status">Saved. The screen changes at its next refresh.</p>}
+              {savedFor === id && sectionsOf(templates.data, s.template) === 1 && <p className="saved-note" role="status">Saved. The screen changes at its next refresh.</p>}
             </Card>
             <Card
               title="Promo slides"

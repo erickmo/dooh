@@ -63,6 +63,7 @@ type Group struct {
 	LogoKey         string // object key of the logo in the Space, "" when none
 	SplitLeft       int64  // the section for the left grid of the split template, 0 when none
 	SplitRight      int64  // the section for the right grid
+	SplitThird      int64  // the section for the third grid (three-section templates), 0 when none
 	StationCount    int
 	ContentCount    int
 	CreatedAt       time.Time
@@ -111,6 +112,7 @@ type Station struct {
 	LogoKey         string
 	SplitLeft       int64
 	SplitRight      int64
+	SplitThird      int64
 	Key             string
 	ContentCount    int
 	CreatedAt       time.Time
@@ -231,6 +233,7 @@ var schema = []string{
 	// the two sections the split template shows, one per grid; 0 means none
 	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS split_left BIGINT NOT NULL DEFAULT 0`,
 	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS split_right BIGINT NOT NULL DEFAULT 0`,
+	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS split_third BIGINT NOT NULL DEFAULT 0`,
 	// The group foreign key is added in Migrate, after old screens get their group.
 	`CREATE TABLE IF NOT EXISTS stations (
 		id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -637,11 +640,11 @@ func (s *Store) SetClientLogin(ctx context.Context, clientID int64, email, passw
 
 // ---- station groups (always inside one client) ----
 
-const groupSelect = `SELECT g.id, g.client_id, g.name, g.template, g.slide_seconds, g.refresh_seconds, g.items_per_page, g.news, g.color, g.background_color, g.footer_text_color, g.logo_side, g.logo_key, g.split_left, g.split_right, (SELECT COUNT(*) FROM stations s WHERE s.group_id = g.id), (SELECT COUNT(*) FROM contents k WHERE k.group_id = g.id), g.created_at, g.updated_at FROM station_groups g`
+const groupSelect = `SELECT g.id, g.client_id, g.name, g.template, g.slide_seconds, g.refresh_seconds, g.items_per_page, g.news, g.color, g.background_color, g.footer_text_color, g.logo_side, g.logo_key, g.split_left, g.split_right, g.split_third, (SELECT COUNT(*) FROM stations s WHERE s.group_id = g.id), (SELECT COUNT(*) FROM contents k WHERE k.group_id = g.id), g.created_at, g.updated_at FROM station_groups g`
 
 func scanGroup(row scanner) (Group, error) {
 	var g Group
-	err := row.Scan(&g.ID, &g.ClientID, &g.Name, &g.Template, &g.SlideSeconds, &g.RefreshSeconds, &g.ItemsPerPage, &g.News, &g.Color, &g.BackgroundColor, &g.FooterTextColor, &g.LogoSide, &g.LogoKey, &g.SplitLeft, &g.SplitRight, &g.StationCount, &g.ContentCount, &g.CreatedAt, &g.UpdatedAt)
+	err := row.Scan(&g.ID, &g.ClientID, &g.Name, &g.Template, &g.SlideSeconds, &g.RefreshSeconds, &g.ItemsPerPage, &g.News, &g.Color, &g.BackgroundColor, &g.FooterTextColor, &g.LogoSide, &g.LogoKey, &g.SplitLeft, &g.SplitRight, &g.SplitThird, &g.StationCount, &g.ContentCount, &g.CreatedAt, &g.UpdatedAt)
 	return g, err
 }
 
@@ -672,8 +675,8 @@ func (s *Store) GetGroup(ctx context.Context, clientID, id int64) (Group, error)
 func (s *Store) SaveGroup(ctx context.Context, g *Group) error {
 	if g.ID == 0 {
 		res, err := s.db.ExecContext(ctx,
-			`INSERT INTO station_groups (client_id, name, template, slide_seconds, refresh_seconds, items_per_page, news, color, background_color, footer_text_color, logo_side, split_left, split_right) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			g.ClientID, g.Name, g.Template, g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage, g.News, g.Color, g.BackgroundColor, g.FooterTextColor, g.LogoSide, g.SplitLeft, g.SplitRight)
+			`INSERT INTO station_groups (client_id, name, template, slide_seconds, refresh_seconds, items_per_page, news, color, background_color, footer_text_color, logo_side, split_left, split_right, split_third) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			g.ClientID, g.Name, g.Template, g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage, g.News, g.Color, g.BackgroundColor, g.FooterTextColor, g.LogoSide, g.SplitLeft, g.SplitRight, g.SplitThird)
 		if err != nil {
 			return err
 		}
@@ -682,8 +685,8 @@ func (s *Store) SaveGroup(ctx context.Context, g *Group) error {
 	}
 	// the logo is not written here: SetGroupLogo owns it
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE station_groups SET name = ?, template = ?, slide_seconds = ?, refresh_seconds = ?, items_per_page = ?, news = ?, color = ?, background_color = ?, footer_text_color = ?, logo_side = ?, split_left = ?, split_right = ? WHERE id = ? AND client_id = ?`,
-		g.Name, g.Template, g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage, g.News, g.Color, g.BackgroundColor, g.FooterTextColor, g.LogoSide, g.SplitLeft, g.SplitRight, g.ID, g.ClientID)
+		`UPDATE station_groups SET name = ?, template = ?, slide_seconds = ?, refresh_seconds = ?, items_per_page = ?, news = ?, color = ?, background_color = ?, footer_text_color = ?, logo_side = ?, split_left = ?, split_right = ?, split_third = ? WHERE id = ? AND client_id = ?`,
+		g.Name, g.Template, g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage, g.News, g.Color, g.BackgroundColor, g.FooterTextColor, g.LogoSide, g.SplitLeft, g.SplitRight, g.SplitThird, g.ID, g.ClientID)
 	return err
 }
 
@@ -760,7 +763,7 @@ s.template, s.slide_seconds, s.refresh_seconds, s.items_per_page,
 IF(s.use_group_settings, g.template, s.template), IF(s.use_group_settings, g.slide_seconds, s.slide_seconds),
 IF(s.use_group_settings, g.refresh_seconds, s.refresh_seconds), IF(s.use_group_settings, g.items_per_page, s.items_per_page),
 s.station_key, (SELECT COUNT(*) FROM contents k WHERE k.group_id = s.group_id), s.created_at, s.updated_at, s.shown_section_id,
-g.news, g.color, g.background_color, g.footer_text_color, g.logo_side, g.logo_key, g.split_left, g.split_right
+g.news, g.color, g.background_color, g.footer_text_color, g.logo_side, g.logo_key, g.split_left, g.split_right, g.split_third
 FROM stations s JOIN station_groups g ON g.id = s.group_id JOIN clients cl ON cl.id = s.client_id`
 
 func scanStation(row scanner) (Station, error) {
@@ -768,7 +771,7 @@ func scanStation(row scanner) (Station, error) {
 	err := row.Scan(&st.ID, &st.ClientID, &st.ClientActive, &st.Name, &st.Width, &st.Height, &st.GroupID, &st.GroupName, &st.UseGroupSettings,
 		&st.OwnTemplate, &st.OwnSlideSeconds, &st.OwnRefreshSeconds, &st.OwnItemsPerPage,
 		&st.Template, &st.SlideSeconds, &st.RefreshSeconds, &st.ItemsPerPage, &st.Key, &st.ContentCount, &st.CreatedAt, &st.UpdatedAt, &st.ShownSectionID,
-		&st.News, &st.Color, &st.BackgroundColor, &st.FooterTextColor, &st.LogoSide, &st.LogoKey, &st.SplitLeft, &st.SplitRight)
+		&st.News, &st.Color, &st.BackgroundColor, &st.FooterTextColor, &st.LogoSide, &st.LogoKey, &st.SplitLeft, &st.SplitRight, &st.SplitThird)
 	return st, err
 }
 
@@ -1021,7 +1024,7 @@ func (s *Store) DeleteSection(ctx context.Context, clientID, id int64) error {
 		if _, err := tx.ExecContext(ctx, `UPDATE stations SET shown_section_id = 0 WHERE shown_section_id = ?`, id); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE station_groups SET split_left = IF(split_left = ?, 0, split_left), split_right = IF(split_right = ?, 0, split_right) WHERE id = ?`, id, id, gid); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE station_groups SET split_left = IF(split_left = ?, 0, split_left), split_right = IF(split_right = ?, 0, split_right), split_third = IF(split_third = ?, 0, split_third) WHERE id = ?`, id, id, id, gid); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `DELETE FROM sections WHERE id = ?`, id)

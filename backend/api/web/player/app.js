@@ -75,8 +75,32 @@
       list.map((p) => '<div class="gcard">' + picBlock(p) + badgeOf(p) + infoBlock(p) + '</div>').join('') +
       '</div>';
   };
-  // One half of the split template: its grid, or a note when the section has no promos.
+  // One grid of a look with sections: its cards, or a note when the section has no promos.
   const pane = (list, shape) => '<div class="pane">' + (list.length ? cards(list, shape) : '<div class="none">No promos in this section.</div>') + '</div>';
+
+  // Each grid's share of the screen (width, height), in grid order, for the looks with sections. The CSS sets the same layout.
+  const LAYOUTS = {
+    'two-side': [[0.5, 1], [0.5, 1]],
+    'two-side-left': [[0.6, 1], [0.4, 1]],
+    'two-side-right': [[0.4, 1], [0.6, 1]],
+    'two-stack': [[1, 0.5], [1, 0.5]],
+    'two-stack-top': [[1, 0.6], [1, 0.4]],
+    'two-stack-bottom': [[1, 0.4], [1, 0.6]],
+    'three-columns': [[1 / 3, 1], [1 / 3, 1], [1 / 3, 1]],
+    'three-rows': [[1, 1 / 3], [1, 1 / 3], [1, 1 / 3]],
+    'three-big-left': [[0.6, 1], [0.4, 0.5], [0.4, 0.5]],
+    'three-big-right': [[0.6, 1], [0.4, 0.5], [0.4, 0.5]],
+    'three-big-top': [[1, 0.6], [0.5, 0.4], [0.5, 0.4]],
+    'three-big-bottom': [[0.5, 0.4], [0.5, 0.4], [1, 0.6]],
+  };
+  const isMulti = (id) => id === 'split' || id in LAYOUTS;
+  // Two grids cuts the screen in half along its longer side; the other looks have fixed shares.
+  const boxesOf = (id) => (id === 'split' ? (cfg.width >= cfg.height ? [[0.5, 1], [0.5, 1]] : [[1, 0.5], [1, 0.5]]) : LAYOUTS[id]);
+  // The grids of a look with sections, one per section, in the order cfg.split gives them.
+  const panesOf = (lists, id) => '<div class="panes">' + lists.map((list, k) => {
+    const [w, h] = boxesOf(id)[k];
+    return pane(list, (cfg.width * w) / (cfg.height * h));
+  }).join('') + '</div>';
 
   const templates = {
     classic: (list) => picBlock(list[0]) + infoBlock(list[0]),
@@ -85,12 +109,8 @@
     sale: (list) => '<div class="off">' + offOf(list[0]) + '</div>' + picBlock(list[0]) + infoBlock(list[0]),
     banner: (list) => picBlock(list[0]) + infoBlock(list[0]),
     grid: (list) => cards(list),
-    // two grids, one per section (cfg.split). The slide gets [left list, right list]; each half is a box of half the screen
-    split: ([left, right]) => {
-      const shape = cfg.width >= cfg.height ? cfg.width / 2 / cfg.height : cfg.width / (cfg.height / 2);
-      return '<div class="two-grids">' + pane(left, shape) + pane(right, shape) + '</div>';
-    },
   };
+  for (const id of ['split', ...Object.keys(LAYOUTS)]) templates[id] = (lists) => panesOf(lists, id);
 
   const getJSON = async (path) => {
     const r = await fetch(path, { cache: 'no-store' });
@@ -124,16 +144,16 @@
       '<span>' + esc(news) + '</span><span aria-hidden="true">' + esc(news) + '</span></div></div>' : '';
     const foot = !footed ? '' : '<div class="foot">' + (cfg.logo_side === 'right' ? ticker + logo : logo + ticker) + '</div>';
     // the group's colors, each one only when the group set it: accent and footer text on every template; the screen
-    // background only where the background shows (classic, grid, split). There the text turns white or dark to read on it.
+    // background only where the background shows (classic, grid, and the looks with sections). There the text turns white or dark to read on it.
     const readableOn = (hex) => {
       const n = parseInt(hex.slice(1), 16);
       return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 < 140 ? '#ffffff' : '#1d1d1f';
     };
-    const plain = ['classic', 'grid', 'split'].includes(cfg.template);
+    const plain = cfg.template === 'classic' || cfg.template === 'grid' || isMulti(cfg.template);
     const look = (cfg.accent ? '--accent:' + cfg.accent + ';' : '') +
       (cfg.footer_text ? '--foot-text:' + cfg.footer_text + ';' : '') +
       (cfg.background && plain ? 'background:' + cfg.background + ';color:' + readableOn(cfg.background) + ';' : '');
-    return '<div class="stage ' + cfg.template + ' ' + orientation + (footed ? ' has-foot' : '') +
+    return '<div class="stage ' + cfg.template + ' ' + orientation + (isMulti(cfg.template) ? ' multi' : '') + (footed ? ' has-foot' : '') +
       '" style="width:' + cfg.width + 'px;height:' + cfg.height + 'px;--slide-ms:' + cfg.slide_seconds * 1000 + 'ms;' + look + '">' +
       '<div class="track"></div><div class="progress"><i></i></div>' + foot + '</div>';
   };
@@ -172,29 +192,30 @@
   };
 
   // The slides for a template. classic, bold, hero and the others: one promo per slide. grid: one page of
-  // items_per_page promos per slide. split: one page from each grid per slide; a grid with fewer pages starts over.
+  // items_per_page promos per slide. A look with sections: one page from each grid per slide; a grid with fewer pages starts over.
   const slidesOf = (promos) => {
-    const size = cfg.template === 'grid' || cfg.template === 'split' ? cfg.items_per_page : 1;
+    const sectioned = isMulti(cfg.template);
+    const size = cfg.template === 'grid' || sectioned ? cfg.items_per_page : 1;
     const pages = (list) => {
       const out = [];
       for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
       return out;
     };
-    if (cfg.template !== 'split') return pages(promos);
-    const left = pages(promos.filter((p) => p.section_id === cfg.split[0]));
-    const right = pages(promos.filter((p) => p.section_id === cfg.split[1]));
+    if (!sectioned) return pages(promos);
+    const grids = boxesOf(cfg.template).map((_, k) => pages(promos.filter((p) => p.section_id === cfg.split[k])));
     const pick = (list, i) => (list.length ? list[i % list.length] : []);
-    return Array.from({ length: Math.max(left.length, right.length) }, (_, i) => [pick(left, i), pick(right, i)]);
+    const count = Math.max(0, ...grids.map((g) => g.length));
+    return Array.from({ length: count }, (_, i) => grids.map((g) => pick(g, i)));
   };
 
   const render = (promos) => {
-    if (!promos.length) {
+    const slides = slidesOf(promos);
+    if (!slides.length) {
       clearTimeout(timer);
       say('No promos right now. This screen updates by itself.');
       return;
     }
-    const slides = slidesOf(promos).map((slide) => '<div class="item">' + templates[cfg.template](slide) + '</div>').join('');
-    mountStage(stageHTML(), slides);
+    mountStage(stageHTML(), slides.map((slide) => '<div class="item">' + templates[cfg.template](slide) + '</div>').join(''));
     showItem(Math.min(index, items.length - 1));
   };
 

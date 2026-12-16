@@ -1,0 +1,13 @@
+import { Tabs } from './ui'
+import { sectionTag } from '../data/sections'
+import type { Template } from '../types'
+
+// Filter for the templates: all of them, or only the looks that show 1, 2 or 3 sections. 0 means all.
+export default function SectionFilter({ templates, value, onChange }: { templates: Template[]; value: number; onChange: (n: number) => void }) {
+  const tabs = [0, 1, 2, 3].map((n) => ({
+    id: String(n),
+    label: n === 0 ? 'All' : sectionTag(n),
+    count: templates.filter((t) => n === 0 || t.sections === n).length,
+  }))
+  return <Tabs size="sm" ariaLabel="Filter templates by sections" tabs={tabs} value={String(value)} onChange={(id) => onChange(Number(id))} />
+}

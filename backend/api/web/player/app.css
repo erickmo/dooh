@@ -49,7 +49,7 @@ html, body { margin:0; height:100%; background:#000; overflow:hidden; font-famil
 
 /* template: grid (a page of promos per slide; the number is set per screen). Each card sizes its own text.
    The accent color is the group's color theme; without one, each template keeps its own color (the fallback). */
-.stage.grid, .stage.split { background:#eef0f3; color:#1d1d1f; }
+.stage.grid, .stage.multi { background:#eef0f3; color:#1d1d1f; }
 .page-grid { position:absolute; inset:0; box-sizing:border-box; display:grid; gap:2cqw; padding:2.4cqw 2.4cqw 3.6cqw;
   grid-template-columns:repeat(var(--cols, 1), minmax(0, 1fr)); grid-template-rows:repeat(var(--rows, 1), minmax(0, 1fr)); }
 .gcard { position:relative; display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; container-type:inline-size;
@@ -62,11 +62,28 @@ html, body { margin:0; height:100%; background:#000; overflow:hidden; font-famil
 .gcard .scheme { color:var(--accent, #e4572e); }
 .gcard .now { color:#1b7f5b; }
 
-/* template: split (two grids, one per section: side by side on a wide screen, one above the other on a tall screen).
-   The class is not "split": the stage also carries its template id as a class, and that must not get this layout. */
-.two-grids { position:absolute; inset:0; box-sizing:border-box; display:flex; gap:2cqw; padding:2.4cqw 2.4cqw 3.6cqw; }
-.stage.tall .two-grids { flex-direction:column; }
-.pane { position:relative; flex:1 1 0; min-width:0; min-height:0; background:#dfe4ec; border-radius:2.4cqw; }
+/* templates with sections: one grid per section. The layout comes from the stage's template id (the stage also has the
+   class "multi"). Each id sets its own columns and rows, so a name like "split" is only a class and gets no layout by itself. */
+.panes { position:absolute; inset:0; box-sizing:border-box; display:grid; gap:2cqw; padding:2.4cqw 2.4cqw 3.6cqw; }
+.stage.split .panes { grid-template-columns:1fr 1fr; }
+.stage.split.tall .panes { grid-template-columns:1fr; grid-template-rows:1fr 1fr; }
+.stage.two-side .panes { grid-template-columns:1fr 1fr; }
+.stage.two-side-left .panes { grid-template-columns:3fr 2fr; }
+.stage.two-side-right .panes { grid-template-columns:2fr 3fr; }
+.stage.two-stack .panes { grid-template-rows:1fr 1fr; }
+.stage.two-stack-top .panes { grid-template-rows:3fr 2fr; }
+.stage.two-stack-bottom .panes { grid-template-rows:2fr 3fr; }
+.stage.three-columns .panes { grid-template-columns:1fr 1fr 1fr; }
+.stage.three-rows .panes { grid-template-rows:1fr 1fr 1fr; }
+.stage.three-big-left .panes { grid-template-columns:3fr 2fr; grid-template-rows:1fr 1fr; }
+.stage.three-big-left .pane:nth-child(1) { grid-row:1 / span 2; }
+.stage.three-big-right .panes { grid-template-columns:2fr 3fr; grid-template-rows:1fr 1fr; }
+.stage.three-big-right .pane:nth-child(1) { grid-column:2; grid-row:1 / span 2; }
+.stage.three-big-top .panes { grid-template-columns:1fr 1fr; grid-template-rows:3fr 2fr; }
+.stage.three-big-top .pane:nth-child(1) { grid-column:1 / -1; }
+.stage.three-big-bottom .panes { grid-template-columns:1fr 1fr; grid-template-rows:2fr 3fr; }
+.stage.three-big-bottom .pane:nth-child(3) { grid-column:1 / -1; }
+.pane { position:relative; min-width:0; min-height:0; background:#dfe4ec; border-radius:2.4cqw; }
 .pane .page-grid { inset:1.6cqw; padding:0; }
 .pane .none { position:absolute; inset:0; display:grid; place-items:center; font-size:3.4cqw; color:#1d1d1f; opacity:.6; }
 

@@ -1,7 +1,7 @@
 // Shapes returned by the admin API (contract v3). Secrets are never returned.
 
 // A station group: its layout and timing (screens inherit them when they turn on group settings), its branding
-// (logo, footer news, color), the two sections of the split template, and its promo slides.
+// (logo, footer news, color), the sections of a look with sections, and its promo slides.
 export type Group = {
   id: number
   name: string
@@ -17,6 +17,7 @@ export type Group = {
   logo: boolean
   split_left: number
   split_right: number
+  split_third: number
   station_count: number
   content_count: number
   created_at: string
@@ -60,6 +61,7 @@ export type Template = {
   id: string
   name: string
   station_count: number
+  sections: number
 }
 
 // One promo slide. It belongs to a station group and shows on every screen in that group.
