@@ -167,6 +167,14 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
     }
   }, [review])
   const templateName = (id: string) => templates.find((t) => t.id === id)?.name ?? id
+  // False once the dialog closes. A save still waiting on the screen check must not go through after that.
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
   // Typing clears the old error, so the message does not stay after the fix.
   const set = (key: keyof Draft, value: string) => {
@@ -220,6 +228,8 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
       const groupId = saved.id
       try {
         const screens = (await api<Station[]>('GET', '/admin/stations')).filter((x) => x.group_id === groupId)
+        // Closed while the check ran: save nothing.
+        if (!mounted.current) return
         const following = screens.filter((x) => x.use_group_settings)
         if (following.length > 0) {
           setReview({ body, following, keeping: screens.filter((x) => !x.use_group_settings) })
