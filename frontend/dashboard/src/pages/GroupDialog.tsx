@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Plus, X } from 'lucide-react'
 import Dialog from '../components/Dialog'
 import Select from '../components/Select'
@@ -8,7 +8,7 @@ import { LoadMessage } from '../components/AsyncCard'
 import { Field } from '../components/ui'
 import { api, ApiError, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
-import type { Group, Section, Template } from '../types'
+import type { Group, Section, Station, Template } from '../types'
 
 // Promos per page for the grid and split templates.
 const ITEMS_PER_PAGE = [1, 2, 3, 4, 6, 8, 9, 12]
@@ -60,6 +60,25 @@ type Draft = {
 
 // One row of the footer news list. The id keeps each row's input in place when rows are added or removed.
 type NewsItem = { id: number; text: string }
+
+// What a save sends. Also the body kept while the change is reviewed.
+type Body = {
+  name: string
+  template: string
+  slide_seconds: number
+  refresh_seconds: number
+  items_per_page: number
+  news: string
+  color: string
+  background_color: string
+  footer_text_color: string
+  logo_side: string
+  split_left: number
+  split_right: number
+}
+
+// A change waiting for the owner to confirm: the body to save, and the screens it reaches.
+type Review = { body: Body; following: Station[]; keeping: Station[] }
 
 // A new group starts with the classic layout, 10 seconds a slide, a 300 second refresh and 6 items.
 function startDraft(group: Group | undefined): Draft {
@@ -131,6 +150,23 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
   const [busy, setBusy] = useState(false)
   const sections = useLoad<Section[]>(saved ? `/admin/groups/${saved.id}/sections` : null)
   const sectionOptions = (sections.data ?? []).map((s) => ({ value: String(s.id), label: s.name }))
+  // The change waiting for the owner to confirm. Null when not reviewing.
+  const [review, setReview] = useState<Review | null>(null)
+  const reviewRef = useRef<HTMLDivElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+  const reviewing = useRef(false)
+  // Focus moves to the review when it opens, and back to the form when it closes.
+  // The form gets focus only after a review, so the dialog keeps its own first focus on open.
+  useEffect(() => {
+    if (review) {
+      reviewing.current = true
+      reviewRef.current?.focus()
+    } else if (reviewing.current) {
+      reviewing.current = false
+      formRef.current?.focus()
+    }
+  }, [review])
+  const templateName = (id: string) => templates.find((t) => t.id === id)?.name ?? id
 
   // Typing clears the old error, so the message does not stay after the fix.
   const set = (key: keyof Draft, value: string) => {
@@ -164,7 +200,7 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
     setBusy(true)
     setErrors({})
     setFormError(undefined)
-    const body = {
+    const body: Body = {
       name: draft.name.trim(),
       template: draft.template,
       slide_seconds: Number(draft.slide_seconds),
@@ -178,6 +214,30 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
       split_left: Number(draft.split_left),
       split_right: Number(draft.split_right),
     }
+    // A template change reaches every screen that uses group settings. Those are listed before saving.
+    if (saved && body.template !== saved.template) {
+      // Read the screens now, so the list is current. A failed read stops the save and shows why.
+      const groupId = saved.id
+      try {
+        const screens = (await api<Station[]>('GET', '/admin/stations')).filter((x) => x.group_id === groupId)
+        const following = screens.filter((x) => x.use_group_settings)
+        if (following.length > 0) {
+          setReview({ body, following, keeping: screens.filter((x) => !x.use_group_settings) })
+          setBusy(false)
+          return
+        }
+      } catch (err) {
+        setFormError(errorText(err))
+        setBusy(false)
+        return
+      }
+    }
+    await commit(body)
+  }
+
+  // Saves the group, then its logo. Used by Save, and by Save on the review.
+  async function commit(body: Body) {
+    setBusy(true)
     let stage: 'group' | 'logo' = 'group'
     try {
       const current = saved
@@ -195,6 +255,7 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
       }
       onSaved(result)
     } catch (err) {
+      setReview(null)
       setBusy(false)
       if (stage === 'logo') {
         setFormError(`The group is saved, but the logo is not: ${errorText(err)} Save again to try the logo once more.`)
@@ -216,12 +277,45 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
       footer={
         <>
           {formError && <p className="error dialog-error" role="alert">{formError}</p>}
-          <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
-          <button type="submit" form="group-form" className="btn-primary" disabled={busy}>Save</button>
+          {review ? (
+            <>
+              <button type="button" className="btn-outline" onClick={() => setReview(null)} disabled={busy}>Back</button>
+              <button type="button" className="btn-primary" onClick={() => commit(review.body)} disabled={busy}>Save</button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
+              <button type="submit" form="group-form" className="btn-primary" disabled={busy}>Save</button>
+            </>
+          )}
         </>
       }
     >
-      <form id="group-form" className="two-pane" onSubmit={onSubmit} noValidate>
+      {review && (
+        <div ref={reviewRef} tabIndex={-1}>
+          <p>
+            Changing the template to <strong>{templateName(review.body.template)}</strong> changes{' '}
+            {review.following.length === 1 ? '1 screen that uses' : `${review.following.length} screens that use`} group settings:
+          </p>
+          <ul>
+            {review.following.map((x) => (
+              <li key={x.id}>{x.name}: {templateName(saved?.template ?? '')} to {templateName(review.body.template)}</li>
+            ))}
+          </ul>
+          {review.keeping.length > 0 && (
+            <p className="muted">Not changed. These keep their own layout: {review.keeping.map((x) => x.name).join(', ')}.</p>
+          )}
+        </div>
+      )}
+      <form
+        id="group-form"
+        ref={formRef}
+        tabIndex={-1}
+        className="two-pane"
+        onSubmit={onSubmit}
+        noValidate
+        style={review ? { display: 'none' } : undefined}
+      >
         <div className="pane-grid">
           <section className="pane" aria-labelledby="group-layout-title">
             <h3 id="group-layout-title" className="pane-title">Layout and timing</h3>
