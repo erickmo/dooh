@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
-export type DialogSize = 'sm' | 'md' | 'lg'
+export type DialogSize = 'sm' | 'md' | 'lg' | 'xl'
 
 export type DialogProps = {
   open: boolean
@@ -9,7 +9,7 @@ export type DialogProps = {
   /** One line under the title. */
   description?: ReactNode
   onDismiss: () => void
-  /** sm: 380px. md: 520px (the default). lg: 720px. */
+  /** sm: 380px. md: 520px (the default). lg: 720px. xl: 920px wide and a fixed height, so the body scrolls and the size never changes. */
   size?: DialogSize
   /** Buttons at the bottom: the primary action last. */
   footer?: ReactNode

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import Dialog from '../components/Dialog'
 import Select from '../components/Select'
 import { LoadMessage } from '../components/AsyncCard'
@@ -52,16 +52,26 @@ function startDraft(group: Group | undefined): Draft {
   }
 }
 
+function dialogTitle(group: Group | undefined) {
+  return group ? 'Edit station group' : 'New station group'
+}
+
 // New or edit station group, in a form dialog. The templates load first.
 // The layout, timing and branding here are what screens use when they turn on group settings.
 export default function GroupDialog({ group, onSaved, onClose }: { group?: Group; onSaved: (g: Group) => void; onClose: () => void }) {
   const templates = useLoad<Template[]>('/admin/templates')
   if (!templates.data) {
+    // Same size as the loaded form, so the dialog does not jump when the templates arrive.
     return (
-      <Dialog open title={group ? 'Edit station group' : 'New station group'} onDismiss={onClose}>
-        <LoadMessage state={templates} />
-        <div className="dialog-actions">
-          <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
+      <Dialog
+        open
+        size="xl"
+        title={dialogTitle(group)}
+        onDismiss={onClose}
+        footer={<button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>}
+      >
+        <div className="two-pane">
+          <LoadMessage state={templates} />
         </div>
       </Dialog>
     )
@@ -80,6 +90,12 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
   const [busy, setBusy] = useState(false)
   const sections = useLoad<Section[]>(saved ? `/admin/groups/${saved.id}/sections` : null)
   const sectionOptions = (sections.data ?? []).map((s) => ({ value: String(s.id), label: s.name }))
+
+  // Show the picked logo before saving. The old preview URL is freed when the logo changes.
+  const preview = useMemo(() => (logo ? URL.createObjectURL(logo) : undefined), [logo])
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview)
+  }, [preview])
 
   // Typing clears the old error, so the message does not stay after the fix.
   const set = (key: keyof Draft, value: string) => {
@@ -151,89 +167,113 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
   }
 
   return (
-    <Dialog open title={group ? 'Edit station group' : 'New station group'} onDismiss={onClose}>
-      <p className="muted">Screens in this group can use these layout, timing and branding settings.</p>
-      <form id="group-form" onSubmit={onSubmit} noValidate>
-        <div className="form-fields">
-          <Field label="Name" required error={errors.name}>
-            <input className="ctl" value={draft.name} onChange={(e) => set('name', e.target.value)} />
-          </Field>
-          <Field label="Template" required error={errors.template}>
-            <Select
-              options={templates.map((t) => ({ value: t.id, label: t.name }))}
-              value={draft.template}
-              onChange={(v) => set('template', v)}
-              searchable={false}
-              ariaLabel="Template"
-              invalid={!!errors.template}
-            />
-          </Field>
-          <Field label="Seconds per slide" hint="2 to 120" error={errors.slide_seconds}>
-            <input className="ctl" type="number" inputMode="numeric" value={draft.slide_seconds} onChange={(e) => set('slide_seconds', e.target.value)} />
-          </Field>
-          <Field label="Refresh every (seconds)" hint="How often the screen checks for new promos. 30 to 3600." error={errors.refresh_seconds}>
-            <input className="ctl" type="number" inputMode="numeric" value={draft.refresh_seconds} onChange={(e) => set('refresh_seconds', e.target.value)} />
-          </Field>
-          {(draft.template === 'grid' || draft.template === 'split') && (
-            <Field label="Items per page" hint="Promos shown together on each page. Pages change every slide time." error={errors.items_per_page}>
-              <Select
-                options={ITEMS_PER_PAGE.map((n) => ({ value: String(n), label: String(n) }))}
-                value={draft.items_per_page}
-                onChange={(v) => set('items_per_page', v)}
-                searchable={false}
-                ariaLabel="Items per page"
-                invalid={!!errors.items_per_page}
-              />
-            </Field>
-          )}
-          {draft.template === 'split' && (
-            <>
-              <Field
-                label="Left or top grid"
-                hint={sectionOptions.length < 2 ? 'Make two sections on the group page first. Each grid shows one section.' : 'Each grid shows the promos of one section.'}
-                error={errors.split_left}
-              >
+    <Dialog
+      open
+      size="xl"
+      title={dialogTitle(group)}
+      description="Screens in this group can use these layout, timing and branding settings."
+      onDismiss={onClose}
+      footer={
+        <>
+          {formError && <p className="error dialog-error" role="alert">{formError}</p>}
+          <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
+          <button type="submit" form="group-form" className="btn-primary" disabled={busy}>Save</button>
+        </>
+      }
+    >
+      <form id="group-form" className="two-pane" onSubmit={onSubmit} noValidate>
+        <div className="pane-grid">
+          <section className="pane" aria-labelledby="group-layout-title">
+            <h3 id="group-layout-title" className="pane-title">Layout and timing</h3>
+            <div className="form-fields">
+              <Field label="Name" required error={errors.name}>
+                <input className="ctl" value={draft.name} onChange={(e) => set('name', e.target.value)} />
+              </Field>
+              <Field label="Template" required error={errors.template}>
                 <Select
-                  options={sectionOptions}
-                  value={draft.split_left}
-                  onChange={(v) => set('split_left', v)}
+                  options={templates.map((t) => ({ value: t.id, label: t.name }))}
+                  value={draft.template}
+                  onChange={(v) => set('template', v)}
                   searchable={false}
-                  ariaLabel="Left or top grid section"
-                  invalid={!!errors.split_left}
+                  ariaLabel="Template"
+                  invalid={!!errors.template}
                 />
               </Field>
-              <Field label="Right or bottom grid" error={errors.split_right}>
-                <Select
-                  options={sectionOptions}
-                  value={draft.split_right}
-                  onChange={(v) => set('split_right', v)}
-                  searchable={false}
-                  ariaLabel="Right or bottom grid section"
-                  invalid={!!errors.split_right}
-                />
+              <Field label="Seconds per slide" hint="2 to 120" error={errors.slide_seconds}>
+                <input className="ctl" type="number" inputMode="numeric" value={draft.slide_seconds} onChange={(e) => set('slide_seconds', e.target.value)} />
               </Field>
-            </>
-          )}
-          <Field label="Footer news" full hint="One news item per line. It scrolls along the bottom of every screen in this group. Up to 1000 characters." error={errors.news}>
-            <textarea className="ctl" rows={3} value={draft.news} onChange={(e) => set('news', e.target.value)} />
-          </Field>
-          <Field label="Color" hint="Labels, badges, the footer and the progress bar use this color. Template colors keeps each template's own colors." error={errors.color}>
-            <Select options={COLORS} value={draft.color} onChange={(v) => set('color', v)} searchable={false} ariaLabel="Color" invalid={!!errors.color} />
-          </Field>
-          <Field label="Logo" full hint="JPEG, PNG or WebP, 5 MB or less. It shows in the footer of every screen in this group.">
-            <input className="ctl" type="file" accept={LOGO_TYPES.join(',')} onChange={(e) => pickLogo(e.target.files?.[0])} />
-            {saved?.logo && !removeLogo && !logo && (
-              <button type="button" className="btn-outline" onClick={() => setRemoveLogo(true)}>Remove the saved logo</button>
-            )}
-            {removeLogo && <span className="muted small">The logo is removed when you save.</span>}
-          </Field>
+              <Field label="Refresh every (seconds)" hint="How often the screen checks for new promos. 30 to 3600." error={errors.refresh_seconds}>
+                <input className="ctl" type="number" inputMode="numeric" value={draft.refresh_seconds} onChange={(e) => set('refresh_seconds', e.target.value)} />
+              </Field>
+              {(draft.template === 'grid' || draft.template === 'split') && (
+                <Field label="Items per page" hint="Promos shown together on each page. Pages change every slide time." error={errors.items_per_page}>
+                  <Select
+                    options={ITEMS_PER_PAGE.map((n) => ({ value: String(n), label: String(n) }))}
+                    value={draft.items_per_page}
+                    onChange={(v) => set('items_per_page', v)}
+                    searchable={false}
+                    ariaLabel="Items per page"
+                    invalid={!!errors.items_per_page}
+                  />
+                </Field>
+              )}
+              {draft.template === 'split' && (
+                <>
+                  <Field
+                    label="Left or top grid"
+                    hint={sectionOptions.length < 2 ? 'Make two sections on the group page first. Each grid shows one section.' : 'Each grid shows the promos of one section.'}
+                    error={errors.split_left}
+                  >
+                    <Select
+                      options={sectionOptions}
+                      value={draft.split_left}
+                      onChange={(v) => set('split_left', v)}
+                      searchable={false}
+                      ariaLabel="Left or top grid section"
+                      invalid={!!errors.split_left}
+                    />
+                  </Field>
+                  <Field label="Right or bottom grid" error={errors.split_right}>
+                    <Select
+                      options={sectionOptions}
+                      value={draft.split_right}
+                      onChange={(v) => set('split_right', v)}
+                      searchable={false}
+                      ariaLabel="Right or bottom grid section"
+                      invalid={!!errors.split_right}
+                    />
+                  </Field>
+                </>
+              )}
+            </div>
+          </section>
+
+          <section className="pane" aria-labelledby="group-look-title">
+            <h3 id="group-look-title" className="pane-title">Look and news</h3>
+            <div className="form-fields">
+              <Field label="Color" hint="Labels, badges, the footer and the progress bar use this color. Template colors keeps each template's own colors." error={errors.color}>
+                <Select options={COLORS} value={draft.color} onChange={(v) => set('color', v)} searchable={false} ariaLabel="Color" invalid={!!errors.color} />
+              </Field>
+              <Field label="Footer news" hint="One news item per line. It scrolls along the bottom of every screen in this group. Up to 1000 characters." error={errors.news}>
+                <textarea className="ctl" rows={4} value={draft.news} onChange={(e) => set('news', e.target.value)} />
+              </Field>
+              <Field label="Logo" hint="JPEG, PNG or WebP, 5 MB or less. It shows in the footer of every screen in this group.">
+                <input className="ctl" type="file" accept={LOGO_TYPES.join(',')} onChange={(e) => pickLogo(e.target.files?.[0])} />
+              </Field>
+              {(preview || (saved?.logo && !removeLogo) || removeLogo) && (
+                <div className="logo-block">
+                  {preview && <img className="logo-preview" src={preview} alt="Logo to save" />}
+                  {!preview && saved?.logo && !removeLogo && <span className="muted small">A logo is saved for this group.</span>}
+                  {!preview && saved?.logo && !removeLogo && (
+                    <button type="button" className="btn-outline" onClick={() => setRemoveLogo(true)}>Remove the saved logo</button>
+                  )}
+                  {removeLogo && <span className="muted small">The logo is removed when you save.</span>}
+                </div>
+              )}
+            </div>
+          </section>
         </div>
-        {formError && <p className="error" role="alert">{formError}</p>}
       </form>
-      <div className="dialog-actions">
-        <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
-        <button type="submit" form="group-form" className="btn-primary" disabled={busy}>Save</button>
-      </div>
     </Dialog>
   )
 }
