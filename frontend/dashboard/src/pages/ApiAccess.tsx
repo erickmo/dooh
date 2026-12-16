@@ -7,6 +7,7 @@ import DataTable, { Pager, type Column } from '../components/DataTable'
 import { LoadMessage } from '../components/AsyncCard'
 import { Card, Field, PageHeader } from '../components/ui'
 import { api, ApiError, errorText } from '../api'
+import { useDialogUrl } from '../data/dialogUrl'
 import { useListPage } from '../data/useListPage'
 import { useLoad } from '../data/useLoad'
 import { dateTime } from '../format'
@@ -14,14 +15,15 @@ import type { ApiToken, CreatedApiToken } from '../types'
 
 // API access: tokens that let this client's own system add promo slides to a group.
 // A new token is shown once, in the card under the heading. Its value is never shown again.
+// Dialogs have their own addresses: ?dialog=new-token, or ?dialog=revoke-token&item=<id>. The token value never goes in the address.
 export default function ApiAccess() {
   const tokens = useLoad<ApiToken[]>('/admin/api-tokens')
-  const [creating, setCreating] = useState(false)
+  const { dialog, item, open, close } = useDialogUrl()
   const [created, setCreated] = useState<CreatedApiToken>()
   const [copied, setCopied] = useState(false)
-  const [revoking, setRevoking] = useState<ApiToken>()
   const [revokeBusy, setRevokeBusy] = useState(false)
   const [revokeError, setRevokeError] = useState<string>()
+  const revoking = dialog === 'revoke-token' ? tokens.data?.find((t) => t.id === item) : undefined
 
   const columns: Column<ApiToken>[] = [
     { key: 'name', header: 'Name', sortBy: (t) => t.name, render: (t) => t.name },
@@ -32,7 +34,7 @@ export default function ApiAccess() {
       header: <span className="sr-only">Revoke</span>,
       align: 'end',
       render: (t) => (
-        <button type="button" className="btn-outline danger" onClick={() => setRevoking(t)}>
+        <button type="button" className="btn-outline danger" onClick={() => open('revoke-token', t.id)}>
           Revoke
         </button>
       ),
@@ -67,7 +69,7 @@ export default function ApiAccess() {
     setRevokeError(undefined)
     try {
       await api('DELETE', `/admin/api-tokens/${revoking.id}`)
-      setRevoking(undefined)
+      close()
       tokens.reload()
     } catch (err) {
       setRevokeError(errorText(err))
@@ -83,7 +85,7 @@ export default function ApiAccess() {
         title="API access"
         subtitle="Tokens let your own system add promo slides to a group."
         actions={
-          <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
+          <button type="button" className="btn-primary" onClick={() => open('new-token')}>
             <Plus size={16} aria-hidden="true" /> New token
           </button>
         }
@@ -134,15 +136,15 @@ export default function ApiAccess() {
         </Card>
       </div>
 
-      {creating && (
+      {dialog === 'new-token' && (
         <NewTokenDialog
           onCreated={(t) => {
-            setCreating(false)
+            close()
             setCreated(t)
             setCopied(false)
             tokens.reload()
           }}
-          onClose={() => setCreating(false)}
+          onClose={close}
         />
       )}
       <ConfirmDialog
@@ -155,7 +157,7 @@ export default function ApiAccess() {
         error={revokeError}
         onConfirm={revoke}
         onCancel={() => {
-          setRevoking(undefined)
+          close()
           setRevokeError(undefined)
         }}
       />

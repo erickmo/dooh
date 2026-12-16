@@ -2,11 +2,12 @@ import { useState, type FormEvent } from 'react'
 import Breadcrumbs from '../components/Breadcrumbs'
 import Dialog from '../components/Dialog'
 import { Field, PageHeader } from '../components/ui'
+import { useDialogUrl } from '../data/dialogUrl'
 import { api, errorText } from '../api'
 
-// Change this client's own password. The page opens a form dialog; the current password must be right first.
+// Change this client's own password. The page opens a form dialog (?dialog=change-password); the current password must be right first.
 export default function Password() {
-  const [open, setOpen] = useState(false)
+  const { dialog, open, close } = useDialogUrl()
   const [saved, setSaved] = useState(false)
 
   return (
@@ -16,19 +17,19 @@ export default function Password() {
         title="Change password"
         subtitle="Type your current password first, then the new one."
         actions={
-          <button type="button" className="btn-primary" onClick={() => { setSaved(false); setOpen(true) }}>
+          <button type="button" className="btn-primary" onClick={() => { setSaved(false); open('change-password') }}>
             Change password
           </button>
         }
       />
       {saved && <p className="saved-note" role="status">Saved. Use the new password next time you sign in.</p>}
-      {open && (
+      {dialog === 'change-password' && (
         <PasswordDialog
           onSaved={() => {
-            setOpen(false)
+            close()
             setSaved(true)
           }}
-          onClose={() => setOpen(false)}
+          onClose={close}
         />
       )}
     </>

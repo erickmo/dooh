@@ -7,6 +7,7 @@ import DataTable, { type Column } from '../components/DataTable'
 import { LoadMessage } from '../components/AsyncCard'
 import { Card, PageHeader } from '../components/ui'
 import { api, errorText } from '../api'
+import { useDialogUrl } from '../data/dialogUrl'
 import { useLoad } from '../data/useLoad'
 import { count, dash, money } from '../format'
 import type { Content, Group, Section, Station, Template } from '../types'
@@ -29,27 +30,20 @@ const contentColumns: Column<Content>[] = [
 ]
 
 // One station group: its layout and timing, its sections and promo slides (add, edit, delete), its screens, and delete.
+// Each dialog has its own address, for example ?dialog=edit-content&item=5 (see data/dialogUrl.ts).
 export default function GroupDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { dialog, item, open, close } = useDialogUrl()
   const group = useLoad<Group>(`/admin/groups/${id}`)
   const stations = useLoad<Station[]>('/admin/stations')
   const templates = useLoad<Template[]>('/admin/templates')
   const contents = useLoad<Content[]>(`/admin/groups/${id}/contents`)
   const sections = useLoad<Section[]>(`/admin/groups/${id}/sections`)
-  const [editing, setEditing] = useState(false)
-  const [creating, setCreating] = useState(false)
-  // undefined section: a new section; a section: that section's rename dialog
-  const [sectionDialog, setSectionDialog] = useState<{ section?: Section } | null>(null)
-  const [sectionDelete, setSectionDelete] = useState<Section>()
   const [sectionDeleteBusy, setSectionDeleteBusy] = useState(false)
   const [sectionDeleteError, setSectionDeleteError] = useState<string>()
-  // undefined content: a new promo slide; a content: that slide's edit dialog
-  const [contentDialog, setContentDialog] = useState<{ content?: Content } | null>(null)
-  const [contentDelete, setContentDelete] = useState<Content>()
   const [contentDeleteBusy, setContentDeleteBusy] = useState(false)
   const [contentDeleteError, setContentDeleteError] = useState<string>()
-  const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string>()
 
@@ -76,12 +70,11 @@ export default function GroupDetail() {
   }
 
   async function removeContent() {
-    if (!contentDelete) return
     setContentDeleteBusy(true)
     setContentDeleteError(undefined)
     try {
-      await api('DELETE', `/admin/contents/${contentDelete.id}`)
-      setContentDelete(undefined)
+      await api('DELETE', `/admin/contents/${item}`)
+      close()
       contents.reload()
     } catch (err) {
       setContentDeleteError(errorText(err))
@@ -92,12 +85,11 @@ export default function GroupDetail() {
 
   // Its promo slides move to "No section", and a screen that showed only this section shows all of them again.
   async function removeSection() {
-    if (!sectionDelete) return
     setSectionDeleteBusy(true)
     setSectionDeleteError(undefined)
     try {
-      await api('DELETE', `/admin/sections/${sectionDelete.id}`)
-      setSectionDelete(undefined)
+      await api('DELETE', `/admin/sections/${item}`)
+      close()
       sections.reload()
       contents.reload()
     } catch (err) {
@@ -112,6 +104,9 @@ export default function GroupDetail() {
   const inSection = (sectionID: number) => allContents.filter((c) => c.section_id === sectionID)
   const withoutSection = allContents.filter((c) => c.section_id === 0)
   const emptyNoSection = sectionList.length > 0 ? 'No promo slides without a section.' : 'No promo slides yet. Add one with New promo slide.'
+  // The slide or section named in the address. Undefined until the list has loaded, or when the address names none.
+  const editingContent = dialog === 'edit-content' ? allContents.find((c) => c.id === item) : undefined
+  const renamingSection = dialog === 'rename-section' ? sectionList.find((s) => s.id === item) : undefined
 
   return (
     <>
@@ -121,7 +116,7 @@ export default function GroupDetail() {
         subtitle={stations.data && count(groupStations.length, 'screen', 'screens')}
         actions={
           g && (
-            <button type="button" className="btn-primary" onClick={() => setEditing(true)}>
+            <button type="button" className="btn-primary" onClick={() => open('edit-group')}>
               Edit
             </button>
           )
@@ -153,10 +148,10 @@ export default function GroupDetail() {
               subtitle="Every screen in this group can show these slides. Sections group them, for example Product promo or Membership invitation."
               action={
                 <div className="promo-actions">
-                  <button type="button" className="btn-outline" onClick={() => setSectionDialog({})}>
+                  <button type="button" className="btn-outline" onClick={() => open('new-section')}>
                     <Plus size={16} aria-hidden="true" /> New section
                   </button>
-                  <button type="button" className="btn-primary" onClick={() => setContentDialog({})}>
+                  <button type="button" className="btn-primary" onClick={() => open('new-content')}>
                     <Plus size={16} aria-hidden="true" /> New promo slide
                   </button>
                 </div>
@@ -170,14 +165,14 @@ export default function GroupDetail() {
                     <h3>{sec.name}</h3>
                     <span className="muted small">{count(inSection(sec.id).length, 'promo slide', 'promo slides')}</span>
                     <div className="section-actions">
-                      <button type="button" className="btn-outline" onClick={() => setSectionDialog({ section: sec })}>Rename</button>
-                      <button type="button" className="btn-outline" onClick={() => setSectionDelete(sec)}>Delete</button>
+                      <button type="button" className="btn-outline" onClick={() => open('rename-section', sec.id)}>Rename</button>
+                      <button type="button" className="btn-outline" onClick={() => open('delete-section', sec.id)}>Delete</button>
                     </div>
                   </div>
                   <DataTable
                     rows={inSection(sec.id)}
                     columns={contentColumns}
-                    onRowClick={(c) => setContentDialog({ content: c })}
+                    onRowClick={(c) => open('edit-content', c.id)}
                     loading={contents.loading && contents.data === undefined}
                     empty={contents.error ? null : 'No promo slides in this section yet.'}
                   />
@@ -193,7 +188,7 @@ export default function GroupDetail() {
                 <DataTable
                   rows={withoutSection}
                   columns={contentColumns}
-                  onRowClick={(c) => setContentDialog({ content: c })}
+                  onRowClick={(c) => open('edit-content', c.id)}
                   loading={contents.loading && contents.data === undefined}
                   empty={contents.error ? null : emptyNoSection}
                 />
@@ -203,7 +198,7 @@ export default function GroupDetail() {
               title="Stations in this group"
               span="full"
               action={
-                <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
+                <button type="button" className="btn-primary" onClick={() => open('new-station')}>
                   <Plus size={16} aria-hidden="true" /> New station
                 </button>
               }
@@ -224,63 +219,60 @@ export default function GroupDetail() {
             </p>
           )}
           <div className="promo-danger">
-            <button type="button" className="btn-danger" disabled={hasScreens} onClick={() => setDeleteOpen(true)}>
+            <button type="button" className="btn-danger" disabled={hasScreens} onClick={() => open('delete-group')}>
               Delete
             </button>
           </div>
         </>
       )}
 
-      {editing && g && (
+      {dialog === 'edit-group' && g && (
         <GroupDialog
           group={g}
           onSaved={() => {
-            setEditing(false)
+            close()
             group.reload()
           }}
-          onClose={() => setEditing(false)}
+          onClose={close}
         />
       )}
-      {creating && (
+      {dialog === 'new-station' && (
         <StationDialog
           groupId={Number(id)}
           onSaved={() => {
-            setCreating(false)
+            close()
             stations.reload()
           }}
-          onClose={() => setCreating(false)}
+          onClose={close}
         />
       )}
-      {contentDialog && g && (
+      {g && (dialog === 'new-content' || editingContent) && (
         <ContentDialog
           groupId={Number(id)}
           sections={sectionList}
-          content={contentDialog.content}
+          content={editingContent}
           onSaved={() => {
-            setContentDialog(null)
+            close()
             contents.reload()
           }}
-          onDelete={contentDialog.content ? () => {
-            setContentDelete(contentDialog.content)
-            setContentDialog(null)
-          } : undefined}
-          onClose={() => setContentDialog(null)}
+          onDelete={editingContent ? () => open('delete-content', editingContent.id) : undefined}
+          onClose={close}
         />
       )}
 
-      {sectionDialog && (
+      {(dialog === 'new-section' || renamingSection) && (
         <SectionDialog
           groupId={Number(id)}
-          section={sectionDialog.section}
+          section={renamingSection}
           onSaved={() => {
-            setSectionDialog(null)
+            close()
             sections.reload()
           }}
-          onClose={() => setSectionDialog(null)}
+          onClose={close}
         />
       )}
       <ConfirmDialog
-        open={!!sectionDelete}
+        open={dialog === 'delete-section'}
         title="Delete this section?"
         message="Its promo slides stay in this group with no section. Screens that showed only this section show every section again."
         confirmLabel="Delete"
@@ -289,12 +281,12 @@ export default function GroupDetail() {
         error={sectionDeleteError}
         onConfirm={removeSection}
         onCancel={() => {
-          setSectionDelete(undefined)
+          close()
           setSectionDeleteError(undefined)
         }}
       />
       <ConfirmDialog
-        open={!!contentDelete}
+        open={dialog === 'delete-content'}
         title="Delete this promo slide?"
         message="The slide and its picture are removed from every screen in this group. This cannot be undone."
         confirmLabel="Delete"
@@ -303,12 +295,12 @@ export default function GroupDetail() {
         error={contentDeleteError}
         onConfirm={removeContent}
         onCancel={() => {
-          setContentDelete(undefined)
+          close()
           setContentDeleteError(undefined)
         }}
       />
       <ConfirmDialog
-        open={deleteOpen}
+        open={dialog === 'delete-group'}
         title="Delete this station group?"
         message="The group, its promo slides and their pictures are removed. This cannot be undone."
         confirmLabel="Delete"
@@ -317,7 +309,7 @@ export default function GroupDetail() {
         error={deleteError}
         onConfirm={remove}
         onCancel={() => {
-          setDeleteOpen(false)
+          close()
           setDeleteError(undefined)
         }}
       />
