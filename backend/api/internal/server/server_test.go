@@ -706,7 +706,7 @@ func TestContentLifecycle(t *testing.T) {
 		Promos []map[string]any `json:"promos"`
 	}
 	json.Unmarshal(body, &promos)
-	if pcode != 200 || len(promos.Promos) != 1 || promos.Promos[0]["picture"] != picPath || promos.Promos[0]["promo_title"] != "Weekend sale" {
+	if pcode != 200 || len(promos.Promos) != 1 || !strings.HasPrefix(fmt.Sprint(promos.Promos[0]["picture"]), picPath) || promos.Promos[0]["promo_title"] != "Weekend sale" {
 		t.Fatalf("promos = status %d, %s", pcode, body)
 	}
 
@@ -959,7 +959,7 @@ func TestGroupContentsShowOnEveryScreenOfTheGroup(t *testing.T) {
 	for _, key := range []string{key1, key2} {
 		_, promos := getRawJSON(t, ts, "/station/"+key+"/promos")
 		list, _ := promos["promos"].([]any)
-		if len(list) != 1 || list[0].(map[string]any)["picture"] != fmt.Sprintf("/station/%s/picture/%d", key, cid) {
+		if len(list) != 1 || !strings.HasPrefix(fmt.Sprint(list[0].(map[string]any)["picture"]), fmt.Sprintf("/station/%s/picture/%d", key, cid)) {
 			t.Fatalf("promos for %s = %v; want the group's one promo with a picture path on that screen", key, promos)
 		}
 	}

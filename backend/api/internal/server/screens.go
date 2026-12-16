@@ -1,0 +1,103 @@
+package server
+
+import (
+	"fmt"
+	"net/http"
+	"sync"
+	"time"
+)
+
+// screenHub wakes the open screens. Each screen has a channel with room for one wake-up. A wake-up that finds the
+// channel full is skipped, because the screen already has one waiting: a burst of saves wakes each screen once.
+// shortcut: the open screens are kept in this server's memory, so only one server process can run; upgrade to a shared message bus before running two.
+// shortcut: every save wakes every open screen, not only the screens of the changed group; upgrade when many screens are open.
+type screenHub struct {
+	mu   sync.Mutex
+	subs map[chan struct{}]struct{}
+}
+
+func (h *screenHub) subscribe() chan struct{} {
+	ch := make(chan struct{}, 1)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.subs == nil {
+		h.subs = map[chan struct{}]struct{}{}
+	}
+	h.subs[ch] = struct{}{}
+	return ch
+}
+
+func (h *screenHub) unsubscribe(ch chan struct{}) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.subs, ch)
+}
+
+func (h *screenHub) notify() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for ch := range h.subs {
+		select {
+		case ch <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// announce wakes the open screens after each save that worked: any request that is not a read and got an answer below 400.
+func (s *Server) announce(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet || r.Method == http.MethodHead {
+			next.ServeHTTP(w, r)
+			return
+		}
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(rec, r)
+		if rec.status < http.StatusBadRequest {
+			s.screens.notify()
+		}
+	})
+}
+
+// statusRecorder remembers the answer code that a handler wrote.
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *statusRecorder) WriteHeader(code int) {
+	r.status = code
+	r.ResponseWriter.WriteHeader(code)
+}
+
+// stationEvents keeps one screen's connection open. After each save the server writes "changed", and the screen then
+// reads its settings and promos again. A comment line every 25 seconds keeps proxies from closing the idle connection.
+func (s *Server) stationEvents(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.stationByKey(w, r); !ok {
+		return
+	}
+	noStore(w)
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("X-Accel-Buffering", "no")
+	rc := http.NewResponseController(w)
+	ch := s.screens.subscribe()
+	defer s.screens.unsubscribe(ch)
+	ping := time.NewTicker(25 * time.Second)
+	defer ping.Stop()
+	if err := rc.Flush(); err != nil {
+		return
+	}
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-ch:
+			fmt.Fprint(w, "event: changed\ndata: 1\n\n")
+		case <-ping.C:
+			fmt.Fprint(w, ": ping\n\n")
+		}
+		if err := rc.Flush(); err != nil {
+			return
+		}
+	}
+}

@@ -5,6 +5,9 @@ html, body { margin:0; height:100%; background:#000; overflow:hidden; font-famil
 
 .stage { position:absolute; left:50%; top:50%; overflow:hidden; container-type:inline-size; transform-origin:center;
   --scheme:2.6cqw; --name:4.6cqw; --now:8.5cqw; --was:3.2cqw; --dates:2.6cqw; }
+/* A new stage fades in over the old one (see mountStage in app.js). */
+.stage { transition: opacity .7s ease; }
+.stage.entering { opacity: 0; }
 .stage.wide { --now:7cqw; }
 .stage.tall { --scheme:3.6cqw; --name:7cqw; --now:12cqw; --was:4.5cqw; --dates:3.6cqw; }
 
