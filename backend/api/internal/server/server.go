@@ -173,6 +173,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/console/storage", s.developer(s.getStorage))
 	mux.HandleFunc("PUT /api/console/storage", s.developer(s.saveStorage))
 	mux.HandleFunc("POST /api/console/storage/test", s.developer(s.testStorage))
+	mux.HandleFunc("GET /api/console/dashboard-address", s.developer(s.getDashboardAddress))
+	mux.HandleFunc("PUT /api/console/dashboard-address", s.developer(s.saveDashboardAddress))
 
 	// screens: no sign-in, the key in the address is the only access
 	mux.HandleFunc("GET /station/{key}", func(w http.ResponseWriter, r *http.Request) {

@@ -10,6 +10,11 @@ export type Client = {
   updated_at: string
 }
 
+// The web address clients sign in at. Empty when none is saved.
+export type DashboardAddress = {
+  address: string
+}
+
 // The Space that stores promo pictures. The secret key is never sent back; only whether one is saved.
 export type StorageSettings = {
   endpoint: string

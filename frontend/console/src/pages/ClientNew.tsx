@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react'
 import Dialog from '../components/Dialog'
 import { Field } from '../components/ui'
 import { api, errorText } from '../api'
-import type { Client } from '../types'
+import { useLoad } from '../data/useLoad'
+import type { Client, DashboardAddress } from '../types'
 
 type Draft = { name: string; email: string; password: string }
 
@@ -14,6 +15,9 @@ export default function NewClientDialog({ onCreated, onClose }: { onCreated: (c:
   const [busy, setBusy] = useState(false)
   // Set once the client exists. The password is shown here once, because the client page does not show it.
   const [done, setDone] = useState<{ client: Client; password: string }>()
+  // The client dashboard address, shown once the client exists so the developer can give it out.
+  const address = useLoad<DashboardAddress>('/console/dashboard-address')
+  const savedAddress = address.data?.address ?? ''
 
   function set(key: keyof Draft, value: string) {
     setDraft((d) => ({ ...d, [key]: value }))
@@ -46,13 +50,30 @@ export default function NewClientDialog({ onCreated, onClose }: { onCreated: (c:
   if (done) {
     return (
       <Dialog key="done" open title="Client created" onDismiss={() => onCreated(done.client)}>
-        <p>Send these sign-in details to {done.client.name}. Also give them the client dashboard web address. This console does not show it.</p>
+        <p>Send these sign-in details to {done.client.name}.</p>
         <dl className="detail-grid">
           <dt>Sign-in email</dt>
           <dd>{done.client.email}</dd>
           <dt>Starting password</dt>
           <dd>{done.password}</dd>
         </dl>
+        {address.data !== undefined &&
+          (savedAddress ? (
+            <p>
+              Also give them the client dashboard web address:{' '}
+              <a href={savedAddress} target="_blank" rel="noopener noreferrer">
+                {savedAddress}
+              </a>
+            </p>
+          ) : (
+            <p className="muted">
+              The client dashboard web address is not set yet.{' '}
+              <a href="/dashboard?dialog=dashboard-address" target="_blank" rel="noopener noreferrer">
+                Set it on the Dashboard page
+              </a>{' '}
+              (opens in a new tab). This popup stays open.
+            </p>
+          ))}
         <p className="muted">You will not see this password again. If it is lost, use Change sign-in on the client page.</p>
         <div className="dialog-actions">
           <button type="button" className="btn-primary" onClick={() => onCreated(done.client)}>Open client</button>

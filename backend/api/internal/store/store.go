@@ -299,6 +299,11 @@ var schema = []string{
 		secret_enc TEXT NOT NULL,
 		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	`CREATE TABLE IF NOT EXISTS dashboard_settings (
+		id TINYINT UNSIGNED PRIMARY KEY,
+		address VARCHAR(200) NOT NULL,
+		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 	`CREATE TABLE IF NOT EXISTS api_tokens (
 		id BIGINT AUTO_INCREMENT PRIMARY KEY,
 		client_id BIGINT NOT NULL,
@@ -1045,6 +1050,20 @@ func (s *Store) SaveStorageSettings(ctx context.Context, v StorageSettings) erro
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO storage_settings (id, endpoint, region, bucket, access_key, secret_enc) VALUES (1, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE endpoint = VALUES(endpoint), region = VALUES(region), bucket = VALUES(bucket), access_key = VALUES(access_key), secret_enc = VALUES(secret_enc)`,
 		v.Endpoint, v.Region, v.Bucket, v.AccessKey, v.SecretEnc)
+	return err
+}
+
+// GetDashboardAddress returns the client dashboard web address the developer saved. ErrNotFound when none is saved.
+func (s *Store) GetDashboardAddress(ctx context.Context) (string, error) {
+	var v string
+	err := s.db.QueryRowContext(ctx, `SELECT address FROM dashboard_settings WHERE id = 1`).Scan(&v)
+	return v, notFound(err)
+}
+
+// SaveDashboardAddress replaces the one row. An empty address clears it.
+func (s *Store) SaveDashboardAddress(ctx context.Context, address string) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO dashboard_settings (id, address) VALUES (1, ?) ON DUPLICATE KEY UPDATE address = VALUES(address)`, address)
 	return err
 }
 
