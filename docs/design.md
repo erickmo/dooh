@@ -97,7 +97,7 @@ The app becomes a service for many clients. Each client manages its own station 
 **Who uses what**
 - **Developer (`frontend/console`, own subdomain `dooh-console.vernon.id`):** creates clients, sees the list of clients, resets a client's password, and turns a client on or off.
 - **Client (`frontend/dashboard`, own subdomain `dooh-dashboard.vernon.id`):** signs in with email and password. Adds its own station groups, screens and API tokens. Sees only its own.
-- **Both apps use the ui1 design** (sidebar layout, ui1 shared components and CSS). Forms stay in dialogs. The client dashboard page keeps its purple gradient band.
+- **Both apps use the ui1 design** (sidebar layout, ui1 shared components and CSS). Forms stay in dialogs. Each dialog has its own address, for example `/groups/1?dialog=edit-group`, so a link opens it. A dialog about one row adds `&item=<id>`. The client dashboard page keeps its purple gradient band.
 - **Screens:** no change. Each screen still opens with its own secret link on the dashboard subdomain, and the screen never knows which client owns it.
 
 **Decisions (say go, or change any of them)**

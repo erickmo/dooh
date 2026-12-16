@@ -6,22 +6,22 @@ import { LoadMessage } from '../components/AsyncCard'
 import Select from '../components/Select'
 import { Card, Field, PageHeader } from '../components/ui'
 import { api, errorText } from '../api'
+import { useDialogUrl } from '../data/dialogUrl'
 import { useLoad } from '../data/useLoad'
 import { dash } from '../format'
 import type { Section, Station, Template } from '../types'
 import StationDialog from './StationDialog'
 
+// Each dialog has its own address: ?dialog=edit-station, new-key or delete-station (see data/dialogUrl.ts).
 export default function StationDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { dialog, open, close } = useDialogUrl()
   const station = useLoad<Station>(`/admin/stations/${id}`)
   const templates = useLoad<Template[]>('/admin/templates')
   const [copied, setCopied] = useState(false)
-  const [keyOpen, setKeyOpen] = useState(false)
   const [keyBusy, setKeyBusy] = useState(false)
   const [keyError, setKeyError] = useState<string>()
-  const [deleteOpen, setDeleteOpen] = useState(false)
-  const [editing, setEditing] = useState(false)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string>()
   const [shownError, setShownError] = useState<string>()
@@ -56,7 +56,7 @@ export default function StationDetail() {
     setKeyError(undefined)
     try {
       await api('POST', `/admin/stations/${id}/new-key`)
-      setKeyOpen(false)
+      close()
       setCopied(false)
       station.reload()
     } catch (err) {
@@ -86,7 +86,7 @@ export default function StationDetail() {
         subtitle={s && `Screens · ${dash(s.group_name)}`}
         actions={
           s && (
-            <button type="button" className="btn-primary" onClick={() => setEditing(true)}>
+            <button type="button" className="btn-primary" onClick={() => open('edit-station')}>
               Edit
             </button>
           )
@@ -126,7 +126,7 @@ export default function StationDetail() {
                 <div className="promo-actions">
                   <button type="button" className="btn-outline" onClick={copyLink}>{copied ? 'Copied' : 'Copy'}</button>
                   <a className="btn-outline" href={s.screen_path} target="_blank" rel="noopener noreferrer">Open screen</a>
-                  <button type="button" className="btn-outline" onClick={() => setKeyOpen(true)}>New key</button>
+                  <button type="button" className="btn-outline" onClick={() => open('new-key')}>New key</button>
                 </div>
               }
             >
@@ -167,24 +167,24 @@ export default function StationDetail() {
             </Card>
           </div>
           <div className="promo-danger">
-            <button type="button" className="btn-danger" onClick={() => setDeleteOpen(true)}>Delete</button>
+            <button type="button" className="btn-danger" onClick={() => open('delete-station')}>Delete</button>
           </div>
         </>
       )}
 
-      {editing && s && (
+      {dialog === 'edit-station' && s && (
         <StationDialog
           station={s}
           onSaved={() => {
-            setEditing(false)
+            close()
             station.reload()
           }}
-          onClose={() => setEditing(false)}
+          onClose={close}
         />
       )}
 
       <ConfirmDialog
-        open={keyOpen}
+        open={dialog === 'new-key'}
         title="Make a new screen key?"
         message="The old screen link stops working straight away. Open the new screen link on the screen to show slides again."
         confirmLabel="New key"
@@ -193,12 +193,12 @@ export default function StationDetail() {
         error={keyError}
         onConfirm={makeNewKey}
         onCancel={() => {
-          setKeyOpen(false)
+          close()
           setKeyError(undefined)
         }}
       />
       <ConfirmDialog
-        open={deleteOpen}
+        open={dialog === 'delete-station'}
         title="Delete this screen?"
         message="The screen and its screen link are removed. This cannot be undone."
         confirmLabel="Delete"
@@ -207,7 +207,7 @@ export default function StationDetail() {
         error={deleteError}
         onConfirm={removeStation}
         onCancel={() => {
-          setDeleteOpen(false)
+          close()
           setDeleteError(undefined)
         }}
       />

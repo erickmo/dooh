@@ -1,21 +1,22 @@
-import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Plus } from 'lucide-react'
 import DataTable, { Pager, type Column } from '../components/DataTable'
 import Breadcrumbs from '../components/Breadcrumbs'
 import { LoadMessage } from '../components/AsyncCard'
 import { PageHeader } from '../components/ui'
+import { useDialogUrl } from '../data/dialogUrl'
 import { useListPage } from '../data/useListPage'
 import { useLoad } from '../data/useLoad'
 import { count, dash } from '../format'
 import type { Station, Template } from '../types'
 import StationDialog from './StationDialog'
 
+// New screen has its own address: ?dialog=new-station.
 export default function StationsList() {
   const navigate = useNavigate()
   const stations = useLoad<Station[]>('/admin/stations')
   const templates = useLoad<Template[]>('/admin/templates')
-  const [creating, setCreating] = useState(false)
+  const { dialog, open, close } = useDialogUrl()
 
   const templateName = (s: Station) => dash(templates.data?.find((t) => t.id === s.template)?.name ?? s.template)
   const columns: Column<Station>[] = [
@@ -33,7 +34,7 @@ export default function StationsList() {
         title="Stations"
         subtitle={stations.data && count(stations.data.length, 'screen', 'screens')}
         actions={
-          <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
+          <button type="button" className="btn-primary" onClick={() => open('new-station')}>
             <Plus size={16} aria-hidden="true" /> New station
           </button>
         }
@@ -52,13 +53,10 @@ export default function StationsList() {
         />
         <Pager start={list.start} pageLength={list.pageLength} total={total} onStart={list.setStart} onPageLength={list.setPageLength} />
       </section>
-      {creating && (
+      {dialog === 'new-station' && (
         <StationDialog
-          onSaved={(s) => {
-            setCreating(false)
-            navigate(`/stations/${s.id}`)
-          }}
-          onClose={() => setCreating(false)}
+          onSaved={(s) => navigate(`/stations/${s.id}`)}
+          onClose={close}
         />
       )}
     </>
