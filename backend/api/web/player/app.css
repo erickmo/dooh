@@ -29,7 +29,7 @@ html, body { margin:0; height:100%; background:#000; overflow:hidden; font-famil
 
 /* template: classic (white, picture first, slides in from the right) */
 .stage.classic { background:#fff; color:#1d1d1f; }
-.stage.classic .scheme { color:#e4572e; }
+.stage.classic .scheme { color:var(--accent, #e4572e); }
 .stage.classic .now { color:#1b7f5b; }
 
 /* template: bold (dark, picture behind text, yellow badge, slides up) */
@@ -44,30 +44,39 @@ html, body { margin:0; height:100%; background:#000; overflow:hidden; font-famil
 .stage.bold .progress { background:rgba(255,255,255,.15); }
 .stage.bold .progress i { background:#facc15; }
 
-/* template: grid (a page of promos per slide; the number is set per screen). Each card sizes its own text. */
-.stage.grid { background:#eef0f3; color:#1d1d1f; }
+/* template: grid (a page of promos per slide; the number is set per screen). Each card sizes its own text.
+   The accent color is the group's color theme; without one, each template keeps its own color (the fallback). */
+.stage.grid, .stage.split { background:#eef0f3; color:#1d1d1f; }
 .page-grid { position:absolute; inset:0; box-sizing:border-box; display:grid; gap:2cqw; padding:2.4cqw 2.4cqw 3.6cqw;
   grid-template-columns:repeat(var(--cols, 1), minmax(0, 1fr)); grid-template-rows:repeat(var(--rows, 1), minmax(0, 1fr)); }
 .gcard { position:relative; display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; container-type:inline-size;
   background:#fff; border-radius:1.6cqw; box-shadow:0 .4cqw 1.2cqw rgba(0,0,0,.12);
   --scheme:3.2cqw; --name:6cqw; --now:9.5cqw; --was:3.8cqw; --dates:3cqw; }
-.stage.grid .gcard .pic { flex:1 1 0; min-height:0; }
-.stage.grid .gcard .info { flex:0 0 auto; justify-content:flex-start; gap:1.4cqw; padding:3.4cqw 4cqw 4.2cqw; }
-.stage.grid .gcard .badge { position:absolute; top:2.4cqw; left:2.4cqw; z-index:2; background:#e4572e; color:#fff; font-weight:800;
+.gcard .pic { flex:1 1 0; min-height:0; }
+.gcard .info { flex:0 0 auto; justify-content:flex-start; gap:1.4cqw; padding:3.4cqw 4cqw 4.2cqw; }
+.gcard .badge { position:absolute; top:2.4cqw; left:2.4cqw; z-index:2; background:var(--accent, #e4572e); color:#fff; font-weight:800;
   font-size:3.6cqw; padding:.8cqw 2cqw; border-radius:1.4cqw; }
-.stage.grid .gcard .scheme { color:#e4572e; }
-.stage.grid .gcard .now { color:#1b7f5b; }
+.gcard .scheme { color:var(--accent, #e4572e); }
+.gcard .now { color:#1b7f5b; }
+
+/* template: split (two grids, one per section: side by side on a wide screen, one above the other on a tall screen).
+   The class is not "split": the stage also carries its template id as a class, and that must not get this layout. */
+.two-grids { position:absolute; inset:0; box-sizing:border-box; display:flex; gap:2cqw; padding:2.4cqw 2.4cqw 3.6cqw; }
+.stage.tall .two-grids { flex-direction:column; }
+.pane { position:relative; flex:1 1 0; min-width:0; min-height:0; background:#dfe4ec; border-radius:2.4cqw; }
+.pane .page-grid { inset:1.6cqw; padding:0; }
+.pane .none { position:absolute; inset:0; display:grid; place-items:center; font-size:3.4cqw; opacity:.6; }
 
 /* template: hero (full picture, a white price card on it) */
 .stage.hero { background:#0b1220; color:#1d1d1f; }
 .stage.hero .pic { position:absolute; inset:0; }
 .stage.hero .info { position:absolute; left:5cqw; bottom:6cqw; width:42%; box-sizing:border-box; background:#fff; border-radius:2cqw; box-shadow:0 1cqw 3cqw rgba(0,0,0,.35); }
 .stage.hero.tall .info { width:80%; }
-.stage.hero .scheme { color:#0f766e; }
+.stage.hero .scheme { color:var(--accent, #0f766e); }
 .stage.hero .now { color:#b91c1c; }
 
 /* template: sale (red, a yellow panel with the discount, then the picture and price) */
-.stage.sale { background:#b91c1c; color:#fff; }
+.stage.sale { background:var(--accent, #b91c1c); color:#fff; }
 .stage.sale .off { flex:0 0 30%; min-width:0; display:flex; flex-direction:column; justify-content:center; align-items:center; background:#facc15; color:#7f1d1d; }
 .stage.sale .off-num { font-size:14cqw; font-weight:900; line-height:1; }
 .stage.sale .off-word { font-size:4.5cqw; font-weight:800; letter-spacing:.2em; }
@@ -89,9 +98,20 @@ html, body { margin:0; height:100%; background:#000; overflow:hidden; font-famil
 .stage.banner .name { flex:1 1 auto; }
 .stage.banner .scheme, .stage.banner .now { color:#facc15; }
 
+/* footer: the group's logo and news ticker along the bottom. The slides and the progress bar stop above it (--foot). */
+.stage.has-foot { --foot:4.8cqw; }
+.stage.has-foot .track, .stage.has-foot .progress { bottom:var(--foot); }
+.foot { position:absolute; left:0; right:0; bottom:0; z-index:2; height:var(--foot); box-sizing:border-box; display:flex; align-items:center; gap:2.4cqw; padding:0 2.4cqw;
+  background:var(--accent, #101828); color:#fff; overflow:hidden; }
+.foot .logo { flex:0 0 auto; height:72%; max-width:16cqw; box-sizing:border-box; padding:.6cqw 1.2cqw; border-radius:1cqw; background:#fff; object-fit:contain; }
+.ticker { flex:1 1 auto; min-width:0; overflow:hidden; font-size:3cqw; font-weight:600; white-space:nowrap; }
+.tick-track { display:inline-flex; width:max-content; animation:tick var(--tick, 20s) linear infinite; }
+.tick-track span { padding-right:6cqw; }
+@keyframes tick { from { transform:translateX(0); } to { transform:translateX(-50%); } }
+
 /* progress bar and animations. The slide time is set per screen in --slide-ms. */
 .progress { position:absolute; left:0; right:0; bottom:0; height:1.2cqw; min-height:4px; z-index:3; background:rgba(0,0,0,.08); }
-.progress i { display:block; height:100%; width:0; background:#e4572e; animation:fill var(--slide-ms, 5000ms) linear forwards; }
+.progress i { display:block; height:100%; width:0; background:var(--accent, #e4572e); animation:fill var(--slide-ms, 5000ms) linear forwards; }
 .item.on .pic { animation:drift var(--slide-ms, 5000ms) ease-out both; }
 .item.on .info > * { animation:rise .7s ease both; }
 .item.on .info > :nth-child(2) { animation-delay:.1s; }
@@ -101,6 +121,6 @@ html, body { margin:0; height:100%; background:#000; overflow:hidden; font-famil
 @keyframes rise { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
 @keyframes fill { from { width:0; } to { width:100%; } }
 @media (prefers-reduced-motion: reduce) {
-  .track, .item *, .progress i { transition:none !important; animation:none !important; }
+  .track, .item *, .progress i, .tick-track { transition:none !important; animation:none !important; }
   .progress i { width:100%; }
 }

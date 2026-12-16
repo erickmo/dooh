@@ -55,6 +55,11 @@ type Group struct {
 	SlideSeconds   int
 	RefreshSeconds int
 	ItemsPerPage   int
+	News           string // footer news, one item per line
+	Color          string // a color theme id, or "" for the template's own colors
+	LogoKey        string // object key of the logo in the Space, "" when none
+	SplitLeft      int64  // the section for the left grid of the split template, 0 when none
+	SplitRight     int64  // the section for the right grid
 	StationCount   int
 	ContentCount   int
 	CreatedAt      time.Time
@@ -94,10 +99,16 @@ type Station struct {
 	ItemsPerPage   int
 	// ShownSectionID is the one section the screen shows. 0 shows every section of the group.
 	ShownSectionID int64
-	Key            string
-	ContentCount   int
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	// The group's branding and split sections, as the screen gets them.
+	News         string
+	Color        string
+	LogoKey      string
+	SplitLeft    int64
+	SplitRight   int64
+	Key          string
+	ContentCount int
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
 
 // Content is one promo slide on a screen. The picture itself is in storage; PictureKey is its object key ("" when none).
@@ -202,6 +213,13 @@ var schema = []string{
 	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS slide_seconds INT NOT NULL DEFAULT 10`,
 	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS refresh_seconds INT NOT NULL DEFAULT 300`,
 	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS items_per_page TINYINT UNSIGNED NOT NULL DEFAULT 6`,
+	// branding: footer news, a color theme, and the logo's object key (kept in the Space like a picture)
+	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS news VARCHAR(1000) NOT NULL DEFAULT ''`,
+	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS color VARCHAR(20) NOT NULL DEFAULT ''`,
+	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS logo_key VARCHAR(255) NOT NULL DEFAULT ''`,
+	// the two sections the split template shows, one per grid; 0 means none
+	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS split_left BIGINT NOT NULL DEFAULT 0`,
+	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS split_right BIGINT NOT NULL DEFAULT 0`,
 	// The group foreign key is added in Migrate, after old screens get their group.
 	`CREATE TABLE IF NOT EXISTS stations (
 		id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -603,11 +621,11 @@ func (s *Store) SetClientLogin(ctx context.Context, clientID int64, email, passw
 
 // ---- station groups (always inside one client) ----
 
-const groupSelect = `SELECT g.id, g.client_id, g.name, g.template, g.slide_seconds, g.refresh_seconds, g.items_per_page, (SELECT COUNT(*) FROM stations s WHERE s.group_id = g.id), (SELECT COUNT(*) FROM contents k WHERE k.group_id = g.id), g.created_at, g.updated_at FROM station_groups g`
+const groupSelect = `SELECT g.id, g.client_id, g.name, g.template, g.slide_seconds, g.refresh_seconds, g.items_per_page, g.news, g.color, g.logo_key, g.split_left, g.split_right, (SELECT COUNT(*) FROM stations s WHERE s.group_id = g.id), (SELECT COUNT(*) FROM contents k WHERE k.group_id = g.id), g.created_at, g.updated_at FROM station_groups g`
 
 func scanGroup(row scanner) (Group, error) {
 	var g Group
-	err := row.Scan(&g.ID, &g.ClientID, &g.Name, &g.Template, &g.SlideSeconds, &g.RefreshSeconds, &g.ItemsPerPage, &g.StationCount, &g.ContentCount, &g.CreatedAt, &g.UpdatedAt)
+	err := row.Scan(&g.ID, &g.ClientID, &g.Name, &g.Template, &g.SlideSeconds, &g.RefreshSeconds, &g.ItemsPerPage, &g.News, &g.Color, &g.LogoKey, &g.SplitLeft, &g.SplitRight, &g.StationCount, &g.ContentCount, &g.CreatedAt, &g.UpdatedAt)
 	return g, err
 }
 
@@ -638,18 +656,33 @@ func (s *Store) GetGroup(ctx context.Context, clientID, id int64) (Group, error)
 func (s *Store) SaveGroup(ctx context.Context, g *Group) error {
 	if g.ID == 0 {
 		res, err := s.db.ExecContext(ctx,
-			`INSERT INTO station_groups (client_id, name, template, slide_seconds, refresh_seconds, items_per_page) VALUES (?, ?, ?, ?, ?, ?)`,
-			g.ClientID, g.Name, g.Template, g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage)
+			`INSERT INTO station_groups (client_id, name, template, slide_seconds, refresh_seconds, items_per_page, news, color, split_left, split_right) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			g.ClientID, g.Name, g.Template, g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage, g.News, g.Color, g.SplitLeft, g.SplitRight)
 		if err != nil {
 			return err
 		}
 		g.ID, err = res.LastInsertId()
 		return err
 	}
+	// the logo is not written here: SetGroupLogo owns it
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE station_groups SET name = ?, template = ?, slide_seconds = ?, refresh_seconds = ?, items_per_page = ? WHERE id = ? AND client_id = ?`,
-		g.Name, g.Template, g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage, g.ID, g.ClientID)
+		`UPDATE station_groups SET name = ?, template = ?, slide_seconds = ?, refresh_seconds = ?, items_per_page = ?, news = ?, color = ?, split_left = ?, split_right = ? WHERE id = ? AND client_id = ?`,
+		g.Name, g.Template, g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage, g.News, g.Color, g.SplitLeft, g.SplitRight, g.ID, g.ClientID)
 	return err
+}
+
+// SetGroupLogo saves the group's logo key, or clears it when key is "". It returns the key the group had before, so the
+// caller can delete that object once the change is committed. Another client's group is ErrNotFound.
+func (s *Store) SetGroupLogo(ctx context.Context, clientID, id int64, key string) (string, error) {
+	var old string
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		if err := tx.QueryRowContext(ctx, `SELECT logo_key FROM station_groups WHERE id = ? AND client_id = ? FOR UPDATE`, id, clientID).Scan(&old); err != nil {
+			return notFound(err)
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE station_groups SET logo_key = ? WHERE id = ? AND client_id = ?`, key, id, clientID)
+		return err
+	})
+	return old, err
 }
 
 // DeleteGroup removes a group and its contents. It returns the picture keys of those contents, read in the same
@@ -664,6 +697,13 @@ func (s *Store) DeleteGroup(ctx context.Context, clientID, id int64) ([]string, 
 		var err error
 		if keys, err = groupKeys(ctx, tx, id); err != nil {
 			return err
+		}
+		var logo string
+		if err := tx.QueryRowContext(ctx, `SELECT logo_key FROM station_groups WHERE id = ?`, id).Scan(&logo); err != nil {
+			return err
+		}
+		if logo != "" {
+			keys = append(keys, logo)
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM contents WHERE group_id = ?`, id); err != nil {
 			return err
@@ -703,14 +743,16 @@ const stationSelect = `SELECT s.id, s.client_id, cl.active, s.name, s.width, s.h
 s.template, s.slide_seconds, s.refresh_seconds, s.items_per_page,
 IF(s.use_group_settings, g.template, s.template), IF(s.use_group_settings, g.slide_seconds, s.slide_seconds),
 IF(s.use_group_settings, g.refresh_seconds, s.refresh_seconds), IF(s.use_group_settings, g.items_per_page, s.items_per_page),
-s.station_key, (SELECT COUNT(*) FROM contents k WHERE k.group_id = s.group_id), s.created_at, s.updated_at, s.shown_section_id
+s.station_key, (SELECT COUNT(*) FROM contents k WHERE k.group_id = s.group_id), s.created_at, s.updated_at, s.shown_section_id,
+g.news, g.color, g.logo_key, g.split_left, g.split_right
 FROM stations s JOIN station_groups g ON g.id = s.group_id JOIN clients cl ON cl.id = s.client_id`
 
 func scanStation(row scanner) (Station, error) {
 	var st Station
 	err := row.Scan(&st.ID, &st.ClientID, &st.ClientActive, &st.Name, &st.Width, &st.Height, &st.GroupID, &st.GroupName, &st.UseGroupSettings,
 		&st.OwnTemplate, &st.OwnSlideSeconds, &st.OwnRefreshSeconds, &st.OwnItemsPerPage,
-		&st.Template, &st.SlideSeconds, &st.RefreshSeconds, &st.ItemsPerPage, &st.Key, &st.ContentCount, &st.CreatedAt, &st.UpdatedAt, &st.ShownSectionID)
+		&st.Template, &st.SlideSeconds, &st.RefreshSeconds, &st.ItemsPerPage, &st.Key, &st.ContentCount, &st.CreatedAt, &st.UpdatedAt, &st.ShownSectionID,
+		&st.News, &st.Color, &st.LogoKey, &st.SplitLeft, &st.SplitRight)
 	return st, err
 }
 
@@ -889,10 +931,10 @@ func (s *Store) ContentPicture(ctx context.Context, groupID, id int64) (Picture,
 	return p, notFound(err)
 }
 
-// PictureKeyInUse tells whether any content still uses a picture key.
+// PictureKeyInUse tells whether any content or group logo still uses a picture key.
 func (s *Store) PictureKeyInUse(ctx context.Context, key string) (bool, error) {
 	var n int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM contents WHERE picture_key = ?`, key).Scan(&n)
+	err := s.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM contents WHERE picture_key = ?) + (SELECT COUNT(*) FROM station_groups WHERE logo_key = ?)`, key, key).Scan(&n)
 	return n > 0, err
 }
 
@@ -961,6 +1003,9 @@ func (s *Store) DeleteSection(ctx context.Context, clientID, id int64) error {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE stations SET shown_section_id = 0 WHERE shown_section_id = ?`, id); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE station_groups SET split_left = IF(split_left = ?, 0, split_left), split_right = IF(split_right = ?, 0, split_right) WHERE id = ?`, id, id, gid); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `DELETE FROM sections WHERE id = ?`, id)

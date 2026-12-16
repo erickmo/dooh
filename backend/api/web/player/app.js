@@ -51,9 +51,8 @@
 
   const badgeOf = (p) => (p.discount_percent > 0 ? '<div class="badge">-' + Math.round(p.discount_percent) + '%</div>' : '');
 
-  // Rows and columns for n cards: the split closest to the screen's shape, with no empty cells.
-  const gridSplit = (n) => {
-    const shape = cfg.width / cfg.height;
+  // Rows and columns for n cards in a box of this shape (width / height): the split closest to it, with no empty cells.
+  const gridSplit = (n, shape = cfg.width / cfg.height) => {
     let best = [n, 1];
     let gap = Infinity;
     for (let cols = 1; cols <= n; cols++) {
@@ -69,17 +68,27 @@
     ? '<span class="off-num">-' + Math.round(p.discount_percent) + '%</span><span class="off-word">OFF</span>'
     : '<span class="off-word">SALE</span>');
 
+  // A grid of cards for a list of promos, sized for a box of this shape.
+  const cards = (list, shape) => {
+    const [cols, rows] = gridSplit(list.length, shape);
+    return '<div class="page-grid" style="--cols:' + cols + ';--rows:' + rows + '">' +
+      list.map((p) => '<div class="gcard">' + picBlock(p) + badgeOf(p) + infoBlock(p) + '</div>').join('') +
+      '</div>';
+  };
+  // One half of the split template: its grid, or a note when the section has no promos.
+  const pane = (list, shape) => '<div class="pane">' + (list.length ? cards(list, shape) : '<div class="none">No promos in this section.</div>') + '</div>';
+
   const templates = {
     classic: (list) => picBlock(list[0]) + infoBlock(list[0]),
     bold: (list) => picBlock(list[0]) + badgeOf(list[0]) + infoBlock(list[0]),
     hero: (list) => picBlock(list[0]) + infoBlock(list[0]),
     sale: (list) => '<div class="off">' + offOf(list[0]) + '</div>' + picBlock(list[0]) + infoBlock(list[0]),
     banner: (list) => picBlock(list[0]) + infoBlock(list[0]),
-    grid: (list) => {
-      const [cols, rows] = gridSplit(list.length);
-      return '<div class="page-grid" style="--cols:' + cols + ';--rows:' + rows + '">' +
-        list.map((p) => '<div class="gcard">' + picBlock(p) + badgeOf(p) + infoBlock(p) + '</div>').join('') +
-        '</div>';
+    grid: (list) => cards(list),
+    // two grids, one per section (cfg.split). The slide gets [left list, right list]; each half is a box of half the screen
+    split: ([left, right]) => {
+      const shape = cfg.width >= cfg.height ? cfg.width / 2 / cfg.height : cfg.width / (cfg.height / 2);
+      return '<div class="two-grids">' + pane(left, shape) + pane(right, shape) + '</div>';
     },
   };
 
@@ -107,8 +116,18 @@
   const buildStage = () => {
     if (stage) return;
     const orientation = cfg.width >= cfg.height ? 'wide' : 'tall';
-    screenEl.innerHTML = '<div class="stage ' + cfg.template + ' ' + orientation + '" style="width:' + cfg.width + 'px;height:' + cfg.height + 'px;--slide-ms:' + cfg.slide_seconds * 1000 + 'ms">' +
-      '<div class="track"></div><div class="progress"><i></i></div></div>';
+    // the footer shows the group's logo and news ticker, when it has either
+    const news = cfg.news.join('   •   ');
+    const footed = cfg.logo || news;
+    const foot = !footed ? '' : '<div class="foot">' +
+      (cfg.logo ? '<img class="logo" src="' + esc(cfg.logo) + '" alt="" onerror="this.remove()">' : '') +
+      (news ? '<div class="ticker" style="--tick:' + Math.max(8, news.length * 0.2) + 's"><div class="tick-track">' +
+        '<span>' + esc(news) + '</span><span aria-hidden="true">' + esc(news) + '</span></div></div>' : '') +
+      '</div>';
+    const accent = cfg.accent ? '--accent:' + cfg.accent + ';' : '';
+    screenEl.innerHTML = '<div class="stage ' + cfg.template + ' ' + orientation + (footed ? ' has-foot' : '') +
+      '" style="width:' + cfg.width + 'px;height:' + cfg.height + 'px;--slide-ms:' + cfg.slide_seconds * 1000 + 'ms;' + accent + '">' +
+      '<div class="track"></div><div class="progress"><i></i></div>' + foot + '</div>';
     stage = screenEl.firstElementChild;
     track = stage.querySelector('.track');
     bar = stage.querySelector('.progress i');
@@ -127,6 +146,22 @@
     timer = setTimeout(() => showItem((index + 1) % items.length), cfg.slide_seconds * 1000);
   };
 
+  // The slides for a template. classic, bold, hero and the others: one promo per slide. grid: one page of
+  // items_per_page promos per slide. split: one page from each grid per slide; a grid with fewer pages starts over.
+  const slidesOf = (promos) => {
+    const size = cfg.template === 'grid' || cfg.template === 'split' ? cfg.items_per_page : 1;
+    const pages = (list) => {
+      const out = [];
+      for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+      return out;
+    };
+    if (cfg.template !== 'split') return pages(promos);
+    const left = pages(promos.filter((p) => p.section_id === cfg.split[0]));
+    const right = pages(promos.filter((p) => p.section_id === cfg.split[1]));
+    const pick = (list, i) => (list.length ? list[i % list.length] : []);
+    return Array.from({ length: Math.max(left.length, right.length) }, (_, i) => [pick(left, i), pick(right, i)]);
+  };
+
   const render = (promos) => {
     if (!promos.length) {
       clearTimeout(timer);
@@ -134,11 +169,7 @@
       return;
     }
     buildStage();
-    // classic and bold: one promo per slide. grid: one page of items_per_page promos per slide.
-    const size = cfg.template === 'grid' ? cfg.items_per_page : 1;
-    const slides = [];
-    for (let i = 0; i < promos.length; i += size) slides.push(promos.slice(i, i + size));
-    track.innerHTML = slides.map((list) => '<div class="item">' + templates[cfg.template](list) + '</div>').join('');
+    track.innerHTML = slidesOf(promos).map((slide) => '<div class="item">' + templates[cfg.template](slide) + '</div>').join('');
     items = Array.from(track.children);
     showItem(Math.min(index, items.length - 1));
   };

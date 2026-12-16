@@ -83,10 +83,16 @@ type template struct {
 	Name string
 }
 
-var templates = []template{{"classic", "Classic"}, {"bold", "Bold"}, {"grid", "Grid"}, {"hero", "Hero"}, {"sale", "Sale"}, {"banner", "Banner"}}
+var templates = []template{{"classic", "Classic"}, {"bold", "Bold"}, {"grid", "Grid"}, {"hero", "Hero"}, {"sale", "Sale"}, {"banner", "Banner"}, {"split", "Two grids"}}
 
 // Promos per page for the grid template. Each number splits into rows and columns cleanly.
 var gridSizes = []int{1, 2, 3, 4, 6, 8, 9, 12}
+
+// colorThemes are the accent colors a group can pick: id → color. "" keeps each template's own colors.
+var colorThemes = map[string]string{"red": "#b91c1c", "green": "#15803d", "blue": "#1d4ed8", "purple": "#7e22ce"}
+
+// newsLimit is the most characters the footer news can hold.
+const newsLimit = 1000
 
 func validGridSize(n int) bool {
 	for _, g := range gridSizes {
@@ -130,6 +136,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/admin/groups/{id}", s.client(s.getGroup))
 	mux.HandleFunc("PUT /api/admin/groups/{id}", s.client(s.updateGroup))
 	mux.HandleFunc("DELETE /api/admin/groups/{id}", s.client(s.deleteGroup))
+	mux.HandleFunc("PUT /api/admin/groups/{id}/logo", s.client(s.saveGroupLogo))
+	mux.HandleFunc("DELETE /api/admin/groups/{id}/logo", s.client(s.deleteGroupLogo))
 	mux.HandleFunc("GET /api/admin/stations", s.client(s.listStations))
 	mux.HandleFunc("POST /api/admin/stations", s.client(s.createStation))
 	mux.HandleFunc("GET /api/admin/stations/{id}", s.client(s.getStation))
@@ -174,6 +182,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /station/{key}/config", s.stationConfig)
 	mux.HandleFunc("GET /station/{key}/promos", s.stationPromos)
 	mux.HandleFunc("GET /station/{key}/picture/{id}", s.stationPicture)
+	mux.HandleFunc("GET /station/{key}/logo", s.stationLogo)
 
 	mux.Handle("GET /player/", http.StripPrefix("/player/", http.FileServerFS(web.PlayerFS())))
 	// older links used /admin/; send them to the home page
@@ -424,6 +433,11 @@ type groupDTO struct {
 	SlideSeconds   int       `json:"slide_seconds"`
 	RefreshSeconds int       `json:"refresh_seconds"`
 	ItemsPerPage   int       `json:"items_per_page"`
+	News           string    `json:"news"`
+	Color          string    `json:"color"`
+	Logo           bool      `json:"logo"` // true when the group has a logo
+	SplitLeft      int64     `json:"split_left"`
+	SplitRight     int64     `json:"split_right"`
 	StationCount   int       `json:"station_count"`
 	ContentCount   int       `json:"content_count"`
 	CreatedAt      time.Time `json:"created_at"`
@@ -433,18 +447,23 @@ type groupDTO struct {
 func toGroupDTO(g store.Group) groupDTO {
 	return groupDTO{
 		ID: g.ID, Name: g.Name, Template: g.Template, SlideSeconds: g.SlideSeconds, RefreshSeconds: g.RefreshSeconds,
-		ItemsPerPage: g.ItemsPerPage, StationCount: g.StationCount, ContentCount: g.ContentCount,
+		ItemsPerPage: g.ItemsPerPage, News: g.News, Color: g.Color, Logo: g.LogoKey != "",
+		SplitLeft: g.SplitLeft, SplitRight: g.SplitRight, StationCount: g.StationCount, ContentCount: g.ContentCount,
 		CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
 	}
 }
 
-// groupInput is the group form: a name, plus the layout and timing that screens inherit.
+// groupInput is the group form: a name, plus the layout, timing and branding that screens inherit.
 type groupInput struct {
 	Name           string `json:"name"`
 	Template       string `json:"template"`
 	SlideSeconds   int    `json:"slide_seconds"`
 	RefreshSeconds int    `json:"refresh_seconds"`
 	ItemsPerPage   int    `json:"items_per_page"`
+	News           string `json:"news"`
+	Color          string `json:"color"`
+	SplitLeft      int64  `json:"split_left"`
+	SplitRight     int64  `json:"split_right"`
 }
 
 // checkGroup tidies the group form and returns a message for the first problem, or "".
@@ -452,7 +471,49 @@ func checkGroup(in *groupInput) string {
 	if msg := checkGroupName(&in.Name); msg != "" {
 		return msg
 	}
+	if utf8.RuneCountInString(in.News) > newsLimit {
+		return "The news can be up to 1000 characters."
+	}
+	if _, ok := colorThemes[in.Color]; !ok && in.Color != "" {
+		return "Pick a color from the list."
+	}
 	return checkTiming(in.Template, in.SlideSeconds, in.RefreshSeconds, in.ItemsPerPage)
+}
+
+// validGroup checks a whole group form, including the two sections of the split template. It writes the answer
+// and returns false on a problem. groupID is 0 for a new group, which has no sections yet.
+func (s *Server) validGroup(w http.ResponseWriter, r *http.Request, groupID int64, in *groupInput) bool {
+	msg := checkGroup(in)
+	if msg == "" && in.Template == "split" {
+		var err error
+		if msg, err = s.splitMsg(r, groupID, in); err != nil {
+			s.fail(w, err)
+			return false
+		}
+	}
+	if msg != "" {
+		writeError(w, http.StatusUnprocessableEntity, msg)
+		return false
+	}
+	return true
+}
+
+// splitMsg checks that the split template has two different sections of this group. It returns a message for the
+// first problem, or "".
+func (s *Server) splitMsg(r *http.Request, groupID int64, in *groupInput) (string, error) {
+	if in.SplitLeft == 0 || in.SplitRight == 0 || in.SplitLeft == in.SplitRight {
+		return "Pick two different sections, one for each grid.", nil
+	}
+	for _, id := range []int64{in.SplitLeft, in.SplitRight} {
+		sec, err := s.store.GetSection(r.Context(), clientID(r), id)
+		if errors.Is(err, store.ErrNotFound) || (err == nil && sec.GroupID != groupID) {
+			return "Pick sections of this group.", nil
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+	return "", nil
 }
 
 // checkTiming returns a message for the first bad layout or timing value, or "".
@@ -498,13 +559,13 @@ func (s *Server) createGroup(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	if msg := checkGroup(&in); msg != "" {
-		writeError(w, http.StatusUnprocessableEntity, msg)
+	if !s.validGroup(w, r, 0, &in) {
 		return
 	}
 	g := store.Group{
 		ClientID: clientID(r), Name: in.Name, Template: in.Template,
 		SlideSeconds: in.SlideSeconds, RefreshSeconds: in.RefreshSeconds, ItemsPerPage: in.ItemsPerPage,
+		News: in.News, Color: in.Color, SplitLeft: in.SplitLeft, SplitRight: in.SplitRight,
 	}
 	if err := s.store.SaveGroup(r.Context(), &g); err != nil {
 		s.fail(w, err)
@@ -531,16 +592,19 @@ func (s *Server) updateGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// a field that is not sent keeps its saved value
-	in := groupInput{Name: g.Name, Template: g.Template, SlideSeconds: g.SlideSeconds, RefreshSeconds: g.RefreshSeconds, ItemsPerPage: g.ItemsPerPage}
+	in := groupInput{
+		Name: g.Name, Template: g.Template, SlideSeconds: g.SlideSeconds, RefreshSeconds: g.RefreshSeconds, ItemsPerPage: g.ItemsPerPage,
+		News: g.News, Color: g.Color, SplitLeft: g.SplitLeft, SplitRight: g.SplitRight,
+	}
 	if !decode(w, r, &in) {
 		return
 	}
-	if msg := checkGroup(&in); msg != "" {
-		writeError(w, http.StatusUnprocessableEntity, msg)
+	if !s.validGroup(w, r, id, &in) {
 		return
 	}
 	g.Name, g.Template = in.Name, in.Template
 	g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage = in.SlideSeconds, in.RefreshSeconds, in.ItemsPerPage
+	g.News, g.Color, g.SplitLeft, g.SplitRight = in.News, in.Color, in.SplitLeft, in.SplitRight
 	if err := s.store.SaveGroup(r.Context(), &g); err != nil {
 		s.fail(w, err)
 		return
@@ -567,6 +631,52 @@ func (s *Server) deleteGroup(w http.ResponseWriter, r *http.Request) {
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// saveGroupLogo sets a group's logo. Send the image in the picture field. A new logo replaces the old one.
+func (s *Server) saveGroupLogo(w http.ResponseWriter, r *http.Request) {
+	g, ok := s.ownGroup(w, r)
+	if !ok {
+		return
+	}
+	if !readUpload(w, r) {
+		return
+	}
+	data, ctype, msg := readPicture(r)
+	if msg == "" && data == nil {
+		msg = "logo is required. Send the image in the picture field."
+	}
+	if msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	pic, err := s.putPicture(r.Context(), clientID(r), g.ID, ctype, data)
+	if err != nil {
+		s.pictureError(w, err)
+		return
+	}
+	old, err := s.store.SetGroupLogo(r.Context(), clientID(r), g.ID, pic.Key)
+	if err != nil {
+		s.dropPicture(r.Context(), pic.Key) // the new object is not used, so it goes
+		s.pictureError(w, err)
+		return
+	}
+	s.dropPicture(r.Context(), old)
+	s.reloadGroup(w, r, g.ID, http.StatusOK)
+}
+
+// deleteGroupLogo removes a group's logo. Its screens then show none.
+func (s *Server) deleteGroupLogo(w http.ResponseWriter, r *http.Request) {
+	g, ok := s.ownGroup(w, r)
+	if !ok {
+		return
+	}
+	old, err := s.store.SetGroupLogo(r.Context(), clientID(r), g.ID, "")
+	if s.lookupFailed(w, err, "Group not found.") {
+		return
+	}
+	s.dropPicture(r.Context(), old)
+	s.reloadGroup(w, r, g.ID, http.StatusOK)
 }
 
 func (s *Server) reloadGroup(w http.ResponseWriter, r *http.Request, id int64, status int) {
@@ -1373,11 +1483,44 @@ func (s *Server) stationConfig(w http.ResponseWriter, r *http.Request) {
 		turnedOff(w)
 		return
 	}
+	logo := ""
+	if st.LogoKey != "" {
+		logo = "/station/" + st.Key + "/logo"
+	}
 	noStore(w)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"name": st.Name, "template": st.Template, "width": st.Width, "height": st.Height,
 		"slide_seconds": st.SlideSeconds, "refresh_seconds": st.RefreshSeconds, "items_per_page": st.ItemsPerPage,
+		"logo": logo, "news": newsLines(st.News), "accent": colorThemes[st.Color], "split": []int64{st.SplitLeft, st.SplitRight},
 	})
+}
+
+// newsLines splits the footer news into its items: one per line, blank lines left out. Never nil, so JSON gets [].
+func newsLines(text string) []string {
+	out := []string{}
+	for _, line := range strings.Split(text, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			out = append(out, line)
+		}
+	}
+	return out
+}
+
+// stationLogo sends the player to a short signed link to the group's logo. A group with no logo gives 404.
+func (s *Server) stationLogo(w http.ResponseWriter, r *http.Request) {
+	st, ok := s.stationByKey(w, r)
+	if !ok {
+		return
+	}
+	if !st.ClientActive {
+		turnedOff(w)
+		return
+	}
+	if st.LogoKey == "" {
+		writeError(w, http.StatusNotFound, "Not found.")
+		return
+	}
+	s.redirectToPicture(w, r, st.LogoKey)
 }
 
 func (s *Server) stationPromos(w http.ResponseWriter, r *http.Request) {
@@ -1394,15 +1537,19 @@ func (s *Server) stationPromos(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	if st.ShownSectionID != 0 {
-		var one []store.Content
-		for _, c := range list {
-			if c.SectionID == st.ShownSectionID {
-				one = append(one, c)
+	// the split template shows its two sections; other templates show the screen's one section, or all
+	var kept []store.Content
+	for _, c := range list {
+		switch {
+		case st.Template == "split":
+			if c.SectionID == st.SplitLeft || c.SectionID == st.SplitRight {
+				kept = append(kept, c)
 			}
+		case st.ShownSectionID == 0 || c.SectionID == st.ShownSectionID:
+			kept = append(kept, c)
 		}
-		list = one
 	}
+	list = kept
 	noStore(w)
 	writeJSON(w, http.StatusOK, map[string]any{"updated_at": time.Now().UTC(), "promos": toPromoDTOs(list, st.Key)})
 }
@@ -1426,6 +1573,11 @@ func (s *Server) stationPicture(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	s.redirectToPicture(w, r, pic.Key)
+}
+
+// redirectToPicture sends the player to a short signed link to an object in the Space. The link is never cached.
+func (s *Server) redirectToPicture(w http.ResponseWriter, r *http.Request, key string) {
 	obj, err := s.objects(r.Context())
 	if err != nil {
 		// not set, or the saved key cannot be opened: no picture for now
@@ -1433,9 +1585,9 @@ func (s *Server) stationPicture(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, storageNotSet)
 		return
 	}
-	link, err := obj.SignedURL(r.Context(), pic.Key)
+	link, err := obj.SignedURL(r.Context(), key)
 	if err != nil {
-		s.log.Error("picture link failed", "key", pic.Key, "error", err)
+		s.log.Error("picture link failed", "key", key, "error", err)
 		writeError(w, http.StatusServiceUnavailable, "The picture could not be loaded. Try again.")
 		return
 	}

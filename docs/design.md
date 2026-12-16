@@ -1,6 +1,6 @@
 # Promo Display: Design (approved)
 
-Approved by the owner on 2026-12-12. The screens, the six designs (Classic, Bold, Grid, Hero, Sale, Banner; the last three were added on 2026-12-16) and the admin page are built to this doc.
+Approved by the owner on 2026-12-12. The screens, the seven designs (Classic, Bold, Grid, Hero, Sale, Banner, Two grids; the last four were added on 2026-12-16) and the admin page are built to this doc.
 
 Revised 2026-12-15: sections inside station groups; a screen can show one section. Earlier: data model v3 (station groups, contents through the API, templates; connections removed).
 
@@ -73,13 +73,15 @@ The master reads the database. There is no outside data source and no cache.
 ## My calls (change any of them)
 
 - **Audience**: shoppers in a store. Big picture, big price.
+- **Two grids template** (`split`, added 2026-12-16): the screen is split into two grids, one per section of the group (side by side on a wide screen, one above the other on a tall screen). The group picks the two sections. Each slide shows one page from each grid; a grid with fewer pages starts again while the other is still going. The screen's own "show one section" pick does not apply here.
+- **Branding per group** (added 2026-12-16): each group can set a logo, footer news (a ticker along the bottom of the screen, one item per line) and a color (red, green, blue or purple, or the template's own colors). The footer and the logo use the color; the labels, badges and progress bar use it too. Screens of the group show the same branding.
 - **Hero, Sale and Banner templates** (added 2026-12-16): Hero has the full picture with a white price card on it. Sale is red, with a big yellow panel showing the discount (or the word SALE when the promo has no discount), then the picture and price. Banner has the full picture with a dark strip along the bottom for the name and price.
 - **Grid template**: one page of promos per slide. The number per page is set per screen (1, 2, 3, 4, 6, 8, 9 or 12). Rows and columns follow the screen shape; a last page with fewer promos fills only the cells it needs.
 - **Screen size**: each screen has its own width and height. Presets: 1920×1080 (wide) and 1080×1920 (tall). The template scales to fit.
 - **Promo source**: each promo is a content added through the API. No outside data source.
 - **Station key**: random. Shown in the admin page. Can be made new again.
 - **Picture storage**: the picture is uploaded with the content to object storage (DigitalOcean Space, set on the console Storage page). The database keeps only its object key. No fetching from any other address.
-- **Animation**: products slide one after another, each shown for the screen's slide time (default 5 seconds). Classic slides in from the right. Bold slides up from the bottom. Hero, Sale and Banner slide in from the right, like Classic. The picture slowly zooms out, and the text rises in. A progress bar shows time left. A screen can turn animation off when the reduce-motion setting is on.
+- **Animation**: products slide one after another, each shown for the screen's slide time (default 5 seconds). Classic slides in from the right. Bold slides up from the bottom. Hero, Sale, Banner and Two grids slide in from the right, like Classic. The picture slowly zooms out, and the text rises in. A progress bar shows time left. A screen can turn animation off when the reduce-motion setting is on.
 
 ## Open for later
 
@@ -137,9 +139,12 @@ All errors return JSON `{"error": "message"}` with a fitting status (400, 401, 4
 ### Admin API (`/api/admin/...`, header `Authorization: Bearer <token>`)
 
 - Station groups
-  - `GET /api/admin/groups` → `[{id, name, template, slide_seconds, refresh_seconds, items_per_page, station_count, content_count, created_at, updated_at}]`
-  - `POST /api/admin/groups` body `{name, template, slide_seconds, refresh_seconds, items_per_page}` → created. A field that is not sent gets the default: classic, 10, 300, 6.
-  - `GET|PUT|DELETE /api/admin/groups/{id}`. A PUT keeps the saved value of any field it does not send. Delete returns 409 if the group still has stations. Otherwise it removes the group's promo slides and their pictures.
+  - `GET /api/admin/groups` → `[{id, name, template, slide_seconds, refresh_seconds, items_per_page, news, color, logo, split_left, split_right, station_count, content_count, created_at, updated_at}]`
+  - `POST /api/admin/groups` body `{name, template, slide_seconds, refresh_seconds, items_per_page, news, color, split_left, split_right}` → created. A field that is not sent gets the default: classic, 10, 300, 6, no news, template colors, no sections.
+  - `GET|PUT|DELETE /api/admin/groups/{id}`. A PUT keeps the saved value of any field it does not send. Delete returns 409 if the group still has stations. Otherwise it removes the group's promo slides, their pictures and the logo.
+  - Branding (applies to every screen of the group, whatever its own settings): `news` is the footer news, one item per line, up to 1000 characters. `color` is `""` (the template's own colors) or one of `red`, `green`, `blue`, `purple`. Anything else → 422.
+  - `PUT /api/admin/groups/{id}/logo`, `multipart/form-data` with the image in the `picture` field (JPEG, PNG or WebP, 5 MB or less) → the group (200). A new logo replaces the old one. `DELETE /api/admin/groups/{id}/logo` → the group (200), with no logo.
+  - Split template (`template` = `split`): `split_left` and `split_right` must be two different sections of this group, else 422. Deleting one of those sections sets its pick back to 0.
   - `GET /api/admin/groups/{id}/contents` → the group's promo slides, oldest first.
   - `POST /api/admin/groups/{id}/contents`, `multipart/form-data` → created. Same fields and rules as the Content API below.
   - `PUT /api/admin/contents/{id}`, `DELETE /api/admin/contents/{id}`: same as the Content API below.
@@ -158,9 +163,9 @@ All errors return JSON `{"error": "message"}` with a fitting status (400, 401, 4
   - `PUT /api/admin/stations/{id}/shown-section` body `{section_id}` → station. `0` shows every section of the screen's group; otherwise one of its sections. Moving a screen to another group resets this to 0. The screen's promo list (`GET /station/<key>/promos`) gives only that section's promos.
   - `use_group_settings` (boolean): when true, the screen shows its group's `template`, `slide_seconds`, `refresh_seconds` and `items_per_page`. `own_settings` always holds the screen's own four values, kept while the switch is on, so turning it off brings them back. The four top-level values are the effective ones (what the screen shows).
   - Fields returned: `id, name, template, width, height, group_id, group_name, slide_seconds, refresh_seconds, items_per_page, station_key, screen_path, content_count, created_at, updated_at`. `screen_path` is `/station/<key>/`.
-  - Limits: name 1–100 characters. width 320–7680, height 320–4320. slide_seconds 2–120. refresh_seconds 30–3600. items_per_page is one of 1, 2, 3, 4, 6, 8, 9, 12 (default 6). template is one of classic, bold, grid, hero, sale, banner. group_id must be one of this client's groups.
+  - Limits: name 1–100 characters. width 320–7680, height 320–4320. slide_seconds 2–120. refresh_seconds 30–3600. items_per_page is one of 1, 2, 3, 4, 6, 8, 9, 12 (default 6). template is one of classic, bold, grid, hero, sale, banner, split. group_id must be one of this client's groups.
 - Templates
-  - `GET /api/admin/templates` → `[{id, name, station_count}]`. Ids `classic` (Classic), `bold` (Bold), `grid` (Grid), `hero` (Hero), `sale` (Sale) and `banner` (Banner).
+  - `GET /api/admin/templates` → `[{id, name, station_count}]`. Ids `classic` (Classic), `bold` (Bold), `grid` (Grid), `hero` (Hero), `sale` (Sale), `banner` (Banner) and `split` (Two grids).
 - API tokens
   - `GET /api/admin/api-tokens` → `[{id, name, created_at, last_used_at}]`. Never the token value.
   - `POST /api/admin/api-tokens` body `{name}` → `{id, name, token, created_at}`. `token` is shown only in this response.
@@ -190,7 +195,8 @@ Content object (used by the admin list and the Content API):
 ### Station API (no login, the key in the address is the only access)
 
 - `GET /station/{key}/` → the player page (HTML)
-- `GET /station/{key}/config` → `{name, template, width, height, slide_seconds, refresh_seconds, items_per_page}`
+- `GET /station/{key}/config` → `{name, template, width, height, slide_seconds, refresh_seconds, items_per_page, logo, news, accent, split}`. `logo` is the logo's path, or `""`. `news` is a list of items. `accent` is the color's hex, or `""`. `split` is the two section ids of the split template.
+- `GET /station/{key}/logo` → a short signed link to the group's logo (302). 404 when the group has no logo.
 - `GET /station/{key}/promos` → `{updated_at, promos: [...]}`. Each promo is a content, with `id, name, picture, price, old_price, currency, promo_title, promo_start, promo_end, discount_percent`. `picture` is a path on the master. Order: `created_at`, then `id`. Dates are `YYYY-MM-DD` or `null`.
 - `GET /station/{key}/picture/{content_id}` → a short signed link to the stored picture (302). 404 unless the content belongs to this screen's group.
 - Unknown key → 404 with no other detail.

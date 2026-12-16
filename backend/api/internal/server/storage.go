@@ -201,19 +201,11 @@ func pictureKey(clientID, groupID int64, ctype string) (string, error) {
 func (s *Server) saveContent(ctx context.Context, c *store.Content, clientID int64, ctype string, data []byte) (string, error) {
 	var pic *store.Picture
 	if data != nil {
-		obj, err := s.objects(ctx)
+		p, err := s.putPicture(ctx, clientID, c.GroupID, ctype, data)
 		if err != nil {
 			return "", err
 		}
-		key, err := pictureKey(clientID, c.GroupID, ctype)
-		if err != nil {
-			return "", err
-		}
-		if err := obj.Put(ctx, key, ctype, data); err != nil {
-			s.log.Error("picture upload failed", "key", key, "error", err)
-			return "", errUpload
-		}
-		pic = &store.Picture{Type: ctype, Key: key}
+		pic = &p
 	}
 	old, err := s.store.SaveContent(ctx, c, pic)
 	if err != nil && pic != nil {
@@ -221,6 +213,23 @@ func (s *Server) saveContent(ctx context.Context, c *store.Content, clientID int
 		s.dropPicture(ctx, pic.Key)
 	}
 	return old, err
+}
+
+// putPicture uploads a picture for a group under a new key, and returns where it is kept.
+func (s *Server) putPicture(ctx context.Context, clientID, groupID int64, ctype string, data []byte) (store.Picture, error) {
+	obj, err := s.objects(ctx)
+	if err != nil {
+		return store.Picture{}, err
+	}
+	key, err := pictureKey(clientID, groupID, ctype)
+	if err != nil {
+		return store.Picture{}, err
+	}
+	if err := obj.Put(ctx, key, ctype, data); err != nil {
+		s.log.Error("picture upload failed", "key", key, "error", err)
+		return store.Picture{}, errUpload
+	}
+	return store.Picture{Type: ctype, Key: key}, nil
 }
 
 // pictureError answers a picture save that failed: storage not set, the upload refused, or anything else.
