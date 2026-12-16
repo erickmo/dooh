@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { Fragment, useState, type FormEvent } from 'react'
 import { Plus } from 'lucide-react'
 import Breadcrumbs from '../components/Breadcrumbs'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -11,13 +11,14 @@ import { useDialogUrl } from '../data/dialogUrl'
 import { useListPage } from '../data/useListPage'
 import { useLoad } from '../data/useLoad'
 import { dateTime } from '../format'
-import type { ApiToken, CreatedApiToken } from '../types'
+import type { ApiToken, CreatedApiToken, Group } from '../types'
 
 // API access: tokens that let this client's own system add promo slides to a group.
 // A new token is shown once, in the card under the heading. Its value is never shown again.
 // Dialogs have their own addresses: ?dialog=new-token, or ?dialog=revoke-token&item=<id>. The token value never goes in the address.
 export default function ApiAccess() {
   const tokens = useLoad<ApiToken[]>('/admin/api-tokens')
+  const groups = useLoad<Group[]>('/admin/groups')
   const { dialog, item, open, close } = useDialogUrl()
   const [created, setCreated] = useState<CreatedApiToken>()
   const [copied, setCopied] = useState(false)
@@ -131,7 +132,19 @@ export default function ApiAccess() {
           />
           <Pager start={list.start} pageLength={list.pageLength} total={total} onStart={list.setStart} onPageLength={list.setPageLength} />
         </section>
-        <Card title="Example request" subtitle="Adds one promo slide to a group. GROUP_ID is the number in the group's page address (/groups/number).">
+        <Card title="Example request" subtitle="Adds one promo slide to a group. Replace GROUP_ID with the ID of one of your groups below.">
+          {(groups.error || groups.data === undefined) && <LoadMessage state={groups} failText="Could not load your groups." />}
+          {groups.data?.length === 0 && <p className="muted small">No station groups yet. Add one first.</p>}
+          {groups.data && groups.data.length > 0 && (
+            <dl className="detail-grid">
+              {groups.data.map((g) => (
+                <Fragment key={g.id}>
+                  <dt>{g.name}</dt>
+                  <dd>ID {g.id}</dd>
+                </Fragment>
+              ))}
+            </dl>
+          )}
           <pre className="erp-pre">{example}</pre>
         </Card>
       </div>

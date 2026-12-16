@@ -44,6 +44,17 @@
   fill: var(--ink-3);
 }
 
+/* Small colour square next to a colour value on the group page. */
+.brand-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
 .start-done {
   color: var(--ok-ink, #067647);
   font-weight: 600;

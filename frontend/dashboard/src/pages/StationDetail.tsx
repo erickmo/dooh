@@ -103,7 +103,12 @@ export default function StationDetail() {
                 <dt>Group</dt>
                 <dd>{dash(s.group_name)}</dd>
                 <dt>Settings</dt>
-                <dd>{s.use_group_settings ? `From the group “${s.group_name}”` : 'This screen’s own'}</dd>
+                <dd>
+                  {s.use_group_settings
+                    ? `From the group “${s.group_name}”: template, seconds per slide, refresh and items per page.`
+                    : 'This screen’s own template, seconds per slide, refresh and items per page.'}{' '}
+                  Logo, colours and news always come from the group.
+                </dd>
                 <dt>Template</dt>
                 <dd>{templateName}</dd>
                 <dt>Screen size</dt>
@@ -125,13 +130,13 @@ export default function StationDetail() {
               footer={
                 <div className="promo-actions">
                   <button type="button" className="btn-outline" onClick={copyLink}>{copied ? 'Copied' : 'Copy'}</button>
-                  <a className="btn-outline" href={s.screen_path} target="_blank" rel="noopener noreferrer">Open screen</a>
+                  <a className="btn-outline" href={s.screen_path} target="_blank" rel="noopener noreferrer">Preview here</a>
                   <button type="button" className="btn-outline" onClick={() => open('new-key')}>New key</button>
                 </div>
               }
             >
               <p className="muted small">
-                No app to install. Open this address in any web browser on the screen (Chrome, Edge or Safari). Press F11 to show it full screen.
+                No app to install. On the TV, open this address in its web browser (Chrome, Edge or Safari), then press F11 for full screen. Preview here opens the screen on this computer only.
               </p>
               <dl className="detail-grid">
                 <dt>Screen key</dt>
@@ -146,7 +151,16 @@ export default function StationDetail() {
               subtitle="A screen shows every section of its group, or just one of them."
             >
               {sections.error && <LoadMessage state={sections} failText="Could not load the sections." />}
-              <Field label="Show on this screen" hint="The screen changes at its next refresh.">
+              <Field
+                label="Show on this screen"
+                hint={
+                  s.template === 'split'
+                    ? 'Two grids shows the two sections the group picks, so this choice has no effect.'
+                    : sections.data?.length === 0
+                      ? 'This group has no sections yet. Add sections on the group page.'
+                      : 'The screen changes at its next refresh.'
+                }
+              >
                 <Select
                   options={[{ value: '0', label: 'All sections' }, ...(sections.data ?? []).map((sec) => ({ value: String(sec.id), label: sec.name }))]}
                   value={String(s.shown_section_id)}

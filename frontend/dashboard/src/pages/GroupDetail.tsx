@@ -54,6 +54,7 @@ export default function GroupDetail() {
   const stationColumns: Column<Station>[] = [
     { key: 'name', header: 'Name', render: (s) => s.name },
     { key: 'template', header: 'Template', render: (s) => templateName(s.template) },
+    { key: 'settings', header: 'Settings', nowrap: true, render: (s) => (s.use_group_settings ? 'Group' : 'Own') },
     { key: 'size', header: 'Screen size', nowrap: true, render: (s) => `${s.width} × ${s.height}` },
   ]
 
@@ -103,6 +104,7 @@ export default function GroupDetail() {
 
   const allContents = contents.data ?? []
   const sectionList = sections.data ?? []
+  const sectionName = (id: number) => dash(sectionList.find((sec) => sec.id === id)?.name)
   const inSection = (sectionID: number) => allContents.filter((c) => c.section_id === sectionID)
   const withoutSection = allContents.filter((c) => c.section_id === 0)
   const emptyNoSection = sectionList.length > 0 ? 'No promo slides without a section.' : 'No promo slides yet.'
@@ -131,6 +133,37 @@ export default function GroupDetail() {
       {g && (
         <>
           <div className="detail-cards">
+            <Card title="Branding" subtitle="The logo and news show on every screen in this group, whatever the screen’s settings. The background colour shows on Classic, Grid and Two grids only.">
+              <dl className="detail-grid">
+                <dt>Logo</dt>
+                <dd>{g.logo ? `On, at the ${g.logo_side} of the footer` : 'Off'}</dd>
+                <dt>Accent color</dt>
+                <dd>
+                  <span className="brand-swatch" style={{ background: g.color }} aria-hidden="true" />
+                  {dash(g.color)}
+                </dd>
+                <dt>Background color</dt>
+                <dd>
+                  <span className="brand-swatch" style={{ background: g.background_color }} aria-hidden="true" />
+                  {dash(g.background_color)}
+                </dd>
+                <dt>Footer text color</dt>
+                <dd>
+                  <span className="brand-swatch" style={{ background: g.footer_text_color }} aria-hidden="true" />
+                  {g.footer_text_color || 'White (default)'}
+                </dd>
+                <dt>News</dt>
+                <dd>{dash(g.news.split('\n').map((t) => t.trim()).filter((t) => t !== '').join(' • '))}</dd>
+                {g.template === 'split' && (
+                  <>
+                    <dt>Left section</dt>
+                    <dd>{sectionName(g.split_left)}</dd>
+                    <dt>Right section</dt>
+                    <dd>{sectionName(g.split_right)}</dd>
+                  </>
+                )}
+              </dl>
+            </Card>
             <Card title="Layout and timing" subtitle="Screens that use group settings show these.">
               <dl className="detail-grid">
                 <dt>Template</dt>

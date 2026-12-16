@@ -40,6 +40,9 @@ export default function SectionDialog({
 
   return (
     <Dialog open title={section ? 'Rename section' : 'New section'} onDismiss={onClose}>
+      <p className="muted">
+        A section groups promo slides. A screen shows every section of its group, or one section. Two grids shows the two sections the group picks.
+      </p>
       <form id="section-form" onSubmit={onSubmit} noValidate>
         <div className="form-fields">
           <Field label="Name" required hint="For example Product promo or Membership invitation. 1 to 100 characters.">
