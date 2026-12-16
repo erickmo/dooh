@@ -20,6 +20,7 @@ export default function StationDetail() {
   const station = useLoad<Station>(`/admin/stations/${id}`)
   const templates = useLoad<Template[]>('/admin/templates')
   const [copied, setCopied] = useState(false)
+  const [copyFailed, setCopyFailed] = useState(false)
   const [keyBusy, setKeyBusy] = useState(false)
   const [keyError, setKeyError] = useState<string>()
   const [deleteBusy, setDeleteBusy] = useState(false)
@@ -46,8 +47,10 @@ export default function StationDetail() {
     try {
       await navigator.clipboard.writeText(screenUrl)
       setCopied(true)
+      setCopyFailed(false)
     } catch {
-      setCopied(false) // clipboard blocked: the link is still shown on the page
+      setCopied(false)
+      setCopyFailed(true) // clipboard blocked: say so, and the link is still shown on the page
     }
   }
 
@@ -58,6 +61,7 @@ export default function StationDetail() {
       await api('POST', `/admin/stations/${id}/new-key`)
       close()
       setCopied(false)
+      setCopyFailed(false)
       station.reload()
     } catch (err) {
       setKeyError(errorText(err))
@@ -135,6 +139,7 @@ export default function StationDetail() {
                 </div>
               }
             >
+              {copyFailed && <p className="alert alert-warning" role="alert">Copy did not work. Select the address below and copy it by hand.</p>}
               <p className="muted small">
                 No app to install. On the TV, open this address in its web browser (Chrome, Edge or Safari), then press F11 for full screen. Preview here opens the screen on this computer only.
               </p>

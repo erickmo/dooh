@@ -3,7 +3,8 @@ import { useNavigate, useParams } from 'react-router'
 import { Plus } from 'lucide-react'
 import Breadcrumbs from '../components/Breadcrumbs'
 import ConfirmDialog from '../components/ConfirmDialog'
-import DataTable, { type Column } from '../components/DataTable'
+import type { Column } from '../components/DataTable'
+import PagedTable from '../components/PagedTable'
 import { LoadMessage } from '../components/AsyncCard'
 import { Card, PageHeader } from '../components/ui'
 import { api, errorText } from '../api'
@@ -210,7 +211,7 @@ export default function GroupDetail() {
                       <button type="button" className="btn-outline" onClick={() => open('delete-section', sec.id)}>Delete</button>
                     </div>
                   </div>
-                  <DataTable
+                  <PagedTable
                     rows={inSection(sec.id)}
                     columns={contentColumns}
                     onRowClick={(c) => open('edit-content', c.id)}
@@ -226,7 +227,7 @@ export default function GroupDetail() {
                     <span className="muted small">{count(withoutSection.length, 'promo slide', 'promo slides')}</span>
                   </div>
                 )}
-                <DataTable
+                <PagedTable
                   rows={withoutSection}
                   columns={contentColumns}
                   onRowClick={(c) => open('edit-content', c.id)}
@@ -245,7 +246,7 @@ export default function GroupDetail() {
               }
             >
               {stations.error && <LoadMessage state={stations} failText="Could not load the screens." />}
-              <DataTable
+              <PagedTable
                 rows={groupStations}
                 columns={stationColumns}
                 onRowClick={(s) => navigate(`/stations/${s.id}`)}

@@ -81,7 +81,9 @@ export default function DashboardPage() {
               Add a screen and pick its group.
               {hasScreen && <span className="start-done">Done</span>}
             </li>
-            <li>Open the screen’s link in the web browser of the TV.</li>
+            <li>
+              Open the screen’s link in the web browser of the TV. This page cannot see the TV, so this step has no tick.
+            </li>
           </ol>
         </Card>
       )}

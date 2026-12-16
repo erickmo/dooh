@@ -22,6 +22,7 @@ export default function ApiAccess() {
   const { dialog, item, open, close } = useDialogUrl()
   const [created, setCreated] = useState<CreatedApiToken>()
   const [copied, setCopied] = useState(false)
+  const [copyFailed, setCopyFailed] = useState(false)
   const [revokeBusy, setRevokeBusy] = useState(false)
   const [revokeError, setRevokeError] = useState<string>()
   const revoking = dialog === 'revoke-token' ? tokens.data?.find((t) => t.id === item) : undefined
@@ -59,8 +60,10 @@ export default function ApiAccess() {
     try {
       await navigator.clipboard.writeText(created.token)
       setCopied(true)
+      setCopyFailed(false)
     } catch {
-      // clipboard blocked: the token stays on the page, so it can be selected by hand
+      // clipboard blocked: say so, and the token stays on the page so it can be selected by hand
+      setCopyFailed(true)
     }
   }
 
@@ -106,6 +109,7 @@ export default function ApiAccess() {
                   onClick={() => {
                     setCreated(undefined)
                     setCopied(false)
+                    setCopyFailed(false)
                   }}
                 >
                   Done
@@ -116,6 +120,7 @@ export default function ApiAccess() {
             <div className="alert alert-warning">
               <p className="alert-title">Copy it now. You cannot see it again.</p>
             </div>
+            {copyFailed && <p className="alert alert-warning" role="alert">Copy did not work. Select the token below and copy it by hand.</p>}
             <pre className="erp-pre">{created.token}</pre>
           </Card>
         )}
@@ -155,6 +160,7 @@ export default function ApiAccess() {
             close()
             setCreated(t)
             setCopied(false)
+            setCopyFailed(false)
             tokens.reload()
           }}
           onClose={close}

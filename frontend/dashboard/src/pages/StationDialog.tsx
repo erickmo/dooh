@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
 import Select from '../components/Select'
 import Dialog from '../components/Dialog'
 import Switch from '../components/Switch'
@@ -139,6 +138,8 @@ function StationForm({
     setErrors({})
     setFormError(undefined)
     // Always the screen's own layout and timing. With group settings on, the screen shows the group's instead.
+    // The timing fields are hidden then, so the saved own timing is sent: a half-typed hidden value cannot cause a save error nobody can see.
+    const kept = station?.own_settings ?? { slide_seconds: 5, refresh_seconds: 300, items_per_page: 6 }
     const body = {
       name: draft.name.trim(),
       width: Number(draft.width),
@@ -146,9 +147,9 @@ function StationForm({
       group_id: draft.group_id ? Number(draft.group_id) : null,
       use_group_settings: draft.inherit,
       template: draft.template,
-      slide_seconds: Number(draft.slide_seconds),
-      refresh_seconds: Number(draft.refresh_seconds),
-      items_per_page: Number(draft.items_per_page),
+      slide_seconds: draft.inherit ? kept.slide_seconds : Number(draft.slide_seconds),
+      refresh_seconds: draft.inherit ? kept.refresh_seconds : Number(draft.refresh_seconds),
+      items_per_page: draft.inherit ? kept.items_per_page : Number(draft.items_per_page),
     }
     try {
       const saved = station
@@ -173,7 +174,7 @@ function StationForm({
           {groups.length === 0 && (
             <div className="field full">
               <p className="alert alert-warning">
-                A screen needs a station group. <Link to="/groups?dialog=new-group">Add a station group</Link> first, then click New station again.
+                A screen needs a station group. <a href="/groups?dialog=new-group" target="_blank" rel="noopener noreferrer">Add a station group</a> in a new tab. Then reload this page. The screen form opens again by itself.
               </p>
             </div>
           )}

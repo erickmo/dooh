@@ -71,11 +71,12 @@ export default function DashboardPage() {
         title="Client dashboard address"
         subtitle="The web address clients sign in at. Give it to each client with its sign-in details."
         action={
-          <button type="button" className="btn-outline" onClick={() => open('dashboard-address')}>
+          <button type="button" className="btn-outline" disabled={address.data === undefined} onClick={() => open('dashboard-address')}>
             Edit
           </button>
         }
       >
+        {address.data === undefined && !address.error && <p className="muted">Loading the address. Edit is available when it is loaded.</p>}
         {address.error && <LoadMessage state={address} failText="Could not load the dashboard address." />}
         {address.data &&
           (savedAddress ? (
