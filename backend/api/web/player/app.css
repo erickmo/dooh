@@ -118,6 +118,14 @@ html, body { margin:0; height:100%; background:#000; overflow:hidden; font-famil
 .stage.banner .name { flex:1 1 auto; }
 .stage.banner .scheme, .stage.banner .now { color:#facc15; }
 
+/* banners: boxes drawn over the slides. They do not move with the slides. Each box sets its place and size in percent (app.js).
+   Its text sizes itself from the box's smaller side (cqmin), so a small strip and a full screen both fit. */
+.banners { position:absolute; left:0; right:0; top:0; bottom:var(--foot, 0); z-index:1; pointer-events:none; }
+.bn-box { position:absolute; container-type:size; overflow:hidden; box-sizing:border-box; display:flex; flex-direction:column; justify-content:center; align-items:center;
+  gap:2.5cqmin; padding:4cqmin; text-align:center; background:var(--accent, #e4572e); color:#fff; }
+.bn-label { font-size:14cqmin; font-weight:800; line-height:1.1; }
+.bn-caption { font-size:6cqmin; font-weight:500; line-height:1.3; opacity:.92; }
+
 /* footer: the group's logo and news ticker along the bottom. The slides and the progress bar stop above it (--foot). */
 .stage.has-foot { --foot:4.8cqw; }
 .stage.has-foot .track, .stage.has-foot .progress { bottom:var(--foot); }

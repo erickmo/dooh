@@ -19,7 +19,7 @@ Stations only talk to the master. A station never holds anything but its station
    - **Station groups**: name only. One group has many stations.
    - **Stations**: name, template, screen width and height, group, settings (slide seconds, refresh seconds, items per page), station key, and the one section it shows (or all). A station uses one template.
    - **Sections**: parts of one station group, for one kind of promo (for example Product promo or Membership invitation). A section has a name only. Deleting a section moves its promos to no section.
-   - **Contents**: one promo slide each. Fields: section (or none), name, promo title, price, old price, currency, promo dates, discount percent, picture. Set only through the Content API. The picture is stored in object storage (DigitalOcean Space); the database keeps only its object key.
+   - **Contents**: one item each, of two kinds. A **promo** is one product slide: section (or none), name, promo title, price, old price, currency, promo dates and time, discount percent, picture. A **banner** is a label and caption drawn over the slides: format (`full`, `half` or `strip`, a third of the screen), position (top, bottom, left, right or center), label, caption. A banner has no picture. Its price, dates, discount and section are not used on the screen. Each promo also has show time (on or off) and time zone (WIB, WITA or WIT). The time zone is kept for the admin; the screen does not show it. Set only through the Content API. The picture is stored in object storage (DigitalOcean Space); the database keeps only its object key.
    - **Client API tokens**: created and revoked in the client dashboard. Valid for that client only. Only a SHA-256 hash is stored. The token is shown once, at creation.
    - **Admin page**: password protected. Manage station groups, stations, templates and API tokens. Contents are read-only here.
    - **Station API**: gives each station its settings, its promo list and its pictures.
@@ -30,9 +30,9 @@ Stations only talk to the master. A station never holds anything but its station
 
 ## Common promo format
 
-`id, name, picture, price, old_price, currency, promo_title, promo_start, promo_end, discount_percent`
+`id, kind, name, promo_title, caption, price, old_price, currency, promo_start, promo_end, show_time, time_zone, discount_percent, banner_format, banner_position`
 
-`picture` is a master address (for example `/station/<key>/picture/<content_id>`).
+`picture` is a master address, for a promo only (for example `/station/<key>/picture/<content_id>`).
 
 ## Station API (only its own key, no admin login)
 
@@ -77,6 +77,7 @@ The master reads the database. There is no outside data source and no cache.
 - **Looks with sections** (added 2026-12-16): six looks with two grids (`two-side` Side by side, `two-side-left`, `two-side-right`, `two-stack` Top and bottom, `two-stack-top`, `two-stack-bottom`) and six with three grids (`three-columns`, `three-rows`, `three-big-left`, `three-big-right`, `three-big-top`, `three-big-bottom`). Each has a fixed layout, set in `backend/api/web/player/app.css`, and its grid shares are in `LAYOUTS` in `backend/api/web/player/app.js`. The group picks one section per grid, in grid order (`split_left`, `split_right`, `split_third`). Each look is tagged with its section count (`sections` in the templates list) and the dashboard can filter by it. Each slide shows one page from each grid, as for Two grids.
 - **Branding per group** (added 2026-12-16): each group can set a logo, footer news (a ticker along the bottom of the screen, one item per line) an accent color (any color, or the template's own colors; the labels, badges, footer and progress bar use it), a background color (shows on Classic, Grid and Two grids only; the text turns white or dark to read on it), a footer text color, and the logo side (left or right of the footer). Screens of the group show the same branding.
 - **Hero, Sale and Banner templates** (added 2026-12-16): Hero has the full picture with a white price card on it. Sale is red, with a big yellow panel showing the discount (or the word SALE when the promo has no discount), then the picture and price. Banner has the full picture with a dark strip along the bottom for the name and price.
+- **Banner boxes** (added 2026-12-17): a banner is a label and caption drawn over the slides, in a box of the chosen format (whole screen, half, or a third) at the chosen position (top, bottom, left, right or center). The promos keep sliding under it. Banners show on every screen of the group, whatever section the screen shows. Any template can show them.
 - **Grid template**: one page of promos per slide. The number per page is set per screen (1, 2, 3, 4, 6, 8, 9 or 12). Rows and columns follow the screen shape; a last page with fewer promos fills only the cells it needs.
 - **Screen size**: each screen has its own width and height. Presets: 1920×1080 (wide) and 1080×1920 (tall). The template scales to fit.
 - **Promo source**: each promo is a content added through the API. No outside data source.
@@ -181,14 +182,14 @@ The token is created and revoked in the client dashboard (API access). It works 
 - Station or content of another client → 404 `{"error": "Not found"}`.
 - `GET /api/v1/groups/{group_id}/contents` → list, oldest first.
 - `POST /api/v1/groups/{group_id}/contents`, `multipart/form-data` → 201 with the content object.
-  - Text fields: `section_id` (optional: a section of this group, or `0` for none); `name` (required, 1–100 characters); `promo_title` (optional, up to 200); `price` (required, 0 to 999999999.99); `old_price` (optional, same range); `currency` (optional, 3 capital letters, default `IDR`); `promo_start` and `promo_end` (optional `YYYY-MM-DDTHH:MM`, or `YYYY-MM-DD` for midnight; end not before start); `discount_percent` (optional, 0 to 100).
-  - File field `picture` (required): `image/jpeg`, `image/png` or `image/webp`, up to 5 MB. The real file type is checked, not only the sent type.
+  - Text fields: `kind` (optional: `promo` (default) or `banner`; set on create only); `section_id` (optional: a section of this group, or `0` for none); `name` (required, 1–100 characters; for a banner, the label); `promo_title` (optional, up to 200); `caption` (optional, up to 200; the text under a banner's label); `price` (required for a promo, 0 to 999999999.99); `old_price` (optional, same range); `currency` (optional, 3 capital letters, default `IDR`); `promo_start` and `promo_end` (optional `YYYY-MM-DDTHH:MM`, or `YYYY-MM-DD` for midnight; end not before start); `discount_percent` (optional, 0 to 100); `show_time` (optional, `true` or `false`, default `false`: the screen shows the time after the day); `time_zone` (optional: `Asia/Jakarta` (default), `Asia/Makassar` or `Asia/Jayapura`); `banner_format` and `banner_position` (banner only: format `full`, `half` (default) or `strip` (a third of the screen); position `top` (default), `bottom`, `left`, `right` or `center`).
+  - File field `picture` (required for a promo; leave out for a banner): `image/jpeg`, `image/png` or `image/webp`, up to 5 MB. The real file type is checked, not only the sent type.
   - Bad input → 400 `{"error": "..."}` naming the field.
 - `PUT /api/v1/contents/{id}`, `multipart/form-data`: any field optional; only the sent fields change. A new `picture` replaces the old one. → 200 with the content object.
 - `DELETE /api/v1/contents/{id}` → 204, no body.
 
 Content object (used by the admin list and the Content API):
-`{id, group_id, section_id, name, promo_title, price, old_price, currency, promo_start, promo_end, discount_percent, created_at, updated_at}`
+`{id, group_id, kind, section_id, name, promo_title, caption, price, old_price, currency, promo_start, promo_end, show_time, time_zone, discount_percent, banner_format, banner_position, created_at, updated_at}`
 - `section_id` is the section the promo is in, or `0` for no section. Send it on create or update to move the promo. It is optional on create (default `0`).
 - The admin and Content API replies have no picture path. A screen's promo list adds `picture`: the path `/station/<key>/picture/<id>` on that screen's own address.
 - `promo_start` and `promo_end` are `YYYY-MM-DDTHH:MM` or `null`.
@@ -199,7 +200,7 @@ Content object (used by the admin list and the Content API):
 - `GET /station/{key}/` → the player page (HTML)
 - `GET /station/{key}/config` → `{name, template, width, height, slide_seconds, refresh_seconds, items_per_page, logo, news, accent, background, footer_text, logo_side, split}`. `logo` is the logo's path, or `""`. `news` is a list of items. `accent`, `background` and `footer_text` are a color as `#rrggbb`, or `""`. `logo_side` is `left` or `right`. `split` is the section ids of the look's grids, in grid order (two or three for a look with sections; the first two for the others).
 - `GET /station/{key}/logo` → a short signed link to the group's logo (302). 404 when the group has no logo.
-- `GET /station/{key}/promos` → `{updated_at, promos: [...]}`. Each promo is a content, with `id, name, picture, price, old_price, currency, promo_title, promo_start, promo_end, discount_percent`. `picture` is a path on the master. Order: `created_at`, then `id`. Dates are `YYYY-MM-DDTHH:MM` or `null`.
+- `GET /station/{key}/promos` → `{updated_at, promos: [...]}`. Each item is a content, with `id, kind, name, promo_title, caption, price, old_price, currency, promo_start, promo_end, show_time, time_zone, discount_percent, banner_format, banner_position`, and `picture` (a path on the master) for a promo only. Banners are sent to every screen of the group, whatever section the screen shows. Order: `created_at`, then `id`. Dates are `YYYY-MM-DDTHH:MM` or `null`.
 - `GET /station/{key}/picture/{content_id}` → a short signed link to the stored picture (302). 404 unless the content belongs to this screen's group.
 - Unknown key → 404 with no other detail.
 

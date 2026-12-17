@@ -1028,3 +1028,83 @@ func TestDashboardContentRoutesAreScoped(t *testing.T) {
 		t.Fatalf("A deletes its promo slide: status %d, want 204", code)
 	}
 }
+
+func TestBannersAndTimeSettings(t *testing.T) {
+	ts, st, tk := setup(t)
+	ctx := context.Background()
+	hash, err := auth.HashPassword("correct-horse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	email := uniqEmail("banner")
+	if _, err := st.CreateClient(ctx, "Banner client", email, hash); err != nil {
+		t.Fatal(err)
+	}
+	tok := tokenFor(t, st, tk, email)
+	api := makeToken(t, ts, tok)
+	sid, key := makeScreen(t, ts, tok, "Banner screen")
+	gid := groupOfScreen(t, ts, tok, sid)
+	path := fmt.Sprintf("/api/v1/groups/%d/contents", gid)
+
+	// a banner needs no picture and no price
+	code, banner := upload(t, ts, "POST", path, api, map[string]string{
+		"kind": "banner", "name": "Grand opening", "caption": "Open from 10:00", "banner_format": "strip", "banner_position": "bottom",
+	}, nil)
+	if code != 201 || banner["kind"] != "banner" || banner["caption"] != "Open from 10:00" || banner["banner_format"] != "strip" || banner["banner_position"] != "bottom" {
+		t.Fatalf("create banner: status %d, body %v", code, banner)
+	}
+	// a promo keeps its picture rule and takes the time settings
+	code, promo := upload(t, ts, "POST", path, api, map[string]string{
+		"name": "Shoes", "price": "150000", "promo_start": "2026-12-20T10:00", "show_time": "true", "time_zone": "Asia/Makassar",
+	}, testPNG)
+	if code != 201 || promo["kind"] != "promo" || promo["show_time"] != true || promo["time_zone"] != "Asia/Makassar" || promo["promo_start"] != "2026-12-20T10:00" {
+		t.Fatalf("create promo: status %d, body %v", code, promo)
+	}
+	// the defaults: a promo shows the day only, in Jakarta time
+	code, plain := upload(t, ts, "POST", path, api, map[string]string{"name": "Hat", "price": "5"}, testPNG)
+	if code != 201 || plain["show_time"] != false || plain["time_zone"] != "Asia/Jakarta" {
+		t.Fatalf("create plain promo: status %d, body %v", code, plain)
+	}
+
+	// the screen gets the banner with no picture, and each promo with its time setting
+	_, screen := getRawJSON(t, ts, "/station/"+key+"/promos")
+	list, _ := screen["promos"].([]any)
+	if len(list) != 3 {
+		t.Fatalf("screen promos = %v; want the banner and two promos", screen)
+	}
+	for _, item := range list {
+		m := item.(map[string]any)
+		if m["kind"] == "banner" && m["picture"] != nil {
+			t.Fatalf("banner on the screen has a picture: %v", m)
+		}
+	}
+
+	// a change to a banner's caption is saved; its kind does not change
+	code, out := upload(t, ts, "PUT", fmt.Sprintf("/api/v1/contents/%d", int64(banner["id"].(float64))), api, map[string]string{"caption": "Open all day", "kind": "promo"}, nil)
+	if code != 200 || out["caption"] != "Open all day" || out["kind"] != "banner" {
+		t.Fatalf("update banner: status %d, body %v", code, out)
+	}
+
+	// bad values are refused, and each message names the field that is wrong
+	bad := []struct {
+		name    string
+		fields  map[string]string
+		picture []byte
+		field   string
+	}{
+		{"unknown kind", map[string]string{"kind": "video", "name": "x"}, nil, "kind"},
+		{"banner with a picture", map[string]string{"kind": "banner", "name": "x"}, testPNG, "picture"},
+		{"banner size", map[string]string{"kind": "banner", "name": "x", "banner_format": "huge"}, nil, "banner_format"},
+		{"banner position", map[string]string{"kind": "banner", "name": "x", "banner_position": "middle"}, nil, "banner_position"},
+		{"banner caption too long", map[string]string{"kind": "banner", "name": "x", "caption": strings.Repeat("a", 201)}, nil, "caption"},
+		{"time zone", map[string]string{"name": "x", "price": "1", "time_zone": "UTC"}, testPNG, "time_zone"},
+		{"show time", map[string]string{"name": "x", "price": "1", "show_time": "yes"}, testPNG, "show_time"},
+		{"promo without a picture", map[string]string{"name": "x", "price": "1"}, nil, "picture"},
+	}
+	for _, c := range bad {
+		code, out := upload(t, ts, "POST", path, api, c.fields, c.picture)
+		if code != 400 || !strings.Contains(fmt.Sprint(out["error"]), c.field) {
+			t.Errorf("%s: status %d, body %v; want 400 naming %q", c.name, code, out, c.field)
+		}
+	}
+}

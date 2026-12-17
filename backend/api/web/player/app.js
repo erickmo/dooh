@@ -26,12 +26,14 @@
     if (cur) { opts.style = 'currency'; opts.currency = cur; }
     try { return new Intl.NumberFormat('id-ID', opts).format(v); } catch (e) { return String(v); }
   };
-  // the screen shows only the day; a time ("2026-12-20T10:00") keeps its day part
   const day = (iso) => new Date(iso.slice(0, 10) + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  // the day, then the time ("2026-12-20T10:00") when the promo's show_time is on. The time zone is never shown.
+  const when = (iso, withTime) => day(iso) + (withTime && iso.length > 10 ? ', ' + iso.slice(11, 16) : '');
   const dates = (p) => {
-    if (p.promo_start && p.promo_end) return day(p.promo_start) + ' – ' + day(p.promo_end);
-    if (p.promo_end) return 'Until ' + day(p.promo_end);
-    if (p.promo_start) return 'From ' + day(p.promo_start);
+    const t = !!p.show_time;
+    if (p.promo_start && p.promo_end) return when(p.promo_start, t) + ' – ' + when(p.promo_end, t);
+    if (p.promo_end) return 'Until ' + when(p.promo_end, t);
+    if (p.promo_start) return 'From ' + when(p.promo_start, t);
     return '';
   };
 
@@ -51,6 +53,24 @@
   };
 
   const badgeOf = (p) => (p.discount_percent > 0 ? '<div class="badge">-' + Math.round(p.discount_percent) + '%</div>' : '');
+
+  // A banner's box on the screen, in percent: [left, top, width, height]. Its size is the whole screen, a half or a third;
+  // a half or a third sits on the side it is placed. Center: a band in the middle, or a box in the middle for a half.
+  const bannerBox = (p) => {
+    if (p.banner_format === 'full') return [0, 0, 100, 100];
+    const t = p.banner_format === 'half' ? 50 : 100 / 3;
+    if (p.banner_position === 'bottom') return [0, 100 - t, 100, t];
+    if (p.banner_position === 'left') return [0, 0, t, 100];
+    if (p.banner_position === 'right') return [100 - t, 0, t, 100];
+    if (p.banner_position === 'center') return t === 50 ? [25, 25, 50, 50] : [0, 50 - t / 2, 100, t];
+    return [0, 0, 100, t];
+  };
+  const bannerHTML = (p) => {
+    const [l, t, w, h] = bannerBox(p);
+    return '<div class="bn-box" style="left:' + l + '%;top:' + t + '%;width:' + w + '%;height:' + h + '%">' +
+      '<div class="bn-label">' + esc(p.name) + '</div>' +
+      (p.caption ? '<div class="bn-caption">' + esc(p.caption) + '</div>' : '') + '</div>';
+  };
 
   // Rows and columns for n cards in a box of this shape (width / height): the split closest to it, with no empty cells.
   const gridSplit = (n, shape = cfg.width / cfg.height) => {
@@ -134,8 +154,8 @@
     stage.style.transform = 'translate(-50%, -50%) scale(' + k + ')';
   };
 
-  // The stage's HTML for the current settings.
-  const stageHTML = () => {
+  // The stage's HTML for the current settings. The banners sit over the slides and do not move with them.
+  const stageHTML = (banners) => {
     const orientation = cfg.width >= cfg.height ? 'wide' : 'tall';
     // the footer shows the group's logo and news ticker, when it has either. The logo sits on the side the group picked.
     const news = cfg.news.join('   •   ');
@@ -156,7 +176,8 @@
       (cfg.background && plain ? 'background:' + cfg.background + ';color:' + readableOn(cfg.background) + ';' : '');
     return '<div class="stage ' + cfg.template + ' ' + orientation + (isMulti(cfg.template) ? ' multi' : '') + (footed ? ' has-foot' : '') +
       '" style="width:' + cfg.width + 'px;height:' + cfg.height + 'px;--slide-ms:' + cfg.slide_seconds * 1000 + 'ms;' + look + '">' +
-      '<div class="track"></div><div class="progress"><i></i></div>' + foot + '</div>';
+      '<div class="track"></div><div class="banners">' + banners.map(bannerHTML).join('') + '</div>' +
+      '<div class="progress"><i></i></div>' + foot + '</div>';
   };
 
   // A new stage fades in on top of the old one, so a change never jumps. The old stage is removed when the fade ends.
@@ -209,14 +230,17 @@
     return Array.from({ length: count }, (_, i) => grids.map((g) => pick(g, i)));
   };
 
+  // Product promos make the slides; banners are drawn over them. With banners only, one empty slide shows the background.
   const render = (promos) => {
-    const slides = slidesOf(promos);
-    if (!slides.length) {
+    const banners = promos.filter((p) => p.kind === 'banner');
+    const slides = slidesOf(promos.filter((p) => p.kind !== 'banner'));
+    if (!slides.length && !banners.length) {
       clearTimeout(timer);
       say('No promos right now. This screen updates by itself.');
       return;
     }
-    mountStage(stageHTML(), slides.map((slide) => '<div class="item">' + templates[cfg.template](slide) + '</div>').join(''));
+    const shown = slides.length ? slides : [[]];
+    mountStage(stageHTML(banners), shown.map((slide) => '<div class="item">' + (slide.length ? templates[cfg.template](slide) : '') + '</div>').join(''));
     showItem(Math.min(index, items.length - 1));
   };
 

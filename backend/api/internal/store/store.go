@@ -123,15 +123,21 @@ type Station struct {
 type Content struct {
 	ID              int64
 	GroupID         int64
-	SectionID       int64 // 0 when the promo is in no section
-	Name            string
+	SectionID       int64  // 0 when the promo is in no section
+	Kind            string // "promo" or "banner"
+	Name            string // a promo's product name, or a banner's label
 	PromoTitle      string
+	Caption         string // banner only
 	Price           float64
 	OldPrice        float64
 	Currency        string
 	PromoStart      sql.NullTime
 	PromoEnd        sql.NullTime
+	ShowTime        bool   // the screen shows the time, not only the day
+	TimeZone        string // IANA name of the zone the time is in; the admin shows it, the screen does not
 	DiscountPercent float64
+	BannerFormat    string // banner only: full, half or strip
+	BannerPosition  string // banner only: top, bottom, left, right or center
 	PictureKey      string
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
@@ -276,6 +282,13 @@ var schema = []string{
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 	// databases made before the time part had DATE offer dates; a DATE becomes that day at midnight
 	`ALTER TABLE contents MODIFY COLUMN promo_start DATETIME NULL, MODIFY COLUMN promo_end DATETIME NULL`,
+	// existing rows become product promos that show the day only, in Jakarta time, with no banner settings
+	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS kind VARCHAR(10) NOT NULL DEFAULT 'promo'`,
+	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS caption VARCHAR(200) NOT NULL DEFAULT ''`,
+	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS show_time TINYINT(1) NOT NULL DEFAULT 0`,
+	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS time_zone VARCHAR(40) NOT NULL DEFAULT 'Asia/Jakarta'`,
+	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS banner_format VARCHAR(10) NOT NULL DEFAULT ''`,
+	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS banner_position VARCHAR(10) NOT NULL DEFAULT ''`,
 	// older databases have station_id instead; moveContentsToGroups fills group_id from the screen, then drops station_id
 	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS group_id BIGINT NOT NULL DEFAULT 0`,
 	`ALTER TABLE contents ADD INDEX IF NOT EXISTS ix_content_group (group_id)`,
@@ -857,11 +870,11 @@ func (s *Store) CountStationsByTemplate(ctx context.Context, clientID int64) (ma
 // ---- contents (a station group's promo slides, shown on every screen in the group) ----
 
 // contentSelect leaves out the picture itself, which is in storage. The picture key is included.
-const contentSelect = `SELECT k.id, k.group_id, k.section_id, k.name, k.promo_title, k.price, k.old_price, k.currency, k.promo_start, k.promo_end, k.discount_percent, COALESCE(k.picture_key, ''), k.created_at, k.updated_at FROM contents k`
+const contentSelect = `SELECT k.id, k.group_id, k.section_id, k.kind, k.name, k.promo_title, k.caption, k.price, k.old_price, k.currency, k.promo_start, k.promo_end, k.show_time, k.time_zone, k.discount_percent, k.banner_format, k.banner_position, COALESCE(k.picture_key, ''), k.created_at, k.updated_at FROM contents k`
 
 func scanContent(row scanner) (Content, error) {
 	var c Content
-	err := row.Scan(&c.ID, &c.GroupID, &c.SectionID, &c.Name, &c.PromoTitle, &c.Price, &c.OldPrice, &c.Currency, &c.PromoStart, &c.PromoEnd, &c.DiscountPercent, &c.PictureKey, &c.CreatedAt, &c.UpdatedAt)
+	err := row.Scan(&c.ID, &c.GroupID, &c.SectionID, &c.Kind, &c.Name, &c.PromoTitle, &c.Caption, &c.Price, &c.OldPrice, &c.Currency, &c.PromoStart, &c.PromoEnd, &c.ShowTime, &c.TimeZone, &c.DiscountPercent, &c.BannerFormat, &c.BannerPosition, &c.PictureKey, &c.CreatedAt, &c.UpdatedAt)
 	return c, err
 }
 
@@ -899,8 +912,8 @@ func (s *Store) SaveContent(ctx context.Context, c *Content, pic *Picture) (stri
 	}
 	if c.ID == 0 {
 		res, err := s.db.ExecContext(ctx,
-			`INSERT INTO contents (group_id, section_id, name, promo_title, price, old_price, currency, promo_start, promo_end, discount_percent, picture_type, picture_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			c.GroupID, c.SectionID, c.Name, c.PromoTitle, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.DiscountPercent, picType, picKey)
+			`INSERT INTO contents (group_id, section_id, kind, name, promo_title, caption, price, old_price, currency, promo_start, promo_end, show_time, time_zone, discount_percent, banner_format, banner_position, picture_type, picture_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, ''), ?)`,
+			c.GroupID, c.SectionID, c.Kind, c.Name, c.PromoTitle, c.Caption, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.ShowTime, c.TimeZone, c.DiscountPercent, c.BannerFormat, c.BannerPosition, picType, picKey)
 		if err != nil {
 			return "", err
 		}
@@ -914,8 +927,8 @@ func (s *Store) SaveContent(ctx context.Context, c *Content, pic *Picture) (stri
 			return notFound(err)
 		}
 		_, err = tx.ExecContext(ctx,
-			`UPDATE contents SET section_id = ?, name = ?, promo_title = ?, price = ?, old_price = ?, currency = ?, promo_start = ?, promo_end = ?, discount_percent = ?, picture_type = COALESCE(?, picture_type), picture_key = COALESCE(?, picture_key) WHERE id = ? AND group_id = ?`,
-			c.SectionID, c.Name, c.PromoTitle, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.DiscountPercent, picType, picKey, c.ID, c.GroupID)
+			`UPDATE contents SET section_id = ?, name = ?, promo_title = ?, caption = ?, price = ?, old_price = ?, currency = ?, promo_start = ?, promo_end = ?, show_time = ?, time_zone = ?, discount_percent = ?, banner_format = ?, banner_position = ?, picture_type = COALESCE(?, picture_type), picture_key = COALESCE(?, picture_key) WHERE id = ? AND group_id = ?`,
+			c.SectionID, c.Name, c.PromoTitle, c.Caption, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.ShowTime, c.TimeZone, c.DiscountPercent, c.BannerFormat, c.BannerPosition, picType, picKey, c.ID, c.GroupID)
 		return err
 	})
 	return old, err

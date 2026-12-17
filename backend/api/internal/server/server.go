@@ -1179,14 +1179,20 @@ type contentDTO struct {
 	ID              int64     `json:"id"`
 	GroupID         int64     `json:"group_id"`
 	SectionID       int64     `json:"section_id"` // 0 when the promo is in no section
-	Name            string    `json:"name"`
+	Kind            string    `json:"kind"`       // "promo" or "banner"
+	Name            string    `json:"name"`       // a promo's product name, or a banner's label
 	PromoTitle      string    `json:"promo_title"`
+	Caption         string    `json:"caption"` // banner only
 	Price           float64   `json:"price"`
 	OldPrice        float64   `json:"old_price"`
 	Currency        string    `json:"currency"`
 	PromoStart      *string   `json:"promo_start"`
 	PromoEnd        *string   `json:"promo_end"`
+	ShowTime        bool      `json:"show_time"`
+	TimeZone        string    `json:"time_zone"`
 	DiscountPercent float64   `json:"discount_percent"`
+	BannerFormat    string    `json:"banner_format"`     // banner only: full, half or strip
+	BannerPosition  string    `json:"banner_position"`   // banner only: top, bottom, left, right or center
 	Picture         string    `json:"picture,omitempty"` // only in a screen's promo list: the picture path on that screen's address
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
@@ -1194,9 +1200,10 @@ type contentDTO struct {
 
 func toContentDTO(c store.Content) contentDTO {
 	return contentDTO{
-		ID: c.ID, GroupID: c.GroupID, SectionID: c.SectionID, Name: c.Name, PromoTitle: c.PromoTitle,
+		ID: c.ID, GroupID: c.GroupID, SectionID: c.SectionID, Kind: c.Kind, Name: c.Name, PromoTitle: c.PromoTitle, Caption: c.Caption,
 		Price: c.Price, OldPrice: c.OldPrice, Currency: c.Currency,
-		PromoStart: dateTimeText(c.PromoStart), PromoEnd: dateTimeText(c.PromoEnd), DiscountPercent: c.DiscountPercent,
+		PromoStart: dateTimeText(c.PromoStart), PromoEnd: dateTimeText(c.PromoEnd), ShowTime: c.ShowTime, TimeZone: c.TimeZone,
+		DiscountPercent: c.DiscountPercent, BannerFormat: c.BannerFormat, BannerPosition: c.BannerPosition,
 		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
 }
@@ -1207,7 +1214,9 @@ func toPromoDTOs(list []store.Content, screenKey string) []contentDTO {
 	for _, c := range list {
 		dto := toContentDTO(c)
 		// the time in the address changes with each save, so a new picture is fetched and not the old one from the cache
-		dto.Picture = "/station/" + screenKey + "/picture/" + strconv.FormatInt(c.ID, 10) + "?v=" + strconv.FormatInt(c.UpdatedAt.Unix(), 10)
+		if c.Kind == "promo" {
+			dto.Picture = "/station/" + screenKey + "/picture/" + strconv.FormatInt(c.ID, 10) + "?v=" + strconv.FormatInt(c.UpdatedAt.Unix(), 10)
+		}
 		out = append(out, dto)
 	}
 	return out
@@ -1283,8 +1292,11 @@ func (s *Server) createContent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data, ctype, msg := readPicture(r)
-	if msg == "" && data == nil {
+	if msg == "" && data == nil && c.Kind == "promo" {
 		msg = "picture is required. Send the file in the picture field."
+	}
+	if msg == "" && data != nil && c.Kind == "banner" {
+		msg = "A banner has no picture. Leave out the picture field."
 	}
 	if msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
@@ -1405,6 +1417,16 @@ func readContentForm(c *store.Content, form url.Values, create bool) string {
 		}
 		return strings.TrimSpace(vs[0]), true
 	}
+	// the kind is set once, on create: a promo stays a promo and a banner stays a banner
+	if create {
+		c.Kind = "promo"
+		if v, ok := sent("kind"); ok && v != "" {
+			c.Kind = v
+		}
+		if c.Kind != "promo" && c.Kind != "banner" {
+			return "kind must be promo or banner."
+		}
+	}
 	if v, ok := sent("name"); ok {
 		c.Name = v
 	}
@@ -1417,7 +1439,34 @@ func readContentForm(c *store.Content, form url.Values, create bool) string {
 	if utf8.RuneCountInString(c.PromoTitle) > 200 {
 		return "promo_title must be up to 200 characters."
 	}
-	if v, ok := sent("price"); ok || create {
+	if v, ok := sent("caption"); ok {
+		c.Caption = v
+	}
+	if utf8.RuneCountInString(c.Caption) > 200 {
+		return "caption must be up to 200 characters."
+	}
+	if c.Kind == "banner" {
+		if v, ok := sent("banner_format"); ok || create {
+			if v == "" {
+				v = "half"
+			}
+			if !slices.Contains(bannerFormats, v) {
+				return "banner_format must be full, half or strip."
+			}
+			c.BannerFormat = v
+		}
+		if v, ok := sent("banner_position"); ok || create {
+			if v == "" {
+				v = "top"
+			}
+			if !slices.Contains(bannerPositions, v) {
+				return "banner_position must be top, bottom, left, right or center."
+			}
+			c.BannerPosition = v
+		}
+	}
+	// a banner has no price, so it is not asked for one on create
+	if v, ok := sent("price"); ok || (create && c.Kind == "promo") {
 		p, good := amount(v, 999999999.99)
 		if !good {
 			return "price must be a number from 0 to 999999999.99."
@@ -1471,8 +1520,34 @@ func readContentForm(c *store.Content, form url.Values, create bool) string {
 		}
 		c.DiscountPercent = p
 	}
+	if v, ok := sent("show_time"); ok {
+		switch v {
+		case "true", "1":
+			c.ShowTime = true
+		case "false", "0", "":
+			c.ShowTime = false
+		default:
+			return "show_time must be true or false."
+		}
+	}
+	if v, ok := sent("time_zone"); ok || create {
+		if v == "" {
+			v = "Asia/Jakarta"
+		}
+		if !slices.Contains(timeZones, v) {
+			return "time_zone must be Asia/Jakarta, Asia/Makassar or Asia/Jayapura."
+		}
+		c.TimeZone = v
+	}
 	return ""
 }
+
+// The choices for a banner's size and position, and for the time zone of a promo's dates.
+var (
+	bannerFormats   = []string{"full", "half", "strip"}
+	bannerPositions = []string{"top", "bottom", "left", "right", "center"}
+	timeZones       = []string{"Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"}
+)
 
 // amount reads a plain number from 0 up to limit. NaN and infinity fail the check.
 func amount(v string, limit float64) (float64, bool) {
@@ -1600,6 +1675,8 @@ func (s *Server) stationPromos(w http.ResponseWriter, r *http.Request) {
 	picks := sectionPicks(st.Template, st.SplitLeft, st.SplitRight, st.SplitThird)
 	for _, c := range list {
 		switch {
+		case c.Kind == "banner": // banners sit over the slides on every screen of the group
+			kept = append(kept, c)
 		case sectionCount(st.Template) > 1:
 			if slices.Contains(picks, c.SectionID) {
 				kept = append(kept, c)
