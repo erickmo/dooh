@@ -181,7 +181,7 @@ The token is created and revoked in the client dashboard (API access). It works 
 - Station or content of another client → 404 `{"error": "Not found"}`.
 - `GET /api/v1/groups/{group_id}/contents` → list, oldest first.
 - `POST /api/v1/groups/{group_id}/contents`, `multipart/form-data` → 201 with the content object.
-  - Text fields: `section_id` (optional: a section of this group, or `0` for none); `name` (required, 1–100 characters); `promo_title` (optional, up to 200); `price` (required, 0 to 999999999.99); `old_price` (optional, same range); `currency` (optional, 3 capital letters, default `IDR`); `promo_start` and `promo_end` (optional `YYYY-MM-DD`; end not before start); `discount_percent` (optional, 0 to 100).
+  - Text fields: `section_id` (optional: a section of this group, or `0` for none); `name` (required, 1–100 characters); `promo_title` (optional, up to 200); `price` (required, 0 to 999999999.99); `old_price` (optional, same range); `currency` (optional, 3 capital letters, default `IDR`); `promo_start` and `promo_end` (optional `YYYY-MM-DDTHH:MM`, or `YYYY-MM-DD` for midnight; end not before start); `discount_percent` (optional, 0 to 100).
   - File field `picture` (required): `image/jpeg`, `image/png` or `image/webp`, up to 5 MB. The real file type is checked, not only the sent type.
   - Bad input → 400 `{"error": "..."}` naming the field.
 - `PUT /api/v1/contents/{id}`, `multipart/form-data`: any field optional; only the sent fields change. A new `picture` replaces the old one. → 200 with the content object.
@@ -191,7 +191,7 @@ Content object (used by the admin list and the Content API):
 `{id, group_id, section_id, name, promo_title, price, old_price, currency, promo_start, promo_end, discount_percent, created_at, updated_at}`
 - `section_id` is the section the promo is in, or `0` for no section. Send it on create or update to move the promo. It is optional on create (default `0`).
 - The admin and Content API replies have no picture path. A screen's promo list adds `picture`: the path `/station/<key>/picture/<id>` on that screen's own address.
-- `promo_start` and `promo_end` are `YYYY-MM-DD` or `null`.
+- `promo_start` and `promo_end` are `YYYY-MM-DDTHH:MM` or `null`.
 - `old_price` and `discount_percent` are numbers (0 when not set).
 
 ### Station API (no login, the key in the address is the only access)
@@ -199,7 +199,7 @@ Content object (used by the admin list and the Content API):
 - `GET /station/{key}/` → the player page (HTML)
 - `GET /station/{key}/config` → `{name, template, width, height, slide_seconds, refresh_seconds, items_per_page, logo, news, accent, background, footer_text, logo_side, split}`. `logo` is the logo's path, or `""`. `news` is a list of items. `accent`, `background` and `footer_text` are a color as `#rrggbb`, or `""`. `logo_side` is `left` or `right`. `split` is the section ids of the look's grids, in grid order (two or three for a look with sections; the first two for the others).
 - `GET /station/{key}/logo` → a short signed link to the group's logo (302). 404 when the group has no logo.
-- `GET /station/{key}/promos` → `{updated_at, promos: [...]}`. Each promo is a content, with `id, name, picture, price, old_price, currency, promo_title, promo_start, promo_end, discount_percent`. `picture` is a path on the master. Order: `created_at`, then `id`. Dates are `YYYY-MM-DD` or `null`.
+- `GET /station/{key}/promos` → `{updated_at, promos: [...]}`. Each promo is a content, with `id, name, picture, price, old_price, currency, promo_title, promo_start, promo_end, discount_percent`. `picture` is a path on the master. Order: `created_at`, then `id`. Dates are `YYYY-MM-DDTHH:MM` or `null`.
 - `GET /station/{key}/picture/{content_id}` → a short signed link to the stored picture (302). 404 unless the content belongs to this screen's group.
 - Unknown key → 404 with no other detail.
 

@@ -26,7 +26,8 @@
     if (cur) { opts.style = 'currency'; opts.currency = cur; }
     try { return new Intl.NumberFormat('id-ID', opts).format(v); } catch (e) { return String(v); }
   };
-  const day = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  // the screen shows only the day; a time ("2026-12-20T10:00") keeps its day part
+  const day = (iso) => new Date(iso.slice(0, 10) + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const dates = (p) => {
     if (p.promo_start && p.promo_end) return day(p.promo_start) + ' – ' + day(p.promo_end);
     if (p.promo_end) return 'Until ' + day(p.promo_end);

@@ -682,14 +682,14 @@ func TestContentLifecycle(t *testing.T) {
 	// create with every field and a PNG
 	code, out := upload(t, ts, "POST", fmt.Sprintf("/api/v1/groups/%d/contents", gid), api, map[string]string{
 		"name": "Shoes", "promo_title": "Weekend sale", "price": "150000", "old_price": "200000", "currency": "IDR",
-		"promo_start": "2026-12-01", "promo_end": "2026-12-31", "discount_percent": "25",
+		"promo_start": "2026-12-01T09:30", "promo_end": "2026-12-31T18:00", "discount_percent": "25",
 	}, testPNG)
 	if code != 201 {
 		t.Fatalf("create content: status %d, body %v", code, out)
 	}
 	cid := int64(out["id"].(float64))
 	picPath := fmt.Sprintf("/station/%s/picture/%d", key, cid)
-	if _, has := out["picture"]; has || out["promo_start"] != "2026-12-01" || out["promo_end"] != "2026-12-31" || out["old_price"] != 200000.0 || out["group_id"] != float64(gid) {
+	if _, has := out["picture"]; has || out["promo_start"] != "2026-12-01T09:30" || out["promo_end"] != "2026-12-31T18:00" || out["old_price"] != 200000.0 || out["group_id"] != float64(gid) {
 		t.Fatalf("content object = %v; want no picture path (screens get it in promos), the dates, and group_id", out)
 	}
 
@@ -796,6 +796,8 @@ func TestUploadValidation(t *testing.T) {
 		{"gif is not allowed", valid, []byte("GIF89a................"), "picture"},
 		{"picture over 5 MB", valid, tooBig, "picture"},
 		{"end before start", with("promo_start", "2026-12-10", "promo_end", "2026-12-01"), testPNG, "promo_end"},
+		{"end time before start time", with("promo_start", "2026-12-10T10:00", "promo_end", "2026-12-10T09:00"), testPNG, "promo_end"},
+		{"bad time", with("promo_start", "2026-12-10T25:00"), testPNG, "promo_start"},
 		{"price not a number", with("price", "abc"), testPNG, "price"},
 		{"price NaN", with("price", "NaN"), testPNG, "price"},
 		{"price too big", with("price", "1000000000"), testPNG, "price"},

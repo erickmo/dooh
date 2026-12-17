@@ -265,8 +265,8 @@ var schema = []string{
 		price DECIMAL(14,2) NOT NULL,
 		old_price DECIMAL(14,2) NOT NULL DEFAULT 0,
 		currency CHAR(3) NOT NULL DEFAULT 'IDR',
-		promo_start DATE NULL,
-		promo_end DATE NULL,
+		promo_start DATETIME NULL,
+		promo_end DATETIME NULL,
 		discount_percent DECIMAL(5,2) NOT NULL DEFAULT 0,
 		picture_type VARCHAR(40) NOT NULL,
 		picture_key VARCHAR(255) NULL,
@@ -274,6 +274,8 @@ var schema = []string{
 		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
 		KEY ix_content_group (group_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	// databases made before the time part had DATE offer dates; a DATE becomes that day at midnight
+	`ALTER TABLE contents MODIFY COLUMN promo_start DATETIME NULL, MODIFY COLUMN promo_end DATETIME NULL`,
 	// older databases have station_id instead; moveContentsToGroups fills group_id from the screen, then drops station_id
 	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS group_id BIGINT NOT NULL DEFAULT 0`,
 	`ALTER TABLE contents ADD INDEX IF NOT EXISTS ix_content_group (group_id)`,

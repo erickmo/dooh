@@ -1196,7 +1196,7 @@ func toContentDTO(c store.Content) contentDTO {
 	return contentDTO{
 		ID: c.ID, GroupID: c.GroupID, SectionID: c.SectionID, Name: c.Name, PromoTitle: c.PromoTitle,
 		Price: c.Price, OldPrice: c.OldPrice, Currency: c.Currency,
-		PromoStart: dateText(c.PromoStart), PromoEnd: dateText(c.PromoEnd), DiscountPercent: c.DiscountPercent,
+		PromoStart: dateTimeText(c.PromoStart), PromoEnd: dateTimeText(c.PromoEnd), DiscountPercent: c.DiscountPercent,
 		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
 }
@@ -1222,12 +1222,12 @@ func toContentDTOs(list []store.Content) []contentDTO {
 	return out
 }
 
-// dateText writes a date as YYYY-MM-DD, or null when it is not set.
-func dateText(d sql.NullTime) *string {
+// dateTimeText writes a date and time as YYYY-MM-DDTHH:MM, or null when it is not set.
+func dateTimeText(d sql.NullTime) *string {
 	if !d.Valid {
 		return nil
 	}
-	text := d.Time.Format("2006-01-02")
+	text := d.Time.Format("2006-01-02T15:04")
 	return &text
 }
 
@@ -1441,16 +1441,16 @@ func readContentForm(c *store.Content, form url.Values, create bool) string {
 		c.Currency = v
 	}
 	if v, ok := sent("promo_start"); ok {
-		d, good := day(v)
+		d, good := dateTime(v)
 		if !good {
-			return "promo_start must be a date like 2026-12-31."
+			return "promo_start must be a date and time like 2026-12-31T10:00, or a date like 2026-12-31."
 		}
 		c.PromoStart = d
 	}
 	if v, ok := sent("promo_end"); ok {
-		d, good := day(v)
+		d, good := dateTime(v)
 		if !good {
-			return "promo_end must be a date like 2026-12-31."
+			return "promo_end must be a date and time like 2026-12-31T18:00, or a date like 2026-12-31."
 		}
 		c.PromoEnd = d
 	}
@@ -1487,13 +1487,18 @@ func zeroIfEmpty(v string) string {
 	return v
 }
 
-// day reads a YYYY-MM-DD date. Empty text means no date.
-func day(v string) (sql.NullTime, bool) {
+// dateTime reads YYYY-MM-DDTHH:MM (or with seconds), or a plain YYYY-MM-DD date, which means midnight.
+// Empty text means no date. The time is kept as written (no time zone), like the admin form shows it.
+func dateTime(v string) (sql.NullTime, bool) {
 	if v == "" {
 		return sql.NullTime{}, true
 	}
-	t, err := time.Parse("2006-01-02", v)
-	return sql.NullTime{Time: t, Valid: err == nil}, err == nil
+	for _, layout := range []string{"2006-01-02T15:04", "2006-01-02T15:04:05", "2006-01-02"} {
+		if t, err := time.Parse(layout, v); err == nil {
+			return sql.NullTime{Time: t, Valid: true}, true
+		}
+	}
+	return sql.NullTime{}, false
 }
 
 // ---- screen API (no login, the key in the address is the only access) ----

@@ -5,10 +5,13 @@ import { money } from '../format'
 import type { Content } from '../types'
 import '../styles/grp-detail.css'
 
-// "1 Dec 2026" from a "2026-12-01" date.
+// "1 Dec 2026" from a "2026-12-01" date, or "1 Dec 2026, 10:00" from "2026-12-01T10:00".
 function grpDay(iso: string): string {
-  const d = new Date(`${iso}T00:00:00`)
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  const [date, time] = iso.split('T')
+  const d = new Date(`${date}T00:00:00`)
+  if (Number.isNaN(d.getTime())) return iso
+  const day = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  return time ? `${day}, ${time.slice(0, 5)}` : day
 }
 
 // The offer dates as one line, the way the screen writes them.
@@ -20,10 +23,10 @@ function dateLine(c: Content): string {
 }
 
 // Where today falls in the offer dates. Screens show the slide whatever the dates, so this is only a reminder.
-// Dates are "YYYY-MM-DD", so plain text comparison orders them.
+// Only the day part is compared (the "YYYY-MM-DD" before any time), so an offer is on until its last day is over.
 function grpOfferStatus(c: Content, today: string): { tone: BadgeTone; label: string } {
-  if (c.promo_end && c.promo_end < today) return { tone: 'danger', label: 'Offer ended' }
-  if (c.promo_start && c.promo_start > today) return { tone: 'warn', label: 'Starts soon' }
+  if (c.promo_end && c.promo_end.slice(0, 10) < today) return { tone: 'danger', label: 'Offer ended' }
+  if (c.promo_start && c.promo_start.slice(0, 10) > today) return { tone: 'warn', label: 'Starts soon' }
   if (c.promo_start || c.promo_end) return { tone: 'ok', label: 'Offer on now' }
   return { tone: 'neutral', label: 'No end date' }
 }

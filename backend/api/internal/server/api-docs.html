@@ -95,8 +95,8 @@ th { background: #f6f7fb; }
 <tr><td><code>price</code></td><td>Yes on create</td><td>A number from 0 to 999999999.99. Example: <code>150000</code>.</td></tr>
 <tr><td><code>old_price</code></td><td>No</td><td>A number from 0 to 999999999.99. Use 0 or leave out when there is no old price.</td></tr>
 <tr><td><code>currency</code></td><td>No</td><td>3 capital letters. Default: <code>IDR</code>.</td></tr>
-<tr><td><code>promo_start</code></td><td>No</td><td>A date, <code>YYYY-MM-DD</code>.</td></tr>
-<tr><td><code>promo_end</code></td><td>No</td><td>A date, <code>YYYY-MM-DD</code>. Not before <code>promo_start</code>.</td></tr>
+<tr><td><code>promo_start</code></td><td>No</td><td>A date and time, <code>YYYY-MM-DDTHH:MM</code>, for example <code>2026-12-20T10:00</code>. Or only a date, <code>YYYY-MM-DD</code>, which means midnight.</td></tr>
+<tr><td><code>promo_end</code></td><td>No</td><td>Same format as <code>promo_start</code>. Not before <code>promo_start</code>.</td></tr>
 <tr><td><code>discount_percent</code></td><td>No</td><td>A number from 0 to 100. Use 0 or leave out when there is no discount.</td></tr>
 <tr><td><code>picture</code></td><td>Yes on create. Optional on change.</td><td>A file of type JPEG, PNG or WebP. At most 5 MB. The type is checked from the file itself, not from the name or the sent type.</td></tr>
 </table>
@@ -111,8 +111,8 @@ th { background: #f6f7fb; }
   "price": 150000,
   "old_price": 200000,
   "currency": "IDR",
-  "promo_start": "2026-12-20",
-  "promo_end": "2026-12-27",
+  "promo_start": "2026-12-20T10:00",
+  "promo_end": "2026-12-27T18:00",
   "discount_percent": 25,
   "created_at": "2026-12-15T10:00:00Z",
   "updated_at": "2026-12-15T10:00:00Z"
@@ -150,8 +150,8 @@ th { background: #f6f7fb; }
   -F "promo_title=Weekend deal" \
   -F "price=150000" \
   -F "old_price=200000" \
-  -F "promo_start=2026-12-20" \
-  -F "promo_end=2026-12-27" \
+  -F "promo_start=2026-12-20T10:00" \
+  -F "promo_end=2026-12-27T18:00" \
   -F "discount_percent=25" \
   -F "picture=@shoe.jpg;type=image/jpeg" \
   https://dooh-dashboard.vernon.id/api/v1/groups/45/contents</pre>

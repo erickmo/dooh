@@ -3,7 +3,7 @@ import { CalendarDays, ImageIcon, LayoutGrid, Tag, Type } from 'lucide-react'
 import Dialog from '../components/Dialog'
 import Select from '../components/Select'
 import FileDropzone from '../components/FileDropzone'
-import CdDateField from '../components/CdDateField'
+import CdDateTimeField from '../components/CdDateTimeField'
 import { Field } from '../components/ui'
 import { api, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
@@ -173,10 +173,10 @@ export default function ContentDialog({
         <fieldset className="cd-section">
           <legend className="cd-legend"><span className="cd-legend-icon" aria-hidden="true"><CalendarDays size={16} /></span>When it shows</legend>
           <div className="cd-grid">
-            <CdDateField label="First day to show" hint="Leave empty to show it right away." value={draft.promo_start} onChange={(v) => set('promo_start', v)} />
-            <CdDateField
-              label="Last day to show"
-              hint="Leave empty to keep showing it. Not before the first day."
+            <CdDateTimeField label="First day and time to show" hint="Leave empty to show it right away." value={draft.promo_start} onChange={(v) => set('promo_start', v)} />
+            <CdDateTimeField
+              label="Last day and time to show"
+              hint="Leave empty to keep showing it. Not before the first day and time."
               value={draft.promo_end}
               min={draft.promo_start || undefined}
               onChange={(v) => set('promo_end', v)}
