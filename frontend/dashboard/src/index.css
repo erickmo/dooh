@@ -63,7 +63,9 @@
   --radius: 20px;
   --radius-pill: 999px;
   /* One height for every control in a row: text buttons, icon buttons, selects. */
-  --control-h: 40px;
+  --control-h: 38px;
+  --control-h-sm: 32px;
+  --radius-btn: 10px;
 
   color-scheme: light;
   font-family: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -328,58 +330,92 @@ kbd {
   font-weight: 600;
 }
 
-.icon-btn {
-  width: var(--control-h);
+/* Buttons: one family for the whole app.
+   Normal: --control-h tall. Small (.small): --control-h-sm tall. Icon buttons: square, same heights.
+   One radius, one weight, one padding rule. Variants: btn-primary, btn-outline, btn-danger, btn-outline.danger, icon-btn. */
+
+.btn-primary,
+.btn-outline,
+.btn-small,
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   height: var(--control-h);
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
+  min-width: var(--control-h);
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-btn);
+  font-size: calc(14px * var(--text-scale));
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
+}
+
+.btn-primary svg,
+.btn-outline svg,
+.btn-small svg,
+.btn-danger svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.btn-primary {
+  background: var(--brand);
+  color: var(--on-brand);
+  box-shadow: 0 1px 2px rgba(101, 64, 119, 0.25);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--brand-dark);
+}
+
+.btn-outline,
+.btn-small {
+  border-color: var(--tone-d5dad7);
   background: var(--surface);
   color: var(--ink);
 }
 
-.icon-btn svg {
-  width: 16px;
-  height: 16px;
-}
-
-.icon-btn.small {
-  width: var(--control-h);
-  height: var(--control-h);
+.btn-outline:hover:not(:disabled),
+.btn-small:hover:not(:disabled) {
+  border-color: var(--ink-3);
   background: var(--page);
 }
 
-.icon-btn.small svg {
-  width: 14px;
-  height: 14px;
-}
-
-.scrim {
-  display: none;
-}
-
-/* Buttons */
-
-.btn-primary,
-.btn-outline,
-.btn-small {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border-radius: 999px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.btn-primary {
-  height: var(--control-h);
-  min-width: var(--control-h);
-  padding: 0 12px;
-  border: 0;
-  background: var(--brand);
+.btn-danger {
+  background: var(--danger-ink);
   color: var(--on-brand);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #a32626;
+}
+
+.btn-outline.danger {
+  border-color: var(--danger-line);
+  color: var(--danger-ink);
+}
+
+.btn-outline.danger:hover:not(:disabled) {
+  border-color: var(--danger-ink);
+  background: var(--danger-bg);
+}
+
+/* Small size: add .small to any button, or use .btn-small. */
+.btn-small,
+.btn-primary.small,
+.btn-outline.small,
+.btn-danger.small {
+  height: var(--control-h-sm);
+  min-width: var(--control-h-sm);
+  padding: 0 12px;
+  font-size: calc(13px * var(--text-scale));
 }
 
 .btn-primary.wide {
@@ -387,21 +423,68 @@ kbd {
   margin-top: 18px;
 }
 
-.btn-outline {
+.icon-btn {
+  width: var(--control-h);
   height: var(--control-h);
-  min-width: var(--control-h);
-  padding: 0 11px;
-  border: 1px solid var(--ink);
-  background: var(--surface);
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-btn);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
 }
 
-.btn-small {
-  height: var(--control-h);
-  min-width: var(--control-h);
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  font-size: calc(12px * var(--text-scale));
+.icon-btn:hover:not(:disabled) {
+  background: var(--page);
+  color: var(--ink);
+}
+
+.icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.icon-btn.small {
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+}
+
+.icon-btn.small svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Focus ring and disabled state, the same on every button. */
+.btn-primary:focus-visible,
+.btn-outline:focus-visible,
+.btn-small:focus-visible,
+.btn-danger:focus-visible,
+.icon-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--brand);
+}
+
+.btn-danger:focus-visible,
+.btn-outline.danger:focus-visible {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--danger-ink);
+}
+
+.btn-primary:disabled,
+.btn-outline:disabled,
+.btn-small:disabled,
+.btn-danger:disabled,
+.icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.scrim {
+  display: none;
 }
 
 /* Dashboard */
@@ -821,7 +904,7 @@ kbd {
 
 .login-card .btn-primary {
   width: 100%;
-  padding: 14px 20px;
+  height: 46px;
 }
 
 .error {
@@ -985,6 +1068,9 @@ kbd {
 /* Collapsible sidebar groups. A closed group hides its items; the icon-only sidebar shows them all. */
 .nav-toggle {
   width: 100%;
+  min-height: 36px;
+  margin-top: 8px;
+  margin-bottom: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -992,7 +1078,7 @@ kbd {
   background: none;
   border: 0;
   cursor: pointer;
-  font: inherit;
+  font-family: inherit;
   text-align: left;
 }
 
