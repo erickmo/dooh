@@ -8,8 +8,9 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/api': 'http://localhost:8080',
-      '/station': 'http://localhost:8080',
+      // trailing slash: so the page /api-access and the page /stations are not sent to the server
+      '/api/': 'http://localhost:8080',
+      '/station/': 'http://localhost:8080',
     },
   },
   build: {
