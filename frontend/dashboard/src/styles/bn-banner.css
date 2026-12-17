@@ -1,0 +1,406 @@
+/* Banner content: the kind choice of the slide form, the size and position pickers, and the screen drawing. Every class starts with bn-. */
+
+/* Radio inputs stay in the page for keyboard and screen readers, but are drawn by their label */
+.bn-kind input,
+.bn-size input,
+.bn-pos input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* What kind of content: two big choices */
+.bn-kinds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.bn-kind {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+
+.bn-kind:hover {
+  border-color: var(--brand-light);
+}
+
+.bn-kind.is-on {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+
+.bn-kind:has(input:focus-visible),
+.bn-size:has(input:focus-visible),
+.bn-pos:has(input:focus-visible) {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.bn-kind-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+.bn-kind.is-on .bn-kind-icon {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.bn-kind-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.bn-kind-name {
+  color: var(--ink);
+  font-size: calc(15px * var(--text-scale));
+  font-weight: 700;
+}
+
+.bn-kind-sub {
+  color: var(--ink-2);
+  font-size: calc(13px * var(--text-scale));
+  line-height: 1.4;
+}
+
+.bn-kind-check {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--tone-cfd4d1);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+}
+
+.bn-kind.is-on .bn-kind-check {
+  border: 5px solid var(--brand);
+}
+
+/* The kind on an edit, as plain text */
+.bn-kind-fixed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: calc(14px * var(--text-scale));
+}
+
+.bn-kind-fixed strong {
+  color: var(--ink);
+}
+
+/* Size and position, with the preview beside them */
+.bn-place {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.bn-pickers {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.bn-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.bn-group-title {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--ink);
+  font-size: calc(14px * var(--text-scale));
+  font-weight: 600;
+}
+
+.bn-group-hint {
+  margin: 8px 0 0;
+}
+
+.bn-sizes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bn-size {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 10px 8px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.bn-size:hover {
+  border-color: var(--brand-light);
+}
+
+.bn-size.is-on {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+/* a tiny screen with the share of the screen filled */
+.bn-size-icon {
+  position: relative;
+  display: block;
+  width: 48px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  opacity: 0.85;
+}
+
+.bn-size-fill {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: currentColor;
+}
+
+.bn-size-fill[data-format='full'] {
+  top: 0;
+}
+
+.bn-size-fill[data-format='half'] {
+  height: 50%;
+}
+
+.bn-size-fill[data-format='strip'] {
+  height: 33.333%;
+}
+
+/* Five positions laid out like the screen: top, left, middle, right, bottom */
+.bn-pad {
+  display: grid;
+  grid-template-areas:
+    '. top .'
+    'left center right'
+    '. bottom .';
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  max-width: 320px;
+}
+
+.bn-pos {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.bn-pos-top { grid-area: top; }
+.bn-pos-left { grid-area: left; }
+.bn-pos-center { grid-area: center; }
+.bn-pos-right { grid-area: right; }
+.bn-pos-bottom { grid-area: bottom; }
+
+.bn-pos:hover {
+  border-color: var(--brand-light);
+}
+
+.bn-pos.is-on {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.bn-group:disabled .bn-pos {
+  border-style: dashed;
+  background: var(--input-bg);
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+
+/* The screen drawing */
+.bn-preview {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+
+.bn-preview-text {
+  color: var(--ink-2);
+  font-size: calc(13px * var(--text-scale));
+}
+
+.bn-preview-text strong {
+  color: var(--ink);
+}
+
+.bn-screen {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 6px solid var(--ink);
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--tone-e9ebea), var(--tone-d5dad7));
+  box-shadow: var(--shadow-card);
+}
+
+/* faint lines stand for the rest of the screen */
+.bn-screen-rest {
+  position: absolute;
+  inset: 14% 12%;
+  background: repeating-linear-gradient(to bottom, var(--tone-cfd4d1) 0 6%, transparent 6% 16%);
+  opacity: 0.6;
+}
+
+.bn-box {
+  --bn-share: 100%;
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+  padding: 4%;
+  overflow: hidden;
+  background: var(--brand);
+  color: var(--on-brand);
+  text-align: center;
+  transition: all 0.25s ease;
+}
+
+.bn-box[data-format='half'] { --bn-share: 50%; }
+.bn-box[data-format='strip'] { --bn-share: 33.333%; }
+
+.bn-box[data-position='full'] { inset: 0; }
+.bn-box[data-position='top'] { top: 0; right: 0; left: 0; height: var(--bn-share); }
+.bn-box[data-position='bottom'] { right: 0; bottom: 0; left: 0; height: var(--bn-share); }
+.bn-box[data-position='left'] { top: 0; bottom: 0; left: 0; width: var(--bn-share); }
+.bn-box[data-position='right'] { top: 0; right: 0; bottom: 0; width: var(--bn-share); }
+.bn-box[data-position='center'] { top: calc((100% - var(--bn-share)) / 2); right: 0; left: 0; height: var(--bn-share); }
+
+.bn-box-label,
+.bn-box-caption {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.bn-box-label {
+  font-size: calc(15px * var(--text-scale));
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.bn-box-caption {
+  font-size: calc(11px * var(--text-scale));
+  opacity: 0.9;
+}
+
+/* the card on the group page uses a borderless drawing */
+.bn-screen.is-compact {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.bn-screen.is-compact .bn-box-label {
+  font-size: calc(13px * var(--text-scale));
+}
+
+@media (max-width: 640px) {
+  .bn-place {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* the preview first, so a tap shows its effect right above */
+  .bn-preview {
+    order: -1;
+  }
+
+  .bn-kind {
+    padding: 12px;
+  }
+
+  .bn-kind-icon {
+    display: none;
+  }
+
+  .bn-kind-sub {
+    display: none;
+  }
+
+  .bn-pad {
+    max-width: none;
+  }
+}
+
+/* "Show the time on the screen" in the promo form, drawn as a box the height of the inputs.
+   pages.css has an older .switch rule (fixed width, purple when on) that would squeeze it, so this undoes it. */
+.bn-show-time .switch,
+.bn-show-time .switch.on {
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--input-bg);
+  font-size: calc(15px * var(--text-scale));
+  font-weight: 500;
+  text-align: left;
+}
+
+.bn-show-time .switch:focus-visible {
+  border-radius: 14px;
+}

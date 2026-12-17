@@ -1,24 +1,27 @@
 import { useState } from 'react'
-import { CalendarDays, Clock, ImageOff } from 'lucide-react'
+import { CalendarDays, Clock, ImageOff, Monitor } from 'lucide-react'
 import { Badge, type BadgeTone } from './ui'
 import { money } from '../format'
 import type { Content } from '../types'
+import { BnScreenPreview } from './BnBannerFields'
+import { bnPlaceText, bnZoneShort } from './BnBanner'
 import '../styles/grp-detail.css'
 
-// "1 Dec 2026" from a "2026-12-01" date, or "1 Dec 2026, 10:00" from "2026-12-01T10:00".
-function grpDay(iso: string): string {
+// "1 Dec 2026 WIB" from "2026-12-01T10:00", or "1 Dec 2026, 10:00 WIB" when the screen shows the time too.
+function grpDay(iso: string, withTime: boolean, zone: string): string {
   const [date, time] = iso.split('T')
   const d = new Date(`${date}T00:00:00`)
   if (Number.isNaN(d.getTime())) return iso
   const day = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-  return time ? `${day}, ${time.slice(0, 5)}` : day
+  return `${withTime && time ? `${day}, ${time.slice(0, 5)}` : day} ${zone}`
 }
 
-// The offer dates as one line, the way the screen writes them.
+// The offer dates as one line, the way the screen writes them, with the time zone (the screen leaves the zone out).
 function dateLine(c: Content): string {
-  if (c.promo_start && c.promo_end) return `${grpDay(c.promo_start)} – ${grpDay(c.promo_end)}`
-  if (c.promo_end) return `Until ${grpDay(c.promo_end)}`
-  if (c.promo_start) return `From ${grpDay(c.promo_start)}`
+  const day = (iso: string) => grpDay(iso, c.show_time, bnZoneShort(c.time_zone))
+  if (c.promo_start && c.promo_end) return `${day(c.promo_start)} – ${day(c.promo_end)}`
+  if (c.promo_end) return `Until ${day(c.promo_end)}`
+  if (c.promo_start) return `From ${day(c.promo_start)}`
   return 'No dates'
 }
 
@@ -35,6 +38,28 @@ function grpOfferStatus(c: Content, today: string): { tone: BadgeTone; label: st
 // picture is the screen picture link; it is empty when no screen uses the group yet.
 export default function GrpSlideCard({ content: c, picture, seconds, today, onOpen }: { content: Content; picture: string; seconds: number; today: string; onOpen: () => void }) {
   const [broken, setBroken] = useState(false)
+  if (c.kind === 'banner') {
+    return (
+      <button type="button" className="grp-slide" onClick={onOpen} aria-label={`Edit banner ${c.name}`}>
+        <span className="grp-slide-thumb">
+          <BnScreenPreview label={c.name} caption={c.caption} format={c.banner_format} position={c.banner_position} compact />
+        </span>
+        <span className="grp-slide-body">
+          <span className="status-badge grp-slide-kind">Banner</span>
+          <span className="grp-slide-name">{c.name}</span>
+          <span className={`grp-slide-title${c.caption ? '' : ' grp-slide-empty'}`}>{c.caption || 'No caption'}</span>
+          <span className="grp-slide-meta">
+            <span>
+              <Clock size={14} aria-hidden="true" /> {seconds} seconds on screen
+            </span>
+            <span>
+              <Monitor size={14} aria-hidden="true" /> {bnPlaceText(c.banner_format, c.banner_position)}
+            </span>
+          </span>
+        </span>
+      </button>
+    )
+  }
   const status = grpOfferStatus(c, today)
   const hasOld = Number(c.old_price) > 0
   return (

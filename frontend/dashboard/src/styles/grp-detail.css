@@ -345,6 +345,19 @@
   font-weight: 800;
 }
 
+.grp-slide-body .grp-slide-kind {
+  justify-self: start;
+  margin-bottom: 2px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-weight: 700;
+}
+
+.grp-slide-empty {
+  color: var(--ink-3);
+  font-style: italic;
+}
+
 .grp-slide-status {
   position: absolute;
   top: 10px;
