@@ -15,7 +15,16 @@ type promoSummaryDTO struct {
 	NewestAt     *time.Time `json:"newest_at"`
 }
 
-// promoSummary counts a client's promo slides by their dates.
+// jakarta is WIB, UTC+7. Indonesia's western zone does not use daylight time, so a fixed offset is exact.
+var jakarta = time.FixedZone("WIB", 7*60*60)
+
+// todayJakarta returns the calendar day of now in Jakarta time, at midnight. Promo dates are days in that zone.
+func todayJakarta(now time.Time) time.Time {
+	n := now.In(jakarta)
+	return time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, jakarta)
+}
+
+// promoSummary counts a client's promo slides by their dates, on Jakarta's day.
 func (s *Server) promoSummary(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -25,7 +34,7 @@ func (s *Server) promoSummary(w http.ResponseWriter, r *http.Request) {
 	if s.lookupFailed(w, err, "Client not found.") {
 		return
 	}
-	sum, err := s.store.PromoSummary(r.Context(), id)
+	sum, err := s.store.PromoSummary(r.Context(), id, todayJakarta(time.Now()))
 	if err != nil {
 		s.fail(w, err)
 		return

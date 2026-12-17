@@ -7,18 +7,27 @@ import (
 	"time"
 )
 
-// addPromo inserts one slide. start and end are SQL date expressions, for example "NULL" or "CURDATE() - INTERVAL 5 DAY".
-func addPromo(t *testing.T, s *Store, groupID int64, start, end string) {
+// addPromo inserts one slide with the given dates. nil means no date.
+func addPromo(t *testing.T, s *Store, groupID int64, start, end *string) {
 	t.Helper()
-	q := fmt.Sprintf(`INSERT INTO contents (group_id, name, price, currency, promo_start, promo_end, picture_type) VALUES (?, 'promo', 1, 'IDR', %s, %s, 'image/png')`, start, end)
-	if _, err := s.db.ExecContext(context.Background(), q, groupID); err != nil {
+	if _, err := s.db.ExecContext(context.Background(),
+		`INSERT INTO contents (group_id, name, price, currency, promo_start, promo_end, picture_type) VALUES (?, 'promo', 1, 'IDR', ?, ?, 'image/png')`,
+		groupID, start, end); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// dayOff returns the date n days after day, as the database stores it.
+func dayOff(day time.Time, n int) *string {
+	v := day.AddDate(0, 0, n).Format("2006-01-02")
+	return &v
 }
 
 func TestPromoSummaryCountsByDates(t *testing.T) {
 	s := openTest(t)
 	ctx := context.Background()
+	// A fixed day, so the test never depends on the clock or the database's time zone.
+	day := time.Date(2030, 1, 10, 0, 0, 0, 0, time.UTC)
 
 	clientID, err := s.CreateClient(ctx, "Promo client", uniq("p")+"@example.com", "hash")
 	if err != nil {
@@ -37,24 +46,36 @@ func TestPromoSummaryCountsByDates(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	addPromo(t, s, g.ID, "CURDATE() - INTERVAL 5 DAY", "CURDATE() + INTERVAL 5 DAY")       // running
-	addPromo(t, s, g.ID, "NULL", "NULL")                                                   // no dates: running
-	addPromo(t, s, g.ID, "CURDATE() - INTERVAL 20 DAY", "CURDATE() - INTERVAL 1 DAY")      // ended
-	addPromo(t, s, other.ID, "CURDATE() + INTERVAL 3 DAY", "CURDATE() + INTERVAL 10 DAY")  // starting soon
-	addPromo(t, s, other.ID, "CURDATE() + INTERVAL 30 DAY", "CURDATE() + INTERVAL 40 DAY") // later: counted in total only
+	addPromo(t, s, g.ID, dayOff(day, -5), dayOff(day, 5))      // running
+	addPromo(t, s, g.ID, nil, nil)                             // no dates: running
+	addPromo(t, s, g.ID, dayOff(day, -3), dayOff(day, 0))      // ends today: running
+	addPromo(t, s, g.ID, dayOff(day, 0), dayOff(day, 2))       // starts today: running
+	addPromo(t, s, g.ID, dayOff(day, -20), dayOff(day, -1))    // ended yesterday
+	addPromo(t, s, other.ID, dayOff(day, 3), dayOff(day, 10))  // starting soon
+	addPromo(t, s, other.ID, dayOff(day, 14), dayOff(day, 20)) // starts in 14 days: starting soon
+	addPromo(t, s, other.ID, dayOff(day, 15), dayOff(day, 25)) // starts in 15 days: total only
 
-	got, err := s.PromoSummary(ctx, clientID)
+	got, err := s.PromoSummary(ctx, clientID, day)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Total != 5 || got.Running != 2 || got.Ended != 1 || got.StartingSoon != 1 {
-		t.Fatalf("counts = %+v, want total 5, running 2, ended 1, starting soon 1", got)
+	if got.Total != 8 || got.Running != 4 || got.Ended != 1 || got.StartingSoon != 2 {
+		t.Fatalf("counts = %+v, want total 8, running 4, ended 1, starting soon 2", got)
 	}
 	if got.NewestAt == nil || time.Since(*got.NewestAt) > time.Hour {
 		t.Fatalf("NewestAt = %v, want a time from just now", got.NewestAt)
 	}
 
-	none, err := s.PromoSummary(ctx, empty)
+	// The same slides one day later: the day comes from the caller, not from the database.
+	later, err := s.PromoSummary(ctx, clientID, day.AddDate(0, 0, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if later.Running != 3 || later.Ended != 2 || later.StartingSoon != 3 {
+		t.Fatalf("next day counts = %+v, want running 3, ended 2, starting soon 3", later)
+	}
+
+	none, err := s.PromoSummary(ctx, empty, day)
 	if err != nil {
 		t.Fatal(err)
 	}
