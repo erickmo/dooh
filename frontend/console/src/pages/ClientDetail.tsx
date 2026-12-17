@@ -3,13 +3,13 @@ import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router
 import Breadcrumbs from '../components/Breadcrumbs'
 import ConfirmDialog from '../components/ConfirmDialog'
 import Dialog from '../components/Dialog'
-import { LoadMessage } from '../components/AsyncCard'
+import { AsyncCard, LoadMessage } from '../components/AsyncCard'
 import { Badge, Card, Field, PageHeader } from '../components/ui'
 import { ApiError, api, errorText } from '../api'
 import { useDialogUrl } from '../data/dialogUrl'
 import { useLoad } from '../data/useLoad'
-import { dash } from '../format'
-import type { Client, DashboardAddress } from '../types'
+import { count, dash } from '../format'
+import type { Client, ClientGroup, ClientToken, DashboardAddress, PromoSummary } from '../types'
 
 // The client page: a menu on the left, one pane on the right. Each pane has its own address: /clients/:id, /access, /share.
 // This parent loads the client once and hands it to the pane through the outlet context.
@@ -115,6 +115,9 @@ function when(value: string) {
 
 export function ClientOverview() {
   const { client, open } = useClientPane()
+  const promos = useLoad<PromoSummary>(`/console/clients/${client.id}/promo-summary`)
+  const groups = useLoad<ClientGroup[]>(`/console/clients/${client.id}/groups`)
+  const tokens = useLoad<ClientToken[]>(`/console/clients/${client.id}/api-tokens`)
   return (
     <div className="pane-cards">
       <Card title="Client" action={<button type="button" className="btn-outline" onClick={() => open('edit-name')}>Edit name</button>}>
@@ -135,6 +138,54 @@ export function ClientOverview() {
           <dd>{when(client.updated_at)}</dd>
         </dl>
       </Card>
+      <AsyncCard title="Promos" state={promos} failText="Could not load the promos.">
+        {(p) => (
+          <dl className="detail-grid">
+            <dt>All promo slides</dt>
+            <dd>{p.total}</dd>
+            <dt>Running now</dt>
+            <dd>{p.running}</dd>
+            <dt>Starting in the next 14 days</dt>
+            <dd>{p.starting_soon}</dd>
+            <dt>Ended</dt>
+            <dd>{p.ended}</dd>
+            <dt>Newest promo added</dt>
+            <dd>{p.newest_at ? when(p.newest_at) : 'No promos yet'}</dd>
+          </dl>
+        )}
+      </AsyncCard>
+      <AsyncCard
+        title="Station groups"
+        state={groups}
+        failText="Could not load the station groups."
+        isEmpty={(list) => list.length === 0}
+        emptyText="No station groups yet."
+      >
+        {(list) => (
+          <ul className="pane-list">
+            {list.map((g) => (
+              <li key={g.id}>
+                <span>{g.name}</span>
+                <span className="muted">{count(g.screen_count, 'screen', 'screens')}</span>
+                {g.screen_count === 0 && <Badge tone="danger">No screens</Badge>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </AsyncCard>
+      <AsyncCard title="API tokens" state={tokens} failText="Could not load the API tokens.">
+        {(list) => {
+          const lastUsed = list.reduce<string | null>((latest, t) => (t.last_used_at && (!latest || t.last_used_at > latest) ? t.last_used_at : latest), null)
+          return (
+            <dl className="detail-grid">
+              <dt>Tokens</dt>
+              <dd>{list.length}</dd>
+              <dt>Last used</dt>
+              <dd>{lastUsed ? when(lastUsed) : 'Never'}</dd>
+            </dl>
+          )
+        }}
+      </AsyncCard>
     </div>
   )
 }

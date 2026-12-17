@@ -493,6 +493,22 @@ textarea.ctl {
   background: var(--page);
 }
 
+/* Station group list on the client page: name, screen count, and a flag when a group has no screens. */
+.pane-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pane-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 /* Client page: menu on the left, one pane on the right. On phones the menu becomes a row above the pane. */
 .client-panes {
   display: grid;

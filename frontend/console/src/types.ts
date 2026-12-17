@@ -15,6 +15,30 @@ export type DashboardAddress = {
   address: string
 }
 
+// Promo slide counts for one client, by their dates. newest_at is null when the client has no promos.
+export type PromoSummary = {
+  total: number
+  running: number
+  ended: number
+  starting_soon: number
+  newest_at: string | null
+}
+
+// A station group of a client, with how many screens it has.
+export type ClientGroup = {
+  id: number
+  name: string
+  screen_count: number
+}
+
+// An API token of a client. The token value is never sent to the console, only its name and dates.
+export type ClientToken = {
+  id: number
+  name: string
+  created_at: string
+  last_used_at: string | null
+}
+
 // The Space that stores promo pictures. The secret key is never sent back; only whether one is saved.
 export type StorageSettings = {
   endpoint: string
