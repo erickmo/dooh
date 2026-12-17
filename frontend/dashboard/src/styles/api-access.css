@@ -1,0 +1,304 @@
+/* API access page. Every class starts with api-. Colours and shapes come from :root in index.css. */
+
+.api-page {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.api-card {
+  min-width: 0;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+
+/* Table card: the table runs to the edges, the heading keeps its padding. */
+/* relative: keeps the hidden "Action" table heading inside the card, so it cannot widen the page on a phone. */
+.api-card-flush {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+.api-card-flush .api-card-head {
+  padding: 20px 20px 4px;
+}
+
+/* The pager row under the table */
+.api-card-flush > :last-child {
+  padding: 12px 20px;
+}
+
+.api-pad {
+  padding: 0 20px 12px;
+}
+
+.api-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.api-card-title {
+  margin: 0;
+  font-size: calc(17px * var(--text-scale));
+  font-weight: 700;
+}
+
+.api-card-sub {
+  margin: 2px 0 0;
+  color: var(--ink-2);
+  font-size: calc(13px * var(--text-scale));
+}
+
+.api-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+.api-icon-gold {
+  width: 42px;
+  height: 42px;
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
+
+/* Steps */
+
+.api-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.api-steps li {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--page);
+}
+
+.api-steps strong {
+  display: block;
+  font-size: calc(14px * var(--text-scale));
+}
+
+.api-steps p {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+  font-size: calc(13px * var(--text-scale));
+  line-height: 1.45;
+}
+
+.api-step-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 700;
+}
+
+/* New key, shown once */
+
+.api-new-key {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--tone-f2d68a);
+  border-radius: var(--radius);
+  background: var(--tone-fff8e6);
+  box-shadow: var(--shadow-card);
+}
+
+.api-new-key-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.api-new-key-head h2 {
+  margin: 0;
+  font-size: calc(17px * var(--text-scale));
+  overflow-wrap: anywhere;
+}
+
+.api-new-key-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 4px 0 0;
+  color: var(--warn-ink);
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+}
+
+.api-new-key-warn svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.api-new-key .api-value {
+  background: var(--surface);
+}
+
+.api-new-key-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Value with a copy button */
+
+.api-copy-row {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.api-copy-label {
+  color: var(--ink-2);
+  font-size: calc(12px * var(--text-scale));
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.api-copy-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.api-value {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--control-h);
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--input-bg);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: calc(13px * var(--text-scale));
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.api-copy {
+  flex: none;
+}
+
+.api-copy.is-done {
+  border-color: var(--brand-light);
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+.api-copy-failed {
+  margin: 0;
+  color: var(--danger-ink);
+  font-size: calc(13px * var(--text-scale));
+}
+
+.api-group-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 12px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.api-note {
+  margin: 12px 0 0;
+  color: var(--ink-2);
+  font-size: calc(13px * var(--text-scale));
+  line-height: 1.5;
+}
+
+/* Code sample: scrolls inside its own box, never the page. */
+
+.api-code {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--input-bg);
+}
+
+.api-code-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--page);
+  color: var(--ink-2);
+  font-size: calc(12px * var(--text-scale));
+  font-weight: 600;
+}
+
+.api-code pre {
+  margin: 0;
+  padding: 16px;
+  overflow-x: auto;
+  color: var(--ink);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: calc(13px * var(--text-scale));
+  line-height: 1.6;
+  white-space: pre;
+}
+
+.api-code pre:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+
+@media (max-width: 1100px) {
+  .api-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .api-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .api-card,
+  .api-new-key {
+    padding: 16px;
+  }
+
+  .api-card-flush {
+    padding: 0;
+  }
+
+  .api-card-flush .api-card-head {
+    padding: 16px 16px 4px;
+  }
+
+  .api-card-flush > :last-child {
+    padding: 12px 16px;
+  }
+}
