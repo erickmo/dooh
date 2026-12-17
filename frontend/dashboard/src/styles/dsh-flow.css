@@ -1,0 +1,195 @@
+/* "How it fits together" canvas on the dashboard. */
+.dsh-flow {
+  display: grid;
+  gap: 10px;
+}
+
+.dsh-flow-viewport {
+  position: relative;
+  height: 240px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) - 6px);
+  background-color: var(--input-bg);
+  background-image: radial-gradient(circle, var(--tone-cfd4d1) 1px, transparent 1.2px);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.dsh-flow-viewport:active {
+  cursor: grabbing;
+}
+
+.dsh-flow-viewport:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.dsh-flow-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.dsh-flow-edges {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+}
+
+.dsh-flow-edge {
+  fill: none;
+  stroke: var(--brand-light);
+  stroke-width: 2;
+}
+
+.dsh-flow-edge-flow {
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 6 10;
+  animation: dsh-flow-dash 1.2s linear infinite;
+}
+
+.dsh-flow-arrow-head {
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@keyframes dsh-flow-dash {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsh-flow-edge-flow {
+    animation: none;
+  }
+}
+
+.dsh-flow-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px var(--tint-0-0-0-0-05), 0 6px 18px var(--tint-0-0-0-0-06);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+
+a.dsh-flow-node:hover,
+a.dsh-flow-node:focus-visible {
+  border-color: var(--brand-mid);
+  box-shadow: 0 0 0 3px var(--brand-soft), 0 10px 24px var(--tint-0-0-0-0-12);
+  transform: translateY(-2px);
+  outline: none;
+}
+
+.dsh-flow-node.is-outside {
+  border-style: dashed;
+  border-color: var(--tone-cfd4d1);
+  background: var(--surface);
+  cursor: default;
+}
+
+.dsh-flow-node-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.dsh-flow-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+.is-outside .dsh-flow-icon {
+  background: var(--gold-soft);
+  color: var(--gold-ink);
+}
+
+.dsh-flow-num {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  background: var(--page);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dsh-flow-title {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.dsh-flow-note {
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.dsh-flow-open,
+.dsh-flow-outside {
+  margin-top: auto;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dsh-flow-open {
+  color: var(--brand);
+}
+
+.dsh-flow-open::after {
+  content: ' \2192';
+}
+
+.dsh-flow-outside {
+  color: var(--gold-ink);
+}
+
+.dsh-flow-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dsh-flow-tools {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+.dsh-flow-hint {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .dsh-flow-viewport {
+    height: 560px;
+  }
+}
