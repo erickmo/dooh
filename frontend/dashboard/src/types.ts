@@ -64,10 +64,17 @@ export type Template = {
   sections: number
 }
 
-// One promo slide. It belongs to a station group and shows on every screen in that group.
+export type ContentKind = 'promo' | 'banner'
+export type TimeZone = 'Asia/Jakarta' | 'Asia/Makassar' | 'Asia/Jayapura'
+export type BannerFormat = 'full' | 'half' | 'strip'
+export type BannerPosition = 'top' | 'bottom' | 'left' | 'right' | 'center'
+
+// One slide: a product promo or a banner. It belongs to a station group and shows on every screen in that group.
+// kind is set when it is made and never changes. Fields of the other kind come back empty ("", 0, null or false).
 export type Content = {
   id: number
   group_id: number
+  kind: ContentKind
   // the section the promo is in; 0 when it is in no section
   section_id: number
   name: string
@@ -78,6 +85,14 @@ export type Content = {
   promo_start: string | null
   promo_end: string | null
   discount_percent: number
+  // promo only: the screen shows the time as well as the day
+  show_time: boolean
+  // the zone of promo_start and promo_end; shown in the admin only, never on the screen
+  time_zone: TimeZone
+  // banner only: the text under the label (the label is name)
+  caption: string
+  banner_format: BannerFormat | ''
+  banner_position: BannerPosition | ''
   created_at: string
   updated_at: string
 }

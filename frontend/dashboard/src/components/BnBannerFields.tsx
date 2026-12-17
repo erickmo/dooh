@@ -1,0 +1,76 @@
+import type { BannerFormat, BannerPosition } from '../types'
+import { BN_FORMATS, BN_POSITIONS, bnPlaceText } from './BnBanner'
+import '../styles/bn-banner.css'
+
+// A small drawing of a wide (16:9) screen with the banner box in its place and size.
+// The box is full width at the top, bottom or middle, and full height on the left or right.
+export function BnScreenPreview({ label, caption, format, position, compact = false }: { label: string; caption: string; format: string; position: string; compact?: boolean }) {
+  return (
+    <span className={`bn-screen${compact ? ' is-compact' : ''}`} aria-hidden="true">
+      <span className="bn-screen-rest" />
+      <span className="bn-box" data-format={format || 'full'} data-position={format === 'full' ? 'full' : position || 'bottom'}>
+        <span className="bn-box-label">{label || 'Your label'}</span>
+        {!compact && caption && <span className="bn-box-caption">{caption}</span>}
+      </span>
+    </span>
+  )
+}
+
+// The size and position choices of a banner, with a live preview. Both are radio groups, so arrow keys move the choice.
+export default function BnBannerFields({
+  label,
+  caption,
+  format,
+  position,
+  onFormat,
+  onPosition,
+}: {
+  label: string
+  caption: string
+  format: BannerFormat
+  position: BannerPosition
+  onFormat: (v: BannerFormat) => void
+  onPosition: (v: BannerPosition) => void
+}) {
+  const whole = format === 'full'
+  return (
+    <div className="bn-place">
+      <div className="bn-pickers">
+        <fieldset className="bn-group">
+          <legend className="bn-group-title">Size</legend>
+          <div className="bn-sizes">
+            {BN_FORMATS.map((f) => (
+              <label key={f.value} className={`bn-size${format === f.value ? ' is-on' : ''}`}>
+                <input type="radio" name="bn-format" value={f.value} checked={format === f.value} onChange={() => onFormat(f.value)} />
+                <span className="bn-size-icon" aria-hidden="true">
+                  <span className="bn-size-fill" data-format={f.value} />
+                </span>
+                <span className="bn-size-text">{f.label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="bn-group" disabled={whole}>
+          <legend className="bn-group-title">Position</legend>
+          <div className="bn-pad">
+            {BN_POSITIONS.map((p) => (
+              <label key={p.value} className={`bn-pos bn-pos-${p.value}${!whole && position === p.value ? ' is-on' : ''}`}>
+                <input type="radio" name="bn-position" value={p.value} checked={position === p.value} onChange={() => onPosition(p.value)} />
+                <span>{p.label}</span>
+              </label>
+            ))}
+          </div>
+          <p className="hint muted small bn-group-hint">{whole ? 'A banner on the whole screen has no position to pick.' : 'Where the banner sits on the screen.'}</p>
+        </fieldset>
+      </div>
+
+      <figure className="bn-preview">
+        <BnScreenPreview label={label} caption={caption} format={format} position={position} />
+        <figcaption className="bn-preview-text">
+          <strong>Preview:</strong> {bnPlaceText(format, position)}
+        </figcaption>
+      </figure>
+    </div>
+  )
+}

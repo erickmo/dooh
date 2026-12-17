@@ -242,7 +242,7 @@ export default function GroupDetail() {
                   <Plus size={16} aria-hidden="true" /> New section
                 </button>
                 <button type="button" className="btn-primary" onClick={() => open('new-content')}>
-                  <Plus size={16} aria-hidden="true" /> New promo slide
+                  <Plus size={16} aria-hidden="true" /> New slide
                 </button>
               </div>
             }
@@ -257,7 +257,7 @@ export default function GroupDetail() {
                 description={<p className="muted">Until you add one, screens in this group show “No promos right now.”</p>}
                 action={
                   <button type="button" className="btn-primary" onClick={() => open('new-content')}>
-                    <Plus size={16} aria-hidden="true" /> New promo slide
+                    <Plus size={16} aria-hidden="true" /> New slide
                   </button>
                 }
               />
@@ -418,8 +418,12 @@ export default function GroupDetail() {
       />
       <ConfirmDialog
         open={!!deletingContent}
-        title={`Delete promo slide "${deletingContent?.name ?? ''}"?`}
-        message="The slide and its picture are removed from every screen in this group. This cannot be undone."
+        title={`Delete ${deletingContent?.kind === 'banner' ? 'banner' : 'promo slide'} "${deletingContent?.name ?? ''}"?`}
+        message={
+          deletingContent?.kind === 'banner'
+            ? 'The banner is removed from every screen in this group. This cannot be undone.'
+            : 'The slide and its picture are removed from every screen in this group. This cannot be undone.'
+        }
         confirmLabel="Delete"
         danger
         busy={contentDeleteBusy}
