@@ -1,17 +1,26 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router'
 import Breadcrumbs from '../components/Breadcrumbs'
 import ConfirmDialog from '../components/ConfirmDialog'
 import Dialog from '../components/Dialog'
+import { LoadMessage } from '../components/AsyncCard'
 import { Badge, Card, Field, PageHeader } from '../components/ui'
 import { ApiError, api, errorText } from '../api'
 import { useDialogUrl } from '../data/dialogUrl'
 import { useLoad } from '../data/useLoad'
 import { dash } from '../format'
-import type { Client } from '../types'
+import type { Client, DashboardAddress } from '../types'
 
-// Forms live in popups opened from the buttons at the top, not inline on the page.
-// Each popup has its own address: ?dialog=edit-name, change-sign-in or turn-off.
+// The client page: a menu on the left, one pane on the right. Each pane has its own address: /clients/:id, /access, /share.
+// This parent loads the client once and hands it to the pane through the outlet context.
+// Forms live in popups. Each popup has its own address: ?dialog=edit-name, change-sign-in or turn-off.
+export type ClientPaneContext = {
+  client: Client
+  open: (name: string) => void
+  setActive: (active: boolean) => void
+  busy: boolean
+}
+
 export default function ClientDetail() {
   const { id } = useParams()
   const client = useLoad<Client>(`/console/clients/${id}`)
@@ -41,25 +50,12 @@ export default function ClientDetail() {
     client.reload()
   }
 
+  const context: ClientPaneContext | undefined = c ? { client: c, open, setActive, busy } : undefined
+
   return (
     <>
       <Breadcrumbs items={[{ label: 'Clients', to: '/clients' }, { label: c?.name ?? 'Client' }]} />
-      <PageHeader
-        title={c?.name ?? 'Client'}
-        badge={c && <Badge tone={c.active ? 'ok' : 'danger'}>{c.active ? 'On' : 'Turned off'}</Badge>}
-        subtitle={c && (c.active ? 'This client can sign in and its screens show promos.' : 'This client cannot sign in. Its screens show the waiting message.')}
-        actions={c && (
-          <>
-            <button type="button" className="btn-outline" onClick={() => open('edit-name')}>Edit name</button>
-            <button type="button" className="btn-outline" onClick={() => open('change-sign-in')}>Change sign-in</button>
-            {c.active ? (
-              <button type="button" className="btn-danger" onClick={() => open('turn-off')}>Turn off</button>
-            ) : (
-              <button type="button" className="btn-primary" onClick={() => setActive(true)} disabled={busy}>Turn on</button>
-            )}
-          </>
-        )}
-      />
+      <PageHeader title={c?.name ?? 'Client'} badge={c && <Badge tone={c.active ? 'ok' : 'danger'}>{c.active ? 'On' : 'Turned off'}</Badge>} />
       {dialog !== 'turn-off' && toggleError && <p className="error" role="alert">{toggleError}</p>}
       {!c && (
         <p className="muted">
@@ -72,20 +68,16 @@ export default function ClientDetail() {
           )}
         </p>
       )}
-      {c && (
-        <div className="detail-cards">
-          <Card title="Client">
-            <dl className="detail-grid">
-              <dt>Name</dt>
-              <dd>{c.name}</dd>
-              <dt>Sign-in email</dt>
-              <dd>{dash(c.email)}</dd>
-              <dt>Station groups</dt>
-              <dd>{c.group_count}</dd>
-              <dt>Screens</dt>
-              <dd>{c.screen_count}</dd>
-            </dl>
-          </Card>
+      {c && context && (
+        <div className="client-panes">
+          <nav className="pane-menu" aria-label="Client menu">
+            <NavLink end to={`/clients/${c.id}`} className="pane-link">Overview</NavLink>
+            <NavLink to={`/clients/${c.id}/access`} className="pane-link">Sign-in and access</NavLink>
+            <NavLink to={`/clients/${c.id}/share`} className="pane-link">Share with client</NavLink>
+          </nav>
+          <div className="pane-main">
+            <Outlet context={context} />
+          </div>
         </div>
       )}
 
@@ -108,6 +100,118 @@ export default function ClientDetail() {
         />
       )}
     </>
+  )
+}
+
+function useClientPane() {
+  return useOutletContext<ClientPaneContext>()
+}
+
+// A date from the server in the reader's own format. A value that is not a date shows a dash.
+function when(value: string) {
+  const d = new Date(value)
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString()
+}
+
+export function ClientOverview() {
+  const { client, open } = useClientPane()
+  return (
+    <div className="pane-cards">
+      <Card title="Client" action={<button type="button" className="btn-outline" onClick={() => open('edit-name')}>Edit name</button>}>
+        <dl className="detail-grid">
+          <dt>Name</dt>
+          <dd>{client.name}</dd>
+          <dt>Status</dt>
+          <dd>{client.active ? 'On' : 'Turned off'}</dd>
+          <dt>Sign-in email</dt>
+          <dd>{dash(client.email)}</dd>
+          <dt>Station groups</dt>
+          <dd>{client.group_count}</dd>
+          <dt>Screens</dt>
+          <dd>{client.screen_count}</dd>
+          <dt>Created</dt>
+          <dd>{when(client.created_at)}</dd>
+          <dt>Last changed</dt>
+          <dd>{when(client.updated_at)}</dd>
+        </dl>
+      </Card>
+    </div>
+  )
+}
+
+export function ClientAccess() {
+  const { client, open, setActive, busy } = useClientPane()
+  return (
+    <div className="pane-cards">
+      <Card title="Sign-in" action={<button type="button" className="btn-outline" onClick={() => open('change-sign-in')}>Change sign-in</button>}>
+        <dl className="detail-grid">
+          <dt>Sign-in email</dt>
+          <dd>{dash(client.email)}</dd>
+        </dl>
+        <p className="muted">Changing the sign-in sets a new password. The client's old password stops working.</p>
+      </Card>
+      <Card
+        title="Status"
+        action={
+          client.active ? (
+            <button type="button" className="btn-danger" onClick={() => open('turn-off')}>Turn off</button>
+          ) : (
+            <button type="button" className="btn-primary" onClick={() => setActive(true)} disabled={busy}>Turn on</button>
+          )
+        }
+      >
+        <p className="muted">
+          {client.active
+            ? 'This client can sign in and its screens show promos. Turning it off stops both at once.'
+            : 'This client cannot sign in. Its screens show the waiting message.'}
+        </p>
+      </Card>
+    </div>
+  )
+}
+
+export function ClientShare() {
+  const { client } = useClientPane()
+  const address = useLoad<DashboardAddress>('/console/dashboard-address')
+  const [copied, setCopied] = useState<'ok' | 'fail'>()
+  const link = address.data?.address ?? ''
+  const note = `Sign in at ${link} with the email ${client.email}. Use the password we gave you.`
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(note)
+      setCopied('ok')
+    } catch {
+      setCopied('fail')
+    }
+  }
+
+  return (
+    <div className="pane-cards">
+      <Card title="Share with client" subtitle="Copy this note and send it to the client.">
+        {address.data === undefined && <LoadMessage state={address} failText="Could not load the dashboard address." />}
+        {address.data !== undefined && !link && (
+          <p className="muted">
+            No dashboard address is saved yet. <Link to="/dashboard?dialog=dashboard-address">Set it on the Dashboard page</Link> first.
+          </p>
+        )}
+        {address.data !== undefined && link && (
+          <>
+            {client.email ? (
+              <p className="share-note">{note}</p>
+            ) : (
+              <p className="muted">This client has no sign-in email yet. Set one under Sign-in and access first.</p>
+            )}
+            <div className="share-actions">
+              <button type="button" className="btn-primary" onClick={copy} disabled={!client.email}>Copy note</button>
+              <span role="status" className="muted">
+                {copied === 'ok' ? 'Copied.' : copied === 'fail' ? 'Could not copy. Select the note above and copy it by hand.' : ''}
+              </span>
+            </div>
+          </>
+        )}
+      </Card>
+    </div>
   )
 }
 

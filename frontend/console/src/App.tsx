@@ -4,7 +4,7 @@ import AppShell from './components/AppShell'
 import { getToken } from './auth'
 import Login from './pages/Login'
 import ClientsList from './pages/ClientsList'
-import ClientDetail from './pages/ClientDetail'
+import ClientDetail, { ClientAccess, ClientOverview, ClientShare } from './pages/ClientDetail'
 import DashboardPage from './pages/DashboardPage'
 import StoragePage from './pages/StoragePage'
 
@@ -35,7 +35,11 @@ export default function App() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/clients" element={<ClientsList />} />
         <Route path="/clients/new" element={<Navigate to="/clients" replace />} />
-        <Route path="/clients/:id" element={<ClientDetail />} />
+        <Route path="/clients/:id" element={<ClientDetail />}>
+          <Route index element={<ClientOverview />} />
+          <Route path="access" element={<ClientAccess />} />
+          <Route path="share" element={<ClientShare />} />
+        </Route>
         <Route path="/storage" element={<StoragePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
