@@ -1,9 +1,14 @@
 import { useState, type FormEvent } from 'react'
+import { CalendarDays, ImageIcon, LayoutGrid, Tag, Type } from 'lucide-react'
 import Dialog from '../components/Dialog'
 import Select from '../components/Select'
+import FileDropzone from '../components/FileDropzone'
+import CdDateField from '../components/CdDateField'
 import { Field } from '../components/ui'
 import { api, errorText } from '../api'
-import type { Content, Section } from '../types'
+import { useLoad } from '../data/useLoad'
+import type { Content, Section, Station } from '../types'
+import '../styles/cd-content.css'
 
 // The picture limit and types match the server: JPEG, PNG or WebP, 5 MB or less. The server checks the file again.
 const MAX_PICTURE = 5 * 1024 * 1024
@@ -60,6 +65,11 @@ export default function ContentDialog({
   const [picture, setPicture] = useState<File>()
   const [formError, setFormError] = useState<string>()
   const [busy, setBusy] = useState(false)
+  // The admin list has no picture address, so an edit borrows one of the group's screens: /station/{key}/picture/{id}.
+  // The ?v= part changes with each save, so the browser does not show an old cached picture.
+  const stations = useLoad<Station[]>(content ? '/admin/stations' : null)
+  const screen = content && stations.data?.find((s) => s.group_id === content.group_id)
+  const savedPicture = content && screen ? `/station/${screen.station_key}/picture/${content.id}?v=${Math.floor(Date.parse(content.updated_at) / 1000)}` : undefined
 
   // Typing clears the old error, so the message does not stay after the fix.
   const set = (key: keyof Draft, value: string) => {
@@ -113,53 +123,89 @@ export default function ContentDialog({
   }
 
   return (
-    <Dialog open title={content ? 'Edit promo slide' : 'New promo slide'} onDismiss={onClose} size="lg">
-      <p className="muted">Any screen in this group can show this promo slide. A screen that shows one section shows only that section’s slides. A Two grids screen shows only its two chosen sections.</p>
-      <form id="content-form" onSubmit={onSubmit} noValidate>
-        <div className="form-fields">
-          <Field label="Section" hint="The part of this group the promo belongs to.">
-            <Select
-              options={[{ value: '0', label: 'No section' }, ...sections.map((s) => ({ value: String(s.id), label: s.name }))]}
-              value={draft.section_id}
-              onChange={(v) => set('section_id', v)}
-              searchable={false}
-              ariaLabel="Section"
+    <Dialog open title={content ? 'Edit promo slide' : 'New promo slide'} description="Fill in what the slide shows. Fields marked * are needed." onDismiss={onClose} size="lg">
+      <form id="content-form" className="cd-form" onSubmit={onSubmit} noValidate>
+        <fieldset className="cd-section">
+          <legend className="cd-legend"><span className="cd-legend-icon" aria-hidden="true"><LayoutGrid size={16} /></span>Where it shows</legend>
+          <div className="cd-grid">
+            <Field label="Section of the group" full hint="Every screen in this group can show the slide. A screen set to one section, or a two-grid screen, shows only the slides of its chosen sections.">
+              <Select
+                options={[{ value: '0', label: 'No section' }, ...sections.map((s) => ({ value: String(s.id), label: s.name }))]}
+                value={draft.section_id}
+                onChange={(v) => set('section_id', v)}
+                searchable={false}
+                ariaLabel="Section of the group"
+              />
+            </Field>
+          </div>
+        </fieldset>
+
+        <fieldset className="cd-section">
+          <legend className="cd-legend"><span className="cd-legend-icon" aria-hidden="true"><Type size={16} /></span>What the slide says</legend>
+          <div className="cd-grid">
+            <Field label="Product name" required hint="Shown under the headline. 1 to 100 characters.">
+              <input className="ctl" value={draft.name} placeholder="For example Iced latte" onChange={(e) => set('name', e.target.value)} />
+            </Field>
+            <Field label="Headline" hint="Big text on top, for example Weekend sale. Up to 200 characters.">
+              <input className="ctl" value={draft.promo_title} placeholder="For example Weekend sale" onChange={(e) => set('promo_title', e.target.value)} />
+            </Field>
+          </div>
+        </fieldset>
+
+        <fieldset className="cd-section">
+          <legend className="cd-legend"><span className="cd-legend-icon" aria-hidden="true"><Tag size={16} /></span>Price</legend>
+          <div className="cd-grid">
+            <Field label="Price now" required hint="What the customer pays. Numbers only, for example 65000.">
+              <input className="ctl" inputMode="decimal" value={draft.price} onChange={(e) => set('price', e.target.value)} />
+            </Field>
+            <Field label="Price before the sale" hint="Shown crossed out. Leave empty if there is none.">
+              <input className="ctl" inputMode="decimal" value={draft.old_price} onChange={(e) => set('old_price', e.target.value)} />
+            </Field>
+            <Field label="Currency" hint="Three capital letters, for example IDR for rupiah.">
+              <input className="ctl" maxLength={3} value={draft.currency} onChange={(e) => set('currency', e.target.value)} />
+            </Field>
+            <Field label="Discount in percent" hint="0 to 100. The Sale look shows it as the big number. Leave empty if there is none.">
+              <input className="ctl" inputMode="decimal" value={draft.discount_percent} onChange={(e) => set('discount_percent', e.target.value)} />
+            </Field>
+          </div>
+        </fieldset>
+
+        <fieldset className="cd-section">
+          <legend className="cd-legend"><span className="cd-legend-icon" aria-hidden="true"><CalendarDays size={16} /></span>When it shows</legend>
+          <div className="cd-grid">
+            <CdDateField label="First day to show" hint="Leave empty to show it right away." value={draft.promo_start} onChange={(v) => set('promo_start', v)} />
+            <CdDateField
+              label="Last day to show"
+              hint="Leave empty to keep showing it. Not before the first day."
+              value={draft.promo_end}
+              min={draft.promo_start || undefined}
+              onChange={(v) => set('promo_end', v)}
             />
-          </Field>
-          <Field label="Name" required hint="Shown on the screen under the promo title. 1 to 100 characters.">
-            <input className="ctl" value={draft.name} onChange={(e) => set('name', e.target.value)} />
-          </Field>
-          <Field label="Promo title" hint="For example Weekend sale. Up to 200 characters.">
-            <input className="ctl" value={draft.promo_title} onChange={(e) => set('promo_title', e.target.value)} />
-          </Field>
-          <Field label="Price" required hint="The price the customer pays now. Numbers only, for example 65000.">
-            <input className="ctl" inputMode="decimal" value={draft.price} onChange={(e) => set('price', e.target.value)} />
-          </Field>
-          <Field label="Old price" hint="The higher price before the sale. Leave empty when there is no old price.">
-            <input className="ctl" inputMode="decimal" value={draft.old_price} onChange={(e) => set('old_price', e.target.value)} />
-          </Field>
-          <Field label="Currency" hint="Three capital letters, for example IDR for rupiah.">
-            <input className="ctl" maxLength={3} value={draft.currency} onChange={(e) => set('currency', e.target.value)} />
-          </Field>
-          <Field label="Discount (%)" hint="Shown on the slide. The Sale template makes it the big number. 0 to 100. Leave empty when there is no discount.">
-            <input className="ctl" inputMode="decimal" value={draft.discount_percent} onChange={(e) => set('discount_percent', e.target.value)} />
-          </Field>
-          <Field label="Promo starts" hint="Leave empty for no start date.">
-            <input className="ctl" type="date" value={draft.promo_start} onChange={(e) => set('promo_start', e.target.value)} />
-          </Field>
-          <Field label="Promo ends" hint="Not before the start date.">
-            <input className="ctl" type="date" value={draft.promo_end} min={draft.promo_start || undefined} onChange={(e) => set('promo_end', e.target.value)} />
-          </Field>
-          <Field
-            label="Picture"
-            required={!content}
-            full
-            hint={content ? 'Leave empty to keep the current picture. JPEG, PNG or WebP, 5 MB or less.' : 'JPEG, PNG or WebP, 5 MB or less.'}
-          >
-            <input className="ctl" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => pickPicture(e.target.files?.[0])} />
-          </Field>
-        </div>
-        {formError && <p className="error" role="alert">{formError}</p>}
+          </div>
+        </fieldset>
+
+        <fieldset className="cd-section">
+          <legend className="cd-legend">
+            <span className="cd-legend-icon" aria-hidden="true"><ImageIcon size={16} /></span>
+            Slide picture
+            {!content && <span className="req" aria-hidden="true"> *</span>}
+          </legend>
+          <FileDropzone
+            label="Slide picture"
+            file={picture}
+            onFile={pickPicture}
+            onReject={setFormError}
+            accept={PICTURE_TYPES}
+            acceptLabel="a JPEG, PNG or WebP image"
+            maxBytes={MAX_PICTURE}
+            maxLabel="5 MB"
+            hint={content ? 'JPEG, PNG or WebP, 5 MB or less. Leave it as it is to keep this picture.' : 'JPEG, PNG or WebP, 5 MB or less.'}
+            currentUrl={savedPicture}
+            currentLabel={content ? 'Picture in use now' : undefined}
+          />
+        </fieldset>
+
+        {formError && <p className="error cd-error" role="alert">{formError}</p>}
       </form>
       <div className="dialog-actions">
         {content && onDelete && (

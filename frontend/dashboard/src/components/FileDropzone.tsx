@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
-import { UploadCloud, X } from 'lucide-react'
+import { Film, ImageIcon, UploadCloud, X } from 'lucide-react'
+import '../styles/cd-content.css'
 
 export type FileDropzoneProps = {
   /** Accessible name of the drop box, for example "Logo". */
@@ -16,11 +17,39 @@ export type FileDropzoneProps = {
   /** Said in the rejection message, for example "5 MB". */
   maxLabel: string
   hint?: string
+  /** Address of the file that is already saved. Shown as a thumbnail while no new file is chosen. */
+  currentUrl?: string
+  /** Name shown next to the saved file, for example "Saved picture". Shown with an icon when there is no address. */
+  currentLabel?: string
+}
+
+const VIDEO_ADDRESS = /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i
+
+// A thumbnail of an image or a video. A picture that does not load falls back to an icon.
+function Thumb({ src, video }: { src?: string; video: boolean }) {
+  const [broken, setBroken] = useState(false)
+  if (!src || broken) {
+    return <span className="cd-thumb cd-thumb-icon" aria-hidden="true">{video ? <Film size={26} /> : <ImageIcon size={26} />}</span>
+  }
+  if (video) {
+    return (
+      <span className="cd-thumb">
+        {/* the first frame is the preview; #t= makes some browsers draw it */}
+        <video src={`${src}#t=0.1`} muted playsInline preload="metadata" onError={() => setBroken(true)} />
+        <span className="cd-thumb-badge"><Film size={12} /> Video</span>
+      </span>
+    )
+  }
+  return (
+    <span className="cd-thumb">
+      <img src={src} alt="" onError={() => setBroken(true)} />
+    </span>
+  )
 }
 
 // Drag and drop for one file. Drop a file on the box, or click the box (or press Enter) to browse.
-// Shows a small preview of the chosen file, with a remove button.
-export default function FileDropzone({ label, file, onFile, onReject, accept, acceptLabel, maxBytes, maxLabel, hint }: FileDropzoneProps) {
+// Shows a thumbnail of the chosen file (or of the saved one), with a remove button for a chosen file.
+export default function FileDropzone({ label, file, onFile, onReject, accept, acceptLabel, maxBytes, maxLabel, hint, currentUrl, currentLabel }: FileDropzoneProps) {
   const [over, setOver] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const preview = useMemo(() => (file ? URL.createObjectURL(file) : undefined), [file])
@@ -50,39 +79,59 @@ export default function FileDropzone({ label, file, onFile, onReject, accept, ac
     }
   }
 
+  const saved = !file && (currentUrl || currentLabel)
+  const shown = file || saved
+  const name = file ? file.name : (currentLabel ?? 'Saved file')
+  const video = file ? file.type.startsWith('video/') : !!currentUrl && VIDEO_ADDRESS.test(currentUrl)
+
   return (
-    <div className="file-drop">
-      {file && (
-        <div className="file-drop-current">
-          {preview && <img className="file-drop-thumb" src={preview} alt="" />}
-          <span className="small file-drop-name">{file.name}</span>
-          <button type="button" className="icon-btn small" aria-label={`Remove ${file.name}`} onClick={() => onFile(undefined)}>
-            <X size={14} />
-          </button>
-        </div>
-      )}
+    <div
+      className={`cd-drop ${over ? 'is-over' : ''} ${shown ? 'has-file' : ''}`}
+      onDragEnter={(e) => {
+        e.preventDefault()
+        setOver(true)
+      }}
+      onDragOver={(e) => e.preventDefault()}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false)
+      }}
+      onDrop={onDrop}
+    >
       <div
         role="button"
         tabIndex={0}
-        className={`dropzone ${over ? 'over' : ''}`}
+        className="cd-drop-area"
         aria-label={`${label}: drop a file here, or press Enter to browse`}
         onClick={() => inputRef.current?.click()}
         onKeyDown={onKey}
-        onDragEnter={(e) => {
-          e.preventDefault()
-          setOver(true)
-        }}
-        onDragOver={(e) => e.preventDefault()}
-        onDragLeave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false)
-        }}
-        onDrop={onDrop}
       >
-        <UploadCloud size={24} />
-        <p>{file ? 'Drop another file to replace it, or click to browse' : 'Drag a file here, or click to browse'}</p>
-        {hint && <p className="muted small">{hint}</p>}
+        {shown ? (
+          <>
+            <Thumb key={file ? preview : currentUrl} src={file ? preview : currentUrl} video={video} />
+            <span className="cd-drop-text">
+              <span className="cd-drop-name">{name}</span>
+              <span className="cd-drop-sub">
+                {file ? 'Saved when you press Save. ' : ''}Drop another file here, or click to change it.
+              </span>
+              {hint && <span className="cd-drop-hint">{hint}</span>}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="cd-drop-icon" aria-hidden="true"><UploadCloud size={22} /></span>
+            <span className="cd-drop-text cd-drop-center">
+              <span className="cd-drop-name"><strong>Click to choose a file</strong> or drag it here</span>
+              {hint && <span className="cd-drop-hint">{hint}</span>}
+            </span>
+          </>
+        )}
       </div>
-      {/* outside the box, so the box click does not open the browser twice */}
+      {file && (
+        <button type="button" className="icon-btn small cd-drop-remove" aria-label={`Remove ${file.name}`} onClick={() => onFile(undefined)}>
+          <X size={14} />
+        </button>
+      )}
+      {/* outside the clickable box, so a click does not open the file browser twice */}
       <input
         ref={inputRef}
         type="file"
