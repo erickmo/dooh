@@ -1,28 +1,29 @@
-import { Fragment, useState, type FormEvent } from 'react'
-import { Plus } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { Check, Code2, Copy, KeyRound, Layers, Link2, Plus, TriangleAlert } from 'lucide-react'
 import Breadcrumbs from '../components/Breadcrumbs'
 import ConfirmDialog from '../components/ConfirmDialog'
 import Dialog from '../components/Dialog'
 import DataTable, { Pager, type Column } from '../components/DataTable'
 import { LoadMessage } from '../components/AsyncCard'
-import { Card, Field, PageHeader } from '../components/ui'
+import { Field, PageHeader } from '../components/ui'
 import { api, ApiError, errorText } from '../api'
 import { useDialogUrl } from '../data/dialogUrl'
 import { useListPage } from '../data/useListPage'
 import { useLoad } from '../data/useLoad'
 import { dateTime } from '../format'
 import type { ApiToken, CreatedApiToken, Group } from '../types'
+import '../styles/api-access.css'
 
 // API access: tokens that let this client's own system add promo slides to a group.
-// A new token is shown once, in the card under the heading. Its value is never shown again.
+// A new token is shown once, in the card under the heading. The page calls a token a "key" in plain words. Its value is never shown again.
 // Dialogs have their own addresses: ?dialog=new-token, or ?dialog=revoke-token&item=<id>. The token value never goes in the address.
 export default function ApiAccess() {
   const tokens = useLoad<ApiToken[]>('/admin/api-tokens')
   const groups = useLoad<Group[]>('/admin/groups')
   const { dialog, item, open, close } = useDialogUrl()
   const [created, setCreated] = useState<CreatedApiToken>()
-  const [copied, setCopied] = useState(false)
-  const [copyFailed, setCopyFailed] = useState(false)
+  const [copied, setCopied] = useState<string>()
+  const [copyFailed, setCopyFailed] = useState<string>()
   const [revokeBusy, setRevokeBusy] = useState(false)
   const [revokeError, setRevokeError] = useState<string>()
   const revoking = dialog === 'revoke-token' ? tokens.data?.find((t) => t.id === item) : undefined
@@ -45,8 +46,9 @@ export default function ApiAccess() {
   const { list, sortKey, sortOrder, page, total } = useListPage(tokens.data, columns)
 
   // The example runs against the same address as this dashboard, so the host is filled in here.
+  const address = `${window.location.origin}/api/v1/groups/GROUP_ID/contents`
   const example = [
-    `curl -X POST ${window.location.origin}/api/v1/groups/GROUP_ID/contents \\`,
+    `curl -X POST ${address} \\`,
     '  -H "Authorization: Bearer YOUR_TOKEN" \\',
     '  -F "name=Rice 5 kg" \\',
     '  -F "promo_title=Weekend deal" \\',
@@ -55,17 +57,20 @@ export default function ApiAccess() {
     '  -F "picture=@photo.jpg"',
   ].join('\n')
 
-  async function copyToken() {
-    if (!created) return
+  // One copy helper for every copy button. `copied` / `copyFailed` hold the key of the last button used.
+  async function copy(key: string, text: string) {
     try {
-      await navigator.clipboard.writeText(created.token)
-      setCopied(true)
-      setCopyFailed(false)
+      await navigator.clipboard.writeText(text)
+      setCopied(key)
+      setCopyFailed(undefined)
     } catch {
-      // clipboard blocked: say so, and the token stays on the page so it can be selected by hand
-      setCopyFailed(true)
+      // clipboard blocked: say so, and the text stays on the page so it can be selected by hand
+      setCopied(undefined)
+      setCopyFailed(key)
     }
   }
+
+  const copyProps = { copied, copyFailed, onCopy: copy }
 
   async function revoke() {
     if (!revoking) return
@@ -87,45 +92,83 @@ export default function ApiAccess() {
       <Breadcrumbs items={[{ label: 'API access' }]} />
       <PageHeader
         title="API access"
-        subtitle="A token lets your own system add promo slides to a group. A token works like a password, so keep it secret. Tokens are optional: you can also add promo slides by hand on the group page."
+        subtitle="Let your own shop system add promo slides for you. This is optional: you can always add promo slides by hand on the group page."
         actions={
           <button type="button" className="btn-primary" onClick={() => open('new-token')}>
-            <Plus size={16} aria-hidden="true" /> New token
+            <Plus size={16} aria-hidden="true" /> New key
           </button>
         }
       />
-      <div className="stack">
+      <div className="api-page">
         {created && (
-          <Card
-            title="Your new token"
-            footer={
-              <div className="promo-actions">
-                <button type="button" className="btn-outline" onClick={copyToken}>
-                  {copied ? 'Copied' : 'Copy'}
-                </button>
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={() => {
-                    setCreated(undefined)
-                    setCopied(false)
-                    setCopyFailed(false)
-                  }}
-                >
-                  Done
-                </button>
+          <section className="api-new-key" aria-labelledby="api-new-key-title">
+            <div className="api-new-key-head">
+              <span className="api-icon api-icon-gold" aria-hidden="true"><KeyRound size={20} /></span>
+              <div>
+                <h2 id="api-new-key-title">Your new key: {created.name}</h2>
+                <p className="api-new-key-warn"><TriangleAlert size={15} aria-hidden="true" /> Copy it now and keep it somewhere safe. You will not see it again.</p>
               </div>
-            }
-          >
-            <div className="alert alert-warning">
-              <p className="alert-title">Copy it now. You cannot see it again.</p>
             </div>
-            {copyFailed && <p className="alert alert-warning" role="alert">Copy did not work. Select the token below and copy it by hand.</p>}
-            <pre className="erp-pre">{created.token}</pre>
-          </Card>
+            <CopyRow id="token" label="Key" value={created.token} {...copyProps} />
+            <div className="api-new-key-foot">
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => {
+                  setCreated(undefined)
+                  setCopied(undefined)
+                  setCopyFailed(undefined)
+                }}
+              >
+                I saved it
+              </button>
+            </div>
+          </section>
         )}
-        {tokens.error && <LoadMessage state={tokens} failText="Could not load the API tokens." />}
-        <section className="card">
+
+        <section className="api-card" aria-labelledby="api-steps-title">
+          <h2 id="api-steps-title" className="api-card-title">How it works</h2>
+          <ol className="api-steps">
+            <li>
+              <span className="api-step-num" aria-hidden="true">1</span>
+              <div>
+                <strong>Make a key</strong>
+                <p>Press New key and give it a name, for example the name of your shop system.</p>
+              </div>
+            </li>
+            <li>
+              <span className="api-step-num" aria-hidden="true">2</span>
+              <div>
+                <strong>Save the key</strong>
+                <p>The key is shown only once. It works like a password, so keep it secret.</p>
+              </div>
+            </li>
+            <li>
+              <span className="api-step-num" aria-hidden="true">3</span>
+              <div>
+                <strong>Pick a group</strong>
+                <p>Copy the number of the group whose screens should show the slides.</p>
+              </div>
+            </li>
+            <li>
+              <span className="api-step-num" aria-hidden="true">4</span>
+              <div>
+                <strong>Send promo slides</strong>
+                <p>Give the key, the group number and the address below to the person who runs your shop system.</p>
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        <section className="api-card api-card-flush" aria-labelledby="api-keys-title">
+          <header className="api-card-head">
+            <span className="api-icon" aria-hidden="true"><KeyRound size={18} /></span>
+            <div>
+              <h2 id="api-keys-title" className="api-card-title">Your keys</h2>
+              <p className="api-card-sub">Delete a key when a system should stop adding slides.</p>
+            </div>
+          </header>
+          {tokens.error && <div className="api-pad"><LoadMessage state={tokens} failText="Could not load your keys." /></div>}
           <DataTable
             rows={page}
             columns={columns}
@@ -133,26 +176,62 @@ export default function ApiAccess() {
             sortOrder={sortOrder}
             onSort={list.toggleSort}
             loading={tokens.loading && tokens.data === undefined}
-            empty={tokens.error ? null : 'No tokens yet. Add one with New token.'}
+            empty={tokens.error ? null : 'No keys yet. Make one with New key.'}
           />
           <Pager start={list.start} pageLength={list.pageLength} total={total} onStart={list.setStart} onPageLength={list.setPageLength} />
         </section>
-        <Card title="Example request" subtitle="Adds one promo slide to a group. Replace GROUP_ID with the ID of one of your groups below.">
+
+        <section className="api-card" aria-labelledby="api-groups-title">
+          <header className="api-card-head">
+            <span className="api-icon" aria-hidden="true"><Layers size={18} /></span>
+            <div>
+              <h2 id="api-groups-title" className="api-card-title">Group numbers</h2>
+              <p className="api-card-sub">Each group has its own number. Use it in place of GROUP_ID.</p>
+            </div>
+          </header>
           {(groups.error || groups.data === undefined) && <LoadMessage state={groups} failText="Could not load your groups." />}
           {groups.data?.length === 0 && <p className="muted small">No station groups yet. Add one first.</p>}
           {groups.data && groups.data.length > 0 && (
-            <dl className="detail-grid">
+            <ul className="api-group-list">
               {groups.data.map((g) => (
-                <Fragment key={g.id}>
-                  <dt>{g.name}</dt>
-                  <dd>ID {g.id}</dd>
-                </Fragment>
+                <li key={g.id}>
+                  <CopyRow id={`group-${g.id}`} label={g.name} value={String(g.id)} {...copyProps} />
+                </li>
               ))}
-            </dl>
+            </ul>
           )}
-          <pre className="erp-pre">{example}</pre>
-          <p className="muted small">Replace YOUR_TOKEN with your token, and GROUP_ID with the ID of one group above. Each -F line is one field of the promo slide.</p>
-        </Card>
+        </section>
+
+        <section className="api-card" aria-labelledby="api-address-title">
+          <header className="api-card-head">
+            <span className="api-icon" aria-hidden="true"><Link2 size={18} /></span>
+            <div>
+              <h2 id="api-address-title" className="api-card-title">Where to send slides</h2>
+              <p className="api-card-sub">Your system sends each promo slide to this address.</p>
+            </div>
+          </header>
+          <CopyRow id="address" label="Address" value={address} {...copyProps} />
+          <p className="api-note">Put the group number in place of GROUP_ID. Send the key with every request.</p>
+        </section>
+
+        <section className="api-card" aria-labelledby="api-example-title">
+          <header className="api-card-head">
+            <span className="api-icon" aria-hidden="true"><Code2 size={18} /></span>
+            <div>
+              <h2 id="api-example-title" className="api-card-title">Example for your developer</h2>
+              <p className="api-card-sub">Adds one promo slide to a group.</p>
+            </div>
+          </header>
+          <div className="api-code">
+            <div className="api-code-bar">
+              <span>Example request</span>
+              <CopyButton id="example" text={example} label="Copy example" {...copyProps} />
+            </div>
+            <pre tabIndex={0} aria-label="Example request">{example}</pre>
+          </div>
+          {copyFailed === 'example' && <CopyFailed />}
+          <p className="api-note">Replace YOUR_TOKEN with your key, and GROUP_ID with a group number. Each -F line is one detail of the promo slide: its name, title, price, old price and picture.</p>
+        </section>
       </div>
 
       {dialog === 'new-token' && (
@@ -160,8 +239,8 @@ export default function ApiAccess() {
           onCreated={(t) => {
             close()
             setCreated(t)
-            setCopied(false)
-            setCopyFailed(false)
+            setCopied(undefined)
+            setCopyFailed(undefined)
             tokens.reload()
           }}
           onClose={close}
@@ -169,8 +248,8 @@ export default function ApiAccess() {
       )}
       <ConfirmDialog
         open={!!revoking}
-        title="Delete this token?"
-        message={`${revoking?.name ?? 'This token'} stops working straight away. Any system that uses it must get a new token. This cannot be undone.`}
+        title="Delete this key?"
+        message={`${revoking?.name ?? 'This key'} stops working straight away. Any system that uses it needs a new key. This cannot be undone.`}
         confirmLabel="Delete"
         danger
         busy={revokeBusy}
@@ -208,8 +287,8 @@ function NewTokenDialog({ onCreated, onClose }: { onCreated: (t: CreatedApiToken
   }
 
   return (
-    <Dialog open title="New token" onDismiss={onClose}>
-      <p className="muted">A token works for this client only. Give it a name you will know later.</p>
+    <Dialog open title="New key" onDismiss={onClose}>
+      <p className="muted">Give the key a name you will know later, for example the name of the system that will use it.</p>
       <form id="token-form" onSubmit={onSubmit} noValidate>
         <div className="form-fields">
           <Field label="Name" required error={errors.name} hint="For example: Shop system">
@@ -228,8 +307,39 @@ function NewTokenDialog({ onCreated, onClose }: { onCreated: (t: CreatedApiToken
       </form>
       <div className="dialog-actions">
         <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
-        <button type="submit" form="token-form" className="btn-primary" disabled={busy}>Create token</button>
+        <button type="submit" form="token-form" className="btn-primary" disabled={busy}>Make key</button>
       </div>
     </Dialog>
+  )
+}
+
+type CopyProps = { copied?: string; copyFailed?: string; onCopy: (key: string, text: string) => void }
+
+function CopyFailed() {
+  return <p className="api-copy-failed" role="alert">Copy did not work. Select the text and copy it by hand.</p>
+}
+
+// Copy button that turns into "Copied" with a tick. The live region reads the change out.
+function CopyButton({ id, text, label = 'Copy', copied, onCopy }: CopyProps & { id: string; text: string; label?: string }) {
+  const done = copied === id
+  return (
+    <button type="button" className={`btn-small api-copy${done ? ' is-done' : ''}`} onClick={() => onCopy(id, text)}>
+      {done ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+      <span aria-live="polite">{done ? 'Copied' : label}</span>
+    </button>
+  )
+}
+
+// A label, a value in a box that can be selected, and a copy button next to it.
+function CopyRow({ id, label, value, ...copy }: CopyProps & { id: string; label: string; value: string }) {
+  return (
+    <div className="api-copy-row">
+      <span className="api-copy-label">{label}</span>
+      <div className="api-copy-line">
+        <code className="api-value">{value}</code>
+        <CopyButton id={id} text={value} {...copy} />
+      </div>
+      {copy.copyFailed === id && <CopyFailed />}
+    </div>
   )
 }
