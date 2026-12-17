@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router'
-import { LayoutDashboard, LogOut, Menu, Search, User, X } from 'lucide-react'
+import { ChevronDown, KeyRound, LayoutDashboard, LogOut, Menu, Search, User, X } from 'lucide-react'
 import { clearToken } from '../auth'
 import Logo from './Logo'
 import SidebarGroup from './SidebarGroup'
@@ -12,6 +12,7 @@ import { NAV_GROUPS } from './navGroups'
 const PAGES = [
   { to: '/dashboard', label: 'Dashboard' },
   ...NAV_GROUPS.flatMap((group) => group.items.map((item) => ({ to: item.to, label: item.label }))),
+  { to: '/password', label: 'Password' },
 ]
 
 export default function AppShell({ children }: { children: ReactNode }) {
@@ -127,15 +128,21 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((o) => !o)}
               >
-                <User size={18} />
-                <span>Your account</span>
+                <span className="avatar" aria-hidden="true">
+                  <User size={18} />
+                </span>
+                <span className="user-trigger-label">Your account</span>
+                <ChevronDown size={16} className="user-trigger-chev" aria-hidden="true" />
               </button>
               {menuOpen && (
                 <div className="user-dropdown" role="menu">
+                  <p className="dropdown-head">Your account</p>
                   <NavLink role="menuitem" to="/password" onClick={() => setMenuOpen(false)}>
-                    Password
+                    <KeyRound size={16} aria-hidden="true" />
+                    Change password
                   </NavLink>
-                  <button role="menuitem" type="button" onClick={onLogout}>
+                  <button role="menuitem" type="button" className="danger" onClick={onLogout}>
+                    <LogOut size={16} aria-hidden="true" />
                     Log out
                   </button>
                 </div>

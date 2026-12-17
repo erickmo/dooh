@@ -1,9 +1,9 @@
-import { Code, KeyRound, Layers, LayoutTemplate, Monitor, type LucideIcon } from 'lucide-react'
+import { Code, Layers, LayoutTemplate, Monitor, type LucideIcon } from 'lucide-react'
 
 export type NavItem = { to: string; label: string; icon: LucideIcon }
 export type NavGroup = { title: string; items: NavItem[] }
 
-// Sidebar groups for the client area: the screens first, then the account.
+// Sidebar groups for the client area: the screens first, then the account. Password is in the top-bar account menu.
 // Dashboard is the menu item above the groups (see AppShell). Each group is a collapsible section (see SidebarGroup).
 export const NAV_GROUPS: NavGroup[] = [
   {
@@ -18,7 +18,6 @@ export const NAV_GROUPS: NavGroup[] = [
     title: 'Account',
     items: [
       { to: '/api-access', label: 'API access', icon: Code },
-      { to: '/password', label: 'Password', icon: KeyRound },
     ],
   },
 ]
