@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { ChevronRight, Clock, Images, LayoutTemplate, Monitor, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import Breadcrumbs from '../components/Breadcrumbs'
 import ConfirmDialog from '../components/ConfirmDialog'
+import GrpPaged from '../components/GrpPaged'
 import GrpSlideCard from '../components/GrpSlideCard'
 import { LoadMessage } from '../components/AsyncCard'
 import { Card, EmptyState } from '../components/ui'
@@ -103,13 +104,16 @@ export default function GroupDetail() {
   const pictureKey = groupStations[0]?.station_key
   const pictureOf = (c: Content) => (pictureKey ? `/station/${encodeURIComponent(pictureKey)}/picture/${c.id}` : '')
   const [today] = useState(() => new Date().toLocaleDateString('en-CA')) // "YYYY-MM-DD" in local time, read once
-  // shortcut: shows every slide with no paging, fine for tens of slides; add paging if a group gets hundreds.
   const slideGrid = (list: Content[]) => (
-    <div className="grp-slide-grid">
-      {list.map((c) => (
-        <GrpSlideCard key={c.id} content={c} picture={pictureOf(c)} seconds={g?.slide_seconds ?? 0} today={today} onOpen={() => open('edit-content', c.id)} />
-      ))}
-    </div>
+    <GrpPaged rows={list}>
+      {(page) => (
+        <div className="grp-slide-grid">
+          {page.map((c) => (
+            <GrpSlideCard key={c.id} content={c} picture={pictureOf(c)} seconds={g?.slide_seconds ?? 0} today={today} onOpen={() => open('edit-content', c.id)} />
+          ))}
+        </div>
+      )}
+    </GrpPaged>
   )
   const colours = g
     ? [
@@ -311,25 +315,29 @@ export default function GroupDetail() {
               />
             )}
             {hasScreens && (
-              <ul className="grp-screens">
-                {groupStations.map((s) => (
-                  <li key={s.id}>
-                    <Link className="grp-screen" to={`/stations/${s.id}`}>
-                      <span className="grp-screen-icon" aria-hidden="true">
-                        <Monitor size={20} />
-                      </span>
-                      <span className="grp-screen-text">
-                        <span className="grp-screen-name">{s.name}</span>
-                        <span className="muted small">
-                          {templateName(s.template)} · {s.width} × {s.height}
-                        </span>
-                        <span className={s.use_group_settings ? 'grp-tag grp-tag-on' : 'grp-tag'}>{s.use_group_settings ? 'Uses group settings' : 'Uses its own settings'}</span>
-                      </span>
-                      <ChevronRight size={18} className="grp-screen-go" aria-hidden="true" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <GrpPaged rows={groupStations}>
+                {(page) => (
+                  <ul className="grp-screens">
+                    {page.map((s) => (
+                      <li key={s.id}>
+                        <Link className="grp-screen" to={`/stations/${s.id}`}>
+                          <span className="grp-screen-icon" aria-hidden="true">
+                            <Monitor size={20} />
+                          </span>
+                          <span className="grp-screen-text">
+                            <span className="grp-screen-name">{s.name}</span>
+                            <span className="muted small">
+                              {templateName(s.template)} · {s.width} × {s.height}
+                            </span>
+                            <span className={s.use_group_settings ? 'grp-tag grp-tag-on' : 'grp-tag'}>{s.use_group_settings ? 'Uses group settings' : 'Uses its own settings'}</span>
+                          </span>
+                          <ChevronRight size={18} className="grp-screen-go" aria-hidden="true" />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </GrpPaged>
             )}
           </Card>
 
