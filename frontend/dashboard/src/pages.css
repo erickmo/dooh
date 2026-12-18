@@ -534,6 +534,11 @@ textarea.ctl {
 .dialog-inner {
   padding: 24px;
 }
+/* A dialog scrolls in its body, not as a whole. Its buttons stay at the bottom: the footer (.dialog-foot), or the
+   form's own buttons (.dialog-actions), which stick to the bottom of the body. */
+.dialog-inner { display: flex; flex-direction: column; box-sizing: border-box; max-height: calc(100vh - 48px); }
+.dialog-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.dialog-body .dialog-actions { position: sticky; bottom: 0; z-index: 1; background: var(--surface); padding-top: 12px; }
 
 .drawer {
   position: fixed;

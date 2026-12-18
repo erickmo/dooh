@@ -98,7 +98,7 @@ export default function Dialog({ open, title, description, onDismiss, size = 'md
             </div>
           </div>
         )}
-        {children}
+        <div className="dialog-body">{children}</div>
         {footer && <footer className="dialog-foot">{footer}</footer>}
       </div>
     </dialog>
