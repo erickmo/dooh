@@ -1,0 +1,26 @@
+/* Screen page (src/pages/StationDetail.tsx). Its header, cards and delete row use the station group styles in grp-detail.css. */
+
+.st-link {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--page);
+}
+
+.st-link-url {
+  display: block;
+  font-size: calc(14px * var(--text-scale));
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.st-key {
+  margin-top: 14px;
+}
+
+.st-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}

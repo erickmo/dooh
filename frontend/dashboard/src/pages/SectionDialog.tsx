@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react'
+import { Layers } from 'lucide-react'
 import Dialog from '../components/Dialog'
 import { Field } from '../components/ui'
 import { api, errorText } from '../api'
 import type { Section } from '../types'
+import '../styles/cd-content.css'
 
 // New or renamed section of a station group. Its promos stay in the group when it is renamed.
 export default function SectionDialog({
@@ -39,13 +41,25 @@ export default function SectionDialog({
   }
 
   return (
-    <Dialog open title={section ? 'Rename section' : 'New section'} onDismiss={onClose}>
-      <p className="muted">
-        A section groups promo slides. A screen shows every section of its group, or one section. Two grids shows the two sections the group picks.
-      </p>
-      <form id="section-form" onSubmit={onSubmit} noValidate>
-        <div className="form-fields">
-          <Field label="Name" required hint="For example Product promo or Membership invitation. 1 to 100 characters.">
+    <Dialog
+      open
+      title={section ? 'Rename section' : 'New section'}
+      description={section ? 'Sections group promo slides. A screen shows every section, or just one.' : 'After you save, drag promo slides onto this section.'}
+      onDismiss={onClose}
+      footer={
+        <>
+          <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
+          <button type="submit" form="section-form" className="btn-primary" disabled={busy}>Save</button>
+        </>
+      }
+    >
+      <form id="section-form" className="cd-form" onSubmit={onSubmit} noValidate>
+        <fieldset className="cd-section">
+          <legend className="cd-legend">
+            <span className="cd-legend-icon" aria-hidden="true"><Layers size={16} /></span>
+            Section
+          </legend>
+          <Field label="Name" required full hint="For example Product promo or Membership invitation. 1 to 100 characters.">
             <input
               className="ctl"
               value={name}
@@ -56,13 +70,9 @@ export default function SectionDialog({
               }}
             />
           </Field>
-        </div>
+        </fieldset>
         {formError && <p className="error" role="alert">{formError}</p>}
       </form>
-      <div className="dialog-actions">
-        <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
-        <button type="submit" form="section-form" className="btn-primary" disabled={busy}>Save</button>
-      </div>
     </Dialog>
   )
 }

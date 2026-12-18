@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type DragEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ChevronRight, Clock, Images, LayoutTemplate, Monitor, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import Breadcrumbs from '../components/Breadcrumbs'
@@ -36,6 +36,10 @@ export default function GroupDetail() {
   const [contentDeleteError, setContentDeleteError] = useState<string>()
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string>()
+  // Drag and drop: the slide being dragged, and the section it is over (0 means No section)
+  const [dragId, setDragId] = useState<number>()
+  const [dropId, setDropId] = useState<number>()
+  const [moveError, setMoveError] = useState<string>()
 
   const g = group.data
   const groupStations = (stations.data ?? []).filter((s) => s.group_id === Number(id))
@@ -86,6 +90,19 @@ export default function GroupDetail() {
     }
   }
 
+  // Moves one slide to a section (0 for No section). Only the section changes; the server keeps the rest.
+  async function moveSlide(id: number, sectionID: number) {
+    setMoveError(undefined)
+    const form = new FormData()
+    form.append('section_id', String(sectionID))
+    try {
+      await api('PUT', `/admin/contents/${id}`, form)
+      contents.reload()
+    } catch (err) {
+      setMoveError(errorText(err))
+    }
+  }
+
   const allContents = contents.data ?? []
   const sectionList = sections.data ?? []
   const sectionName = (id: number) => dash(sectionList.find((sec) => sec.id === id)?.name)
@@ -104,12 +121,49 @@ export default function GroupDetail() {
   const pictureKey = groupStations[0]?.station_key
   const pictureOf = (c: Content) => (pictureKey ? `/station/${encodeURIComponent(pictureKey)}/picture/${c.id}` : '')
   const [today] = useState(() => new Date().toLocaleDateString('en-CA')) // "YYYY-MM-DD" in local time, read once
+  // A section (or No section) accepts a dropped slide. It lights up while a slide is over it.
+  const dropOn = (sectionID: number) => ({
+    onDragOver: (e: DragEvent<HTMLElement>) => {
+      if (dragId === undefined) return // not one of our slides (for example a file)
+      e.preventDefault()
+      setDropId(sectionID)
+    },
+    onDragLeave: (e: DragEvent<HTMLElement>) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropId(undefined)
+    },
+    onDrop: (e: DragEvent<HTMLElement>) => {
+      e.preventDefault()
+      setDropId(undefined)
+      const moving = allContents.find((c) => c.id === dragId)
+      if (moving && moving.section_id !== sectionID) moveSlide(moving.id, sectionID)
+    },
+  })
+  const dragSlide = (c: Content) => ({
+    onDragStart: (e: DragEvent<HTMLButtonElement>) => {
+      e.dataTransfer.setData('text/plain', String(c.id)) // Firefox does not start a drag without data
+      e.dataTransfer.effectAllowed = 'move'
+      setDragId(c.id)
+    },
+    onDragEnd: () => {
+      setDragId(undefined)
+      setDropId(undefined)
+    },
+  })
   const slideGrid = (list: Content[]) => (
     <GrpPaged rows={list}>
       {(page) => (
         <div className="grp-slide-grid">
           {page.map((c) => (
-            <GrpSlideCard key={c.id} content={c} picture={pictureOf(c)} seconds={g?.slide_seconds ?? 0} today={today} onOpen={() => open('edit-content', c.id)} />
+            <GrpSlideCard
+              key={c.id}
+              content={c}
+              picture={pictureOf(c)}
+              seconds={g?.slide_seconds ?? 0}
+              today={today}
+              onOpen={() => open('edit-content', c.id)}
+              dragging={dragId === c.id}
+              {...dragSlide(c)}
+            />
           ))}
         </div>
       )}
@@ -235,7 +289,7 @@ export default function GroupDetail() {
           <Card
             className="grp-block"
             title="Promo slides"
-            subtitle="Every screen in this group can show these slides. Sections group them, for example Product promo or Membership invitation."
+            subtitle="Every screen in this group can show these slides. Sections group them, for example Product promo or Membership invitation. Drag a slide onto a section to move it there."
             action={
               <div className="grp-actions">
                 <button type="button" className="btn-outline" onClick={() => open('new-section')}>
@@ -249,6 +303,7 @@ export default function GroupDetail() {
           >
             {contents.data === undefined && <LoadMessage state={contents} failText="Could not load the promo slides." />}
             {sections.error && <LoadMessage state={sections} failText="Could not load the sections." />}
+            {moveError && <p className="error" role="alert">{moveError}</p>}
             {contents.data?.length === 0 && (
               <EmptyState
                 size="sm"
@@ -265,7 +320,7 @@ export default function GroupDetail() {
             {contents.data && (
               <>
                 {sectionList.map((sec) => (
-                  <section className="grp-section" key={sec.id} aria-label={sec.name}>
+                  <section className={`grp-section${dropId === sec.id ? ' is-drop' : ''}`} key={sec.id} aria-label={sec.name} {...dropOn(sec.id)}>
                     <div className="grp-section-head">
                       <h3>{sec.name}</h3>
                       <span className="grp-count">{count(inSection(sec.id).length, 'slide', 'slides')}</span>
@@ -282,7 +337,7 @@ export default function GroupDetail() {
                   </section>
                 ))}
                 {withoutSection.length > 0 && (
-                  <section className="grp-section" aria-label="No section">
+                  <section className={`grp-section${dropId === 0 ? ' is-drop' : ''}`} aria-label="No section" {...dropOn(0)}>
                     {sectionList.length > 0 && (
                       <div className="grp-section-head">
                         <h3>No section</h3>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type DragEvent } from 'react'
 import { CalendarDays, Clock, ImageOff, Monitor } from 'lucide-react'
 import { Badge, type BadgeTone } from './ui'
 import { money } from '../format'
@@ -36,11 +36,31 @@ function grpOfferStatus(c: Content, today: string): { tone: BadgeTone; label: st
 
 // One promo slide as a card: its picture, name, price, how long it shows and its offer dates. A click opens it.
 // picture is the screen picture link; it is empty when no screen uses the group yet.
-export default function GrpSlideCard({ content: c, picture, seconds, today, onOpen }: { content: Content; picture: string; seconds: number; today: string; onOpen: () => void }) {
+// Drag: the group page passes the drag handlers, so a card can be dropped on a section.
+export default function GrpSlideCard({
+  content: c,
+  picture,
+  seconds,
+  today,
+  onOpen,
+  dragging = false,
+  onDragStart,
+  onDragEnd,
+}: {
+  content: Content
+  picture: string
+  seconds: number
+  today: string
+  onOpen: () => void
+  dragging?: boolean
+  onDragStart: (e: DragEvent<HTMLButtonElement>) => void
+  onDragEnd: () => void
+}) {
   const [broken, setBroken] = useState(false)
+  const drag = { draggable: true, className: `grp-slide${dragging ? ' is-dragging' : ''}`, onDragStart, onDragEnd, onClick: onOpen }
   if (c.kind === 'banner') {
     return (
-      <button type="button" className="grp-slide" onClick={onOpen} aria-label={`Edit banner ${c.name}`}>
+      <button type="button" {...drag} aria-label={`Edit banner ${c.name}`}>
         <span className="grp-slide-thumb">
           <BnScreenPreview label={c.name} caption={c.caption} format={c.banner_format} position={c.banner_position} compact />
         </span>
@@ -63,7 +83,7 @@ export default function GrpSlideCard({ content: c, picture, seconds, today, onOp
   const status = grpOfferStatus(c, today)
   const hasOld = Number(c.old_price) > 0
   return (
-    <button type="button" className="grp-slide" onClick={onOpen} aria-label={`Edit promo slide ${c.name}`}>
+    <button type="button" {...drag} aria-label={`Edit promo slide ${c.name}`}>
       <span className="grp-slide-thumb">
         {picture && !broken ? (
           <img src={picture} alt="" loading="lazy" onError={() => setBroken(true)} />

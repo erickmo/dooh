@@ -1,10 +1,11 @@
 import { useState } from 'react'
+import { Clock, Layers, LayoutTemplate, Monitor, Pencil, RefreshCw, Ruler, Trash2 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
 import Breadcrumbs from '../components/Breadcrumbs'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { LoadMessage } from '../components/AsyncCard'
 import Select from '../components/Select'
-import { Card, Field, PageHeader } from '../components/ui'
+import { Card, Field } from '../components/ui'
 import { api, errorText } from '../api'
 import { useDialogUrl } from '../data/dialogUrl'
 import { useLoad } from '../data/useLoad'
@@ -12,7 +13,10 @@ import { sectionsOf } from '../data/sections'
 import { dash } from '../format'
 import type { Section, Station, Template } from '../types'
 import StationDialog from './StationDialog'
+import '../styles/grp-detail.css'
+import '../styles/station-detail.css'
 
+// One screen: its link for the TV, the sections it shows, its settings, its group's promo slides, and delete.
 // Each dialog has its own address: ?dialog=edit-station, new-key or delete-station (see data/dialogUrl.ts).
 export default function StationDetail() {
   const { id } = useParams()
@@ -88,78 +92,65 @@ export default function StationDetail() {
   }
 
   return (
-    <>
+    <div className="grp-page">
       <Breadcrumbs items={[{ label: 'Screens', to: '/stations' }, { label: s?.name ?? 'Screen' }]} />
-      <PageHeader
-        title={s?.name ?? 'Screen'}
-        subtitle={s && `In the group “${dash(s.group_name)}”`}
-        actions={
-          s && (
+      <header className="grp-hero">
+        <div className="grp-hero-main">
+          <span className="grp-hero-icon" aria-hidden="true">
+            <Monitor size={24} />
+          </span>
+          <div className="grp-hero-text">
+            <p className="grp-eyebrow">Screen</p>
+            <h1>{s?.name ?? 'Screen'}</h1>
+            {s && (
+              <ul className="grp-chips" aria-label="About this screen">
+                <li>
+                  <Layers size={14} aria-hidden="true" /> Group: <Link to={`/groups/${s.group_id}`}>{dash(s.group_name)}</Link>
+                </li>
+                <li>
+                  <Ruler size={14} aria-hidden="true" /> {s.width} × {s.height}
+                </li>
+                <li>
+                  <LayoutTemplate size={14} aria-hidden="true" /> {templateName}
+                </li>
+                <li>{s.use_group_settings ? 'Uses group settings' : 'Uses its own settings'}</li>
+              </ul>
+            )}
+          </div>
+        </div>
+        {s && (
+          <div className="head-actions">
             <button type="button" className="btn-primary" onClick={() => open('edit-station')}>
-              Edit
+              <Pencil size={16} aria-hidden="true" /> Edit screen
             </button>
-          )
-        }
-      />
+          </div>
+        )}
+      </header>
       {!s && <LoadMessage state={station} failText="Could not load this screen." />}
       {s && (
         <>
-          <div className="detail-cards">
-            <Card title="Screen">
-              <dl className="detail-grid">
-                <dt>Name</dt>
-                <dd>{s.name}</dd>
-                <dt>Group</dt>
-                <dd>{dash(s.group_name)}</dd>
-                <dt>Settings</dt>
-                <dd>
-                  {s.use_group_settings
-                    ? `From the group “${s.group_name}”: template, seconds per slide, refresh and items per page.`
-                    : 'This screen’s own template, seconds per slide, refresh and items per page.'}{' '}
-                  Logo, colours and news always come from the group.
-                </dd>
-                <dt>Template</dt>
-                <dd>{templateName}</dd>
-                <dt>Screen size</dt>
-                <dd>{s.width} × {s.height}</dd>
-                <dt>Seconds per slide</dt>
-                <dd>{s.slide_seconds}</dd>
-                <dt>Refresh every</dt>
-                <dd>{s.refresh_seconds} seconds</dd>
-                {s.template === 'grid' && (
-                  <>
-                    <dt>Items per page</dt>
-                    <dd>{s.items_per_page}</dd>
-                  </>
-                )}
-              </dl>
-            </Card>
-            <Card
-              title="Screen link"
-              footer={
-                <div className="promo-actions">
-                  <button type="button" className="btn-outline" onClick={copyLink}>{copied ? 'Copied' : 'Copy'}</button>
-                  <a className="btn-outline" href={s.screen_path} target="_blank" rel="noopener noreferrer">Preview here</a>
-                  <button type="button" className="btn-outline" onClick={() => open('new-key')}>New key</button>
-                </div>
-              }
-            >
-              {copyFailed && <p className="alert alert-warning" role="alert">Copy did not work. Select the address below and copy it by hand.</p>}
+          <div className="grp-summary">
+            <Card title="Screen link" subtitle="No app to install. Open this link in the TV’s web browser.">
+              {copyFailed && <p className="alert alert-warning" role="alert">Copy did not work. Select the link below and copy it by hand.</p>}
+              <div className="st-link">
+                <span className="st-link-url">{screenUrl}</span>
+              </div>
+              <div className="st-link-actions">
+                <button type="button" className="btn-outline" onClick={copyLink}>{copied ? 'Copied' : 'Copy link'}</button>
+                <a className="btn-outline" href={s.screen_path} target="_blank" rel="noopener noreferrer">Preview here</a>
+                <button type="button" className="btn-outline" onClick={() => open('new-key')}>New key</button>
+              </div>
               <p className="muted small">
-                No app to install. On the TV, open this address in its web browser (Chrome, Edge or Safari), then press F11 for full screen. Preview here opens the screen on this computer only. New key makes the old link stop working, so give the TV the new link.
+                On the TV, open this link in Chrome, Edge or Safari, then press F11 for full screen. Preview here opens the screen on this computer only. New key makes the old link stop working, so give the TV the new link.
               </p>
-              <dl className="detail-grid">
-                <dt>Screen key</dt>
-                <dd>{dash(s.station_key)}</dd>
-                <dt>Screen link</dt>
-                <dd>{screenUrl}</dd>
+              <dl className="grp-rows st-key">
+                <div>
+                  <dt>Screen key</dt>
+                  <dd>{dash(s.station_key)}</dd>
+                </div>
               </dl>
             </Card>
-            <Card
-              title="Sections on this screen"
-              span="full"
-              subtitle="A screen shows every section of its group, or just one of them."
-            >
+            <Card title="Show on this screen" subtitle="A screen shows every section of its group, or just one of them.">
               {sections.error && <LoadMessage state={sections} failText="Could not load the sections." />}
               <Field
                 label="Show on this screen"
@@ -182,21 +173,70 @@ export default function StationDetail() {
               {shownError && <p className="error" role="alert">{shownError}</p>}
               {savedFor === id && sectionsOf(templates.data, s.template) === 1 && <p className="saved-note" role="status">Saved. The screen changes at its next refresh.</p>}
             </Card>
-            <Card
-              title="Promo slides"
-              span="full"
-              subtitle={`The group “${dash(s.group_name)}” has ${s.content_count === 1 ? '1 promo slide' : `${s.content_count} promo slides`}. Every screen of the group can show them.`}
-              action={<Link className="btn-outline" to={`/groups/${s.group_id}`}>Open the group</Link>}
-            >
-              {s.content_count === 0 && (
-                <p className="alert alert-warning">This group has no promo slides yet. This screen shows “No promos right now” until you add one on the group page.</p>
+          </div>
+
+          <Card
+            className="grp-block"
+            title="Settings"
+            subtitle={
+              s.use_group_settings
+                ? `These come from the group “${dash(s.group_name)}”. Logo, colours and news always come from the group.`
+                : 'These are this screen’s own settings. Logo, colours and news always come from the group.'
+            }
+          >
+            <dl className="grp-stats">
+              <div>
+                <dt>Template</dt>
+                <dd>{templateName}</dd>
+              </div>
+              <div>
+                <dt>Screen size</dt>
+                <dd>
+                  {s.width} × {s.height}
+                </dd>
+              </div>
+              <div>
+                <dt>
+                  <Clock size={14} aria-hidden="true" /> Each slide shows for
+                </dt>
+                <dd>{s.slide_seconds} seconds</dd>
+              </div>
+              <div>
+                <dt>
+                  <RefreshCw size={14} aria-hidden="true" /> Screen checks for changes every
+                </dt>
+                <dd>{s.refresh_seconds} seconds</dd>
+              </div>
+              {s.template === 'grid' && (
+                <div>
+                  <dt>Slides on each page</dt>
+                  <dd>{s.items_per_page}</dd>
+                </div>
               )}
-              <p className="muted small">Add, change and delete promo slides on the group page. The API works the same way. See <Link to="/api-access">API access</Link>.</p>
-            </Card>
-          </div>
-          <div className="promo-danger">
-            <button type="button" className="btn-danger" onClick={() => open('delete-station')}>Delete</button>
-          </div>
+            </dl>
+          </Card>
+
+          <Card
+            className="grp-block"
+            title="Promo slides"
+            subtitle={`The group “${dash(s.group_name)}” has ${s.content_count === 1 ? '1 promo slide' : `${s.content_count} promo slides`}. Every screen of the group can show them.`}
+            action={<Link className="btn-outline" to={`/groups/${s.group_id}`}>Open the group</Link>}
+          >
+            {s.content_count === 0 && (
+              <p className="alert alert-warning">This group has no promo slides yet. This screen shows “No promos right now” until you add one on the group page.</p>
+            )}
+            <p className="muted small">Add, change and delete promo slides on the group page. The API works the same way. See <Link to="/api-access">API access</Link>.</p>
+          </Card>
+
+          <section className="grp-danger" aria-label="Delete this screen">
+            <div>
+              <h2>Delete this screen</h2>
+              <p className="muted small">The screen and its screen link are removed. This cannot be undone.</p>
+            </div>
+            <button type="button" className="btn-danger" onClick={() => open('delete-station')}>
+              <Trash2 size={16} aria-hidden="true" /> Delete screen
+            </button>
+          </section>
         </>
       )}
 
@@ -239,6 +279,6 @@ export default function StationDetail() {
           setDeleteError(undefined)
         }}
       />
-    </>
+    </div>
   )
 }
