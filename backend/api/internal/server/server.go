@@ -88,6 +88,9 @@ type template struct {
 
 var templates = []template{
 	{"classic", "Classic", 1}, {"bold", "Bold", 1}, {"grid", "Grid", 1}, {"hero", "Hero", 1}, {"sale", "Sale", 1}, {"banner", "Banner", 1},
+	{"spotlight", "Spotlight", 1}, {"cover", "Magazine Cover", 1}, {"ticket", "Coupon Ticket", 1}, {"hang-tag", "Swing Tag", 1},
+	{"pinboard", "Pinboard", 1}, {"ribbon", "Ribbon", 1}, {"coin-flip", "Flip Coin", 1}, {"neon", "Neon Sign", 1},
+	{"doorway", "Doors Open", 1}, {"caution-tape", "Caution Tape", 1},
 	{"split", "Two grids", 2},
 	{"two-side", "Side by side", 2}, {"two-side-left", "Side by side, left big", 2}, {"two-side-right", "Side by side, right big", 2},
 	{"two-stack", "Top and bottom", 2}, {"two-stack-top", "Top and bottom, top big", 2}, {"two-stack-bottom", "Top and bottom, bottom big", 2},

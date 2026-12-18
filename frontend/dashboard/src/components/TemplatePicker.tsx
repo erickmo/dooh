@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import SectionFilter from './SectionFilter'
+import { TplThumb } from './TplPreviewDialog'
 import { sectionTag } from '../data/sections'
 import type { Template } from '../types'
 
-// The template as a row of pictures, one per template. Each picture is public/thumbs/<template id>.png. A filter
+// The template as a row of pictures, one per template. Each picture is public/thumbs/<template id>.png, or a drawn box when there is none. A filter
 // shows the looks with one, two or three sections, and each picture is tagged with its section count.
 export default function TemplatePicker({ templates, value, onChange, error }: { templates: Template[]; value: string; onChange: (id: string) => void; error?: string }) {
   const [sections, setSections] = useState(0)
@@ -24,7 +25,7 @@ export default function TemplatePicker({ templates, value, onChange, error }: { 
               className={`template-option${selected ? ' selected' : ''}`}
               onClick={() => onChange(t.id)}
             >
-              <img src={`/thumbs/${t.id}.png`} alt="" />
+              <TplThumb t={t} />
               <span>{t.name}</span>
               <small className="template-tag">{sectionTag(t.sections)}</small>
             </button>

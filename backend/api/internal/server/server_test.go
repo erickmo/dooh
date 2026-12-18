@@ -466,11 +466,13 @@ func TestTemplatesReplaceDesignsAndConnectionsAreGone(t *testing.T) {
 	tok := tokenFor(t, st, tk, email)
 
 	code, list := rawList(t, ts, "/api/admin/templates", tok)
-	if code != 200 || len(list) != 19 {
-		t.Fatalf("templates: status %d, %d items; want 19", code, len(list))
+	if code != 200 || len(list) != 29 {
+		t.Fatalf("templates: status %d, %d items; want 29", code, len(list))
 	}
-	sections := []float64{1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3}
-	for i, id := range []string{"classic", "bold", "grid", "hero", "sale", "banner", "split",
+	sections := []float64{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3}
+	for i, id := range []string{"classic", "bold", "grid", "hero", "sale", "banner",
+		"spotlight", "cover", "ticket", "hang-tag", "pinboard", "ribbon", "coin-flip", "neon", "doorway", "caution-tape",
+		"split",
 		"two-side", "two-side-left", "two-side-right", "two-stack", "two-stack-top", "two-stack-bottom",
 		"three-columns", "three-rows", "three-big-left", "three-big-right", "three-big-top", "three-big-bottom"} {
 		if list[i]["id"] != id || list[i]["sections"] != sections[i] {
@@ -854,7 +856,7 @@ func TestScreensInheritGroupSettingsOrKeepTheirOwn(t *testing.T) {
 	}
 	tok := tokenFor(t, st, tk, email)
 
-	if code, out := call(t, ts, "POST", "/api/admin/groups", tok, map[string]any{"name": "Neon", "template": "neon"}); code != 422 || out["error"] != "Pick a template." {
+	if code, out := call(t, ts, "POST", "/api/admin/groups", tok, map[string]any{"name": "Vintage", "template": "vintage-noir"}); code != 422 || out["error"] != "Pick a template." {
 		t.Fatalf("group with an unknown template: status %d, body %v; want 422 Pick a template.", code, out)
 	}
 	code, out := call(t, ts, "POST", "/api/admin/groups", tok, map[string]any{"name": "Hall", "template": "bold", "slide_seconds": 7, "refresh_seconds": 120, "items_per_page": 6})
