@@ -15,26 +15,28 @@ type promoSummaryDTO struct {
 	NewestAt     *time.Time `json:"newest_at"`
 }
 
-// jakarta is WIB, UTC+7. Indonesia's western zone does not use daylight time, so a fixed offset is exact.
-var jakarta = time.FixedZone("WIB", 7*60*60)
-
-// todayJakarta returns the calendar day of now in Jakarta time, at midnight. Promo dates are days in that zone.
-func todayJakarta(now time.Time) time.Time {
-	n := now.In(jakarta)
-	return time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, jakarta)
+// todayIn returns the calendar day of now in zone, at midnight. Promo dates are days in the client's zone.
+func todayIn(zone *time.Location, now time.Time) time.Time {
+	n := now.In(zone)
+	return time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, zone)
 }
 
-// promoSummary counts a client's promo slides by their dates, on Jakarta's day.
+// promoSummary counts a client's promo slides by their dates, on the day in the client's own zone.
 func (s *Server) promoSummary(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
-	_, err := s.store.GetClient(r.Context(), id)
+	c, err := s.store.GetClient(r.Context(), id)
 	if s.lookupFailed(w, err, "Client not found.") {
 		return
 	}
-	sum, err := s.store.PromoSummary(r.Context(), id, todayJakarta(time.Now()))
+	zone, err := time.LoadLocation(c.TimeZone)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	sum, err := s.store.PromoSummary(r.Context(), id, todayIn(zone, time.Now()))
 	if err != nil {
 		s.fail(w, err)
 		return

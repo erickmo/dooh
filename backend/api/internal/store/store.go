@@ -34,6 +34,7 @@ type Client struct {
 	ScreenCount int
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	TimeZone    string // an IANA zone name, for example Asia/Makassar: the zone the client's times and "today" use
 }
 
 // User is a sign-in account. A developer has no client. A client user belongs to one client.
@@ -199,6 +200,8 @@ var schema = []string{
 		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	// existing clients start on Jakarta time (WIB); each client can pick its own zone
+	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS time_zone VARCHAR(64) NOT NULL DEFAULT 'Asia/Jakarta'`,
 	`CREATE TABLE IF NOT EXISTS users (
 		id BIGINT AUTO_INCREMENT PRIMARY KEY,
 		email VARCHAR(190) NOT NULL,
@@ -561,12 +564,12 @@ func (s *Store) CreateDeveloper(ctx context.Context, email, passwordHash string)
 const clientSelect = `SELECT c.id, c.name, c.active, COALESCE(u.email, ''),
 	(SELECT COUNT(*) FROM station_groups g WHERE g.client_id = c.id),
 	(SELECT COUNT(*) FROM stations y WHERE y.client_id = c.id),
-	c.created_at, c.updated_at
+	c.created_at, c.updated_at, c.time_zone
 	FROM clients c LEFT JOIN users u ON u.client_id = c.id`
 
 func scanClient(row scanner) (Client, error) {
 	var c Client
-	err := row.Scan(&c.ID, &c.Name, &c.Active, &c.Email, &c.GroupCount, &c.ScreenCount, &c.CreatedAt, &c.UpdatedAt)
+	err := row.Scan(&c.ID, &c.Name, &c.Active, &c.Email, &c.GroupCount, &c.ScreenCount, &c.CreatedAt, &c.UpdatedAt, &c.TimeZone)
 	return c, notFound(err)
 }
 

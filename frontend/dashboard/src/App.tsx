@@ -1,8 +1,11 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Outlet, Route, Routes } from 'react-router'
 import AppShell from './components/AppShell'
 import { getToken } from './auth'
+import { api } from './api'
+import { setDisplayZone } from './format'
 import Login from './pages/Login'
+import TimeZone, { type TimeZoneSettings } from './pages/TimeZone'
 import DashboardPage from './pages/DashboardPage'
 import GroupsList from './pages/GroupsList'
 import GroupDetail from './pages/GroupDetail'
@@ -16,12 +19,25 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return getToken() ? children : <Navigate to="/login" replace />
 }
 
+// The signed-in pages wait for the client's saved time zone first, so every time on screen uses it.
+// If the zone cannot be loaded, the pages still open and show times in the browser's zone.
 function Layout() {
-  return (
-    <AppShell>
-      <Outlet />
-    </AppShell>
-  )
+  const [zoneReady, setZoneReady] = useState(false)
+  useEffect(() => {
+    let current = true
+    api<TimeZoneSettings>('GET', '/admin/time-zone')
+      .then((v) => {
+        if (current) setDisplayZone(v.time_zone)
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (current) setZoneReady(true)
+      })
+    return () => {
+      current = false
+    }
+  }, [])
+  return <AppShell>{zoneReady ? <Outlet /> : <p className="muted">Loading…</p>}</AppShell>
 }
 
 // New and edit are dialogs on the list and detail pages. Their old page addresses go back to the list.
@@ -49,6 +65,7 @@ export default function App() {
         <Route path="/designs" element={<Navigate to="/templates" replace />} />
         <Route path="/api-access" element={<ApiAccess />} />
         <Route path="/password" element={<Password />} />
+        <Route path="/time-zone" element={<TimeZone />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>

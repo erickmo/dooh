@@ -126,6 +126,8 @@ export function ClientOverview() {
           <dd>{client.name}</dd>
           <dt>Status</dt>
           <dd>{client.active ? 'On' : 'Turned off'}</dd>
+          <dt>Time zone</dt>
+          <dd>{dash(client.time_zone)}</dd>
           <dt>Sign-in email</dt>
           <dd>{dash(client.email)}</dd>
           <dt>Station groups</dt>

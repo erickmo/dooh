@@ -8,6 +8,7 @@ export type Client = {
   screen_count: number
   created_at: string
   updated_at: string
+  time_zone: string // an IANA zone name, for example Asia/Jakarta: the zone the client's dashboard and "today" use
 }
 
 // The web address clients sign in at. Empty when none is saved.

@@ -16,6 +16,9 @@ import (
 	"promodisplay/internal/secret"
 	"promodisplay/internal/server"
 	"promodisplay/internal/store"
+
+	// The image has no zone files, so the time zone names clients choose are built in.
+	_ "time/tzdata"
 )
 
 func main() {
