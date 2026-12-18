@@ -89,6 +89,18 @@
     ? '<span class="off-num">-' + Math.round(p.discount_percent) + '%</span><span class="off-word">OFF</span>'
     : '<span class="off-word">SALE</span>');
 
+  // Helpers for the ten new one-promo templates (prefix nt). Paste inside the player closure, after offOf.
+  // A picture panel: the image, or a striped panel in the promo's hue when there is no picture or it fails to load.
+  const ntPic = (p, cls) => '<div class="nt-pic ' + cls + '" style="--hue:' + hueOf(p.id) + '">' +
+    (p.picture ? '<img src="' + esc(p.picture) + '" alt="" onerror="this.style.display=\'none\'">' : '') + '</div>';
+  const ntNow = (p) => esc(money(p.price, p.currency));
+  // the old price, struck through, only when it is higher than the price
+  const ntWas = (p, cls) => (p.old_price > p.price ? '<s class="' + cls + '">' + esc(money(p.old_price, p.currency)) + '</s>' : '');
+  // "-30%", or "" when the promo has no discount
+  const ntOff = (p) => (p.discount_percent > 0 ? '-' + Math.round(p.discount_percent) + '%' : '');
+  // a div with escaped text, or nothing when the text is empty
+  const ntTxt = (cls, s) => (s ? '<div class="' + cls + '">' + esc(s) + '</div>' : '');
+
   // A grid of cards for a list of promos, sized for a box of this shape.
   const cards = (list, shape) => {
     const [cols, rows] = gridSplit(list.length, shape);
@@ -130,6 +142,97 @@
     sale: (list) => '<div class="off">' + offOf(list[0]) + '</div>' + picBlock(list[0]) + infoBlock(list[0]),
     banner: (list) => picBlock(list[0]) + infoBlock(list[0]),
     grid: (list) => cards(list),
+  'spotlight': (list) => {
+    const p = list[0];
+    const off = ntOff(p);
+    return '<div class="sp-valance"></div><div class="sp-beam"></div><div class="sp-show">' +
+      '<div class="sp-star">' + ntPic(p, 'sp-pic') + (off ? '<div class="sp-seal">' + esc(off) + '</div>' : '') + '</div>' +
+      '<div class="sp-text">' + ntTxt('sp-title nt-l1', p.promo_title) + ntTxt('sp-name nt-l2', p.name) +
+      '<div class="sp-price"><span class="sp-now">' + ntNow(p) + '</span>' + ntWas(p, 'sp-was') + '</div>' +
+      ntTxt('sp-dates', dates(p)) + '</div></div>';
+  },
+  'cover': (list) => {
+    const p = list[0];
+    const off = ntOff(p);
+    return ntPic(p, 'cv-pic') + '<div class="cv-mast">' + esc(p.promo_title || p.name) + '</div>' +
+      '<div class="cv-sticker"><b>' + esc(off || 'SALE') + '</b>' + (off ? '<i>OFF</i>' : '') + '</div>' +
+      '<div class="cv-lines">' + ntTxt('cv-name nt-l3', p.name) +
+      '<div class="cv-price"><span class="cv-now">' + ntNow(p) + '</span>' + ntWas(p, 'cv-was') + '</div>' +
+      '<div class="cv-foot"><span class="cv-code"></span>' + ntTxt('cv-dates', dates(p)) + '</div></div>';
+  },
+  'ticket': (list) => {
+    const p = list[0];
+    const off = ntOff(p);
+    return '<div class="tk-ticket"><div class="tk-body">' + ntPic(p, 'tk-pic') +
+      '<div class="tk-text">' + ntTxt('tk-title nt-l2', p.promo_title) + ntTxt('tk-name nt-l3', p.name) + ntTxt('tk-dates', dates(p)) + '</div></div>' +
+      '<div class="tk-stub">' + (off ? '<div class="tk-off">' + esc(off) + '</div>' : '<div class="tk-word">COUPON</div>') +
+      '<div class="tk-now">' + ntNow(p) + '</div>' + ntWas(p, 'tk-was') +
+      '<div class="tk-no">No. ' + esc(String(p.id).slice(0, 8).toUpperCase()) + '</div></div></div>';
+  },
+  'hang-tag': (list) => {
+    const p = list[0];
+    const off = ntOff(p);
+    return ntPic(p, 'ht-pic') + '<div class="ht-nail"></div>' +
+      '<div class="ht-swing"><div class="ht-string"></div><div class="ht-tag"><div class="ht-in">' +
+      (off ? '<div class="ht-off">' + esc(off) + '</div>' : '<div class="ht-cap">PRICE</div>') +
+      '<div class="ht-now">' + ntNow(p) + '</div>' + ntWas(p, 'ht-was') + '</div></div></div>' +
+      '<div class="ht-text">' + ntTxt('ht-title nt-l2', p.promo_title) + ntTxt('ht-name nt-l3', p.name) + ntTxt('ht-dates', dates(p)) + '</div>';
+  },
+  'pinboard': (list) => {
+    const p = list[0];
+    const off = ntOff(p);
+    return '<div class="pb-wrap"><div class="pb-pile" style="--hue:' + hueOf(p.id) + '"><div class="pb-back"></div>' +
+      '<div class="pb-print">' + ntPic(p, 'pb-pic') + '<div class="pb-cap nt-l1">' + esc(p.promo_title) + '</div>' +
+      '<i class="pb-tape"></i><i class="pb-tape pb-tape2"></i></div></div>' +
+      '<div class="pb-side"><div class="pb-name nt-l3"><span>' + esc(p.name) + '</span></div>' +
+      '<div class="pb-note"><i class="pb-pin"></i>' + (off ? '<div class="pb-off">' + esc(off) + '</div>' : '') +
+      '<div class="pb-now">' + ntNow(p) + '</div>' + ntWas(p, 'pb-was') + '</div>' + ntTxt('pb-dates', dates(p)) + '</div></div>';
+  },
+  'ribbon': (list) => {
+    const p = list[0];
+    const off = ntOff(p);
+    return ntPic(p, 'rb-pic') + '<div class="rb-sash">' + esc(off ? off + ' OFF' : 'SALE') + '</div>' +
+      '<div class="rb-sparks"><i></i><i></i><i></i><i></i><i></i></div>' +
+      '<div class="rb-main">' + ntTxt('rb-title nt-l1', p.promo_title) +
+      '<div class="rb-band"><div class="rb-name nt-l2">' + esc(p.name) + '</div></div>' +
+      '<div class="rb-price"><span class="rb-now">' + ntNow(p) + '</span>' + ntWas(p, 'rb-was') + '</div>' +
+      ntTxt('rb-dates', dates(p)) + '</div>';
+  },
+  'coin-flip': (list) => {
+    const p = list[0];
+    const off = ntOff(p);
+    return '<div class="cf-coin"><div class="cf-face">' + ntPic(p, 'cf-pic') + '</div>' +
+      '<div class="cf-face cf-back"><b>' + esc(off || 'SALE') + '</b>' + (off ? '<i>OFF</i>' : '') + '</div></div>' +
+      '<div class="cf-text">' + ntTxt('cf-title nt-l1', p.promo_title) + ntTxt('cf-name nt-l3', p.name) +
+      '<div class="cf-price"><span class="cf-now">' + ntNow(p) + '</span>' + ntWas(p, 'cf-was') + '</div>' +
+      ntTxt('cf-dates', dates(p)) + '</div>';
+  },
+  'neon': (list) => {
+    const p = list[0];
+    const off = ntOff(p);
+    return '<div class="ne-arch">' + ntPic(p, 'ne-pic') + '</div>' +
+      '<div class="ne-text">' + ntTxt('ne-title nt-l1', p.promo_title) + ntTxt('ne-name nt-l3', p.name) + ntTxt('ne-dates', dates(p)) +
+      '<div class="ne-tube"><span class="ne-now">' + ntNow(p) + '</span>' + ntWas(p, 'ne-was') +
+      (off ? '<span class="ne-off">' + esc(off) + '</span>' : '') + '</div></div>';
+  },
+  'doorway': (list) => {
+    const p = list[0];
+    const off = ntOff(p);
+    return ntPic(p, 'dw-pic') + '<div class="dw-scene">' + ntTxt('dw-title nt-l1', p.promo_title) + ntTxt('dw-name nt-l2', p.name) +
+      '<div class="dw-price"><span class="dw-now">' + ntNow(p) + '</span>' + ntWas(p, 'dw-was') +
+      (off ? '<span class="dw-off">' + esc(off) + '</span>' : '') + '</div>' + ntTxt('dw-mat', dates(p)) + '</div>' +
+      '<div class="dw-door dw-l"><i></i></div><div class="dw-door dw-r"><i></i></div><div class="dw-frame"></div>';
+  },
+  'caution-tape': (list) => {
+    const p = list[0];
+    const off = ntOff(p);
+    const word = String(p.promo_title || p.name || '').slice(0, 60);
+    const run = ('<span>' + esc(word) + '</span>').repeat(4);
+    const tape = (k) => '<div class="ct-tape ct-t' + k + '"><div class="ct-run" style="--ct-dur:' + Math.max(8, word.length * 0.6) + 's">' + run + run + '</div></div>';
+    return ntPic(p, 'ct-pic') + tape(1) + tape(2) + '<div class="ct-main">' + ntTxt('ct-name nt-l3', p.name) +
+      '<div class="ct-price"><span class="ct-now">' + ntNow(p) + '</span>' + ntWas(p, 'ct-was') +
+      (off ? '<span class="ct-off">' + esc(off) + '</span>' : '') + '</div>' + ntTxt('ct-dates', dates(p)) + '</div>';
+  },
   };
   for (const id of ['split', ...Object.keys(LAYOUTS)]) templates[id] = (lists) => panesOf(lists, id);
 
