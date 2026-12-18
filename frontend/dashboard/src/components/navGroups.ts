@@ -1,4 +1,4 @@
-import { Code, Layers, LayoutTemplate, Monitor, type LucideIcon } from 'lucide-react'
+import { Code, Globe, Layers, LayoutTemplate, Monitor, type LucideIcon } from 'lucide-react'
 
 export type NavItem = { to: string; label: string; icon: LucideIcon }
 export type NavGroup = { title: string; items: NavItem[] }
@@ -18,6 +18,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: 'Account',
     items: [
       { to: '/api-access', label: 'API access', icon: Code },
+      { to: '/time-zone', label: 'Time zone', icon: Globe },
     ],
   },
 ]

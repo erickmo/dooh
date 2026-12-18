@@ -493,6 +493,97 @@ textarea.ctl {
   background: var(--page);
 }
 
+/* Station group list on the client page: name, screen count, and a flag when a group has no screens. */
+.pane-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pane-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Client page: menu on the left, one pane on the right. On phones the menu becomes a row above the pane. */
+.client-panes {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.pane-main {
+  min-width: 0;
+}
+
+.pane-menu {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pane-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  color: var(--ink-2);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pane-link.active {
+  color: var(--brand-dark);
+  background: var(--brand-soft);
+}
+
+.pane-cards {
+  display: grid;
+  gap: 16px;
+}
+
+.share-note {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--input-bg);
+  overflow-wrap: anywhere;
+}
+
+.share-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+@media (max-width: 640px) {
+  .client-panes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .pane-menu {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+  }
+
+  .pane-link {
+    white-space: nowrap;
+  }
+}
+
 /* Detail screens: cards in three columns on desktop, two on tablet, one on phone. Dense packing fills gaps
    left by full-width cards. Add span-all to a card that needs the whole row (tables). */
 .detail-cards {

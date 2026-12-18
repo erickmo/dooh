@@ -155,6 +155,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /docs/api", s.apiDocs)
 
 	// client dashboard API: each client sees only its own groups, screens and API tokens
+	mux.HandleFunc("GET /api/admin/time-zone", s.client(s.getTimeZone))
+	mux.HandleFunc("PUT /api/admin/time-zone", s.client(s.saveTimeZone))
 	mux.HandleFunc("GET /api/admin/templates", s.client(s.listTemplates))
 	mux.HandleFunc("GET /api/admin/groups", s.client(s.listGroups))
 	mux.HandleFunc("POST /api/admin/groups", s.client(s.createGroup))
@@ -193,6 +195,9 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/console/clients", s.developer(s.listClients))
 	mux.HandleFunc("POST /api/console/clients", s.developer(s.createClient))
 	mux.HandleFunc("GET /api/console/clients/{id}", s.developer(s.getClient))
+	mux.HandleFunc("GET /api/console/clients/{id}/promo-summary", s.developer(s.promoSummary))
+	mux.HandleFunc("GET /api/console/clients/{id}/groups", s.developer(s.clientGroups))
+	mux.HandleFunc("GET /api/console/clients/{id}/api-tokens", s.developer(s.clientAPITokens))
 	mux.HandleFunc("PUT /api/console/clients/{id}", s.developer(s.updateClient))
 	mux.HandleFunc("POST /api/console/clients/{id}/reset-password", s.developer(s.setClientLogin))
 	mux.HandleFunc("GET /api/console/storage", s.developer(s.getStorage))

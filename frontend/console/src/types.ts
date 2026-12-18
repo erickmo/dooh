@@ -8,11 +8,36 @@ export type Client = {
   screen_count: number
   created_at: string
   updated_at: string
+  time_zone: string // an IANA zone name, for example Asia/Jakarta: the zone the client's dashboard and "today" use
 }
 
 // The web address clients sign in at. Empty when none is saved.
 export type DashboardAddress = {
   address: string
+}
+
+// Promo slide counts for one client, by their dates. newest_at is null when the client has no promos.
+export type PromoSummary = {
+  total: number
+  running: number
+  ended: number
+  starting_soon: number
+  newest_at: string | null
+}
+
+// A station group of a client, with how many screens it has.
+export type ClientGroup = {
+  id: number
+  name: string
+  screen_count: number
+}
+
+// An API token of a client. The token value is never sent to the console, only its name and dates.
+export type ClientToken = {
+  id: number
+  name: string
+  created_at: string
+  last_used_at: string | null
 }
 
 // The Space that stores promo pictures. The secret key is never sent back; only whether one is saved.

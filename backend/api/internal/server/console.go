@@ -21,13 +21,14 @@ type clientDTO struct {
 	ScreenCount int       `json:"screen_count"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
+	TimeZone    string    `json:"time_zone"`
 }
 
 func toClientDTO(c store.Client) clientDTO {
 	return clientDTO{
 		ID: c.ID, Name: c.Name, Email: c.Email, Active: c.Active,
 		GroupCount: c.GroupCount, ScreenCount: c.ScreenCount,
-		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, TimeZone: c.TimeZone,
 	}
 }
 
