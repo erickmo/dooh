@@ -86,6 +86,7 @@ type Station struct {
 	ID               int64
 	ClientID         int64
 	ClientActive     bool
+	ClientTimeZone   string // the client's zone: the day that decides which slides show on this screen
 	Name             string
 	Template         string
 	Width            int
@@ -776,7 +777,7 @@ func groupKeys(ctx context.Context, tx *sql.Tx, groupID int64) ([]string, error)
 
 // stationSelect gives the screen's effective timing and layout: the group's when the screen uses group settings,
 // otherwise its own. The screen keeps its own values, so switching the setting off brings them back.
-const stationSelect = `SELECT s.id, s.client_id, cl.active, s.name, s.width, s.height, s.group_id, g.name, s.use_group_settings,
+const stationSelect = `SELECT s.id, s.client_id, cl.active, cl.time_zone, s.name, s.width, s.height, s.group_id, g.name, s.use_group_settings,
 s.template, s.slide_seconds, s.refresh_seconds, s.items_per_page,
 IF(s.use_group_settings, g.template, s.template), IF(s.use_group_settings, g.slide_seconds, s.slide_seconds),
 IF(s.use_group_settings, g.refresh_seconds, s.refresh_seconds), IF(s.use_group_settings, g.items_per_page, s.items_per_page),
@@ -786,7 +787,7 @@ FROM stations s JOIN station_groups g ON g.id = s.group_id JOIN clients cl ON cl
 
 func scanStation(row scanner) (Station, error) {
 	var st Station
-	err := row.Scan(&st.ID, &st.ClientID, &st.ClientActive, &st.Name, &st.Width, &st.Height, &st.GroupID, &st.GroupName, &st.UseGroupSettings,
+	err := row.Scan(&st.ID, &st.ClientID, &st.ClientActive, &st.ClientTimeZone, &st.Name, &st.Width, &st.Height, &st.GroupID, &st.GroupName, &st.UseGroupSettings,
 		&st.OwnTemplate, &st.OwnSlideSeconds, &st.OwnRefreshSeconds, &st.OwnItemsPerPage,
 		&st.Template, &st.SlideSeconds, &st.RefreshSeconds, &st.ItemsPerPage, &st.Key, &st.ContentCount, &st.CreatedAt, &st.UpdatedAt, &st.ShownSectionID,
 		&st.News, &st.Color, &st.BackgroundColor, &st.FooterTextColor, &st.LogoSide, &st.LogoKey, &st.SplitLeft, &st.SplitRight, &st.SplitThird)

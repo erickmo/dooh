@@ -25,9 +25,9 @@ func (s *Store) PromoSummary(ctx context.Context, clientID int64, day time.Time)
 	var out PromoSummary
 	var newest sql.NullTime
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*),
-		COALESCE(SUM(CASE WHEN (k.promo_start IS NULL OR k.promo_start <= ?) AND (k.promo_end IS NULL OR k.promo_end >= ?) THEN 1 ELSE 0 END), 0),
-		COALESCE(SUM(CASE WHEN k.promo_end < ? THEN 1 ELSE 0 END), 0),
-		COALESCE(SUM(CASE WHEN k.promo_start > ? AND k.promo_start <= ? THEN 1 ELSE 0 END), 0),
+		COALESCE(SUM(CASE WHEN (k.promo_start IS NULL OR DATE(k.promo_start) <= ?) AND (k.promo_end IS NULL OR DATE(k.promo_end) >= ?) THEN 1 ELSE 0 END), 0),
+		COALESCE(SUM(CASE WHEN DATE(k.promo_end) < ? THEN 1 ELSE 0 END), 0),
+		COALESCE(SUM(CASE WHEN DATE(k.promo_start) > ? AND DATE(k.promo_start) <= ? THEN 1 ELSE 0 END), 0),
 		MAX(k.created_at)
 		FROM contents k JOIN station_groups g ON g.id = k.group_id WHERE g.client_id = ?`,
 		today, today, today, today, soon, clientID).
@@ -40,6 +40,19 @@ func (s *Store) PromoSummary(ctx context.Context, clientID int64, day time.Time)
 		out.NewestAt = &t
 	}
 	return out, nil
+}
+
+// RunningOn reports whether a slide shows on the calendar date of day. Only the dates count, never the time of day:
+// a slide starting on day at 15:00 shows that whole day. A missing start or end date means no limit on that side.
+func RunningOn(c Content, day time.Time) bool {
+	today := day.Format("2006-01-02")
+	if c.PromoStart.Valid && c.PromoStart.Time.Format("2006-01-02") > today {
+		return false
+	}
+	if c.PromoEnd.Valid && c.PromoEnd.Time.Format("2006-01-02") < today {
+		return false
+	}
+	return true
 }
 
 // ScreenCounts returns how many screens each group of a client has, keyed by group id. A group with no screens is not in the map.

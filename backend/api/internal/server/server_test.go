@@ -1055,15 +1055,21 @@ func TestBannersAndTimeSettings(t *testing.T) {
 	}
 	// a promo keeps its picture rule and takes the time settings
 	code, promo := upload(t, ts, "POST", path, api, map[string]string{
-		"name": "Shoes", "price": "150000", "promo_start": "2026-12-20T10:00", "show_time": "true", "time_zone": "Asia/Makassar",
+		"name": "Shoes", "price": "150000", "promo_start": "2026-12-01T10:00", "show_time": "true", "time_zone": "Asia/Makassar",
 	}, testPNG)
-	if code != 201 || promo["kind"] != "promo" || promo["show_time"] != true || promo["time_zone"] != "Asia/Makassar" || promo["promo_start"] != "2026-12-20T10:00" {
+	if code != 201 || promo["kind"] != "promo" || promo["show_time"] != true || promo["time_zone"] != "Asia/Makassar" || promo["promo_start"] != "2026-12-01T10:00" {
 		t.Fatalf("create promo: status %d, body %v", code, promo)
 	}
 	// the defaults: a promo shows the day only, in Jakarta time
 	code, plain := upload(t, ts, "POST", path, api, map[string]string{"name": "Hat", "price": "5"}, testPNG)
 	if code != 201 || plain["show_time"] != false || plain["time_zone"] != "Asia/Jakarta" {
 		t.Fatalf("create plain promo: status %d, body %v", code, plain)
+	}
+
+	// a slide that starts later is not on the screen yet: only its dates decide, so this one stays hidden
+	code, later := upload(t, ts, "POST", path, api, map[string]string{"name": "Coming soon", "price": "7", "promo_start": "2099-01-01T10:00"}, testPNG)
+	if code != 201 {
+		t.Fatalf("create later promo: status %d, body %v", code, later)
 	}
 
 	// the screen gets the banner with no picture, and each promo with its time setting

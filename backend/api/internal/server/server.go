@@ -1675,10 +1675,20 @@ func (s *Server) stationPromos(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	// slides show by their dates in the client's own zone: a slide is hidden before its start date and after its end date
+	zone, err := clientLocation(st.ClientTimeZone)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	day := todayIn(zone, time.Now())
 	// a look with sections shows its picked sections; other looks show the screen's one section, or all
 	var kept []store.Content
 	picks := sectionPicks(st.Template, st.SplitLeft, st.SplitRight, st.SplitThird)
 	for _, c := range list {
+		if !store.RunningOn(c, day) {
+			continue
+		}
 		switch {
 		case c.Kind == "banner": // banners sit over the slides on every screen of the group
 			kept = append(kept, c)
