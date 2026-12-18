@@ -479,6 +479,8 @@ type groupDTO struct {
 	SplitLeft       int64     `json:"split_left"`
 	SplitRight      int64     `json:"split_right"`
 	SplitThird      int64     `json:"split_third"`
+	QREnabled       bool      `json:"qr_enabled"`
+	QRURL           string    `json:"qr_url"` // the link the QR code opens, "" when none
 	StationCount    int       `json:"station_count"`
 	ContentCount    int       `json:"content_count"`
 	CreatedAt       time.Time `json:"created_at"`
@@ -490,7 +492,8 @@ func toGroupDTO(g store.Group) groupDTO {
 		ID: g.ID, Name: g.Name, Template: g.Template, SlideSeconds: g.SlideSeconds, RefreshSeconds: g.RefreshSeconds,
 		ItemsPerPage: g.ItemsPerPage, News: g.News, Color: g.Color, Logo: g.LogoKey != "",
 		BackgroundColor: g.BackgroundColor, FooterTextColor: g.FooterTextColor, LogoSide: g.LogoSide,
-		SplitLeft: g.SplitLeft, SplitRight: g.SplitRight, SplitThird: g.SplitThird, StationCount: g.StationCount, ContentCount: g.ContentCount,
+		SplitLeft: g.SplitLeft, SplitRight: g.SplitRight, SplitThird: g.SplitThird, QREnabled: g.QREnabled, QRURL: g.QRURL,
+		StationCount: g.StationCount, ContentCount: g.ContentCount,
 		CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
 	}
 }
@@ -510,6 +513,8 @@ type groupInput struct {
 	SplitLeft       int64  `json:"split_left"`
 	SplitRight      int64  `json:"split_right"`
 	SplitThird      int64  `json:"split_third"`
+	QREnabled       bool   `json:"qr_enabled"`
+	QRURL           string `json:"qr_url"`
 }
 
 // checkGroup tidies the group form and returns a message for the first problem, or "".
@@ -531,6 +536,9 @@ func checkGroup(in *groupInput) string {
 	}
 	if in.LogoSide != "left" && in.LogoSide != "right" {
 		return "The logo side is left or right."
+	}
+	if msg := checkQR(in.QREnabled, &in.QRURL); msg != "" {
+		return msg
 	}
 	return checkTiming(in.Template, in.SlideSeconds, in.RefreshSeconds, in.ItemsPerPage)
 }
@@ -624,6 +632,7 @@ func (s *Server) createGroup(w http.ResponseWriter, r *http.Request) {
 		ClientID: clientID(r), Name: in.Name, Template: in.Template,
 		SlideSeconds: in.SlideSeconds, RefreshSeconds: in.RefreshSeconds, ItemsPerPage: in.ItemsPerPage,
 		News: in.News, Color: in.Color, BackgroundColor: in.BackgroundColor, FooterTextColor: in.FooterTextColor, LogoSide: in.LogoSide, SplitLeft: in.SplitLeft, SplitRight: in.SplitRight, SplitThird: in.SplitThird,
+		QREnabled: in.QREnabled, QRURL: in.QRURL,
 	}
 	if err := s.store.SaveGroup(r.Context(), &g); err != nil {
 		s.fail(w, err)
@@ -653,6 +662,7 @@ func (s *Server) updateGroup(w http.ResponseWriter, r *http.Request) {
 	in := groupInput{
 		Name: g.Name, Template: g.Template, SlideSeconds: g.SlideSeconds, RefreshSeconds: g.RefreshSeconds, ItemsPerPage: g.ItemsPerPage,
 		News: g.News, Color: g.Color, BackgroundColor: g.BackgroundColor, FooterTextColor: g.FooterTextColor, LogoSide: g.LogoSide, SplitLeft: g.SplitLeft, SplitRight: g.SplitRight, SplitThird: g.SplitThird,
+		QREnabled: g.QREnabled, QRURL: g.QRURL,
 	}
 	if !decode(w, r, &in) {
 		return
@@ -664,6 +674,7 @@ func (s *Server) updateGroup(w http.ResponseWriter, r *http.Request) {
 	g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage = in.SlideSeconds, in.RefreshSeconds, in.ItemsPerPage
 	g.News, g.Color, g.SplitLeft, g.SplitRight, g.SplitThird = in.News, in.Color, in.SplitLeft, in.SplitRight, in.SplitThird
 	g.BackgroundColor, g.FooterTextColor, g.LogoSide = in.BackgroundColor, in.FooterTextColor, in.LogoSide
+	g.QREnabled, g.QRURL = in.QREnabled, in.QRURL
 	if err := s.store.SaveGroup(r.Context(), &g); err != nil {
 		s.fail(w, err)
 		return
@@ -1629,10 +1640,16 @@ func (s *Server) stationConfig(w http.ResponseWriter, r *http.Request) {
 		logo = "/station/" + st.Key + "/logo?v=" + url.QueryEscape(st.LogoKey)
 	}
 	noStore(w)
+	// the QR code is a picture the screen shows as it is; "" when the group has none
+	qr := ""
+	if st.QREnabled {
+		qr = qrImage(st.QRURL)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"name": st.Name, "template": st.Template, "width": st.Width, "height": st.Height,
 		"slide_seconds": st.SlideSeconds, "refresh_seconds": st.RefreshSeconds, "items_per_page": st.ItemsPerPage,
 		"logo": logo, "news": newsLines(st.News), "accent": st.Color, "background": st.BackgroundColor, "footer_text": st.FooterTextColor, "logo_side": st.LogoSide, "split": sectionPicks(st.Template, st.SplitLeft, st.SplitRight, st.SplitThird),
+		"qr": qr,
 	})
 }
 

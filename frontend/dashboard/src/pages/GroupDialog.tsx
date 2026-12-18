@@ -6,6 +6,7 @@ import ColorPicker, { type ColorOption } from '../components/ColorPicker'
 import FileDropzone from '../components/FileDropzone'
 import { LoadMessage } from '../components/AsyncCard'
 import { Field } from '../components/ui'
+import Switch from '../components/Switch'
 import { api, ApiError, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
 import TemplatePicker from '../components/TemplatePicker'
@@ -62,6 +63,7 @@ type Draft = {
   split_left: string
   split_right: string
   split_third: string
+  qr_url: string
 }
 
 // One row of the footer news list. The id keeps each row's input in place when rows are added or removed.
@@ -82,6 +84,8 @@ type Body = {
   split_left: number
   split_right: number
   split_third: number
+  qr_enabled: boolean
+  qr_url: string
 }
 
 // A change waiting for the owner to confirm: the body to save, and the screens it reaches.
@@ -92,7 +96,7 @@ function startDraft(group: Group | undefined): Draft {
   if (!group) {
     return {
       name: '', template: 'classic', slide_seconds: '10', refresh_seconds: '300', items_per_page: '6',
-      color: '', background_color: '', footer_text_color: '', logo_side: 'left', split_left: '0', split_right: '0', split_third: '0',
+      color: '', background_color: '', footer_text_color: '', logo_side: 'left', split_left: '0', split_right: '0', split_third: '0', qr_url: '',
     }
   }
   return {
@@ -108,6 +112,7 @@ function startDraft(group: Group | undefined): Draft {
     split_left: String(group.split_left),
     split_right: String(group.split_right),
     split_third: String(group.split_third),
+    qr_url: group.qr_url,
   }
 }
 
@@ -153,6 +158,7 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
   const [saved, setSaved] = useState<Group | undefined>(group)
   const [logo, setLogo] = useState<File>()
   const [removeLogo, setRemoveLogo] = useState(false)
+  const [qrOn, setQrOn] = useState(group?.qr_enabled ?? false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string>()
   const [busy, setBusy] = useState(false)
@@ -231,6 +237,8 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
       split_left: Number(draft.split_left),
       split_right: Number(draft.split_right),
       split_third: Number(draft.split_third),
+      qr_enabled: qrOn,
+      qr_url: draft.qr_url.trim(),
     }
     // A template change reaches every screen that uses group settings. Those are listed before saving.
     if (saved && body.template !== saved.template) {
@@ -447,6 +455,13 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
                   error={errors.footer_text_color}
                 />
                 <NewsList items={news} onChange={changeNews} error={errors.news} />
+              </fieldset>
+              <fieldset className="group-field group-box">
+                <legend>QR code</legend>
+                <Switch checked={qrOn} onChange={(on) => { setQrOn(on); setFormError(undefined) }} label="Show a QR code on the screens" />
+                <Field label="Link the QR code opens" hint="Starts with https://. Every screen in this group shows the code. Where it sits depends on the look." error={errors.qr_url}>
+                  <input className="ctl" type="url" inputMode="url" placeholder="https://" value={draft.qr_url} onChange={(e) => set('qr_url', e.target.value)} />
+                </Field>
               </fieldset>
             </div>
           </section>

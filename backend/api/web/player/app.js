@@ -277,9 +277,11 @@
     const look = (cfg.accent ? '--accent:' + cfg.accent + ';' : '') +
       (cfg.footer_text ? '--foot-text:' + cfg.footer_text + ';' : '') +
       (cfg.background && plain ? 'background:' + cfg.background + ';color:' + readableOn(cfg.background) + ';' : '');
-    return '<div class="stage ' + cfg.template + ' ' + orientation + (isMulti(cfg.template) ? ' multi' : '') + (footed ? ' has-foot' : '') +
+    // the group's QR code, when it has one: the look places it (see .qr in app.css), above the slides and banners
+    const qr = cfg.qr ? '<div class="qr"><img src="' + esc(cfg.qr) + '" alt="QR code"></div>' : '';
+    return '<div class="stage ' + cfg.template + ' ' + orientation + (isMulti(cfg.template) ? ' multi' : '') + (footed ? ' has-foot' : '') + (cfg.qr ? ' has-qr' : '') +
       '" style="width:' + cfg.width + 'px;height:' + cfg.height + 'px;--slide-ms:' + cfg.slide_seconds * 1000 + 'ms;' + look + '">' +
-      '<div class="track"></div><div class="banners">' + banners.map(bannerHTML).join('') + '</div>' +
+      '<div class="track"></div><div class="banners">' + banners.map(bannerHTML).join('') + '</div>' + qr +
       '<div class="progress"><i></i></div>' + foot + '</div>';
   };
 

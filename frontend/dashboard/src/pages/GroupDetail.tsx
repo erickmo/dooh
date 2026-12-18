@@ -263,6 +263,10 @@ export default function GroupDetail() {
                   <dd>{g.logo ? `On, at the ${g.logo_side} of the footer` : 'Off'}</dd>
                 </div>
                 <div>
+                  <dt>QR code</dt>
+                  <dd>{g.qr_enabled ? `On. It opens ${g.qr_url}` : 'Off'}</dd>
+                </div>
+                <div>
                   <dt>News</dt>
                   <dd>
                     {news.length === 0 ? (

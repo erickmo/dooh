@@ -138,6 +138,25 @@ html, body { margin:0; height:100%; background:#000; overflow:hidden; font-famil
 @keyframes tick { from { transform:translateX(0); } to { transform:translateX(-50%); } }
 
 /* progress bar and animations. The slide time is set per screen in --slide-ms. */
+/* QR code (the group's, when it has one). The look places it in its corner (see the templates below). It sits above the
+   slides and the banners on a white card, so a phone can read it. The footer is kept clear with --foot. */
+.stage.has-qr { --qr-size:13cqw; }
+.stage.tall.has-qr { --qr-size:22cqw; }
+.qr { position:absolute; z-index:4; right:var(--qr-right, 3cqw); bottom:var(--qr-bottom, calc(var(--foot, 0cqw) + 3cqw)); left:var(--qr-left, auto); top:var(--qr-top, auto);
+  width:var(--qr-size, 13cqw); box-sizing:border-box; padding:1.2cqw; border-radius:1.6cqw; background:#fff; box-shadow:0 .6cqw 2cqw rgba(0,0,0,.25); line-height:0; }
+.qr img { display:block; width:100%; height:auto; }
+/* The QR corner for each look and shape. Bottom right is the default; the rules here move it. */
+.stage.wide.classic, .stage.wide.sale { --qr-left:3cqw; --qr-right:auto; }
+.stage.wide.banner, .stage.wide.spotlight, .stage.wide.ticket, .stage.wide.doorway,
+.stage.tall.bold, .stage.tall.hero, .stage.tall.sale, .stage.tall.banner, .stage.tall.ticket, .stage.tall.hang-tag,
+.stage.tall.coin-flip, .stage.tall.doorway { --qr-top:3cqw; --qr-bottom:auto; }
+.stage.wide.ribbon, .stage.tall.pinboard, .stage.tall.ribbon { --qr-top:3cqw; --qr-bottom:auto; --qr-left:3cqw; --qr-right:auto; }
+.stage.cover { --qr-top:3cqw; --qr-bottom:auto; --qr-left:20cqw; --qr-right:auto; }
+/* Grids and the looks with sections fill the screen, so the QR code gets a strip of its own: the right side on a wide
+   screen, the bottom on a tall one. The cards and panes keep the rest. */
+.stage.has-qr.grid .page-grid, .stage.has-qr.multi .panes { padding-right:calc(2.4cqw + var(--qr-size) + 6cqw); }
+.stage.has-qr.tall.grid .page-grid, .stage.has-qr.tall.multi .panes { padding-right:2.4cqw; padding-bottom:calc(3.6cqw + var(--qr-size) + 6cqw); }
+
 .progress { position:absolute; left:0; right:0; bottom:0; height:1.2cqw; min-height:4px; z-index:3; background:rgba(0,0,0,.08); }
 .progress i { display:block; height:100%; width:0; background:var(--accent, #e4572e); animation:fill var(--slide-ms, 5000ms) linear forwards; }
 .item.on .pic { animation:drift var(--slide-ms, 5000ms) ease-out both; }
