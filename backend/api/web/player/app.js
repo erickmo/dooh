@@ -100,6 +100,20 @@
   const ntOff = (p) => (p.discount_percent > 0 ? '-' + Math.round(p.discount_percent) + '%' : '');
   // a div with escaped text, or nothing when the text is empty
   const ntTxt = (cls, s) => (s ? '<div class="' + cls + '">' + esc(s) + '</div>' : '');
+  // Helpers for the paper and print looks (prefix pg). Paste inside the player closure, after ntTxt.
+  // One pane of a look with sections: one row(p, i) per promo, or the empty note. --n is the promo count; vars adds more CSS variables.
+  // A pane with more than 6 promos gets the class pg-dense, so a look can leave out its small second lines.
+  const pgPane = (cls, list, row, vars = '') => '<div class="' + cls + (list.length > 6 ? ' pg-dense' : '') + '" style="--n:' + Math.max(1, list.length) + ';' + vars + '">' +
+    (list.length ? list.map(row).join('') : '<div class="pg-none">' + esc('No promos in this section.') + '</div>') + '</div>';
+  // Columns and rows for n promos in a box of this shape (width / height). No promos gives one cell, for the empty note.
+  const pgGrid = (n, shape) => {
+    const m = Math.max(1, n);
+    const c = Math.min(m, Math.max(1, Math.round(Math.sqrt(m * shape))));
+    return [c, Math.ceil(m / c)];
+  };
+  // The shape (width / height) of a box that takes w by h of the screen, and whether the screen is landscape.
+  const pgShape = (w, h) => (cfg.width * w) / (cfg.height * h);
+  const pgWide = () => cfg.width >= cfg.height;
 
   // A grid of cards for a list of promos, sized for a box of this shape.
   const cards = (list, shape) => {
@@ -125,6 +139,12 @@
     'three-big-right': [[0.6, 1], [0.4, 0.5], [0.4, 0.5]],
     'three-big-top': [[1, 0.6], [0.5, 0.4], [0.5, 0.4]],
     'three-big-bottom': [[0.5, 0.4], [0.5, 0.4], [1, 0.6]],
+    'menu-board': [[0.5, 1], [0.5, 1]],
+    'film-strip': [[1, 0.5], [1, 0.5]],
+    'notebook': [[0.5, 1], [0.5, 1]],
+    'stamp-sheet': [[0.5, 1], [0.5, 0.5], [0.5, 0.5]],
+    'classifieds': [[1 / 3, 1], [1 / 3, 1], [1 / 3, 1]],
+    'riso-print': [[1 / 3, 1], [1 / 3, 1], [1 / 3, 1]],
   };
   const isMulti = (id) => id === 'split' || id in LAYOUTS;
   // Two grids cuts the screen in half along its longer side; the other looks have fixed shares.
@@ -233,8 +253,94 @@
       '<div class="ct-price"><span class="ct-now">' + ntNow(p) + '</span>' + ntWas(p, 'ct-was') +
       (off ? '<span class="ct-off">' + esc(off) + '</span>' : '') + '</div>' + ntTxt('ct-dates', dates(p)) + '</div>';
   },
+  'front-page': (list) => {
+    const p = list[0];
+    const off = ntOff(p);
+    return '<div class="fp-page"><div class="fp-mast">The Daily Deal</div>' +
+      '<div class="fp-line"><span>Special edition</span><span>' + esc(dates(p)) + '</span></div>' +
+      ntTxt('fp-head nt-l3', p.name) + ntTxt('fp-deck nt-l2', p.promo_title) +
+      '<div class="fp-body"><div class="fp-fig">' + ntPic(p, 'fp-pic') + (off ? '<div class="fp-stamp">' + esc(off) + ' OFF</div>' : '') + '</div>' +
+      '<div class="fp-col"><div class="fp-kick">Today\'s price</div><div class="fp-now">' + ntNow(p) + '</div>' + ntWas(p, 'fp-was') +
+      ntTxt('fp-text', p.caption) + '</div></div></div>';
+  },
+  'comic': (list) => {
+    const p = list[0];
+    return '<div class="cm-panel">' + ntPic(p, 'cm-pic') + '</div>' + ntTxt('cm-cap nt-l2', p.promo_title) +
+      '<div class="cm-say">' + ntTxt('cm-name nt-l3', p.name) + '</div>' +
+      '<div class="cm-pow"><b>' + esc(ntOff(p) || 'WOW!') + '</b></div>' +
+      '<div class="cm-box"><span class="cm-only">Only</span><span class="cm-now">' + ntNow(p) + '</span>' + ntWas(p, 'cm-was') +
+      ntTxt('cm-dates', dates(p)) + '</div>';
+  },
+  'travel-poster': (list) => {
+    const p = list[0];
+    const off = ntOff(p);
+    return '<div class="tp" style="--hue:' + hueOf(p.id) + '"><div class="tp-rays"></div><div class="tp-wrap">' +
+      ntTxt('tp-title nt-l2', p.promo_title) + '<div class="tp-frame">' + ntPic(p, 'tp-pic') + '</div>' + ntTxt('tp-name nt-l3', p.name) +
+      '<div class="tp-band"><span class="tp-now">' + ntNow(p) + '</span>' + ntWas(p, 'tp-was') +
+      (off ? '<span class="tp-off">Save ' + esc(off.slice(1)) + '</span>' : '') + ntTxt('tp-dates', dates(p)) + '</div></div></div>';
+  },
+  'receipt': (list) => {
+    const p = list[0];
+    const off = ntOff(p);
+    const cut = p.old_price > p.price;
+    // one receipt line: a fixed label and an escaped value
+    const row = (label, value, cls) => '<div class="rc-row ' + cls + '"><span>' + label + '</span><span>' + value + '</span></div>';
+    return '<div class="rc-slot"></div><div class="rc-paper">' + ntTxt('rc-shop nt-l2', p.promo_title || 'Promo') + ntTxt('rc-date', dates(p)) +
+      ntPic(p, 'rc-pic') + ntTxt('rc-name nt-l3', p.name) +
+      (cut ? row('Was', esc(money(p.old_price, p.currency)), 'rc-was') : '') + (off ? row('Discount', esc(off), '') : '') +
+      row('Total', ntNow(p), 'rc-total') + (cut ? row('You save', esc(money(p.old_price - p.price, p.currency)), '') : '') +
+      '<div class="rc-bars"></div><div class="rc-thanks">Thank you</div></div>';
+  },
   };
   for (const id of ['split', ...Object.keys(LAYOUTS)]) templates[id] = (lists) => panesOf(lists, id);
+  // Paper and print looks with sections. Paste right after the `for (const id of ['split', ...Object.keys(LAYOUTS)])` line, so these win.
+  templates['menu-board'] = (lists) => '<div class="mb-menu">' + lists.map((list) => '<div class="mb-page"><div class="mb-head">Today\'s specials</div>' +
+    pgPane('mb-rows', list, (p) => '<div class="mb-row"><div class="mb-top"><span class="mb-name">' + esc(p.name) + '</span><i class="mb-dots"></i>' +
+      '<b class="mb-now">' + ntNow(p) + '</b></div><div class="mb-sub"><span class="mb-title">' + esc(p.promo_title) + '</span>' + ntWas(p, 'mb-was') +
+      (ntOff(p) ? '<em class="mb-off">' + esc(ntOff(p)) + '</em>' : '') + '</div></div>') + '</div>').join('') + '</div>';
+
+  templates['film-strip'] = (lists) => '<div class="fs-table">' + lists.map((list) => '<div class="fs-strip"><i class="fs-holes"></i><i class="fs-holes fs-h2"></i>' +
+    pgPane('fs-frames', list, (p, i) => '<div class="fs-frame"><div class="fs-in">' + ntPic(p, 'fs-pic') + '<div class="fs-txt">' +
+      '<span class="fs-no">' + String(i + 1).padStart(2, '0') + 'A</span>' + ntTxt('fs-name nt-l2', p.name) + '<div class="fs-now">' + ntNow(p) + '</div>' +
+      '<div class="fs-sub">' + ntWas(p, 'fs-was') + (ntOff(p) ? ' <b>' + esc(ntOff(p)) + '</b>' : '') + '</div></div></div></div>') + '</div>').join('') + '</div>';
+
+  templates['notebook'] = (lists) => '<div class="nb-book">' + lists.map((list) => '<div class="nb-page"><i class="nb-margin"></i><div class="nb-head">Today\'s picks</div>' +
+    pgPane('nb-rows', list, (p, i) => '<div class="nb-row"><span class="nb-no">' + (i + 1) + '.</span><div class="nb-txt">' +
+      ntTxt('nb-name nt-l2', p.name) + ntTxt('nb-title nt-l1', p.promo_title) + '</div><div class="nb-price"><span class="nb-was">' + ntWas(p, '') +
+      (ntOff(p) ? '<i class="nb-off">' + esc(ntOff(p)) + '</i>' : '') + '</span><b class="nb-now">' + ntNow(p) + '</b></div></div>') + '</div>').join('') + '</div>';
+
+  templates['stamp-sheet'] = (lists) => {
+    // the first section gets the big sheet: left half on a landscape screen, top half on a portrait one
+    const boxes = pgWide() ? [[0.5, 1], [0.5, 0.5], [0.5, 0.5]] : [[1, 0.5], [0.5, 0.5], [0.5, 0.5]];
+    return '<div class="ss-album">' + lists.map((list, k) => {
+      const [c, r] = pgGrid(list.length, pgShape(...boxes[k]));
+      return '<div class="ss-sheet">' + pgPane('ss-grid', list, (p) => '<div class="ss-stamp"><div class="ss-in">' + ntPic(p, 'ss-pic') +
+        (ntOff(p) ? '<b class="ss-over">' + esc(ntOff(p)) + '</b>' : '') + '<div class="ss-now">' + ntNow(p) + '</div>' + ntTxt('ss-name nt-l2', p.name) +
+        '</div></div>', '--c:' + c + ';--r:' + r) + '<i class="ss-mark"></i></div>';
+    }).join('') + '</div>';
+  };
+
+  templates['classifieds'] = (lists) => {
+    // an ad is about 1.6 times as wide as it is tall; one row of ads gets a longer text
+    const shape = (pgWide() ? pgShape(1 / 3, 0.85) : pgShape(1, 0.28)) / 1.6;
+    return '<div class="cl-paper"><div class="cl-mast">Classifieds</div><div class="cl-secs">' + lists.map((list) => {
+      const [c, r] = pgGrid(list.length, shape);
+      return '<div class="cl-sec">' + pgPane('cl-ads', list, (p) => '<div class="cl-ad">' + ntTxt('cl-head nt-l2', p.name) +
+        '<div class="cl-body">' + esc([p.promo_title, p.caption].filter(Boolean).join('. ')) + '</div><div class="cl-price"><b>' + ntNow(p) + '</b>' +
+        ntWas(p, 'cl-was') + (ntOff(p) ? '<i>' + esc(ntOff(p)) + '</i>' : '') + '</div></div>', '--c:' + c + ';--r:' + r + ';--bl:' + (r === 1 ? 5 : 3)) + '</div>';
+    }).join('') + '</div></div>';
+  };
+
+  templates['riso-print'] = (lists) => {
+    // a row (picture and text side by side) is about 2.2 times as wide as it is tall
+    const shape = (pgWide() ? pgShape(1 / 3, 1) : pgShape(1, 1 / 3)) / 2.2;
+    return '<div class="rp-sheet">' + lists.map((list) => {
+      const [c, r] = pgGrid(list.length, shape);
+      return '<div class="rp-plate">' + pgPane('rp-rows', list, (p) => '<div class="rp-row"><div class="rp-in">' + ntPic(p, 'rp-pic') +
+        '<div class="rp-txt"><div class="rp-now">' + ntNow(p) + '</div>' + ntTxt('rp-name nt-l2', p.name) + '<div class="rp-sub">' + ntWas(p, 'rp-was') +
+        (ntOff(p) ? ' <b>' + esc(ntOff(p)) + '</b>' : '') + '</div></div></div></div>', '--c:' + c + ';--r:' + r) + '</div>';
+    }).join('') + '</div>';
+  };
 
   const getJSON = async (path) => {
     const r = await fetch(path, { cache: 'no-store' });

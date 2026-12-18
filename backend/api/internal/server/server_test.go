@@ -466,15 +466,18 @@ func TestTemplatesReplaceDesignsAndConnectionsAreGone(t *testing.T) {
 	tok := tokenFor(t, st, tk, email)
 
 	code, list := rawList(t, ts, "/api/admin/templates", tok)
-	if code != 200 || len(list) != 29 {
-		t.Fatalf("templates: status %d, %d items; want 29", code, len(list))
+	if code != 200 || len(list) != 39 {
+		t.Fatalf("templates: status %d, %d items; want 39", code, len(list))
 	}
-	sections := []float64{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3}
+	sections := []float64{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3}
 	for i, id := range []string{"classic", "bold", "grid", "hero", "sale", "banner",
 		"spotlight", "cover", "ticket", "hang-tag", "pinboard", "ribbon", "coin-flip", "neon", "doorway", "caution-tape",
+		"front-page", "comic", "travel-poster", "receipt",
 		"split",
 		"two-side", "two-side-left", "two-side-right", "two-stack", "two-stack-top", "two-stack-bottom",
-		"three-columns", "three-rows", "three-big-left", "three-big-right", "three-big-top", "three-big-bottom"} {
+		"menu-board", "film-strip", "notebook",
+		"three-columns", "three-rows", "three-big-left", "three-big-right", "three-big-top", "three-big-bottom",
+		"stamp-sheet", "classifieds", "riso-print"} {
 		if list[i]["id"] != id || list[i]["sections"] != sections[i] {
 			t.Fatalf("template %d = %v with %v sections, want %s with %v", i, list[i]["id"], list[i]["sections"], id, sections[i])
 		}
