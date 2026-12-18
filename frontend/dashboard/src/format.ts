@@ -16,8 +16,19 @@ export function money(amount: number, currency: string): string {
 // The zone times show in: the client's own, saved on the Time zone page. Until it is known, the browser's zone.
 let displayZone: string | undefined
 
-export function setDisplayZone(zone: string) {
-  displayZone = zone
+// A zone name the browser does not know would make every date fail to format, so it is ignored
+// and the browser's own zone is used instead.
+export function setDisplayZone(zone: string | undefined) {
+  displayZone = zone && browserKnowsZone(zone) ? zone : undefined
+}
+
+function browserKnowsZone(zone: string): boolean {
+  try {
+    Intl.DateTimeFormat('en-GB', { timeZone: zone }).resolvedOptions()
+    return true
+  } catch {
+    return false
+  }
 }
 
 // "13 Dec 2026, 09:30" for a list cell, or an em dash when there is no time. Shown in the client's zone.

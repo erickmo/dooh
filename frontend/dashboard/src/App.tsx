@@ -25,6 +25,8 @@ function Layout() {
   const [zoneReady, setZoneReady] = useState(false)
   useEffect(() => {
     let current = true
+    // Clear the zone first, so a failed load never shows the previous client's zone.
+    setDisplayZone(undefined)
     api<TimeZoneSettings>('GET', '/admin/time-zone')
       .then((v) => {
         if (current) setDisplayZone(v.time_zone)

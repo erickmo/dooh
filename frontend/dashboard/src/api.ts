@@ -2,6 +2,8 @@ import { clearToken, getToken } from './auth'
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
+const READ_TIMEOUT_MS = 20000
+
 // A failed call. fields holds per-field messages from a 422 (field name → message).
 export class ApiError extends Error {
   status: number
@@ -40,9 +42,16 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
     payload = JSON.stringify(body)
   }
 
+  // Reads give up after READ_TIMEOUT_MS, so a stalled server cannot leave a page loading forever.
+  // Writes have no limit: a timeout could report a failure for a save that went through.
   let res: Response
   try {
-    res = await fetch(`/api${path}`, { method, headers, body: payload })
+    res = await fetch(`/api${path}`, {
+      method,
+      headers,
+      body: payload,
+      signal: method === 'GET' ? AbortSignal.timeout(READ_TIMEOUT_MS) : undefined,
+    })
   } catch {
     throw new ApiError(0, 'Cannot reach the server. Check the connection and try again.')
   }

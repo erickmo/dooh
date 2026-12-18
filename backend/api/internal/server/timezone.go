@@ -5,6 +5,10 @@ import (
 	"time"
 )
 
+// defaultTimeZone is used when a client has no zone saved. Go reads "" as UTC without an error,
+// which would quietly count days in the wrong zone.
+const defaultTimeZone = "Asia/Jakarta"
+
 // A client picks the zone its own times and "today" use. Any IANA name is allowed, except "Local",
 // which would mean the server's own zone.
 func validTimeZone(name string) bool {
@@ -13,6 +17,14 @@ func validTimeZone(name string) bool {
 	}
 	_, err := time.LoadLocation(name)
 	return err == nil
+}
+
+// clientLocation returns the zone a client's days are counted in. An empty name means defaultTimeZone.
+func clientLocation(name string) (*time.Location, error) {
+	if name == "" {
+		name = defaultTimeZone
+	}
+	return time.LoadLocation(name)
 }
 
 type timeZoneDTO struct {

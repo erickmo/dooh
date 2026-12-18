@@ -31,7 +31,7 @@ func (s *Server) promoSummary(w http.ResponseWriter, r *http.Request) {
 	if s.lookupFailed(w, err, "Client not found.") {
 		return
 	}
-	zone, err := time.LoadLocation(c.TimeZone)
+	zone, err := clientLocation(c.TimeZone)
 	if err != nil {
 		s.fail(w, err)
 		return

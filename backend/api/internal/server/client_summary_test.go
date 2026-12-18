@@ -54,3 +54,20 @@ func TestValidTimeZone(t *testing.T) {
 		}
 	}
 }
+
+// Runs without a database. A client with no saved zone counts days in Jakarta, not UTC.
+func TestClientLocationDefaultsToJakarta(t *testing.T) {
+	cases := map[string]string{"": "Asia/Jakarta", "Asia/Makassar": "Asia/Makassar"}
+	for name, want := range cases {
+		zone, err := clientLocation(name)
+		if err != nil {
+			t.Fatalf("clientLocation(%q): %v", name, err)
+		}
+		if zone.String() != want {
+			t.Errorf("clientLocation(%q) = %s, want %s", name, zone, want)
+		}
+	}
+	if _, err := clientLocation("Mars/Olympus"); err == nil {
+		t.Error("unknown zone should fail")
+	}
+}
