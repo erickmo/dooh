@@ -3,6 +3,7 @@ import { Clock, Monitor, Ruler } from 'lucide-react'
 import Select from '../components/Select'
 import Dialog from '../components/Dialog'
 import Switch from '../components/Switch'
+import TemplatePicker from '../components/TemplatePicker'
 import { LoadMessage } from '../components/AsyncCard'
 import { Field } from '../components/ui'
 import { api, ApiError, errorText } from '../api'
@@ -234,16 +235,9 @@ function StationForm({
             </div>
             {!draft.inherit && (
               <>
-                <Field label="Template" required error={errors.template}>
-                  <Select
-                    options={templates.map((t) => ({ value: t.id, label: t.name }))}
-                    value={draft.template}
-                    onChange={(v) => set('template', v)}
-                    searchable={false}
-                    ariaLabel="Template"
-                    invalid={!!errors.template}
-                  />
-                </Field>
+                <div className="field full">
+                  <TemplatePicker templates={templates} value={draft.template} onChange={(v) => set('template', v)} error={errors.template} />
+                </div>
                 <Field label="Seconds per slide" hint="2 to 120" error={errors.slide_seconds}>
                   <input className="ctl" type="number" inputMode="numeric" value={draft.slide_seconds} onChange={(e) => set('slide_seconds', e.target.value)} />
                 </Field>
