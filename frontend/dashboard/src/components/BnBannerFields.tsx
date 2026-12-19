@@ -1,6 +1,7 @@
 import type { BannerFormat, BannerPosition } from '../types'
 import { BN_FORMATS, BN_POSITIONS, bnPlaceText } from './BnBanner'
 import '../styles/bn-banner.css'
+import { t } from '../i18n'
 
 // A small drawing of a wide (16:9) screen with the banner box in its place and size.
 // The box is full width at the top, bottom or middle, and full height on the left or right.
@@ -9,7 +10,7 @@ export function BnScreenPreview({ label, caption, format, position, compact = fa
     <span className={`bn-screen${compact ? ' is-compact' : ''}`} aria-hidden="true">
       <span className="bn-screen-rest" />
       <span className="bn-box" data-format={format || 'full'} data-position={format === 'full' ? 'full' : position || 'bottom'}>
-        <span className="bn-box-label">{label || 'Your label'}</span>
+        <span className="bn-box-label">{label || t('Your label')}</span>
         {!compact && caption && <span className="bn-box-caption">{caption}</span>}
       </span>
     </span>
@@ -37,7 +38,7 @@ export default function BnBannerFields({
     <div className="bn-place">
       <div className="bn-pickers">
         <fieldset className="bn-group">
-          <legend className="bn-group-title">Size</legend>
+          <legend className="bn-group-title">{t('Size')}</legend>
           <div className="bn-sizes">
             {BN_FORMATS.map((f) => (
               <label key={f.value} className={`bn-size${format === f.value ? ' is-on' : ''}`}>
@@ -52,7 +53,7 @@ export default function BnBannerFields({
         </fieldset>
 
         <fieldset className="bn-group" disabled={whole}>
-          <legend className="bn-group-title">Position</legend>
+          <legend className="bn-group-title">{t('Position')}</legend>
           <div className="bn-pad">
             {BN_POSITIONS.map((p) => (
               <label key={p.value} className={`bn-pos bn-pos-${p.value}${!whole && position === p.value ? ' is-on' : ''}`}>
@@ -61,14 +62,14 @@ export default function BnBannerFields({
               </label>
             ))}
           </div>
-          <p className="hint muted small bn-group-hint">{whole ? 'A banner on the whole screen has no position to pick.' : 'Where the banner sits on the screen.'}</p>
+          <p className="hint muted small bn-group-hint">{whole ? t('A banner on the whole screen has no position to pick.') : t('Where the banner sits on the screen.')}</p>
         </fieldset>
       </div>
 
       <figure className="bn-preview">
         <BnScreenPreview label={label} caption={caption} format={format} position={position} />
         <figcaption className="bn-preview-text">
-          <strong>Preview:</strong> {bnPlaceText(format, position)}
+          <strong>{t('Preview:')}</strong> {bnPlaceText(format, position)}
         </figcaption>
       </figure>
     </div>

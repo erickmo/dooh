@@ -1,5 +1,6 @@
 import { useState, type DragEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { useGroupsContext } from '../data/groupsContext'
 import { ChevronRight, Clock, Images, LayoutTemplate, Monitor, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import Breadcrumbs from '../components/Breadcrumbs'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -20,12 +21,14 @@ import GroupDialog from './GroupDialog'
 import SectionDialog from './SectionDialog'
 import ScreenDialog from './ScreenDialog'
 import '../styles/grp-detail.css'
+import { t } from '../i18n'
 
 // One screen group: its layout and timing, its sections and promo slides (add, edit, delete), its screens, and delete.
 // Each dialog has its own address, for example ?dialog=edit-content&item=5 (see data/dialogUrl.ts).
 export default function GroupDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const groupsList = useGroupsContext()
   const { dialog, item, open, close } = useDialogUrl()
   const group = useLoad<Group>(`/admin/groups/${id}`)
   const screens = useLoad<Screen[]>('/admin/screens')
@@ -53,6 +56,7 @@ export default function GroupDetail() {
     setDeleteError(undefined)
     try {
       await api('DELETE', `/admin/groups/${id}`)
+      groupsList?.reloadGroups()
       navigate('/groups', { replace: true })
     } catch (err) {
       setDeleteError(errorText(err)) // 409: a screen still uses this group
@@ -173,28 +177,28 @@ export default function GroupDetail() {
   )
   const colours = g
     ? [
-        { label: 'Accent', value: g.color, text: dash(g.color) },
-        { label: 'Background', value: g.background_color, text: dash(g.background_color) },
-        { label: 'Footer text', value: g.footer_text_color || '#ffffff', text: g.footer_text_color || 'White (default)' },
+        { label: t('Accent'), value: g.color, text: dash(g.color) },
+        { label: t('Background'), value: g.background_color, text: dash(g.background_color) },
+        { label: t('Footer text'), value: g.footer_text_color || '#ffffff', text: g.footer_text_color || t('White (default)') },
       ]
     : []
 
   return (
     <div className="grp-page">
-      <Breadcrumbs items={[{ label: 'Screen groups', to: '/groups' }, { label: g?.name ?? 'Screen group' }]} />
+      <Breadcrumbs items={[{ label: t('Screen groups'), to: '/groups' }, { label: g?.name ?? t('Screen group') }]} />
       <header className="grp-hero" style={g?.color ? { ['--grp-accent' as string]: g.color } : undefined}>
         <div className="grp-hero-main">
           <span className="grp-hero-icon" aria-hidden="true">
             <Monitor size={24} />
           </span>
           <div className="grp-hero-text">
-            <p className="grp-eyebrow">Screen group</p>
+            <p className="grp-eyebrow">{t('Screen group')}</p>
             <div className="sgi-title">
-              <h1>{g?.name ?? 'Screen group'}</h1>
+              <h1>{g?.name ?? t('Screen group')}</h1>
               <ScreenGroupInfo />
             </div>
             {g && (
-              <ul className="grp-chips" aria-label="About this group">
+              <ul className="grp-chips" aria-label={t('About this group')}>
                 {screens.data && (
                   <li>
                     <Monitor size={14} aria-hidden="true" /> {count(groupScreens.length, 'screen', 'screens')}
@@ -215,42 +219,42 @@ export default function GroupDetail() {
         {g && (
           <div className="head-actions">
             <button type="button" className="btn-primary" onClick={() => open('edit-group')}>
-              <Pencil size={16} aria-hidden="true" /> Edit group
+              <Pencil size={16} aria-hidden="true" /> {t('Edit group')}
             </button>
           </div>
         )}
       </header>
-      {!g && <LoadMessage state={group} failText="Could not load this screen group." />}
+      {!g && <LoadMessage state={group} failText={t('Could not load this screen group.')} />}
       {g && (
         <>
           <div className="grp-summary">
-            <Card title="Layout and timing" subtitle="Screens that use group settings show these.">
+            <Card title={t('Layout and timing')} subtitle={t('Screens that use group settings show these.')}>
               <dl className="grp-stats">
                 <div>
-                  <dt>Template</dt>
+                  <dt>{t('Template')}</dt>
                   <dd>{templateName(g.template)}</dd>
                 </div>
                 <div>
                   <dt>
-                    <Clock size={14} aria-hidden="true" /> Each slide shows for
+                    <Clock size={14} aria-hidden="true" /> {t('Each slide shows for')}
                   </dt>
-                  <dd>{g.slide_seconds} seconds</dd>
+                  <dd>{t('{n} seconds', { n: g.slide_seconds })}</dd>
                 </div>
                 <div>
                   <dt>
-                    <RefreshCw size={14} aria-hidden="true" /> Screens check for changes every
+                    <RefreshCw size={14} aria-hidden="true" /> {t('Screens check for changes every')}
                   </dt>
-                  <dd>{g.refresh_seconds} seconds</dd>
+                  <dd>{t('{n} seconds', { n: g.refresh_seconds })}</dd>
                 </div>
                 {g.template === 'grid' && (
                   <div>
-                    <dt>Slides on each page</dt>
+                    <dt>{t('Slides on each page')}</dt>
                     <dd>{g.items_per_page}</dd>
                   </div>
                 )}
               </dl>
             </Card>
-            <Card title="Branding" subtitle="The logo and news show on every screen in this group, whatever the screen’s settings. The background colour shows on Classic, Grid and Two grids only.">
+            <Card title={t('Branding')} subtitle={t('The logo and news show on every screen in this group, whatever the screen’s settings. The background colour shows on Classic, Grid and Two grids only.')}>
               <div className="grp-swatches">
                 {colours.map((c) => (
                   <div className="grp-swatch" key={c.label}>
@@ -264,19 +268,19 @@ export default function GroupDetail() {
               </div>
               <dl className="grp-rows">
                 <div>
-                  <dt>Logo</dt>
-                  <dd>{g.logo ? `On, at the ${g.logo_side} of the footer` : 'Off'}</dd>
+                  <dt>{t('Logo')}</dt>
+                  <dd>{g.logo ? (g.logo_side === 'right' ? t('On, at the right of the footer') : t('On, at the left of the footer')) : t('Off')}</dd>
                 </div>
                 <div>
-                  <dt>QR code</dt>
-                  <dd>{g.qr_enabled ? `On. It opens ${g.qr_url}` : 'Off'}</dd>
+                  <dt>{t('QR code')}</dt>
+                  <dd>{g.qr_enabled ? t('On. It opens {url}', { url: g.qr_url }) : t('Off')}</dd>
                 </div>
                 <div>
-                  <dt>Special event</dt>
-                  <dd>{EVENTS.find((e) => e.value === g.event)?.label ?? 'None'}</dd>
+                  <dt>{t('Special event')}</dt>
+                  <dd>{EVENTS.find((e) => e.value === g.event)?.label ?? t('None')}</dd>
                 </div>
                 <div>
-                  <dt>News</dt>
+                  <dt>{t('News')}</dt>
                   <dd>
                     {news.length === 0 ? (
                       '—'
@@ -291,7 +295,7 @@ export default function GroupDetail() {
                 </div>
                 {gridSections > 1 && (
                   <div>
-                    <dt>Grid sections</dt>
+                    <dt>{t('Grid sections')}</dt>
                     <dd>{[g.split_left, g.split_right, g.split_third].slice(0, gridSections).map((id) => sectionName(id)).join(', ')}</dd>
                   </div>
                 )}
@@ -301,31 +305,31 @@ export default function GroupDetail() {
 
           <Card
             className="grp-block"
-            title="Promo slides"
-            subtitle="Every screen in this group can show these slides. Sections group them, for example Product promo or Membership invitation. Drag a slide onto a section to move it there."
+            title={t('Promo slides')}
+            subtitle={t('Every screen in this group can show these slides. Sections group them, for example Product promo or Membership invitation. Drag a slide onto a section to move it there.')}
             action={
               <div className="grp-actions">
                 <button type="button" className="btn-outline" onClick={() => open('new-section')}>
-                  <Plus size={16} aria-hidden="true" /> New section
+                  <Plus size={16} aria-hidden="true" /> {t('New section')}
                 </button>
                 <button type="button" className="btn-primary" onClick={() => open('new-content')}>
-                  <Plus size={16} aria-hidden="true" /> New slide
+                  <Plus size={16} aria-hidden="true" /> {t('New slide')}
                 </button>
               </div>
             }
           >
-            {contents.data === undefined && <LoadMessage state={contents} failText="Could not load the promo slides." />}
-            {sections.error && <LoadMessage state={sections} failText="Could not load the sections." />}
+            {contents.data === undefined && <LoadMessage state={contents} failText={t('Could not load the promo slides.')} />}
+            {sections.error && <LoadMessage state={sections} failText={t('Could not load the sections.')} />}
             {moveError && <p className="error" role="alert">{moveError}</p>}
             {contents.data?.length === 0 && (
               <EmptyState
                 size="sm"
                 icon={<Images size={28} />}
-                title="No promo slides yet"
-                description={<p className="muted">Until you add one, screens in this group show “No promos right now.”</p>}
+                title={t('No promo slides yet')}
+                description={<p className="muted">{t('Until you add one, screens in this group show “No promos right now.”')}</p>}
                 action={
                   <button type="button" className="btn-primary" onClick={() => open('new-content')}>
-                    <Plus size={16} aria-hidden="true" /> New slide
+                    <Plus size={16} aria-hidden="true" /> {t('New slide')}
                   </button>
                 }
               />
@@ -339,21 +343,21 @@ export default function GroupDetail() {
                       <span className="grp-count">{count(inSection(sec.id).length, 'slide', 'slides')}</span>
                       <div className="grp-section-actions">
                         <button type="button" className="btn-small" onClick={() => open('rename-section', sec.id)}>
-                          <Pencil size={14} aria-hidden="true" /> Rename
+                          <Pencil size={14} aria-hidden="true" /> {t('Rename')}
                         </button>
                         <button type="button" className="btn-small" onClick={() => open('delete-section', sec.id)}>
-                          <Trash2 size={14} aria-hidden="true" /> Delete
+                          <Trash2 size={14} aria-hidden="true" /> {t('Delete')}
                         </button>
                       </div>
                     </div>
-                    {inSection(sec.id).length > 0 ? slideGrid(inSection(sec.id)) : <p className="grp-section-empty">No promo slides in this section yet.</p>}
+                    {inSection(sec.id).length > 0 ? slideGrid(inSection(sec.id)) : <p className="grp-section-empty">{t('No promo slides in this section yet.')}</p>}
                   </section>
                 ))}
                 {withoutSection.length > 0 && (
-                  <section className={`grp-section${dropId === 0 ? ' is-drop' : ''}`} aria-label="No section" {...dropOn(0)}>
+                  <section className={`grp-section${dropId === 0 ? ' is-drop' : ''}`} aria-label={t('No section')} {...dropOn(0)}>
                     {sectionList.length > 0 && (
                       <div className="grp-section-head">
-                        <h3>No section</h3>
+                        <h3>{t('No section')}</h3>
                         <span className="grp-count">{count(withoutSection.length, 'slide', 'slides')}</span>
                       </div>
                     )}
@@ -366,20 +370,20 @@ export default function GroupDetail() {
 
           <Card
             className="grp-block"
-            title="Screens in this group"
+            title={t('Screens in this group')}
             action={
               <button type="button" className="btn-primary" onClick={() => open('new-screen')}>
-                <Plus size={16} aria-hidden="true" /> New screen
+                <Plus size={16} aria-hidden="true" /> {t('New screen')}
               </button>
             }
           >
-            {screens.data === undefined && <LoadMessage state={screens} failText="Could not load the screens." />}
+            {screens.data === undefined && <LoadMessage state={screens} failText={t('Could not load the screens.')} />}
             {screens.data && !hasScreens && (
               <EmptyState
                 size="sm"
                 icon={<Monitor size={28} />}
-                title="No screens yet"
-                description={<p className="muted">Add one with New screen. It then shows this group’s promo slides.</p>}
+                title={t('No screens yet')}
+                description={<p className="muted">{t('Add one with New screen. It then shows this group’s promo slides.')}</p>}
               />
             )}
             {hasScreens && (
@@ -397,7 +401,7 @@ export default function GroupDetail() {
                             <span className="muted small">
                               {templateName(s.template)} · {s.width} × {s.height}
                             </span>
-                            <span className={s.use_group_settings ? 'grp-tag grp-tag-on' : 'grp-tag'}>{s.use_group_settings ? 'Uses group settings' : 'Uses its own settings'}</span>
+                            <span className={s.use_group_settings ? 'grp-tag grp-tag-on' : 'grp-tag'}>{s.use_group_settings ? t('Uses group settings') : t('Uses its own settings')}</span>
                           </span>
                           <ChevronRight size={18} className="grp-screen-go" aria-hidden="true" />
                         </Link>
@@ -409,17 +413,17 @@ export default function GroupDetail() {
             )}
           </Card>
 
-          <section className="grp-danger" aria-label="Delete this screen group">
+          <section className="grp-danger" aria-label={t('Delete this screen group')}>
             <div>
-              <h2>Delete this screen group</h2>
+              <h2>{t('Delete this screen group')}</h2>
               <p className="muted small">
                 {hasScreens
-                  ? `This group has ${count(groupScreens.length, 'screen', 'screens')}. Move or delete them before you delete the group.`
-                  : 'The group, its promo slides and their pictures are removed. This cannot be undone.'}
+                  ? t('This group has {screens}. Move or delete them before you delete the group.', { screens: count(groupScreens.length, 'screen', 'screens') })
+                  : t('The group, its promo slides and their pictures are removed. This cannot be undone.')}
               </p>
             </div>
             <button type="button" className="btn-danger" disabled={hasScreens} onClick={() => open('delete-group')}>
-              <Trash2 size={16} aria-hidden="true" /> Delete group
+              <Trash2 size={16} aria-hidden="true" /> {t('Delete group')}
             </button>
           </section>
         </>
@@ -431,6 +435,7 @@ export default function GroupDetail() {
           onSaved={() => {
             close()
             group.reload()
+            groupsList?.reloadGroups()
           }}
           onClose={close}
         />
@@ -472,9 +477,9 @@ export default function GroupDetail() {
       )}
       <ConfirmDialog
         open={!!deletingSection}
-        title={`Delete section "${deletingSection?.name ?? ''}"?`}
-        message="Its promo slides stay in this group with no section. Screens that showed only this section show every section again."
-        confirmLabel="Delete"
+        title={t('Delete section "{name}"?', { name: deletingSection?.name ?? '' })}
+        message={t('Its promo slides stay in this group with no section. Screens that showed only this section show every section again.')}
+        confirmLabel={t('Delete')}
         danger
         busy={sectionDeleteBusy}
         error={sectionDeleteError}
@@ -486,13 +491,13 @@ export default function GroupDetail() {
       />
       <ConfirmDialog
         open={!!deletingContent}
-        title={`Delete ${deletingContent?.kind === 'banner' ? 'banner' : 'promo slide'} "${deletingContent?.name ?? ''}"?`}
+        title={deletingContent?.kind === 'banner' ? t('Delete banner "{name}"?', { name: deletingContent?.name ?? '' }) : t('Delete promo slide "{name}"?', { name: deletingContent?.name ?? '' })}
         message={
           deletingContent?.kind === 'banner'
-            ? 'The banner is removed from every screen in this group. This cannot be undone.'
-            : 'The slide and its picture are removed from every screen in this group. This cannot be undone.'
+            ? t('The banner is removed from every screen in this group. This cannot be undone.')
+            : t('The slide and its picture are removed from every screen in this group. This cannot be undone.')
         }
-        confirmLabel="Delete"
+        confirmLabel={t('Delete')}
         danger
         busy={contentDeleteBusy}
         error={contentDeleteError}
@@ -504,9 +509,9 @@ export default function GroupDetail() {
       />
       <ConfirmDialog
         open={dialog === 'delete-group'}
-        title="Delete this screen group?"
-        message="The group, its promo slides and their pictures are removed. This cannot be undone."
-        confirmLabel="Delete"
+        title={t('Delete this screen group?')}
+        message={t('The group, its promo slides and their pictures are removed. This cannot be undone.')}
+        confirmLabel={t('Delete')}
         danger
         busy={deleteBusy}
         error={deleteError}

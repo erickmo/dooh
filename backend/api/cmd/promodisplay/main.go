@@ -13,6 +13,7 @@ import (
 
 	"promodisplay/internal/auth"
 	"promodisplay/internal/config"
+	"promodisplay/internal/midtrans"
 	"promodisplay/internal/secret"
 	"promodisplay/internal/server"
 	"promodisplay/internal/store"
@@ -71,6 +72,14 @@ func run(log *slog.Logger) error {
 	if cfg.RegisterLogLinks {
 		log.Warn("REGISTER_LOG_LINKS is on: sign-up confirm links go to the log when no mail server is saved in the console. Never use this on live.")
 	}
+	// online QR payments through Midtrans: sandbox unless MIDTRANS_PRODUCTION is "true"; off with no server key
+	midtransBase := midtrans.Sandbox
+	if cfg.MidtransProduction {
+		midtransBase = midtrans.Production
+	}
+	if cfg.MidtransServerKey == "" {
+		log.Warn("MIDTRANS_SERVER_KEY is not set: online QR payment is off")
+	}
 	// Sign-up needs a saved mail server and dashboard address in the console. Until then sign-up stays closed.
 	srv, err := server.New(server.Options{
 		Store:            st,
@@ -80,6 +89,7 @@ func run(log *slog.Logger) error {
 		Secrets:          box,
 		Log:              log,
 		RegisterLogLinks: cfg.RegisterLogLinks,
+		Midtrans:         midtrans.New(cfg.MidtransServerKey, midtransBase),
 	})
 	if err != nil {
 		return err
@@ -95,6 +105,10 @@ func run(log *slog.Logger) error {
 				log.Error("screen renewal failed", "err", err)
 			} else if n > 0 {
 				log.Info("screens renewed from wallets", "clients", n)
+			}
+			// online QR payments: check the orders still waiting, in case the client closed the dialog
+			if err := srv.SettlePendingPayments(context.Background()); err != nil {
+				log.Error("payment check failed", "err", err)
 			}
 		}
 	}()

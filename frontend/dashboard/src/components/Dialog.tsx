@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { t } from '../i18n'
 
 export type DialogSize = 'sm' | 'md' | 'lg' | 'xl'
 
@@ -18,7 +19,7 @@ export type DialogProps = {
   children: ReactNode
 }
 
-export default function Dialog({ open, title, description, onDismiss, size = 'md', footer, closeLabel = 'Close dialog', children }: DialogProps) {
+export default function Dialog({ open, title, description, onDismiss, size = 'md', footer, closeLabel = t('Close dialog'), children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   // True once the user has typed or changed a field. Closing then asks before the text is thrown away.
   const typed = useRef(false)
@@ -86,14 +87,14 @@ export default function Dialog({ open, title, description, onDismiss, size = 'md
           </button>
         </header>
         {asking && (
-          <div className="discard-ask" role="alertdialog" aria-label="Discard what you typed?">
-            <p>Discard what you typed?</p>
+          <div className="discard-ask" role="alertdialog" aria-label={t('Discard what you typed?')}>
+            <p>{t('Discard what you typed?')}</p>
             <div className="dialog-actions">
               <button type="button" className="btn-outline" onClick={() => setAsking(false)}>
-                Keep editing
+                {t('Keep editing')}
               </button>
               <button type="button" className="btn-danger" onClick={discard}>
-                Discard
+                {t('Discard')}
               </button>
             </div>
           </div>

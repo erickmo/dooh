@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { Field } from './ui'
 import '../styles/cd-content.css'
+import { t } from '../i18n'
 
 // One day and time, picked with the browser's own picker. The value is YYYY-MM-DDTHH:MM (or empty), as the API expects.
 export default function CdDateTimeField({ label, hint, value, min, onChange }: { label: string; hint?: string; value: string; min?: string; onChange: (value: string) => void }) {
@@ -23,7 +24,7 @@ export default function CdDateTimeField({ label, hint, value, min, onChange }: {
           }}
         />
         {value && (
-          <button type="button" className="cd-date-clear" aria-label={`Clear ${label.toLowerCase()}`} onClick={() => onChange('')}>
+          <button type="button" className="cd-date-clear" aria-label={t('Clear {label}', { label: label.toLowerCase() })} onClick={() => onChange('')}>
             <X size={14} />
           </button>
         )}

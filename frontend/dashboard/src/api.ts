@@ -1,4 +1,5 @@
 import { clearToken, getToken } from './auth'
+import { t } from './i18n'
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
@@ -17,7 +18,7 @@ export class ApiError extends Error {
 }
 
 export function errorText(e: unknown): string {
-  return e instanceof Error ? e.message : 'Something went wrong.'
+  return e instanceof Error ? e.message : t('Something went wrong.')
 }
 
 function parse(text: string): unknown {
@@ -53,12 +54,12 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
       signal: method === 'GET' ? AbortSignal.timeout(READ_TIMEOUT_MS) : undefined,
     })
   } catch {
-    throw new ApiError(0, 'Cannot reach the server. Check the connection and try again.')
+    throw new ApiError(0, t('Cannot reach the server. Check the connection and try again.'))
   }
   if (res.status === 401 && path !== '/login') {
     clearToken()
     window.location.assign('/login')
-    throw new ApiError(401, 'Your session has ended. Sign in again.')
+    throw new ApiError(401, t('Your session has ended. Sign in again.'))
   }
   const data = parse(await res.text())
   if (!res.ok) {
@@ -68,7 +69,7 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
       clearToken()
       window.location.assign('/login?off=1')
     }
-    throw new ApiError(res.status, err.error || `Request failed (${res.status}).`, err.fields ?? {})
+    throw new ApiError(res.status, err.error || t('Request failed ({status}).', { status: res.status }), err.fields ?? {})
   }
   return data as T
 }

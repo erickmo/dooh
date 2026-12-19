@@ -2,22 +2,27 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { ChevronDown, KeyRound, LayoutDashboard, LogOut, Menu, Search, User, X } from 'lucide-react'
 import { clearToken } from '../auth'
+import { t } from '../i18n'
 import Logo from './Logo'
+import LangSwitch from './LangSwitch'
 import QuotaBar from './QuotaBar'
 import SidebarGroup from './SidebarGroup'
 import { NAV_GROUPS } from './navGroups'
+import PasswordDialog from './PasswordDialog'
+import { useDialogUrl } from '../data/dialogUrl'
 
 // Sidebar and top bar from the ui1 template (ui1/desktop components/AppShell.tsx), trimmed to this client area.
-// Top bar: "Jump to page" search, and the account menu (role, Password, Log out).
+// Top bar: "Jump to page" search, and the account menu (language, Password, Log out).
 // Messages and notifications are not in this app yet, so they are not shown.
 const PAGES = [
-  { to: '/dashboard', label: 'Dashboard' },
+  { to: '/dashboard', label: t('Dashboard') },
   ...NAV_GROUPS.flatMap((group) => group.items.map((item) => ({ to: item.to, label: item.label }))),
-  { to: '/password', label: 'Password' },
+  { to: '/password', label: t('Password') },
 ]
 
 export default function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
+  const { dialog, open: openDialog, close: closeDialog } = useDialogUrl()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
@@ -61,16 +66,16 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <Logo />
             <p className="muted small">Promo Display</p>
           </div>
-          <button type="button" className="icon-btn mobile-only" onClick={() => setOpen(false)} aria-label="Close menu">
+          <button type="button" className="icon-btn mobile-only" onClick={() => setOpen(false)} aria-label={t('Close menu')}>
             <X size={18} />
           </button>
         </div>
 
-        <p className="nav-label">Menu</p>
+        <p className="nav-label">{t('Menu')}</p>
         <nav>
-          <NavLink to="/dashboard" title="Dashboard" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} onClick={() => setOpen(false)}>
+          <NavLink to="/dashboard" title={t('Dashboard')} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} onClick={() => setOpen(false)}>
             <LayoutDashboard size={18} />
-            <span>Dashboard</span>
+            <span>{t('Dashboard')}</span>
           </NavLink>
         </nav>
 
@@ -78,19 +83,19 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <SidebarGroup key={group.title} group={group} onNavigate={() => setOpen(false)} />
         ))}
 
-        <p className="nav-label">General</p>
+        <p className="nav-label">{t('General')}</p>
         <nav>
-          <button type="button" className="nav-item" onClick={onLogout} title="Log out">
+          <button type="button" className="nav-item" onClick={onLogout} title={t('Log out')}>
             <LogOut size={18} />
-            <span>Log out</span>
+            <span>{t('Log out')}</span>
           </button>
         </nav>
       </aside>
-      {open && <button type="button" className="scrim" aria-label="Close menu" onClick={() => setOpen(false)} />}
+      {open && <button type="button" className="scrim" aria-label={t('Close menu')} onClick={() => setOpen(false)} />}
 
       <main className="main">
         <header className="topbar">
-          <button type="button" className="icon-btn mobile-only" onClick={() => setOpen(true)} aria-label="Open menu">
+          <button type="button" className="icon-btn mobile-only" onClick={() => setOpen(true)} aria-label={t('Open menu')}>
             <Menu size={18} />
           </button>
           <div className="jump">
@@ -103,8 +108,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
                   if (e.key === 'Enter' && matches[0]) jump(matches[0].to)
                   if (e.key === 'Escape') setQuery('')
                 }}
-                placeholder="Jump to page"
-                aria-label="Jump to page"
+                placeholder={t('Jump to page')}
+                aria-label={t('Jump to page')}
               />
             </label>
             {matches.length > 0 && (
@@ -125,7 +130,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 className="user-trigger"
-                aria-label="Account menu"
+                aria-label={t('Account menu')}
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((o) => !o)}
@@ -133,19 +138,29 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 <span className="avatar" aria-hidden="true">
                   <User size={18} />
                 </span>
-                <span className="user-trigger-label">Your account</span>
+                <span className="user-trigger-label">{t('Your account')}</span>
                 <ChevronDown size={16} className="user-trigger-chev" aria-hidden="true" />
               </button>
               {menuOpen && (
                 <div className="user-dropdown" role="menu">
-                  <p className="dropdown-head">Your account</p>
-                  <NavLink role="menuitem" to="/password" onClick={() => setMenuOpen(false)}>
+                  <p className="dropdown-head">{t('Your account')}</p>
+                  <div className="dropdown-lang" role="none">
+                    <LangSwitch />
+                  </div>
+                  <button
+                    role="menuitem"
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      openDialog('change-password')
+                    }}
+                  >
                     <KeyRound size={16} aria-hidden="true" />
-                    Change password
-                  </NavLink>
+                    {t('Change password')}
+                  </button>
                   <button role="menuitem" type="button" className="danger" onClick={onLogout}>
                     <LogOut size={16} aria-hidden="true" />
-                    Log out
+                    {t('Log out')}
                   </button>
                 </div>
               )}
@@ -154,6 +169,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </header>
         {children}
       </main>
+      {dialog === 'change-password' && <PasswordDialog onClose={closeDialog} />}
     </div>
   )
 }

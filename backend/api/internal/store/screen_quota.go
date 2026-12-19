@@ -11,9 +11,11 @@ import (
 // The extra screens last one month at a time (screen_quota_until). The month is charged at the price tier for the
 // client's screen cap. When the wallet cannot pay, the extra screens go away; screens already made stay.
 
-// BuyScreenQuota adds slots more screens for months months, paid from the wallet. It returns the cost in rupiah.
-// Each slot is priced at the tier for the cap the client will have after the purchase.
-func (s *Store) BuyScreenQuota(ctx context.Context, clientID int64, slots, months int) (int64, error) {
+// BuyScreenQuota adds slots more screens for one month, paid from the wallet. It returns the cost in rupiah.
+// Each slot is priced at the tier for the cap the client will have after the purchase. The extra screens share one
+// end date (screen_quota_until): while it runs, the new screens get the rest of it and the full month price is charged,
+// the same rule as storage packs. When it has run out, the new month starts now.
+func (s *Store) BuyScreenQuota(ctx context.Context, clientID int64, slots int) (int64, error) {
 	free, err := s.GetFreeScreens(ctx)
 	if err != nil {
 		return 0, err
@@ -33,14 +35,14 @@ func (s *Store) BuyScreenQuota(ctx context.Context, clientID int64, slots, month
 		if err != nil {
 			return err
 		}
-		cost = price * int64(slots) * int64(months)
+		cost = price * int64(slots)
 		if balance < cost {
 			return ErrNotEnoughCredit
 		}
-		if err := move(ctx, tx, clientID, -cost, "screen quota", fmt.Sprintf("%d more screens for %d months", slots, months)); err != nil {
+		if err := move(ctx, tx, clientID, -cost, "screen quota", fmt.Sprintf("%d more screens for one month", slots)); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE clients SET screen_quota = ?, screen_quota_until = DATE_ADD(IF(screen_quota_until > NOW(3), screen_quota_until, NOW(3)), INTERVAL ? MONTH) WHERE id = ?`, newExtra, months, clientID)
+		_, err = tx.ExecContext(ctx, `UPDATE clients SET screen_quota = ?, screen_quota_until = CASE WHEN screen_quota_until > NOW(3) THEN screen_quota_until ELSE DATE_ADD(NOW(3), INTERVAL 1 MONTH) END WHERE id = ?`, newExtra, clientID)
 		return err
 	})
 	return cost, err

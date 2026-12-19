@@ -6,6 +6,7 @@ import type { Content } from '../types'
 import { BnScreenPreview } from './BnBannerFields'
 import { bnPlaceText, bnZoneShort } from './BnBanner'
 import '../styles/grp-detail.css'
+import { t } from '../i18n'
 
 // "1 Dec 2026 WIB" from "2026-12-01T10:00", or "1 Dec 2026, 10:00 WIB" when the screen shows the time too.
 function grpDay(iso: string, withTime: boolean, zone: string): string {
@@ -20,18 +21,18 @@ function grpDay(iso: string, withTime: boolean, zone: string): string {
 function dateLine(c: Content): string {
   const day = (iso: string) => grpDay(iso, c.show_time, bnZoneShort(c.time_zone))
   if (c.promo_start && c.promo_end) return `${day(c.promo_start)} – ${day(c.promo_end)}`
-  if (c.promo_end) return `Until ${day(c.promo_end)}`
-  if (c.promo_start) return `From ${day(c.promo_start)}`
-  return 'No dates'
+  if (c.promo_end) return t('Until {date}', { date: day(c.promo_end) })
+  if (c.promo_start) return t('From {date}', { date: day(c.promo_start) })
+  return t('No dates')
 }
 
 // Where today falls in the offer dates. Screens show the slide whatever the dates, so this is only a reminder.
 // Only the day part is compared (the "YYYY-MM-DD" before any time), so an offer is on until its last day is over.
 function grpOfferStatus(c: Content, today: string): { tone: BadgeTone; label: string } {
-  if (c.promo_end && c.promo_end.slice(0, 10) < today) return { tone: 'danger', label: 'Offer ended' }
-  if (c.promo_start && c.promo_start.slice(0, 10) > today) return { tone: 'warn', label: 'Starts soon' }
-  if (c.promo_start || c.promo_end) return { tone: 'ok', label: 'Offer on now' }
-  return { tone: 'neutral', label: 'No end date' }
+  if (c.promo_end && c.promo_end.slice(0, 10) < today) return { tone: 'danger', label: t('Offer ended') }
+  if (c.promo_start && c.promo_start.slice(0, 10) > today) return { tone: 'warn', label: t('Starts soon') }
+  if (c.promo_start || c.promo_end) return { tone: 'ok', label: t('Offer on now') }
+  return { tone: 'neutral', label: t('No end date') }
 }
 
 // One promo slide as a card: its picture, name, price, how long it shows and its offer dates. A click opens it.
@@ -60,17 +61,17 @@ export default function GrpSlideCard({
   const drag = { draggable: true, className: `grp-slide${dragging ? ' is-dragging' : ''}`, onDragStart, onDragEnd, onClick: onOpen }
   if (c.kind === 'banner') {
     return (
-      <button type="button" {...drag} aria-label={`Edit banner ${c.name}`}>
+      <button type="button" {...drag} aria-label={t('Edit banner {name}', { name: c.name })}>
         <span className="grp-slide-thumb">
           <BnScreenPreview label={c.name} caption={c.caption} format={c.banner_format} position={c.banner_position} compact />
         </span>
         <span className="grp-slide-body">
-          <span className="status-badge grp-slide-kind">Banner</span>
+          <span className="status-badge grp-slide-kind">{t('Banner')}</span>
           <span className="grp-slide-name">{c.name}</span>
-          <span className={`grp-slide-title${c.caption ? '' : ' grp-slide-empty'}`}>{c.caption || 'No caption'}</span>
+          <span className={`grp-slide-title${c.caption ? '' : ' grp-slide-empty'}`}>{c.caption || t('No caption')}</span>
           <span className="grp-slide-meta">
             <span>
-              <Clock size={14} aria-hidden="true" /> {seconds} seconds on screen
+              <Clock size={14} aria-hidden="true" /> {t('{n} seconds on screen', { n: seconds })}
             </span>
             <span>
               <Monitor size={14} aria-hidden="true" /> {bnPlaceText(c.banner_format, c.banner_position)}
@@ -83,18 +84,18 @@ export default function GrpSlideCard({
   const status = grpOfferStatus(c, today)
   const hasOld = Number(c.old_price) > 0
   return (
-    <button type="button" {...drag} aria-label={`Edit promo slide ${c.name}`}>
+    <button type="button" {...drag} aria-label={t('Edit promo slide {name}', { name: c.name })}>
       <span className="grp-slide-thumb">
         {picture && !broken ? (
           <img src={picture} alt="" loading="lazy" onError={() => setBroken(true)} />
         ) : (
           <span className="grp-slide-nopic">
             <ImageOff size={22} aria-hidden="true" />
-            <span>{picture ? 'Picture not available' : 'Add a screen to see the picture'}</span>
+            <span>{picture ? t('Picture not available') : t('Add a screen to see the picture')}</span>
           </span>
         )}
         {Number(c.discount_percent) > 0 && <span className="grp-slide-off">−{c.discount_percent}%</span>}
-        <span className="grp-slide-status" title="The dates show on the slide. Screens keep showing it until you delete it.">
+        <span className="grp-slide-status" title={t('The dates show on the slide. Screens keep showing it until you delete it.')}>
           <Badge tone={status.tone}>{status.label}</Badge>
         </span>
       </span>
@@ -109,7 +110,7 @@ export default function GrpSlideCard({
         )}
         <span className="grp-slide-meta">
           <span>
-            <Clock size={14} aria-hidden="true" /> {seconds} seconds on screen
+            <Clock size={14} aria-hidden="true" /> {t('{n} seconds on screen', { n: seconds })}
           </span>
           <span>
             <CalendarDays size={14} aria-hidden="true" /> {dateLine(c)}

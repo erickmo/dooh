@@ -1,4 +1,5 @@
 export type ColorOption = { value: string; label: string }
+import { t } from '../i18n'
 
 export type ColorPickerProps = {
   /** Shown as the group's title, for example "Accent color". */
@@ -36,8 +37,8 @@ export default function ColorPicker({ label, value, options, onChange, hint, err
             />
           )
         })}
-        <label className={`swatch swatch-custom${custom ? ' selected' : ''}`} title="Any color" style={custom ? { background: value } : undefined}>
-          <input type="color" value={value || '#ffffff'} aria-label={`${label}: any color`} onChange={(e) => onChange(e.target.value)} />
+        <label className={`swatch swatch-custom${custom ? ' selected' : ''}`} title={t('Any color')} style={custom ? { background: value } : undefined}>
+          <input type="color" value={value || '#ffffff'} aria-label={t('{label}: any color', { label })} onChange={(e) => onChange(e.target.value)} />
         </label>
       </div>
       <span className="color-code small">{current ? (current.value ? `${current.label} ${current.value}` : current.label) : value}</span>

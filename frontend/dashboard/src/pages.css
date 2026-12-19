@@ -1208,6 +1208,257 @@ textarea.ctl {
   cursor: default;
 }
 
+/* Change password dialog: one column, an eye button inside each password box, and a short rules list. */
+.pw-form {
+  display: grid;
+  gap: 14px;
+}
+
+.pw-head {
+  display: flex;
+  justify-content: center;
+}
+
+.pw-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+.pw-input {
+  position: relative;
+  display: block;
+}
+
+.pw-input .ctl {
+  width: 100%;
+  padding-right: 44px;
+}
+
+.pw-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.pw-toggle:hover {
+  background: var(--page);
+}
+
+.pw-toggle:focus-visible {
+  outline: 2px solid var(--brand-dark);
+  outline-offset: 1px;
+}
+
+.pw-rules {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.pw-rules li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pw-rules li.ok {
+  color: var(--ok-ink);
+}
+
+.pw-done {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  text-align: center;
+  color: var(--ok-ink);
+}
+
+.pw-done p {
+  margin: 0;
+  color: var(--ink);
+}
+
+/* Screen groups: the list on the left, the chosen group on the right. Narrow screens show one pane at a time. */
+.groups-split {
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.groups-list-pane {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+}
+
+.groups-list-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.groups-title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.groups-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+}
+
+.groups-search .ctl {
+  flex: 1;
+  min-width: 0;
+}
+
+.groups-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  max-height: calc(100vh - 280px);
+  overflow: auto;
+}
+
+.groups-list a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.groups-list a:hover {
+  background: var(--page);
+}
+
+.groups-list a[aria-current='page'] {
+  background: var(--brand-soft);
+  border-color: var(--brand-light);
+  color: var(--brand-dark);
+  font-weight: 600;
+}
+
+.groups-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.groups-count {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.groups-empty {
+  display: grid;
+  place-items: center;
+  gap: 12px;
+  min-height: 240px;
+  text-align: center;
+  color: var(--ink-2);
+}
+
+.groups-back {
+  display: none;
+  margin-bottom: 8px;
+  color: var(--brand-dark);
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .groups-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .groups-list-pane {
+    position: static;
+  }
+  .groups-split.has-detail .groups-list-pane {
+    display: none;
+  }
+  .groups-split:not(.has-detail) .groups-detail {
+    display: none;
+  }
+  .groups-split.has-detail .groups-back {
+    display: inline-block;
+  }
+}
+
+/* Buy dialog (storage and/or screens, then the QR code). */
+.buy-choices {
+  display: grid;
+  gap: 10px;
+}
+
+.buy-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.buy-fields {
+  display: grid;
+  gap: 12px;
+  padding-left: 24px;
+}
+
+.buy-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--brand-soft);
+}
+
+.buy-qr {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.buy-qr img {
+  padding: 10px;
+  border-radius: 12px;
+  background: #fff;
+}
+
 /* Storage and screen quota in the top bar: one chip per quota, each with a + that buys more. */
 .quota-bar {
   display: flex;
@@ -4329,4 +4580,34 @@ textarea.ctl {
   display: flex;
   gap: 8px;
   margin-left: auto;
+}
+
+/* Language switch: Bahasa Indonesia and English, one choice on at a time. */
+.lang-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.lang-option {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.lang-option.on {
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-weight: 600;
+}
+
+/* Language choice inside the account menu. */
+.dropdown-lang {
+  padding: 6px 10px 10px;
 }

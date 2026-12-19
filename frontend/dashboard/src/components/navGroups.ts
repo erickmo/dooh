@@ -1,4 +1,5 @@
 import { Code, Globe, Layers, LayoutTemplate, type LucideIcon, Wallet } from 'lucide-react'
+import { t } from '../i18n'
 
 export type NavItem = { to: string; label: string; icon: LucideIcon }
 export type NavGroup = { title: string; items: NavItem[] }
@@ -7,18 +8,18 @@ export type NavGroup = { title: string; items: NavItem[] }
 // Dashboard is the menu item above the groups (see AppShell). Each group is a collapsible section (see SidebarGroup).
 export const NAV_GROUPS: NavGroup[] = [
   {
-    title: 'Set up',
+    title: t('Set up'),
     items: [
-      { to: '/groups', label: 'Screen groups', icon: Layers },
-      { to: '/templates', label: 'Templates', icon: LayoutTemplate },
+      { to: '/groups', label: t('Screen groups'), icon: Layers },
+      { to: '/templates', label: t('Templates'), icon: LayoutTemplate },
     ],
   },
   {
-    title: 'Account',
+    title: t('Account'),
     items: [
-      { to: '/billing', label: 'Billing', icon: Wallet },
-      { to: '/api-access', label: 'API access', icon: Code },
-      { to: '/time-zone', label: 'Time zone', icon: Globe },
+      { to: '/billing', label: t('Billing'), icon: Wallet },
+      { to: '/api-access', label: t('API access'), icon: Code },
+      { to: '/time-zone', label: t('Time zone'), icon: Globe },
     ],
   },
 ]

@@ -2,18 +2,18 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 import { Link } from 'react-router'
 import { Images, Layers, Maximize, Minus, Monitor, Plus, Tv, type LucideIcon } from 'lucide-react'
 import '../styles/dsh-flow.css'
+import { t } from '../i18n'
 
 // How the pieces fit together, drawn on a canvas you can drag and zoom: a screen group, its promo slides,
 // its screens, and the TV browser. Each step opens its page; the TV browser is outside the app.
 type Step = { title: string; note: string; icon: LucideIcon; to?: string; outside?: string }
 const STEPS: Step[] = [
-  { title: 'Screen group', note: 'Holds the look, timing and logo.', icon: Layers, to: '/groups' },
-  { title: 'Promo slides', note: 'Added on the group page.', icon: Images, to: '/groups' },
-  { title: 'Screens', note: 'Each one shows its group.', icon: Monitor, to: '/screens' },
-  { title: 'TV browser', note: 'Opens the screen link.', icon: Tv, outside: 'On the TV, not in this app' },
+  { title: t('Screen group'), note: t('Holds the look, timing and logo.'), icon: Layers, to: '/groups' },
+  { title: t('Promo slides'), note: t('Added on the group page.'), icon: Images, to: '/groups' },
+  { title: t('Screens'), note: t('Each one shows its group.'), icon: Monitor, to: '/screens' },
+  { title: t('TV browser'), note: t('Opens the screen link.'), icon: Tv, outside: t('On the TV, not in this app') },
 ]
-const DESCRIPTION =
-  'A screen group holds the look and the promo slides. Its screens show them. Each screen opens its link in the TV browser.'
+const DESCRIPTION = t('A screen group holds the look and the promo slides. Its screens show them. Each screen opens its link in the TV browser.')
 
 // Node size per layout: wider and shorter when stacked, so the text stays big enough on a phone.
 const SIZE = { row: { w: 200, h: 150 }, column: { w: 280, h: 130 } }
@@ -138,20 +138,20 @@ export default function FlowDiagram() {
   }
 
   return (
-    <div className="dsh-flow" role="region" aria-label="How it fits together" aria-describedby="dsh-flow-desc">
+    <div className="dsh-flow" role="region" aria-label={t('How it fits together')} aria-describedby="dsh-flow-desc">
       <p id="dsh-flow-desc" className="sr-only">
-        {DESCRIPTION} Use the arrow keys to move the picture, plus and minus to zoom, and 0 to fit it.
+        {DESCRIPTION} {t('Use the arrow keys to move the picture, plus and minus to zoom, and 0 to fit it.')}
       </p>
       <div className="dsh-flow-bar">
-        <p className="dsh-flow-hint">Drag to move the picture. Scroll or pinch to zoom. Click a step to open its page.</p>
+        <p className="dsh-flow-hint">{t('Drag to move the picture. Scroll or pinch to zoom. Click a step to open its page.')}</p>
         <div className="dsh-flow-tools">
-          <button type="button" className="btn-outline" aria-label="Zoom in" title="Zoom in" onClick={() => zoomCenter(1.2)}>
+          <button type="button" className="btn-outline" aria-label={t('Zoom in')} title={t('Zoom in')} onClick={() => zoomCenter(1.2)}>
             <Plus size={16} aria-hidden="true" />
           </button>
-          <button type="button" className="btn-outline" aria-label="Zoom out" title="Zoom out" onClick={() => zoomCenter(1 / 1.2)}>
+          <button type="button" className="btn-outline" aria-label={t('Zoom out')} title={t('Zoom out')} onClick={() => zoomCenter(1 / 1.2)}>
             <Minus size={16} aria-hidden="true" />
           </button>
-          <button type="button" className="btn-outline" aria-label="Fit the whole picture" title="Fit the whole picture" onClick={fit}>
+          <button type="button" className="btn-outline" aria-label={t('Fit the whole picture')} title={t('Fit the whole picture')} onClick={fit}>
             <Maximize size={16} aria-hidden="true" />
           </button>
         </div>
@@ -160,7 +160,7 @@ export default function FlowDiagram() {
         ref={viewportRef}
         className="dsh-flow-viewport"
         tabIndex={0}
-        aria-label="Picture of the steps. Arrow keys move it, plus and minus zoom."
+        aria-label={t('Picture of the steps. Arrow keys move it, plus and minus zoom.')}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -215,16 +215,16 @@ export default function FlowDiagram() {
                 <span className="dsh-flow-title">{step.title}</span>
                 <span className="dsh-flow-note">{step.note}</span>
                 {step.outside && <span className="dsh-flow-outside">{step.outside}</span>}
-                {step.to && <span className="dsh-flow-open">Open</span>}
+                {step.to && <span className="dsh-flow-open">{t('Open')}</span>}
               </>
             )
             const style = { left: p.x, top: p.y, width: NODE_W, height: NODE_H }
             return step.to ? (
-              <Link key={step.title} to={step.to} className="dsh-flow-node" style={style} draggable={false} aria-label={`Step ${i + 1}: ${step.title}. ${step.note} Open the page.`}>
+              <Link key={step.title} to={step.to} className="dsh-flow-node" style={style} draggable={false} aria-label={t('Step {n}: {title}. {note} Open the page.', { n: i + 1, title: step.title, note: step.note })}>
                 {body}
               </Link>
             ) : (
-              <div key={step.title} className="dsh-flow-node is-outside" style={style} role="group" aria-label={`Step ${i + 1}: ${step.title}. ${step.note} ${step.outside}.`}>
+              <div key={step.title} className="dsh-flow-node is-outside" style={style} role="group" aria-label={t('Step {n}: {title}. {note} {outside}.', { n: i + 1, title: step.title, note: step.note, outside: step.outside ?? '' })}>
                 {body}
               </div>
             )

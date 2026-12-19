@@ -98,8 +98,7 @@ func (s *Server) setClientBilling(w http.ResponseWriter, r *http.Request) {
 // buyScreenQuota: the client buys extra screens for some months, paid from its wallet.
 func (s *Server) buyScreenQuota(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Slots  int `json:"slots"`
-		Months int `json:"months"`
+		Slots int `json:"slots"`
 	}
 	if !decode(w, r, &in) {
 		return
@@ -108,11 +107,7 @@ func (s *Server) buyScreenQuota(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, "Choose from 1 to 100 more screens.")
 		return
 	}
-	if in.Months < 1 || in.Months > 12 {
-		writeError(w, http.StatusUnprocessableEntity, "Choose from 1 to 12 months.")
-		return
-	}
-	_, err := s.store.BuyScreenQuota(r.Context(), clientID(r), in.Slots, in.Months)
+	_, err := s.store.BuyScreenQuota(r.Context(), clientID(r), in.Slots)
 	switch {
 	case errors.Is(err, store.ErrNoPricing):
 		writeError(w, http.StatusUnprocessableEntity, "Prices are not set yet. Ask your provider.")

@@ -2,19 +2,20 @@
 // so each card only writes what it shows when there is data.
 import type { ReactNode } from 'react';
 import { Card } from './ui';
+import { t } from '../i18n';
 
 export type LoadState<T> = { data?: T; error?: string; loading: boolean; reload: () => void };
 
 // The loading and failure line on its own, for a screen or form that cannot draw without its data.
-export function LoadMessage({ state, failText = 'Could not load.' }: { state: LoadState<unknown>; failText?: string }) {
+export function LoadMessage({ state, failText = t('Could not load.') }: { state: LoadState<unknown>; failText?: string }) {
   if (state.error) {
     return (
       <p className="muted">
-        {failText} <button type="button" className="btn-outline dash-retry" onClick={state.reload}>Try again</button>
+        {failText} <button type="button" className="btn-outline dash-retry" onClick={state.reload}>{t('Try again')}</button>
       </p>
     );
   }
-  if (state.data === undefined) return <p className="muted">Loading…</p>;
+  if (state.data === undefined) return <p className="muted">{t('Loading…')}</p>;
   return null;
 }
 
@@ -22,9 +23,9 @@ export function AsyncCard<T>({
   title,
   className,
   state,
-  failText = 'Could not load.',
+  failText = t('Could not load.'),
   isEmpty,
-  emptyText = 'No figures yet.',
+  emptyText = t('No figures yet.'),
   children,
 }: {
   title?: string;

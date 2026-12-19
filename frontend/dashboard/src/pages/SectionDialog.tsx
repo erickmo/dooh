@@ -5,6 +5,7 @@ import { Field } from '../components/ui'
 import { api, errorText } from '../api'
 import type { Section } from '../types'
 import '../styles/cd-content.css'
+import { t } from '../i18n'
 
 // New or renamed section of a screen group. Its promos stay in the group when it is renamed.
 export default function SectionDialog({
@@ -43,13 +44,13 @@ export default function SectionDialog({
   return (
     <Dialog
       open
-      title={section ? 'Rename section' : 'New section'}
-      description={section ? 'Sections group promo slides. A screen shows every section, or just one.' : 'After you save, drag promo slides onto this section.'}
+      title={section ? t('Rename section') : t('New section')}
+      description={section ? t('Sections group promo slides. A screen shows every section, or just one.') : t('After you save, drag promo slides onto this section.')}
       onDismiss={onClose}
       footer={
         <>
-          <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
-          <button type="submit" form="section-form" className="btn-primary" disabled={busy}>Save</button>
+          <button type="button" className="btn-outline" data-cancel onClick={onClose}>{t('Cancel')}</button>
+          <button type="submit" form="section-form" className="btn-primary" disabled={busy}>{t('Save')}</button>
         </>
       }
     >
@@ -57,9 +58,9 @@ export default function SectionDialog({
         <fieldset className="cd-section">
           <legend className="cd-legend">
             <span className="cd-legend-icon" aria-hidden="true"><Layers size={16} /></span>
-            Section
+            {t('Section')}
           </legend>
-          <Field label="Name" required full hint="For example Product promo or Membership invitation. 1 to 100 characters.">
+          <Field label={t('Name')} required full hint={t('For example Product promo or Membership invitation. 1 to 100 characters.')}>
             <input
               className="ctl"
               value={name}

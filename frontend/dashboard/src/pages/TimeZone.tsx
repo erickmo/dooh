@@ -6,6 +6,7 @@ import { api, errorText } from '../api'
 import { setDisplayZone } from '../format'
 import { useLoad } from '../data/useLoad'
 import { zoneNames } from '../data/zones'
+import { t } from '../i18n'
 
 export type TimeZoneSettings = { time_zone: string }
 
@@ -43,14 +44,14 @@ export default function TimeZone() {
 
   return (
     <>
-      <Breadcrumbs items={[{ label: 'Time zone' }]} />
-      <PageHeader title="Time zone" subtitle="Every time on this dashboard shows in this zone." />
+      <Breadcrumbs items={[{ label: t('Time zone') }]} />
+      <PageHeader title={t('Time zone')} subtitle={t('Every time on this dashboard shows in this zone.')} />
       <Card>
         {!current.data ? (
-          <LoadMessage state={current} failText="Could not load your time zone." />
+          <LoadMessage state={current} failText={t('Could not load your time zone.')} />
         ) : (
           <form onSubmit={onSubmit} noValidate>
-            <Field label="Your time zone" hint="Pick the city nearest to you. Indonesia: Asia/Jakarta (WIB), Asia/Makassar (WITA), Asia/Jayapura (WIT).">
+            <Field label={t('Your time zone')} hint={t('Pick the city nearest to you. Indonesia: Asia/Jakarta (WIB), Asia/Makassar (WITA), Asia/Jayapura (WIT).')}>
               <select className="ctl" value={zone} onChange={(e) => { setZone(e.target.value); setSaved(false) }}>
                 {options.map((z) => (
                   <option key={z} value={z}>
@@ -60,10 +61,10 @@ export default function TimeZone() {
               </select>
             </Field>
             {error && <p className="error" role="alert">{error}</p>}
-            {saved && <p className="saved-note" role="status">Saved. Times now show in this zone.</p>}
+            {saved && <p className="saved-note" role="status">{t('Saved. Times now show in this zone.')}</p>}
             <div className="dialog-actions">
               <button type="submit" className="btn-primary" disabled={busy}>
-                Save time zone
+                {t('Save time zone')}
               </button>
             </div>
           </form>

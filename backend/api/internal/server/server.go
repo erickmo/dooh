@@ -24,6 +24,7 @@ import (
 
 	"promodisplay/internal/auth"
 	"promodisplay/internal/mail"
+	"promodisplay/internal/midtrans"
 	"promodisplay/internal/secret"
 	"promodisplay/internal/storage"
 	"promodisplay/internal/store"
@@ -39,6 +40,8 @@ type Options struct {
 	Log         *slog.Logger
 	// RegisterLogLinks is development only: with no mail server saved, sign-up confirm links go to the log.
 	RegisterLogLinks bool
+	// Midtrans takes online QR payments. Nil when no server key is set: online payment is then off.
+	Midtrans *midtrans.Client
 }
 
 type Server struct {
@@ -54,16 +57,17 @@ type Server struct {
 	// newStorage builds the Space client from saved settings. The tests replace it with a fake.
 	newStorage       func(storage.Settings) (storage.Objects, error)
 	storageMu        sync.Mutex
-	storageAt        time.Time       // the saved settings time that storageObj was built from
-	storageObj       storage.Objects // cached client, rebuilt when the settings are saved again
-	screens          screenHub       // the open screens, woken after each save
-	mailOverride     mail.Sender     // tests only: sends sign-up mail instead of the saved mail server
-	logLinks         bool            // development only: confirm links go to the log when no mail server is saved
-	signUpLimiter    *auth.Limiter   // counts sign-up and resend attempts per visitor address
-	recipientLimiter *auth.Limiter   // counts confirm emails per address, from any path
-	verifyLimiter    *auth.Limiter   // counts confirm attempts per visitor address
-	jobs             jobOrder        // sign-up jobs still running, in order per address
-	mailWG           sync.WaitGroup  // background sign-up jobs still running; tests wait on it
+	storageAt        time.Time        // the saved settings time that storageObj was built from
+	storageObj       storage.Objects  // cached client, rebuilt when the settings are saved again
+	screens          screenHub        // the open screens, woken after each save
+	mailOverride     mail.Sender      // tests only: sends sign-up mail instead of the saved mail server
+	logLinks         bool             // development only: confirm links go to the log when no mail server is saved
+	pay              *midtrans.Client // online QR payments; nil when online payment is off
+	signUpLimiter    *auth.Limiter    // counts sign-up and resend attempts per visitor address
+	recipientLimiter *auth.Limiter    // counts confirm emails per address, from any path
+	verifyLimiter    *auth.Limiter    // counts confirm attempts per visitor address
+	jobs             jobOrder         // sign-up jobs still running, in order per address
+	mailWG           sync.WaitGroup   // background sign-up jobs still running; tests wait on it
 }
 
 func New(o Options) (*Server, error) {
@@ -87,6 +91,7 @@ func New(o Options) (*Server, error) {
 		box:              o.Secrets,
 		newStorage:       storage.New,
 		logLinks:         o.RegisterLogLinks,
+		pay:              o.Midtrans,
 		jobs:             jobOrder{last: map[string]chan struct{}{}},
 		signUpLimiter:    auth.NewLimiter(signUpAttemptsPerHour, time.Hour),
 		recipientLimiter: auth.NewLimiter(mailsPerRecipientPerHour, time.Hour),
@@ -213,6 +218,9 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/admin/billing", s.client(s.clientBilling))
 	mux.HandleFunc("POST /api/admin/billing/buy", s.client(s.buyMonths))
 	mux.HandleFunc("POST /api/admin/screen-quota/buy", s.client(s.buyScreenQuota))
+	mux.HandleFunc("POST /api/admin/payments/quote", s.client(s.quotePayment))
+	mux.HandleFunc("POST /api/admin/payments", s.client(s.createPayment))
+	mux.HandleFunc("GET /api/admin/payments/{id}", s.client(s.getPayment))
 	mux.HandleFunc("POST /api/admin/storage-quota/buy", s.client(s.buyStorageQuota))
 
 	// content API: a client's own system adds and changes promo slides, with a client API token

@@ -13,38 +13,39 @@ import TemplatePicker from '../components/TemplatePicker'
 import { EVENTS } from '../data/events'
 import { sectionsOf } from '../data/sections'
 import type { Group, Section, Screen, Template } from '../types'
+import { t } from '../i18n'
 
 // Promos per page for the grid and the looks with sections.
 const ITEMS_PER_PAGE = [1, 2, 3, 4, 6, 8, 9, 12]
 // The section picks of a look with sections, one per grid in grid order, and their labels.
 const GRID_FIELDS = ['split_left', 'split_right', 'split_third'] as const
-const gridLabels = (n: number) => (n === 2 ? ['Left or top grid', 'Right or bottom grid'] : ['Grid 1', 'Grid 2', 'Grid 3'])
+const gridLabels = (n: number) => (n === 2 ? [t('Left or top grid'), t('Right or bottom grid')] : [t('Grid 1'), t('Grid 2'), t('Grid 3')])
 
 // Preset colors. Each list starts with the default, whose value is "". The server accepts any #rrggbb color.
 const ACCENTS: ColorOption[] = [
-  { value: '', label: 'Template colors' },
-  { value: '#b91c1c', label: 'Red' },
-  { value: '#ea580c', label: 'Orange' },
-  { value: '#15803d', label: 'Green' },
-  { value: '#0f766e', label: 'Teal' },
-  { value: '#1d4ed8', label: 'Blue' },
-  { value: '#7e22ce', label: 'Purple' },
+  { value: '', label: t('Template colors') },
+  { value: '#b91c1c', label: t('Red') },
+  { value: '#ea580c', label: t('Orange') },
+  { value: '#15803d', label: t('Green') },
+  { value: '#0f766e', label: t('Teal') },
+  { value: '#1d4ed8', label: t('Blue') },
+  { value: '#7e22ce', label: t('Purple') },
 ]
 const BACKGROUNDS: ColorOption[] = [
-  { value: '', label: 'Template background' },
-  { value: '#ffffff', label: 'White' },
-  { value: '#eef0f3', label: 'Light gray' },
-  { value: '#1e3a5f', label: 'Navy' },
-  { value: '#000000', label: 'Black' },
+  { value: '', label: t('Template background') },
+  { value: '#ffffff', label: t('White') },
+  { value: '#eef0f3', label: t('Light gray') },
+  { value: '#1e3a5f', label: t('Navy') },
+  { value: '#000000', label: t('Black') },
 ]
 const FOOTER_TEXTS: ColorOption[] = [
-  { value: '', label: 'White' },
-  { value: '#101828', label: 'Dark' },
-  { value: '#facc15', label: 'Yellow' },
+  { value: '', label: t('White') },
+  { value: '#101828', label: t('Dark') },
+  { value: '#facc15', label: t('Yellow') },
 ]
 const LOGO_SIDES = [
-  { value: 'left', label: 'Left' },
-  { value: 'right', label: 'Right' },
+  { value: 'left', label: t('Left') },
+  { value: 'right', label: t('Right') },
 ]
 
 const LOGO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
@@ -129,7 +130,7 @@ function startNews(group: Group | undefined): NewsItem[] {
 }
 
 function dialogTitle(group: Group | undefined) {
-  return group ? 'Edit screen group' : 'New screen group'
+  return group ? t('Edit screen group') : t('New screen group')
 }
 
 // New or edit screen group, in a form dialog. The templates load first.
@@ -144,7 +145,7 @@ export default function GroupDialog({ group, onSaved, onClose }: { group?: Group
         size="xl"
         title={dialogTitle(group)}
         onDismiss={onClose}
-        footer={<button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>}
+        footer={<button type="button" className="btn-outline" data-cancel onClick={onClose}>{t('Cancel')}</button>}
       >
         <div className="two-pane">
           <LoadMessage state={templates} />
@@ -291,7 +292,7 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
       setReview(null)
       setBusy(false)
       if (stage === 'logo') {
-        setFormError(`The group is saved, but the logo is not: ${errorText(err)} Save again to try the logo once more.`)
+        setFormError(t('The group is saved, but the logo is not: {error} Save again to try the logo once more.', { error: errorText(err) }))
       } else if (err instanceof ApiError && Object.keys(err.fields).length > 0) {
         setErrors(err.fields)
       } else {
@@ -305,20 +306,20 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
       open
       size="xl"
       title={dialogTitle(group)}
-      description="Screens in this group can use these layout, timing and branding settings."
+      description={t('Screens in this group can use these layout, timing and branding settings.')}
       onDismiss={onClose}
       footer={
         <>
           {formError && <p className="error dialog-error" role="alert">{formError}</p>}
           {review ? (
             <>
-              <button type="button" className="btn-outline" onClick={() => setReview(null)} disabled={busy}>Back</button>
-              <button type="button" className="btn-primary" onClick={() => commit(review.body)} disabled={busy}>Save</button>
+              <button type="button" className="btn-outline" onClick={() => setReview(null)} disabled={busy}>{t('Back')}</button>
+              <button type="button" className="btn-primary" onClick={() => commit(review.body)} disabled={busy}>{t('Save')}</button>
             </>
           ) : (
             <>
-              <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
-              <button type="submit" form="group-form" className="btn-primary" disabled={busy}>Save</button>
+              <button type="button" className="btn-outline" data-cancel onClick={onClose}>{t('Cancel')}</button>
+              <button type="submit" form="group-form" className="btn-primary" disabled={busy}>{t('Save')}</button>
             </>
           )}
         </>
@@ -327,16 +328,16 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
       {review && (
         <div ref={reviewRef} tabIndex={-1}>
           <p>
-            Changing the template to <strong>{templateName(review.body.template)}</strong> changes{' '}
-            {review.following.length === 1 ? '1 screen that uses' : `${review.following.length} screens that use`} group settings:
+            {t('Changing the template to')} <strong>{templateName(review.body.template)}</strong>{' '}
+            {review.following.length === 1 ? t('changes 1 screen that uses group settings:') : t('changes {n} screens that use group settings:', { n: review.following.length })}
           </p>
           <ul>
             {review.following.map((x) => (
-              <li key={x.id}>{x.name}: {templateName(saved?.template ?? '')} to {templateName(review.body.template)}</li>
+              <li key={x.id}>{t('{name}: {from} to {to}', { name: x.name, from: templateName(saved?.template ?? ''), to: templateName(review.body.template) })}</li>
             ))}
           </ul>
           {review.keeping.length > 0 && (
-            <p className="muted">Not changed. These keep their own layout: {review.keeping.map((x) => x.name).join(', ')}.</p>
+            <p className="muted">{t('Not changed. These keep their own layout: {names}.', { names: review.keeping.map((x) => x.name).join(', ') })}</p>
           )}
         </div>
       )}
@@ -351,26 +352,26 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
       >
         <div className="pane-grid">
           <section className="pane" aria-labelledby="group-layout-title">
-            <h3 id="group-layout-title" className="pane-title">Layout and timing</h3>
+            <h3 id="group-layout-title" className="pane-title">{t('Layout and timing')}</h3>
             <div className="form-fields">
-              <Field label="Name" required error={errors.name}>
+              <Field label={t('Name')} required error={errors.name}>
                 <input className="ctl" value={draft.name} onChange={(e) => set('name', e.target.value)} />
               </Field>
               <TemplatePicker templates={templates} value={draft.template} onChange={(v) => set('template', v)} error={errors.template} />
-              <Field label="Seconds per slide" hint="2 to 120" error={errors.slide_seconds}>
+              <Field label={t('Seconds per slide')} hint={t('2 to 120')} error={errors.slide_seconds}>
                 <input className="ctl" type="number" inputMode="numeric" value={draft.slide_seconds} onChange={(e) => set('slide_seconds', e.target.value)} />
               </Field>
-              <Field label="Refresh every (seconds)" hint="How often the screen checks for new promos. 30 to 3600." error={errors.refresh_seconds}>
+              <Field label={t('Refresh every (seconds)')} hint={t('How often the screen checks for new promos. 30 to 3600.')} error={errors.refresh_seconds}>
                 <input className="ctl" type="number" inputMode="numeric" value={draft.refresh_seconds} onChange={(e) => set('refresh_seconds', e.target.value)} />
               </Field>
               {(draft.template === 'grid' || sectionCount > 1) && (
-                <Field label="Items per page" hint="Promos shown together on each page. Pages change every slide time." error={errors.items_per_page}>
+                <Field label={t('Items per page')} hint={t('Promos shown together on each page. Pages change every slide time.')} error={errors.items_per_page}>
                   <Select
                     options={ITEMS_PER_PAGE.map((n) => ({ value: String(n), label: String(n) }))}
                     value={draft.items_per_page}
                     onChange={(v) => set('items_per_page', v)}
                     searchable={false}
-                    ariaLabel="Items per page"
+                    ariaLabel={t('Items per page')}
                     invalid={!!errors.items_per_page}
                   />
                 </Field>
@@ -381,7 +382,7 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
                     <Field
                       key={key}
                       label={gridLabels(sectionCount)[i]}
-                      hint={i === 0 ? (sectionOptions.length < sectionCount ? `Make ${sectionCount} sections on the group page first. Each grid shows the promos of one section.` : 'Each grid shows the promos of one section.') : undefined}
+                      hint={i === 0 ? (sectionOptions.length < sectionCount ? t('Make {n} sections on the group page first. Each grid shows the promos of one section.', { n: sectionCount }) : t('Each grid shows the promos of one section.')) : undefined}
                       error={errors[key]}
                     >
                       <Select
@@ -389,7 +390,7 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
                         value={draft[key]}
                         onChange={(v) => set(key, v)}
                         searchable={false}
-                        ariaLabel={`${gridLabels(sectionCount)[i]} section`}
+                        ariaLabel={t('{grid} section', { grid: gridLabels(sectionCount)[i] })}
                         invalid={!!errors[key]}
                       />
                     </Field>
@@ -400,84 +401,84 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
           </section>
 
           <section className="pane" aria-labelledby="group-look-title">
-            <h3 id="group-look-title" className="pane-title">Look and news</h3>
+            <h3 id="group-look-title" className="pane-title">{t('Look and news')}</h3>
             <div className="form-fields">
               <ColorPicker
-                label="Accent color"
+                label={t('Accent color')}
                 value={draft.color}
                 options={ACCENTS}
                 onChange={(v) => set('color', v)}
-                hint="Labels, badges, the footer and the progress bar use this color."
+                hint={t('Labels, badges, the footer and the progress bar use this color.')}
                 error={errors.color}
               />
               <ColorPicker
-                label="Background color"
+                label={t('Background color')}
                 value={draft.background_color}
                 options={BACKGROUNDS}
                 onChange={(v) => set('background_color', v)}
-                hint="Shows behind the slides on Classic, Grid and Two grids. The text turns white or dark to read on it."
+                hint={t('Shows behind the slides on Classic, Grid and Two grids. The text turns white or dark to read on it.')}
                 error={errors.background_color}
               />
               <fieldset className="group-field group-box">
-                <legend>Special event</legend>
-                <Field label="Event" hint="Adds a colored frame and the event's colors to every screen in this group." error={errors.event}>
+                <legend>{t('Special event')}</legend>
+                <Field label={t('Event')} hint={t("Adds a colored frame and the event's colors to every screen in this group.")} error={errors.event}>
                   <Select
                     options={EVENTS}
                     value={draft.event}
                     onChange={(v) => set('event', v)}
                     searchable={false}
-                    ariaLabel="Special event"
+                    ariaLabel={t('Special event')}
                     invalid={!!errors.event}
                   />
                 </Field>
               </fieldset>
               <fieldset className="group-field group-box">
-                <legend>Logo</legend>
-                <Field label="Logo side" hint="Where the logo sits in the footer." error={errors.logo_side}>
+                <legend>{t('Logo')}</legend>
+                <Field label={t('Logo side')} hint={t('Where the logo sits in the footer.')} error={errors.logo_side}>
                   <Select
                     options={LOGO_SIDES}
                     value={draft.logo_side}
                     onChange={(v) => set('logo_side', v)}
                     searchable={false}
-                    ariaLabel="Logo side"
+                    ariaLabel={t('Logo side')}
                     invalid={!!errors.logo_side}
                   />
                 </Field>
                 <FileDropzone
-                  label="Logo"
+                  label={t('Logo')}
                   file={logo}
                   onFile={pickLogo}
                   onReject={setFormError}
                   accept={LOGO_TYPES}
-                  acceptLabel="a JPEG, PNG or WebP image"
+                  acceptLabel={t('a JPEG, PNG or WebP image')}
                   maxBytes={MAX_LOGO}
                   maxLabel="5 MB"
-                  hint="JPEG, PNG or WebP, 5 MB or less. It shows in the footer of every screen in this group."
+                  hint={t('JPEG, PNG or WebP, 5 MB or less. It shows in the footer of every screen in this group.')}
                 />
                 {saved?.logo && !removeLogo && !logo && (
                   <div className="logo-saved">
-                    <span className="muted small">A logo is saved for this group.</span>
-                    <button type="button" className="btn-outline" onClick={() => setRemoveLogo(true)}>Remove the saved logo</button>
+                    <span className="muted small">{t('A logo is saved for this group.')}</span>
+                    <button type="button" className="btn-outline" onClick={() => setRemoveLogo(true)}>{t('Remove the saved logo')}</button>
                   </div>
                 )}
-                {removeLogo && <span className="muted small">The saved logo is removed when you save.</span>}
+                {removeLogo && <span className="muted small">{t('The saved logo is removed when you save.')}</span>}
               </fieldset>
               <fieldset className="group-field group-box">
-                <legend>Footer</legend>
+                <legend>{t('Footer')}</legend>
                 <ColorPicker
-                  label="Footer text color"
+                  label={t('Footer text color')}
                   value={draft.footer_text_color}
                   options={FOOTER_TEXTS}
                   onChange={(v) => set('footer_text_color', v)}
-                  hint="The news and any text in the footer."
+                  hint={t('The news and any text in the footer.')}
                   error={errors.footer_text_color}
                 />
                 <NewsList items={news} onChange={changeNews} error={errors.news} />
               </fieldset>
               <fieldset className="group-field group-box">
-                <legend>QR code</legend>
-                <Switch checked={qrOn} onChange={(on) => { setQrOn(on); setFormError(undefined) }} label="Show a QR code on the screens" />
-                <Field label="Link the QR code opens" hint="Starts with https://. Every screen in this group shows the code. Where it sits depends on the look." error={errors.qr_url}>
+                <legend>{t('QR code')}</legend>
+                <Switch checked={qrOn} onChange={(on) => { setQrOn(on); setFormError(undefined) }} label={t('Show a QR code on the screens')} />
+                <Field label={t('Link the QR code opens')} hint={t('Starts with https://. Every screen in this group shows the code. Where it sits depends on the look.')} error={errors.qr_url}>
                   <input className="ctl" type="url" inputMode="url" placeholder="https://" value={draft.qr_url} onChange={(e) => set('qr_url', e.target.value)} />
                 </Field>
               </fieldset>
@@ -512,15 +513,15 @@ function NewsList({ items, onChange, error }: { items: NewsItem[]; onChange: (it
 
   return (
     <fieldset className="group-field">
-      <legend>News</legend>
-      {items.length === 0 && <p className="muted small">No news yet.</p>}
+      <legend>{t('News')}</legend>
+      {items.length === 0 && <p className="muted small">{t('No news yet.')}</p>}
       {items.length > 0 && (
         <ul className="news-rows">
           {items.map((item, i) => (
             <li key={item.id} className="news-row">
               <input
                 className="ctl"
-                aria-label={`News item ${i + 1}`}
+                aria-label={t('News item {n}', { n: i + 1 })}
                 value={item.text}
                 ref={(el) => {
                   if (el && focusNew.current === item.id) {
@@ -534,7 +535,7 @@ function NewsList({ items, onChange, error }: { items: NewsItem[]; onChange: (it
               <button
                 type="button"
                 className="icon-btn small"
-                aria-label={`Remove news item ${i + 1}`}
+                aria-label={t('Remove news item {n}', { n: i + 1 })}
                 onClick={() => onChange(items.filter((x) => x.id !== item.id))}
               >
                 <X size={14} />
@@ -545,16 +546,16 @@ function NewsList({ items, onChange, error }: { items: NewsItem[]; onChange: (it
       )}
       <div className="news-foot">
         <button type="button" className="btn-outline" onClick={() => addAfter(items.length - 1)}>
-          <Plus size={14} /> Add news item
+          <Plus size={14} /> {t('Add news item')}
         </button>
         <span className={`small ${used > NEWS_LIMIT ? 'err' : 'muted'}`}>
-          {used} of {NEWS_LIMIT} characters
+          {t('{used} of {limit} characters', { used, limit: NEWS_LIMIT })}
         </span>
       </div>
       {error ? (
         <span className="err" role="alert">{error}</span>
       ) : (
-        <span className="hint muted small">One item per row. They scroll along the bottom of every screen in this group.</span>
+        <span className="hint muted small">{t('One item per row. They scroll along the bottom of every screen in this group.')}</span>
       )}
     </fieldset>
   )

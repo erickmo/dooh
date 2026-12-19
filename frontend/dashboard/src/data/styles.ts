@@ -1,13 +1,15 @@
 // The style of a look: what the screen looks like overall. Ids match the server's template ids.
 // Light: a white or grey background. Dark: a dark background. Photo: the picture fills the screen behind the text.
 // Color: a bold color behind the promo. A look that is not in this list has no style yet.
+import { t } from '../i18n'
+
 export type Style = 'light' | 'dark' | 'photo' | 'color'
 
 export const STYLES: { id: Style; label: string }[] = [
-  { id: 'light', label: 'Light' },
-  { id: 'dark', label: 'Dark' },
-  { id: 'photo', label: 'Photo' },
-  { id: 'color', label: 'Color' },
+  { id: 'light', label: t('Light') },
+  { id: 'dark', label: t('Dark') },
+  { id: 'photo', label: t('Photo') },
+  { id: 'color', label: t('Color') },
 ]
 
 const STYLE_OF: Record<string, Style> = {

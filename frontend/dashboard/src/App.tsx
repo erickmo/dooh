@@ -10,13 +10,14 @@ import BillingPage from './pages/Billing'
 import Verify from './pages/Verify'
 import TimeZone, { type TimeZoneSettings } from './pages/TimeZone'
 import DashboardPage from './pages/DashboardPage'
-import GroupsList from './pages/GroupsList'
+import GroupsPage from './pages/GroupsPage'
 import GroupDetail from './pages/GroupDetail'
 import ScreensList from './pages/ScreensList'
 import ScreenDetail from './pages/ScreenDetail'
 import TemplatesList from './pages/TemplatesList'
 import ApiAccess from './pages/ApiAccess'
 import Password from './pages/Password'
+import { t } from './i18n'
 
 function RequireAuth({ children }: { children: ReactNode }) {
   return getToken() ? children : <Navigate to="/login" replace />
@@ -42,7 +43,7 @@ function Layout() {
       current = false
     }
   }, [])
-  return <AppShell>{zoneReady ? <Outlet /> : <p className="muted">Loading…</p>}</AppShell>
+  return <AppShell>{zoneReady ? <Outlet /> : <p className="muted">{t('Loading…')}</p>}</AppShell>
 }
 
 // New and edit are dialogs on the list and detail pages. Their old page addresses go back to the list.
@@ -62,8 +63,9 @@ export default function App() {
       >
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/groups" element={<GroupsList />} />
-        <Route path="/groups/:id" element={<GroupDetail />} />
+        <Route path="/groups" element={<GroupsPage />}>
+          <Route path=":id" element={<GroupDetail />} />
+        </Route>
         <Route path="/screens" element={<ScreensList />} />
         <Route path="/screens/new" element={<Navigate to="/screens" replace />} />
         <Route path="/screens/:id" element={<ScreenDetail />} />

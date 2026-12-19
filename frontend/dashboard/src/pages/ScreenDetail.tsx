@@ -15,6 +15,7 @@ import type { Section, Screen, Template } from '../types'
 import ScreenDialog from './ScreenDialog'
 import '../styles/grp-detail.css'
 import '../styles/screen-detail.css'
+import { t } from '../i18n'
 
 // One screen: its link for the TV, the sections it shows, its settings, its group's promo slides, and delete.
 // Each dialog has its own address: ?dialog=edit-screen, new-key or delete-screen (see data/dialogUrl.ts).
@@ -93,19 +94,19 @@ export default function ScreenDetail() {
 
   return (
     <div className="grp-page">
-      <Breadcrumbs items={[{ label: 'Screens', to: '/screens' }, { label: s?.name ?? 'Screen' }]} />
+      <Breadcrumbs items={[{ label: t('Screens'), to: '/screens' }, { label: s?.name ?? t('Screen') }]} />
       <header className="grp-hero">
         <div className="grp-hero-main">
           <span className="grp-hero-icon" aria-hidden="true">
             <Monitor size={24} />
           </span>
           <div className="grp-hero-text">
-            <p className="grp-eyebrow">Screen</p>
-            <h1>{s?.name ?? 'Screen'}</h1>
+            <p className="grp-eyebrow">{t('Screen')}</p>
+            <h1>{s?.name ?? t('Screen')}</h1>
             {s && (
-              <ul className="grp-chips" aria-label="About this screen">
+              <ul className="grp-chips" aria-label={t('About this screen')}>
                 <li>
-                  <Layers size={14} aria-hidden="true" /> Group: <Link to={`/groups/${s.group_id}`}>{dash(s.group_name)}</Link>
+                  <Layers size={14} aria-hidden="true" /> {t('Group:')} <Link to={`/groups/${s.group_id}`}>{dash(s.group_name)}</Link>
                 </li>
                 <li>
                   <Ruler size={14} aria-hidden="true" /> {s.width} × {s.height}
@@ -113,7 +114,7 @@ export default function ScreenDetail() {
                 <li>
                   <LayoutTemplate size={14} aria-hidden="true" /> {templateName}
                 </li>
-                <li>{s.use_group_settings ? 'Uses group settings' : 'Uses its own settings'}</li>
+                <li>{s.use_group_settings ? t('Uses group settings') : t('Uses its own settings')}</li>
               </ul>
             )}
           </div>
@@ -121,95 +122,95 @@ export default function ScreenDetail() {
         {s && (
           <div className="head-actions">
             <button type="button" className="btn-primary" onClick={() => open('edit-screen')}>
-              <Pencil size={16} aria-hidden="true" /> Edit screen
+              <Pencil size={16} aria-hidden="true" /> {t('Edit screen')}
             </button>
           </div>
         )}
       </header>
-      {!s && <LoadMessage state={screen} failText="Could not load this screen." />}
+      {!s && <LoadMessage state={screen} failText={t('Could not load this screen.')} />}
       {s && (
         <>
           <div className="grp-summary">
-            <Card title="Screen link" subtitle="No app to install. Open this link in the TV’s web browser.">
-              {copyFailed && <p className="alert alert-warning" role="alert">Copy did not work. Select the link below and copy it by hand.</p>}
+            <Card title={t('Screen link')} subtitle={t('No app to install. Open this link in the TV’s web browser.')}>
+              {copyFailed && <p className="alert alert-warning" role="alert">{t('Copy did not work. Select the link below and copy it by hand.')}</p>}
               <div className="st-link">
                 <span className="st-link-url">{screenUrl}</span>
               </div>
               <div className="st-link-actions">
-                <button type="button" className="btn-outline" onClick={copyLink}>{copied ? 'Copied' : 'Copy link'}</button>
-                <a className="btn-outline" href={s.screen_path} target="_blank" rel="noopener noreferrer">Preview here</a>
-                <button type="button" className="btn-outline" onClick={() => open('new-key')}>New key</button>
+                <button type="button" className="btn-outline" onClick={copyLink}>{copied ? t('Copied') : t('Copy link')}</button>
+                <a className="btn-outline" href={s.screen_path} target="_blank" rel="noopener noreferrer">{t('Preview here')}</a>
+                <button type="button" className="btn-outline" onClick={() => open('new-key')}>{t('New key')}</button>
               </div>
               <p className="muted small">
-                On the TV, open this link in Chrome, Edge or Safari, then press F11 for full screen. Preview here opens the screen on this computer only. New key makes the old link stop working, so give the TV the new link.
+                {t('On the TV, open this link in Chrome, Edge or Safari, then press F11 for full screen. Preview here opens the screen on this computer only. New key makes the old link stop working, so give the TV the new link.')}
               </p>
               <dl className="grp-rows st-key">
                 <div>
-                  <dt>Screen key</dt>
+                  <dt>{t('Screen key')}</dt>
                   <dd>{dash(s.screen_key)}</dd>
                 </div>
               </dl>
             </Card>
-            <Card title="Show on this screen" subtitle="A screen shows every section of its group, or just one of them.">
-              {sections.error && <LoadMessage state={sections} failText="Could not load the sections." />}
+            <Card title={t('Show on this screen')} subtitle={t('A screen shows every section of its group, or just one of them.')}>
+              {sections.error && <LoadMessage state={sections} failText={t('Could not load the sections.')} />}
               <Field
-                label="Show on this screen"
+                label={t('Show on this screen')}
                 hint={
                   sectionsOf(templates.data, s.template) > 1
-                    ? 'This look shows the sections the group picks, so this choice has no effect.'
+                    ? t('This look shows the sections the group picks, so this choice has no effect.')
                     : sections.data?.length === 0
-                      ? 'This group has no sections yet. Add sections on the group page.'
-                      : 'The screen changes at its next refresh.'
+                      ? t('This group has no sections yet. Add sections on the group page.')
+                      : t('The screen changes at its next refresh.')
                 }
               >
                 <Select
-                  options={[{ value: '0', label: 'All sections' }, ...(sections.data ?? []).map((sec) => ({ value: String(sec.id), label: sec.name }))]}
+                  options={[{ value: '0', label: t('All sections') }, ...(sections.data ?? []).map((sec) => ({ value: String(sec.id), label: sec.name }))]}
                   value={String(s.shown_section_id)}
                   onChange={pickSection}
                   searchable={false}
-                  ariaLabel="Show on this screen"
+                  ariaLabel={t('Show on this screen')}
                 />
               </Field>
               {shownError && <p className="error" role="alert">{shownError}</p>}
-              {savedFor === id && sectionsOf(templates.data, s.template) === 1 && <p className="saved-note" role="status">Saved. The screen changes at its next refresh.</p>}
+              {savedFor === id && sectionsOf(templates.data, s.template) === 1 && <p className="saved-note" role="status">{t('Saved. The screen changes at its next refresh.')}</p>}
             </Card>
           </div>
 
           <Card
             className="grp-block"
-            title="Settings"
+            title={t('Settings')}
             subtitle={
               s.use_group_settings
-                ? `These come from the group “${dash(s.group_name)}”. Logo, colours and news always come from the group.`
-                : 'These are this screen’s own settings. Logo, colours and news always come from the group.'
+                ? t('These come from the group “{group}”. Logo, colours and news always come from the group.', { group: dash(s.group_name) })
+                : t('These are this screen’s own settings. Logo, colours and news always come from the group.')
             }
           >
             <dl className="grp-stats">
               <div>
-                <dt>Template</dt>
+                <dt>{t('Template')}</dt>
                 <dd>{templateName}</dd>
               </div>
               <div>
-                <dt>Screen size</dt>
+                <dt>{t('Screen size')}</dt>
                 <dd>
                   {s.width} × {s.height}
                 </dd>
               </div>
               <div>
                 <dt>
-                  <Clock size={14} aria-hidden="true" /> Each slide shows for
+                  <Clock size={14} aria-hidden="true" /> {t('Each slide shows for')}
                 </dt>
-                <dd>{s.slide_seconds} seconds</dd>
+                <dd>{t('{n} seconds', { n: s.slide_seconds })}</dd>
               </div>
               <div>
                 <dt>
-                  <RefreshCw size={14} aria-hidden="true" /> Screen checks for changes every
+                  <RefreshCw size={14} aria-hidden="true" /> {t('Screen checks for changes every')}
                 </dt>
-                <dd>{s.refresh_seconds} seconds</dd>
+                <dd>{t('{n} seconds', { n: s.refresh_seconds })}</dd>
               </div>
               {s.template === 'grid' && (
                 <div>
-                  <dt>Slides on each page</dt>
+                  <dt>{t('Slides on each page')}</dt>
                   <dd>{s.items_per_page}</dd>
                 </div>
               )}
@@ -218,23 +219,23 @@ export default function ScreenDetail() {
 
           <Card
             className="grp-block"
-            title="Promo slides"
-            subtitle={`The group “${dash(s.group_name)}” has ${s.content_count === 1 ? '1 promo slide' : `${s.content_count} promo slides`}. Every screen of the group can show them.`}
-            action={<Link className="btn-outline" to={`/groups/${s.group_id}`}>Open the group</Link>}
+            title={t('Promo slides')}
+            subtitle={t('The group “{group}” has {count}. Every screen of the group can show them.', { group: dash(s.group_name), count: s.content_count === 1 ? t('1 promo slide') : t('{n} promo slides', { n: s.content_count }) })}
+            action={<Link className="btn-outline" to={`/groups/${s.group_id}`}>{t('Open the group')}</Link>}
           >
             {s.content_count === 0 && (
-              <p className="alert alert-warning">This group has no promo slides yet. This screen shows “No promos right now” until you add one on the group page.</p>
+              <p className="alert alert-warning">{t('This group has no promo slides yet. This screen shows “No promos right now” until you add one on the group page.')}</p>
             )}
-            <p className="muted small">Add, change and delete promo slides on the group page. The API works the same way. See <Link to="/api-access">API access</Link>.</p>
+            <p className="muted small">{t('Add, change and delete promo slides on the group page. The API works the same way. See')} <Link to="/api-access">{t('API access')}</Link>.</p>
           </Card>
 
-          <section className="grp-danger" aria-label="Delete this screen">
+          <section className="grp-danger" aria-label={t('Delete this screen')}>
             <div>
-              <h2>Delete this screen</h2>
-              <p className="muted small">The screen and its screen link are removed. This cannot be undone.</p>
+              <h2>{t('Delete this screen')}</h2>
+              <p className="muted small">{t('The screen and its screen link are removed. This cannot be undone.')}</p>
             </div>
             <button type="button" className="btn-danger" onClick={() => open('delete-screen')}>
-              <Trash2 size={16} aria-hidden="true" /> Delete screen
+              <Trash2 size={16} aria-hidden="true" /> {t('Delete screen')}
             </button>
           </section>
         </>
@@ -253,9 +254,9 @@ export default function ScreenDetail() {
 
       <ConfirmDialog
         open={dialog === 'new-key'}
-        title="Make a new screen key?"
-        message="The old screen link stops working straight away. Open the new screen link on the screen to show slides again."
-        confirmLabel="New key"
+        title={t('Make a new screen key?')}
+        message={t('The old screen link stops working straight away. Open the new screen link on the screen to show slides again.')}
+        confirmLabel={t('New key')}
         danger
         busy={keyBusy}
         error={keyError}
@@ -267,9 +268,9 @@ export default function ScreenDetail() {
       />
       <ConfirmDialog
         open={dialog === 'delete-screen'}
-        title="Delete this screen?"
-        message="The screen and its screen link are removed. This cannot be undone."
-        confirmLabel="Delete"
+        title={t('Delete this screen?')}
+        message={t('The screen and its screen link are removed. This cannot be undone.')}
+        confirmLabel={t('Delete')}
         danger
         busy={deleteBusy}
         error={deleteError}

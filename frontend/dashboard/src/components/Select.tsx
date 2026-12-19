@@ -1,5 +1,6 @@
 import ReactSelect, { type SingleValue } from 'react-select'
 import { selectStyles } from './selectStyles'
+import { t } from '../i18n'
 
 export type Option = { value: string; label: string; disabled?: boolean }
 
@@ -8,7 +9,7 @@ export default function Select({
   options,
   value,
   onChange,
-  placeholder = 'Select…',
+  placeholder = t('Select…'),
   ariaLabel,
   id,
   invalid = false,
@@ -16,7 +17,7 @@ export default function Select({
   searchable = true,
   disabled = false,
   loading = false,
-  noOptionsText = 'No matches',
+  noOptionsText = t('No matches'),
 }: {
   options: Option[]
   value: string

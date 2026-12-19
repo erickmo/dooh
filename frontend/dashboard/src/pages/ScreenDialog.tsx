@@ -12,12 +12,13 @@ import { sectionsOf } from '../data/sections'
 import type { Group, Screen, Template } from '../types'
 import '../styles/bn-banner.css'
 import '../styles/cd-content.css'
+import { t } from '../i18n'
 
 // Screen size presets. Custom shows the width and height fields.
 const SIZES: { value: string; label: string; size?: [number, number] }[] = [
-  { value: '1920x1080', label: 'Wide (1920 × 1080)', size: [1920, 1080] },
-  { value: '1080x1920', label: 'Tall (1080 × 1920)', size: [1080, 1920] },
-  { value: 'custom', label: 'Custom size (type it below)' },
+  { value: '1920x1080', label: t('Wide (1920 × 1080)'), size: [1920, 1080] },
+  { value: '1080x1920', label: t('Tall (1080 × 1920)'), size: [1080, 1920] },
+  { value: 'custom', label: t('Custom size (type it below)') },
 ]
 
 // Promos per page for the grid template.
@@ -77,10 +78,10 @@ export default function ScreenDialog({ screen, groupId, onSaved, onClose }: { sc
   const groups = useLoad<Group[]>('/admin/groups')
   if (!templates.data || !groups.data) {
     return (
-      <Dialog open title={screen ? 'Edit screen' : 'New screen'} onDismiss={onClose} size="lg">
-        <LoadMessage state={!templates.data ? templates : groups} failText={!templates.data ? 'Could not load the templates.' : 'Could not load the groups.'} />
+      <Dialog open title={screen ? t('Edit screen') : t('New screen')} onDismiss={onClose} size="lg">
+        <LoadMessage state={!templates.data ? templates : groups} failText={!templates.data ? t('Could not load the templates.') : t('Could not load the groups.')} />
         <div className="dialog-actions">
-          <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
+          <button type="button" className="btn-outline" data-cancel onClick={onClose}>{t('Cancel')}</button>
         </div>
       </Dialog>
     )
@@ -169,51 +170,51 @@ function ScreenForm({
   }
 
   return (
-    <Dialog open title={screen ? 'Edit screen' : 'New screen'} description="Fill in what the screen needs. Fields marked * are needed." onDismiss={onClose} size="lg">
+    <Dialog open title={screen ? t('Edit screen') : t('New screen')} description={t('Fill in what the screen needs. Fields marked * are needed.')} onDismiss={onClose} size="lg">
       <form id="screen-form" className="cd-form" onSubmit={onSubmit} noValidate>
         <fieldset className="cd-section">
-          <legend className="cd-legend"><span className="cd-legend-icon" aria-hidden="true"><Monitor size={16} /></span>The screen</legend>
+          <legend className="cd-legend"><span className="cd-legend-icon" aria-hidden="true"><Monitor size={16} /></span>{t('The screen')}</legend>
           <div className="cd-grid">
-            <Field label="Name" required error={errors.name}>
-              <input className="ctl" value={draft.name} placeholder="For example Lobby screen" onChange={(e) => set('name', e.target.value)} />
+            <Field label={t('Name')} required error={errors.name}>
+              <input className="ctl" value={draft.name} placeholder={t('For example Lobby screen')} onChange={(e) => set('name', e.target.value)} />
             </Field>
-            <Field label="Group" required error={errors.group_id} hint="The screen shows this group’s promo slides. Its logo, colours and news always come from the group.">
+            <Field label={t('Group')} required error={errors.group_id} hint={t('The screen shows this group’s promo slides. Its logo, colours and news always come from the group.')}>
               <Select
                 options={groups.map((g) => ({ value: String(g.id), label: g.name }))}
                 value={draft.group_id}
                 onChange={(v) => set('group_id', v)}
-                placeholder="Pick one"
-                ariaLabel="Group"
+                placeholder={t('Pick one')}
+                ariaLabel={t('Group')}
                 invalid={!!errors.group_id}
               />
             </Field>
             {groups.length === 0 && (
               <div className="field full">
                 <p className="alert alert-warning">
-                  A screen needs a screen group. <a href="/groups?dialog=new-group" target="_blank" rel="noopener noreferrer">Add a screen group</a> in a new tab. Then reload this page. The screen form opens again by itself.
+                  {t('A screen needs a screen group.')} <a href="/groups?dialog=new-group" target="_blank" rel="noopener noreferrer">{t('Add a screen group')}</a> {t('in a new tab. Then reload this page. The screen form opens again by itself.')}
                 </p>
               </div>
             )}
             {screen && screen.shown_section_id !== 0 && draft.group_id !== String(screen.group_id) && (
               <div className="field full">
-                <p className="alert alert-warning">Moving this screen to another group clears its section. It will show every section of the new group.</p>
+                <p className="alert alert-warning">{t('Moving this screen to another group clears its section. It will show every section of the new group.')}</p>
               </div>
             )}
           </div>
         </fieldset>
 
         <fieldset className="cd-section">
-          <legend className="cd-legend"><span className="cd-legend-icon" aria-hidden="true"><Ruler size={16} /></span>Size</legend>
+          <legend className="cd-legend"><span className="cd-legend-icon" aria-hidden="true"><Ruler size={16} /></span>{t('Size')}</legend>
           <div className="cd-grid">
-            <Field label="Screen size" error={errors.width ?? errors.height}>
-              <Select options={SIZES} value={draft.size} onChange={pickSize} searchable={false} ariaLabel="Screen size" invalid={!!(errors.width ?? errors.height)} />
+            <Field label={t('Screen size')} error={errors.width ?? errors.height}>
+              <Select options={SIZES} value={draft.size} onChange={pickSize} searchable={false} ariaLabel={t('Screen size')} invalid={!!(errors.width ?? errors.height)} />
             </Field>
             {draft.size === 'custom' && (
               <>
-                <Field label="Width (pixels)" hint="320 to 7680" error={errors.width}>
+                <Field label={t('Width (pixels)')} hint="320 to 7680" error={errors.width}>
                   <input className="ctl" type="number" inputMode="numeric" value={draft.width} onChange={(e) => set('width', e.target.value)} />
                 </Field>
-                <Field label="Height (pixels)" hint="320 to 4320" error={errors.height}>
+                <Field label={t('Height (pixels)')} hint="320 to 4320" error={errors.height}>
                   <input className="ctl" type="number" inputMode="numeric" value={draft.height} onChange={(e) => set('height', e.target.value)} />
                 </Field>
               </>
@@ -222,15 +223,18 @@ function ScreenForm({
         </fieldset>
 
         <fieldset className="cd-section">
-          <legend className="cd-legend"><span className="cd-legend-icon" aria-hidden="true"><Clock size={16} /></span>Template and timing</legend>
+          <legend className="cd-legend"><span className="cd-legend-icon" aria-hidden="true"><Clock size={16} /></span>{t('Template and timing')}</legend>
           <div className="cd-grid">
             <div className="field full bn-show-time">
-              <span>Group settings</span>
-              <Switch checked={draft.inherit} onChange={setInherit} label="Use group settings" />
+              <span>{t('Group settings')}</span>
+              <Switch checked={draft.inherit} onChange={setInherit} label={t('Use group settings')} />
               <span className="hint muted small">
                 {draft.inherit
-                  ? `Template and timing come from ${selectedGroup ? `the group “${selectedGroup.name}”` : 'the group'}. Change them on the group page.`
-                  : 'Turn on to use the group’s template and timing. Turn off to set this screen’s own.'} The logo, colours and news always come from the group.
+                  ? selectedGroup
+                    ? t('Template and timing come from the group “{group}”. Change them on the group page.', { group: selectedGroup.name })
+                    : t('Template and timing come from the group. Change them on the group page.')
+                  : t('Turn on to use the group’s template and timing. Turn off to set this screen’s own.')}{' '}
+                {t('The logo, colours and news always come from the group.')}
               </span>
             </div>
             {!draft.inherit && (
@@ -238,20 +242,20 @@ function ScreenForm({
                 <div className="field full">
                   <TemplatePicker templates={templates} value={draft.template} onChange={(v) => set('template', v)} error={errors.template} />
                 </div>
-                <Field label="Seconds per slide" hint="2 to 120" error={errors.slide_seconds}>
+                <Field label={t('Seconds per slide')} hint={t('2 to 120')} error={errors.slide_seconds}>
                   <input className="ctl" type="number" inputMode="numeric" value={draft.slide_seconds} onChange={(e) => set('slide_seconds', e.target.value)} />
                 </Field>
-                <Field label="Refresh every (seconds)" hint="How often the screen checks for new promos. 30 to 3600." error={errors.refresh_seconds}>
+                <Field label={t('Refresh every (seconds)')} hint={t('How often the screen checks for new promos. 30 to 3600.')} error={errors.refresh_seconds}>
                   <input className="ctl" type="number" inputMode="numeric" value={draft.refresh_seconds} onChange={(e) => set('refresh_seconds', e.target.value)} />
                 </Field>
                 {(draft.template === 'grid' || sectionsOf(templates, draft.template) > 1) && (
-                  <Field label="Items per page" hint="Promos shown together on each page. Pages change every slide time." error={errors.items_per_page}>
+                  <Field label={t('Items per page')} hint={t('Promos shown together on each page. Pages change every slide time.')} error={errors.items_per_page}>
                     <Select
                       options={ITEMS_PER_PAGE.map((n) => ({ value: String(n), label: String(n) }))}
                       value={draft.items_per_page}
                       onChange={(v) => set('items_per_page', v)}
                       searchable={false}
-                      ariaLabel="Items per page"
+                      ariaLabel={t('Items per page')}
                       invalid={!!errors.items_per_page}
                     />
                   </Field>
@@ -264,8 +268,8 @@ function ScreenForm({
         {formError && <p className="error cd-error" role="alert">{formError}</p>}
       </form>
       <div className="dialog-actions">
-        <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
-        <button type="submit" form="screen-form" className="btn-primary" disabled={busy || groups.length === 0}>Save</button>
+        <button type="button" className="btn-outline" data-cancel onClick={onClose}>{t('Cancel')}</button>
+        <button type="submit" form="screen-form" className="btn-primary" disabled={busy || groups.length === 0}>{t('Save')}</button>
       </div>
     </Dialog>
   )

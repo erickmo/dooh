@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import { Film, ImageIcon, UploadCloud, X } from 'lucide-react'
 import '../styles/cd-content.css'
+import { t } from '../i18n'
 
 export type FileDropzoneProps = {
   /** Accessible name of the drop box, for example "Logo". */
@@ -36,7 +37,7 @@ function Thumb({ src, video }: { src?: string; video: boolean }) {
       <span className="cd-thumb">
         {/* the first frame is the preview; #t= makes some browsers draw it */}
         <video src={`${src}#t=0.1`} muted playsInline preload="metadata" onError={() => setBroken(true)} />
-        <span className="cd-thumb-badge"><Film size={12} /> Video</span>
+        <span className="cd-thumb-badge"><Film size={12} /> {t('Video')}</span>
       </span>
     )
   }
@@ -61,8 +62,8 @@ export default function FileDropzone({ label, file, onFile, onReject, accept, ac
   function pick(list: FileList | null | undefined) {
     const next = list?.[0]
     if (!next) return
-    if (!accept.includes(next.type)) onReject(`The file must be ${acceptLabel}.`)
-    else if (next.size > maxBytes) onReject(`The file must be ${maxLabel} or less.`)
+    if (!accept.includes(next.type)) onReject(t('The file must be {type}.', { type: acceptLabel }))
+    else if (next.size > maxBytes) onReject(t('The file must be {size} or less.', { size: maxLabel }))
     else onFile(next)
   }
 
@@ -81,7 +82,7 @@ export default function FileDropzone({ label, file, onFile, onReject, accept, ac
 
   const saved = !file && (currentUrl || currentLabel)
   const shown = file || saved
-  const name = file ? file.name : (currentLabel ?? 'Saved file')
+  const name = file ? file.name : (currentLabel ?? t('Saved file'))
   const video = file ? file.type.startsWith('video/') : !!currentUrl && VIDEO_ADDRESS.test(currentUrl)
 
   return (
@@ -101,7 +102,7 @@ export default function FileDropzone({ label, file, onFile, onReject, accept, ac
         role="button"
         tabIndex={0}
         className="cd-drop-area"
-        aria-label={`${label}: drop a file here, or press Enter to browse`}
+        aria-label={t('{label}: drop a file here, or press Enter to browse', { label })}
         onClick={() => inputRef.current?.click()}
         onKeyDown={onKey}
       >
@@ -111,7 +112,7 @@ export default function FileDropzone({ label, file, onFile, onReject, accept, ac
             <span className="cd-drop-text">
               <span className="cd-drop-name">{name}</span>
               <span className="cd-drop-sub">
-                {file ? 'Saved when you press Save. ' : ''}Drop another file here, or click to change it.
+                {file ? t('Saved when you press Save.') + ' ' : ''}{t('Drop another file here, or click to change it.')}
               </span>
               {hint && <span className="cd-drop-hint">{hint}</span>}
             </span>
@@ -120,14 +121,14 @@ export default function FileDropzone({ label, file, onFile, onReject, accept, ac
           <>
             <span className="cd-drop-icon" aria-hidden="true"><UploadCloud size={22} /></span>
             <span className="cd-drop-text cd-drop-center">
-              <span className="cd-drop-name"><strong>Click to choose a file</strong> or drag it here</span>
+              <span className="cd-drop-name"><strong>{t('Click to choose a file')}</strong> {t('or drag it here')}</span>
               {hint && <span className="cd-drop-hint">{hint}</span>}
             </span>
           </>
         )}
       </div>
       {file && (
-        <button type="button" className="icon-btn small cd-drop-remove" aria-label={`Remove ${file.name}`} onClick={() => onFile(undefined)}>
+        <button type="button" className="icon-btn small cd-drop-remove" aria-label={t('Remove {name}', { name: file.name })} onClick={() => onFile(undefined)}>
           <X size={14} />
         </button>
       )}

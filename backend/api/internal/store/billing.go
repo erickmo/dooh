@@ -39,6 +39,16 @@ type Billing struct {
 	StorageExtraMB    int           `json:"storage_extra_mb"` // packs bought for this month, in MB
 	StorageUntil      *time.Time    `json:"storage_until"`    // when the packs run out; nil when none
 	StoragePacks      []StoragePack `json:"storage_packs"`    // packs the client may buy, set by the developer
+	// renewals due in the next 30 days, taken from the wallet when they come due; UpcomingTotal is their sum (rupiah)
+	Upcoming      []Charge `json:"upcoming"`
+	UpcomingTotal int64    `json:"upcoming_total"`
+}
+
+// Charge is one renewal due within 30 days. The wallet pays it when it comes due, with the same price as the renewal.
+type Charge struct {
+	Kind   string    `json:"kind"`   // "screens", "extra_screens" or "storage"
+	Amount int64     `json:"amount"` // rupiah
+	Date   time.Time `json:"date"`   // when it comes due
 }
 
 // rowQuerier is a database or a transaction.
@@ -173,7 +183,69 @@ func (s *Store) BillingFor(ctx context.Context, clientID int64) (Billing, error)
 	if err != nil {
 		return b, err
 	}
+	b.Upcoming, err = s.upcomingCharges(ctx, clientID, b.Billed, free)
+	if err != nil {
+		return b, err
+	}
+	for _, c := range b.Upcoming {
+		b.UpcomingTotal += c.Amount
+	}
 	return b, nil
+}
+
+// upcomingCharges lists the renewals that fall due in the next 30 days, priced the way the renewal prices them.
+// Screens are charged only for a billed client, as renewClient does. Extra screens and storage packs are charged as their renewals do.
+func (s *Store) upcomingCharges(ctx context.Context, clientID int64, billed bool, free int) ([]Charge, error) {
+	out := []Charge{}
+	if billed {
+		var total, due int
+		var first sql.NullTime
+		err := s.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM screens WHERE client_id = ?), COUNT(*), MIN(paid_until)
+			FROM screens WHERE client_id = ? AND paid_until > NOW(3) AND paid_until <= DATE_ADD(NOW(3), INTERVAL 30 DAY)`, clientID, clientID).Scan(&total, &due, &first)
+		if err != nil {
+			return nil, err
+		}
+		if due > 0 {
+			price, err := tierFor(ctx, s.db, total)
+			switch {
+			case errors.Is(err, ErrNoPricing): // no price set: the renewal charges nothing
+			case err != nil:
+				return nil, err
+			default:
+				out = append(out, Charge{Kind: "screens", Amount: price * int64(due), Date: first.Time})
+			}
+		}
+	}
+
+	var extra int
+	var extraUntil sql.NullTime
+	err := s.db.QueryRowContext(ctx, `SELECT screen_quota, screen_quota_until FROM clients WHERE id = ? AND screen_quota > 0 AND screen_quota_until > NOW(3) AND screen_quota_until <= DATE_ADD(NOW(3), INTERVAL 30 DAY)`, clientID).Scan(&extra, &extraUntil)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+	case err != nil:
+		return nil, err
+	default:
+		price, err := tierFor(ctx, s.db, free+extra)
+		switch {
+		case errors.Is(err, ErrNoPricing): // the renewal lets the extra screens go instead
+		case err != nil:
+			return nil, err
+		default:
+			out = append(out, Charge{Kind: "extra_screens", Amount: price * int64(extra), Date: extraUntil.Time})
+		}
+	}
+
+	var cost int64
+	var storageUntil sql.NullTime
+	err = s.db.QueryRowContext(ctx, `SELECT storage_quota_cost, storage_quota_until FROM clients WHERE id = ? AND storage_quota_mb > 0 AND storage_quota_until > NOW(3) AND storage_quota_until <= DATE_ADD(NOW(3), INTERVAL 30 DAY)`, clientID).Scan(&cost, &storageUntil)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+	case err != nil:
+		return nil, err
+	default:
+		out = append(out, Charge{Kind: "storage", Amount: cost, Date: storageUntil.Time})
+	}
+	return out, nil
 }
 
 // Buy gives every screen of the client `months` more months, paid from the wallet. It returns the cost in rupiah.

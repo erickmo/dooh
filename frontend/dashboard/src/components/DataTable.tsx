@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react'
 import Select from './Select'
 import { Skeleton } from './Skeleton'
+import { t } from '../i18n'
 
 export type Align = 'start' | 'center' | 'end'
 
@@ -66,7 +67,7 @@ export default function DataTable<T extends Ref>({
   sortBy,
   sortOrder,
   onSort,
-  empty = 'No results.',
+  empty = t('No results.'),
   density = 'comfortable',
   striped = false,
   stickyHeader = false,
@@ -102,7 +103,7 @@ export default function DataTable<T extends Ref>({
                 >
                   <span className="th-inner">
                     {sortable ? (
-                      <button type="button" className="th-sort" aria-label={`Sort by ${label}`}>
+                      <button type="button" className="th-sort" aria-label={t('Sort by {label}', { label })}>
                         {c.header}
                         {active && (sortOrder === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}
                       </button>
@@ -194,21 +195,21 @@ export function Pager({ start, pageLength, total, onStart, onPageLength, pageSiz
   const to = Math.min(total, start + pageLength)
   return (
     <div className="pager">
-      {showTotal ? <span className="muted small">{total === 0 ? '0 items' : `${from}–${to} of ${total}`}</span> : <span />}
+      {showTotal ? <span className="muted small">{total === 0 ? t('0 items') : t('{from}–{to} of {total}', { from, to, total })}</span> : <span />}
       <div className="pager-btns">
         <div className="pager-size">
           <Select
-            ariaLabel="Rows per page"
+            ariaLabel={t('Rows per page')}
             value={String(pageLength)}
             onChange={(v) => onPageLength(Number(v))}
-            options={pageSizes.map((n) => ({ value: String(n), label: `${n} / page` }))}
+            options={pageSizes.map((n) => ({ value: String(n), label: t('{n} / page', { n }) }))}
           />
         </div>
-        <button type="button" className="icon-btn small" disabled={current <= 1} onClick={() => onStart(Math.max(0, start - pageLength))} aria-label="Previous page">
+        <button type="button" className="icon-btn small" disabled={current <= 1} onClick={() => onStart(Math.max(0, start - pageLength))} aria-label={t('Previous page')}>
           <ChevronLeft size={16} />
         </button>
         <span className="small">{current} / {pages}</span>
-        <button type="button" className="icon-btn small" disabled={current >= pages} onClick={() => onStart(start + pageLength)} aria-label="Next page">
+        <button type="button" className="icon-btn small" disabled={current >= pages} onClick={() => onStart(start + pageLength)} aria-label={t('Next page')}>
           <ChevronRight size={16} />
         </button>
       </div>

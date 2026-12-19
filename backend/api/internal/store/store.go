@@ -328,6 +328,25 @@ var schema = []string{
 		size_mb INT UNSIGNED NOT NULL,
 		price_per_month BIGINT NOT NULL
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	// online payments by QR code: one order is storage packs and/or extra screens; status goes pending, paid, done or failed
+	`CREATE TABLE IF NOT EXISTS payments (
+		id BIGINT AUTO_INCREMENT PRIMARY KEY,
+		client_id BIGINT NOT NULL,
+		order_id VARCHAR(64) NOT NULL,
+		amount BIGINT NOT NULL,
+		pack_id BIGINT NULL,
+		pack_qty INT NOT NULL DEFAULT 0,
+		slots INT NOT NULL DEFAULT 0,
+		status VARCHAR(16) NOT NULL DEFAULT 'pending',
+		qr_string TEXT NULL,
+		provider_ref VARCHAR(64) NOT NULL DEFAULT '',
+		note VARCHAR(255) NOT NULL DEFAULT '',
+		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+		paid_at DATETIME(3) NULL,
+		UNIQUE KEY payments_order (order_id),
+		KEY payments_client (client_id, created_at),
+		KEY payments_status (status, created_at)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS storage_quota_mb INT NOT NULL DEFAULT 0`,
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS storage_quota_cost BIGINT NOT NULL DEFAULT 0`,
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS storage_quota_until DATETIME(3) NULL`,

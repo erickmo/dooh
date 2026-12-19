@@ -5,6 +5,7 @@ import { Card, Field, PageHeader } from '../components/ui'
 import { api, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
 import { dateTime, money } from '../format'
+import { t } from '../i18n'
 
 type Billing = {
   billed: boolean
@@ -28,7 +29,6 @@ export default function BillingPage() {
   const [error, setError] = useState<string>()
   const [bought, setBought] = useState<string>()
   const [slots, setSlots] = useState(1)
-  const [screenMonths, setScreenMonths] = useState(1)
   const [screensBusy, setScreensBusy] = useState(false)
   const [screensError, setScreensError] = useState<string>()
   const [screensBought, setScreensBought] = useState<string>()
@@ -39,8 +39,8 @@ export default function BillingPage() {
     setScreensError(undefined)
     setScreensBought(undefined)
     try {
-      await api('POST', '/admin/screen-quota/buy', { slots, months: screenMonths })
-      setScreensBought(`Bought ${slots} more ${slots === 1 ? 'screen' : 'screens'} for ${screenMonths} ${screenMonths === 1 ? 'month' : 'months'}.`)
+      await api('POST', '/admin/screen-quota/buy', { slots })
+      setScreensBought(slots === 1 ? t('Bought {n} more screen for one month.', { n: slots }) : t('Bought {n} more screens for one month.', { n: slots }))
       billing.reload()
     } catch (err) {
       setScreensError(errorText(err))
@@ -56,7 +56,7 @@ export default function BillingPage() {
     setBought(undefined)
     try {
       await api('POST', '/admin/billing/buy', { months })
-      setBought(`Bought ${months} ${months === 1 ? 'month' : 'months'} for all your screens.`)
+      setBought(months === 1 ? t('Bought {n} month for all your screens.', { n: months }) : t('Bought {n} months for all your screens.', { n: months }))
       billing.reload()
     } catch (err) {
       setError(errorText(err))
@@ -67,26 +67,26 @@ export default function BillingPage() {
 
   return (
     <>
-      <Breadcrumbs items={[{ label: 'Billing' }]} />
-      <PageHeader title="Billing" subtitle="Your wallet, and the months your screens are paid for" />
+      <Breadcrumbs items={[{ label: t('Billing') }]} />
+      <PageHeader title={t('Billing')} subtitle={t('Your wallet, and the months your screens are paid for')} />
       <div className="row">
-        {!b && <LoadMessage state={billing} failText="Could not load your billing." />}
+        {!b && <LoadMessage state={billing} failText={t('Could not load your billing.')} />}
         {b && !b.billed && (
-          <p className="muted">Billing is off for your account, so your screens stay on. Ask your provider if you have questions.</p>
+          <p className="muted">{t('Billing is off for your account, so your screens stay on. Ask your provider if you have questions.')}</p>
         )}
         {b && (
-          <Card title="Screens">
+          <Card title={t('Screens')}>
             <dl className="detail-grid">
-              <dt>Screens you can have</dt>
+              <dt>{t('Screens you can have')}</dt>
               <dd>{b.screen_cap}</dd>
-              <dt>Extra screens bought</dt>
+              <dt>{t('Extra screens bought')}</dt>
               <dd>
                 {b.extra_screens}
-                {b.extra_until ? ` until ${dateTime(b.extra_until)}` : ''}
+                {b.extra_until ? ` ${t('until {date}', { date: dateTime(b.extra_until) })}` : ''}
               </dd>
             </dl>
             <form onSubmit={buyScreens} noValidate>
-              <Field label="More screens">
+              <Field label={t('More screens')}>
                 <select className="ctl" value={slots} onChange={(e) => setSlots(Number(e.target.value))}>
                   {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
                     <option key={n} value={n}>
@@ -95,46 +95,37 @@ export default function BillingPage() {
                   ))}
                 </select>
               </Field>
-              <Field label="For months">
-                <select className="ctl" value={screenMonths} onChange={(e) => setScreenMonths(Number(e.target.value))}>
-                  {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <p className="muted">The price is taken from the wallet. It renews each month while the wallet has credit.</p>
+              <p className="muted">{t('The price is taken from the wallet. It renews each month while the wallet has credit.')}</p>
               {screensError && <p className="error" role="alert">{screensError}</p>}
               {screensBought && <p role="status">{screensBought}</p>}
               <button type="submit" className="btn-primary" disabled={screensBusy}>
-                Buy screens
+                {t('Buy screens')}
               </button>
             </form>
           </Card>
         )}
         {b && b.billed && (
           <>
-            <Card title="Wallet">
+            <Card title={t('Wallet')}>
               <dl className="detail-grid">
-                <dt>Balance</dt>
+                <dt>{t('Balance')}</dt>
                 <dd>{money(b.balance, 'IDR')}</dd>
-                <dt>Price per screen a month</dt>
-                <dd>{b.price_per_month ? money(b.price_per_month, 'IDR') : 'Not set yet'}</dd>
-                <dt>Screens</dt>
+                <dt>{t('Price per screen a month')}</dt>
+                <dd>{b.price_per_month ? money(b.price_per_month, 'IDR') : t('Not set yet')}</dd>
+                <dt>{t('Screens')}</dt>
                 <dd>{b.screens}</dd>
-                <dt>Screens with no paid month</dt>
+                <dt>{t('Screens with no paid month')}</dt>
                 <dd>{b.off}</dd>
-                <dt>Next paid month ends</dt>
+                <dt>{t('Next paid month ends')}</dt>
                 <dd>{dateTime(b.next_end)}</dd>
               </dl>
               <p className="muted">
-                A screen turns off when its paid month ends. If the wallet has enough credit, the month renews by itself.
+                {t('A screen turns off when its paid month ends. If the wallet has enough credit, the month renews by itself.')}
               </p>
             </Card>
-            <Card title="Buy months">
+            <Card title={t('Buy months')}>
               <form onSubmit={buy} noValidate>
-                <Field label="Months">
+                <Field label={t('Months')}>
                   <select className="ctl" value={months} onChange={(e) => setMonths(Number(e.target.value))}>
                     {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                       <option key={m} value={m}>
@@ -144,13 +135,13 @@ export default function BillingPage() {
                   </select>
                 </Field>
                 <p>
-                  Total for all {b.screens} {b.screens === 1 ? 'screen' : 'screens'}:{' '}
-                  {b.price_per_month ? money(b.price_per_month * b.screens * months, 'IDR') : 'prices are not set yet'}
+                  {b.screens === 1 ? t('Total for all {n} screen:', { n: b.screens }) : t('Total for all {n} screens:', { n: b.screens })}{' '}
+                  {b.price_per_month ? money(b.price_per_month * b.screens * months, 'IDR') : t('prices are not set yet')}
                 </p>
                 {error && <p className="error" role="alert">{error}</p>}
                 {bought && <p role="status">{bought}</p>}
                 <button type="submit" className="btn-primary" disabled={busy || b.screens === 0 || !b.price_per_month}>
-                  Buy
+                  {t('Buy')}
                 </button>
               </form>
             </Card>

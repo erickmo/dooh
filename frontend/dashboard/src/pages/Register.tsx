@@ -4,6 +4,8 @@ import { api, errorText } from '../api'
 import Logo from '../components/Logo'
 import { Field } from '../components/ui'
 import { zoneNames } from '../data/zones'
+import { t } from '../i18n'
+import LangSwitch from '../components/LangSwitch'
 
 // New clients make their own account here. The email must be confirmed with the link sent to it
 // before the client can sign in.
@@ -21,7 +23,7 @@ export default function Register() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     if (!name.trim() || !email.trim() || !password) {
-      setError('Enter your company name, email and password.')
+      setError(t('Enter your company name, email and password.'))
       return
     }
     setBusy(true)
@@ -42,7 +44,7 @@ export default function Register() {
     setNote(undefined)
     try {
       await api('POST', '/register/resend', { email: sentTo })
-      setNote('A new link is on its way. Use the newest email only.')
+      setNote(t('A new link is on its way. Use the newest email only.'))
     } catch (err) {
       setError(errorText(err))
     } finally {
@@ -53,35 +55,36 @@ export default function Register() {
   return (
     <div className="login">
       <section className="login-card">
+        <LangSwitch />
         <Logo height={36} />
-        <h1>Create your account</h1>
+        <h1>{t('Create your account')}</h1>
         {sentTo ? (
           <>
-            <p>Check your email for a link to finish sign-up.</p>
-            <p className="muted">The link works once and for 24 hours. Open it and type the password you chose here.</p>
+            <p>{t('Check your email for a link to finish sign-up.')}</p>
+            <p className="muted">{t('The link works once and for 24 hours. Open it and type the password you chose here.')}</p>
             {note && <p className="muted" role="status">{note}</p>}
             {error && <p className="error" role="alert">{error}</p>}
             <button type="button" className="btn-outline" disabled={busy} onClick={sendAgain}>
-              Send the link again
+              {t('Send the link again')}
             </button>
             <p className="muted small">
-              <Link to="/login">Back to sign in</Link>
+              <Link to="/login">{t('Back to sign in')}</Link>
             </p>
           </>
         ) : (
           <>
-            <p className="muted">Sign up to add your screens and promos. You can use the dashboard after you confirm your email.</p>
+            <p className="muted">{t('Sign up to add your screens and promos. You can use the dashboard after you confirm your email.')}</p>
             <form onSubmit={onSubmit} noValidate>
-              <Field label="Company name" required>
+              <Field label={t('Company name')} required>
                 <input className="ctl" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
               </Field>
-              <Field label="Email" required>
+              <Field label={t('Email')} required>
                 <input className="ctl" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
               </Field>
-              <Field label="Password" hint="At least 8 characters." required>
+              <Field label={t('Password')} hint={t('At least 8 characters.')} required>
                 <input className="ctl" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
               </Field>
-              <Field label="Time zone" hint="Your dashboard and screens use this zone." required>
+              <Field label={t('Time zone')} hint={t('Your dashboard and screens use this zone.')} required>
                 <select className="ctl" value={zone} onChange={(e) => setZone(e.target.value)}>
                   {zoneNames().map((z) => (
                     <option key={z} value={z}>{z}</option>
@@ -89,17 +92,17 @@ export default function Register() {
                 </select>
               </Field>
               {error && <p className="error" role="alert">{error}</p>}
-              <button type="submit" className="btn-primary" disabled={busy}>Sign up</button>
+              <button type="submit" className="btn-primary" disabled={busy}>{t('Sign up')}</button>
             </form>
             <p className="muted small">
-              Already have an account? <Link to="/login">Sign in</Link>
+              {t('Already have an account?')} <Link to="/login">{t('Sign in')}</Link>
             </p>
           </>
         )}
       </section>
       <aside className="login-hero">
         <h2>Promo Display</h2>
-        <p>Choose what each screen shows and add its promos.</p>
+        <p>{t('Choose what each screen shows and add its promos.')}</p>
       </aside>
     </div>
   )
