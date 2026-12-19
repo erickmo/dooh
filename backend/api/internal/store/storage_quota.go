@@ -233,11 +233,12 @@ func (s *Store) renewStorageQuota(ctx context.Context, clientID int64) (bool, er
 	return renewed, err
 }
 
-// ReservePicture records one picture of a client, but only when it fits in the client's storage. The client row is locked
-// for the short transaction only, so two uploads cannot both pass the limit. The caller uploads the object after this
-// returns, and calls ForgetPicture if the upload fails. The record exists before the object does, so the lock is never
-// held during the network upload.
-func (s *Store) ReservePicture(ctx context.Context, clientID int64, key string, size int64) error {
+// ReservePicture records one picture of a client, but only when it fits in the client's storage. replacing is the key of
+// the picture this one replaces ("" for none): its size is not counted, because it goes once the change is saved.
+// The client row is locked for the short transaction only, so two uploads cannot both pass the limit. The caller uploads
+// the object after this returns, and calls ForgetPicture if the upload fails. The record exists before the object does,
+// so the lock is never held during the network upload.
+func (s *Store) ReservePicture(ctx context.Context, clientID int64, key string, size int64, replacing string) error {
 	freeMB, _, err := s.GetStorageAllowance(ctx)
 	if err != nil {
 		return err
@@ -249,6 +250,13 @@ func (s *Store) ReservePicture(ctx context.Context, clientID int64, key string, 
 		q, err := storageQuotaIn(ctx, tx, clientID, freeMB)
 		if err != nil {
 			return err
+		}
+		if replacing != "" {
+			var old int64
+			if err := tx.QueryRowContext(ctx, `SELECT COALESCE((SELECT size_bytes FROM storage_objects WHERE object_key = ? AND client_id = ?), 0)`, replacing, clientID).Scan(&old); err != nil {
+				return err
+			}
+			q.UsedBytes -= old
 		}
 		if q.UsedBytes+size > q.LimitBytes {
 			return StorageFullError{UsedBytes: q.UsedBytes, LimitBytes: q.LimitBytes, SizeBytes: size}

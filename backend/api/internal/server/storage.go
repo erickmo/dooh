@@ -201,7 +201,7 @@ func pictureKey(clientID, groupID int64, ctype string) (string, error) {
 func (s *Server) saveContent(ctx context.Context, c *store.Content, clientID int64, ctype string, data []byte) (string, error) {
 	var pic *store.Picture
 	if data != nil {
-		p, err := s.putPicture(ctx, clientID, c.GroupID, ctype, data)
+		p, err := s.putPicture(ctx, clientID, c.GroupID, ctype, data, c.PictureKey)
 		if err != nil {
 			return "", err
 		}
@@ -216,7 +216,8 @@ func (s *Server) saveContent(ctx context.Context, c *store.Content, clientID int
 }
 
 // putPicture uploads a picture for a group under a new key, and returns where it is kept.
-func (s *Server) putPicture(ctx context.Context, clientID, groupID int64, ctype string, data []byte) (store.Picture, error) {
+// replacing is the key of the picture this one replaces ("" for none); its size is not counted against the storage limit.
+func (s *Server) putPicture(ctx context.Context, clientID, groupID int64, ctype string, data []byte, replacing string) (store.Picture, error) {
 	obj, err := s.objects(ctx)
 	if err != nil {
 		return store.Picture{}, err
@@ -226,7 +227,7 @@ func (s *Server) putPicture(ctx context.Context, clientID, groupID int64, ctype 
 		return store.Picture{}, err
 	}
 	// the size is reserved first: a full storage refuses the picture before anything is uploaded
-	if err := s.store.ReservePicture(ctx, clientID, key, int64(len(data))); err != nil {
+	if err := s.store.ReservePicture(ctx, clientID, key, int64(len(data)), replacing); err != nil {
 		return store.Picture{}, err
 	}
 	if err := obj.Put(ctx, key, ctype, data); err != nil {

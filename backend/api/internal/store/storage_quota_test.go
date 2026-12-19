@@ -81,10 +81,10 @@ func TestStorageReserveRefusesWhatDoesNotFit(t *testing.T) {
 	ctx := context.Background()
 	id := billedClient(t, s, 1)
 
-	if err := s.ReservePicture(ctx, id, "dooh/test/a.jpg", 600000); err != nil {
+	if err := s.ReservePicture(ctx, id, "dooh/test/a.jpg", 600000, ""); err != nil {
 		t.Fatalf("first picture: %v", err)
 	}
-	err := s.ReservePicture(ctx, id, "dooh/test/b.jpg", 600000)
+	err := s.ReservePicture(ctx, id, "dooh/test/b.jpg", 600000, "")
 	var full StorageFullError
 	if !errors.As(err, &full) || full.LimitBytes != BytesPerMB || full.UsedBytes != 600000 {
 		t.Fatalf("second picture: %v, want StorageFullError with 600000 used of 1 MB", err)
@@ -92,8 +92,32 @@ func TestStorageReserveRefusesWhatDoesNotFit(t *testing.T) {
 	if err := s.ForgetPicture(ctx, "dooh/test/a.jpg"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ReservePicture(ctx, id, "dooh/test/b.jpg", 600000); err != nil {
+	if err := s.ReservePicture(ctx, id, "dooh/test/b.jpg", 600000, ""); err != nil {
 		t.Fatalf("second picture after forget: %v", err)
+	}
+}
+
+// A replacement counts only the new picture: the old one goes once the change is saved. 600,000 bytes stored, then a
+// 500,000-byte picture replaces it: 500,000 bytes after the change, which fits in 1 MB. A third picture that does not
+// replace anything (600,000 more) does not fit.
+func TestStorageReplacementCountsOnlyTheNewPicture(t *testing.T) {
+	s := openTest(t)
+	ctx := context.Background()
+	id := billedClient(t, s, 1)
+	if err := s.ReservePicture(ctx, id, "dooh/test/old.jpg", 600000, ""); err != nil {
+		t.Fatalf("first picture: %v", err)
+	}
+	if err := s.ReservePicture(ctx, id, "dooh/test/new.jpg", 500000, "dooh/test/old.jpg"); err != nil {
+		t.Fatalf("replacement that fits after the swap: %v", err)
+	}
+	// the old picture is deleted once the change is saved: only the new 500,000 bytes remain
+	if err := s.ForgetPicture(ctx, "dooh/test/old.jpg"); err != nil {
+		t.Fatal(err)
+	}
+	err := s.ReservePicture(ctx, id, "dooh/test/extra.jpg", 600000, "")
+	var full StorageFullError
+	if !errors.As(err, &full) {
+		t.Fatalf("extra picture with nothing replaced: %v, want StorageFullError", err)
 	}
 }
 

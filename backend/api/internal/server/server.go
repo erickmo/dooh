@@ -783,7 +783,7 @@ func (s *Server) saveGroupLogo(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
-	pic, err := s.putPicture(r.Context(), clientID(r), g.ID, ctype, data)
+	pic, err := s.putPicture(r.Context(), clientID(r), g.ID, ctype, data, g.LogoKey)
 	if err != nil {
 		s.pictureError(w, err)
 		return
