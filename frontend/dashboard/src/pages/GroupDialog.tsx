@@ -10,6 +10,7 @@ import Switch from '../components/Switch'
 import { api, ApiError, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
 import TemplatePicker from '../components/TemplatePicker'
+import { EVENTS } from '../data/events'
 import { sectionsOf } from '../data/sections'
 import type { Group, Section, Station, Template } from '../types'
 
@@ -64,6 +65,7 @@ type Draft = {
   split_right: string
   split_third: string
   qr_url: string
+  event: string
 }
 
 // One row of the footer news list. The id keeps each row's input in place when rows are added or removed.
@@ -86,6 +88,7 @@ type Body = {
   split_third: number
   qr_enabled: boolean
   qr_url: string
+  event: string
 }
 
 // A change waiting for the owner to confirm: the body to save, and the screens it reaches.
@@ -96,7 +99,7 @@ function startDraft(group: Group | undefined): Draft {
   if (!group) {
     return {
       name: '', template: 'classic', slide_seconds: '10', refresh_seconds: '300', items_per_page: '6',
-      color: '', background_color: '', footer_text_color: '', logo_side: 'left', split_left: '0', split_right: '0', split_third: '0', qr_url: '',
+      color: '', background_color: '', footer_text_color: '', logo_side: 'left', split_left: '0', split_right: '0', split_third: '0', qr_url: '', event: '',
     }
   }
   return {
@@ -113,6 +116,7 @@ function startDraft(group: Group | undefined): Draft {
     split_right: String(group.split_right),
     split_third: String(group.split_third),
     qr_url: group.qr_url,
+    event: group.event,
   }
 }
 
@@ -239,6 +243,7 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
       split_third: Number(draft.split_third),
       qr_enabled: qrOn,
       qr_url: draft.qr_url.trim(),
+      event: draft.event,
     }
     // A template change reaches every screen that uses group settings. Those are listed before saving.
     if (saved && body.template !== saved.template) {
@@ -413,6 +418,19 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
                 hint="Shows behind the slides on Classic, Grid and Two grids. The text turns white or dark to read on it."
                 error={errors.background_color}
               />
+              <fieldset className="group-field group-box">
+                <legend>Special event</legend>
+                <Field label="Event" hint="Adds a colored frame and the event's colors to every screen in this group." error={errors.event}>
+                  <Select
+                    options={EVENTS}
+                    value={draft.event}
+                    onChange={(v) => set('event', v)}
+                    searchable={false}
+                    ariaLabel="Special event"
+                    invalid={!!errors.event}
+                  />
+                </Field>
+              </fieldset>
               <fieldset className="group-field group-box">
                 <legend>Logo</legend>
                 <Field label="Logo side" hint="Where the logo sits in the footer." error={errors.logo_side}>

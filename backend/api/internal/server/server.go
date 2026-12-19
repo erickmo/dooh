@@ -92,6 +92,9 @@ var templates = []template{
 	{"pinboard", "Pinboard", 1}, {"ribbon", "Ribbon", 1}, {"coin-flip", "Flip Coin", 1}, {"neon", "Neon Sign", 1},
 	{"doorway", "Doors Open", 1}, {"caution-tape", "Caution Tape", 1},
 	{"front-page", "Front Page", 1}, {"comic", "Comic Panel", 1}, {"travel-poster", "Travel Poster", 1}, {"receipt", "Till Receipt", 1},
+	{"glass", "Glass", 1}, {"big-number", "Big Number", 1}, {"bento", "Bento", 1}, {"aurora", "Aurora", 1}, {"pill", "Pill", 1},
+	{"neo-brutal", "Neo Brutal", 1}, {"minimal", "Minimal", 1}, {"gradient-photo", "Gradient Photo", 1}, {"tilt", "Tilt Card", 1},
+	{"stripe-split", "Stripe Split", 1},
 	{"split", "Two grids", 2},
 	{"two-side", "Side by side", 2}, {"two-side-left", "Side by side, left big", 2}, {"two-side-right", "Side by side, right big", 2},
 	{"two-stack", "Top and bottom", 2}, {"two-stack-top", "Top and bottom, top big", 2}, {"two-stack-bottom", "Top and bottom, bottom big", 2},
@@ -484,6 +487,7 @@ type groupDTO struct {
 	SplitThird      int64     `json:"split_third"`
 	QREnabled       bool      `json:"qr_enabled"`
 	QRURL           string    `json:"qr_url"` // the link the QR code opens, "" when none
+	Event           string    `json:"event"`
 	StationCount    int       `json:"station_count"`
 	ContentCount    int       `json:"content_count"`
 	CreatedAt       time.Time `json:"created_at"`
@@ -495,7 +499,7 @@ func toGroupDTO(g store.Group) groupDTO {
 		ID: g.ID, Name: g.Name, Template: g.Template, SlideSeconds: g.SlideSeconds, RefreshSeconds: g.RefreshSeconds,
 		ItemsPerPage: g.ItemsPerPage, News: g.News, Color: g.Color, Logo: g.LogoKey != "",
 		BackgroundColor: g.BackgroundColor, FooterTextColor: g.FooterTextColor, LogoSide: g.LogoSide,
-		SplitLeft: g.SplitLeft, SplitRight: g.SplitRight, SplitThird: g.SplitThird, QREnabled: g.QREnabled, QRURL: g.QRURL,
+		SplitLeft: g.SplitLeft, SplitRight: g.SplitRight, SplitThird: g.SplitThird, QREnabled: g.QREnabled, QRURL: g.QRURL, Event: g.Event,
 		StationCount: g.StationCount, ContentCount: g.ContentCount,
 		CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
 	}
@@ -518,9 +522,14 @@ type groupInput struct {
 	SplitThird      int64  `json:"split_third"`
 	QREnabled       bool   `json:"qr_enabled"`
 	QRURL           string `json:"qr_url"`
+	Event           string `json:"event"`
 }
 
 // checkGroup tidies the group form and returns a message for the first problem, or "".
+// The special events a group can show; "" is none. The player styles each one (the .ev- rules in app.css).
+var specialEvents = map[string]bool{"": true, "christmas": true, "new-year": true, "eid": true, "ramadan": true,
+	"valentine": true, "independence": true, "double-date": true, "chinese-new-year": true}
+
 func checkGroup(in *groupInput) string {
 	if msg := checkGroupName(&in.Name); msg != "" {
 		return msg
@@ -539,6 +548,9 @@ func checkGroup(in *groupInput) string {
 	}
 	if in.LogoSide != "left" && in.LogoSide != "right" {
 		return "The logo side is left or right."
+	}
+	if !specialEvents[in.Event] {
+		return "Pick a special event from the list, or none."
 	}
 	if msg := checkQR(in.QREnabled, &in.QRURL); msg != "" {
 		return msg
@@ -635,7 +647,7 @@ func (s *Server) createGroup(w http.ResponseWriter, r *http.Request) {
 		ClientID: clientID(r), Name: in.Name, Template: in.Template,
 		SlideSeconds: in.SlideSeconds, RefreshSeconds: in.RefreshSeconds, ItemsPerPage: in.ItemsPerPage,
 		News: in.News, Color: in.Color, BackgroundColor: in.BackgroundColor, FooterTextColor: in.FooterTextColor, LogoSide: in.LogoSide, SplitLeft: in.SplitLeft, SplitRight: in.SplitRight, SplitThird: in.SplitThird,
-		QREnabled: in.QREnabled, QRURL: in.QRURL,
+		QREnabled: in.QREnabled, QRURL: in.QRURL, Event: in.Event,
 	}
 	if err := s.store.SaveGroup(r.Context(), &g); err != nil {
 		s.fail(w, err)
@@ -665,7 +677,7 @@ func (s *Server) updateGroup(w http.ResponseWriter, r *http.Request) {
 	in := groupInput{
 		Name: g.Name, Template: g.Template, SlideSeconds: g.SlideSeconds, RefreshSeconds: g.RefreshSeconds, ItemsPerPage: g.ItemsPerPage,
 		News: g.News, Color: g.Color, BackgroundColor: g.BackgroundColor, FooterTextColor: g.FooterTextColor, LogoSide: g.LogoSide, SplitLeft: g.SplitLeft, SplitRight: g.SplitRight, SplitThird: g.SplitThird,
-		QREnabled: g.QREnabled, QRURL: g.QRURL,
+		QREnabled: g.QREnabled, QRURL: g.QRURL, Event: g.Event,
 	}
 	if !decode(w, r, &in) {
 		return
@@ -677,7 +689,7 @@ func (s *Server) updateGroup(w http.ResponseWriter, r *http.Request) {
 	g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage = in.SlideSeconds, in.RefreshSeconds, in.ItemsPerPage
 	g.News, g.Color, g.SplitLeft, g.SplitRight, g.SplitThird = in.News, in.Color, in.SplitLeft, in.SplitRight, in.SplitThird
 	g.BackgroundColor, g.FooterTextColor, g.LogoSide = in.BackgroundColor, in.FooterTextColor, in.LogoSide
-	g.QREnabled, g.QRURL = in.QREnabled, in.QRURL
+	g.QREnabled, g.QRURL, g.Event = in.QREnabled, in.QRURL, in.Event
 	if err := s.store.SaveGroup(r.Context(), &g); err != nil {
 		s.fail(w, err)
 		return
@@ -1652,7 +1664,7 @@ func (s *Server) stationConfig(w http.ResponseWriter, r *http.Request) {
 		"name": st.Name, "template": st.Template, "width": st.Width, "height": st.Height,
 		"slide_seconds": st.SlideSeconds, "refresh_seconds": st.RefreshSeconds, "items_per_page": st.ItemsPerPage,
 		"logo": logo, "news": newsLines(st.News), "accent": st.Color, "background": st.BackgroundColor, "footer_text": st.FooterTextColor, "logo_side": st.LogoSide, "split": sectionPicks(st.Template, st.SplitLeft, st.SplitRight, st.SplitThird),
-		"qr": qr,
+		"qr": qr, "event": st.Event,
 	})
 }
 

@@ -54,6 +54,16 @@ const DESCRIPTIONS: Record<string, string> = {
   'three-big-right': 'A big grid on the right, with two grids stacked on the left.',
   'three-big-top': 'A big grid across the top, with two grids side by side below it.',
   'three-big-bottom': 'Two grids side by side on top, with a big grid across the bottom.',
+  glass: 'One promo on a dark glass card over a soft glow of color, with the picture above it.',
+  'big-number': 'One promo with a huge price filling the screen, and the picture in a small square.',
+  bento: 'One promo in a grid of rounded tiles: the picture is the big tile, and the name, price, discount and dates sit in the others.',
+  aurora: 'One promo on a dark night sky with soft glowing colors, the picture in a rounded square and the price in a pill.',
+  pill: 'One promo with a round picture and a big purple pill that holds the discount and the price.',
+  'neo-brutal': 'One promo in bold black lines and hard shadows on yellow: the picture on the left, the name and a green price tag on the right.',
+  minimal: 'One promo on a clean white page with thin lines: the name in light type, and the price under a line.',
+  'gradient-photo': 'One promo over the full picture, with a dark fade at the bottom and the price in a bright text block.',
+  tilt: 'One promo on a white card, tilted in 3D, on a warm orange and pink background.',
+  'stripe-split': 'One promo with the picture on a slanted edge on the left, and the name and price on the cream side.',
 }
 
 export default function TemplatesList() {

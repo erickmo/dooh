@@ -291,6 +291,75 @@
       row('Total', ntNow(p), 'rc-total') + (cut ? row('You save', esc(money(p.old_price - p.price, p.currency)), '') : '') +
       '<div class="rc-bars"></div><div class="rc-thanks">Thank you</div></div>';
   },
+  // Modern looks (one promo each): clean type, rounded shapes and soft depth. They use the helpers above.
+  'glass': (list) => {
+    const p = list[0];
+    const off = ntOff(p);
+    return '<div class="gl-glow"></div>' + ntPic(p, 'mo-pic gl-pic') +
+      '<div class="gl-card">' + ntTxt('mo-clamp mo-l1 gl-title', p.promo_title) + ntTxt('mo-clamp mo-l2 gl-name', p.name) +
+      '<div class="gl-price"><span class="gl-now">' + ntNow(p) + '</span>' + ntWas(p, 'gl-was') + (off ? '<span class="gl-off">' + esc(off) + '</span>' : '') + '</div>' +
+      ntTxt('gl-dates', dates(p)) + '</div>';
+  },
+  'big-number': (list) => {
+    const p = list[0];
+    return ntPic(p, 'mo-pic bi-pic') + '<div class="bi-text">' + ntTxt('mo-clamp mo-l1 bi-name', p.name) +
+      '<div class="bi-now">' + ntNow(p) + '</div>' + ntWas(p, 'bi-was') + ntTxt('bi-dates', dates(p)) + '</div>';
+  },
+  'bento': (list) => {
+    const p = list[0];
+    const off = ntOff(p);
+    return '<div class="bt-grid">' + ntPic(p, 'mo-pic bt-pic') +
+      '<div class="bt-tile bt-name">' + ntTxt('mo-clamp mo-l1 bt-title', p.promo_title) + ntTxt('mo-clamp mo-l3 bt-big', p.name) + '</div>' +
+      '<div class="bt-tile bt-price"><span class="bt-now">' + ntNow(p) + '</span>' + ntWas(p, 'bt-was') + '</div>' +
+      '<div class="bt-tile bt-off">' + esc(off || 'Deal') + '</div>' +
+      '<div class="bt-tile bt-dates">' + esc(dates(p)) + '</div></div>';
+  },
+  'aurora': (list) => {
+    const p = list[0];
+    return '<div class="au-blob au-b1"></div><div class="au-blob au-b2"></div><div class="au-main">' +
+      ntPic(p, 'mo-pic au-pic') + ntTxt('mo-clamp mo-l1 au-title', p.promo_title) + ntTxt('mo-clamp mo-l2 au-name', p.name) +
+      '<div class="au-pill"><span class="au-now">' + ntNow(p) + '</span>' + ntWas(p, 'au-was') + '</div>' + ntTxt('au-dates', dates(p)) + '</div>';
+  },
+  'pill': (list) => {
+    const p = list[0];
+    const off = ntOff(p);
+    return '<div class="pl-main">' + ntPic(p, 'mo-pic pl-pic') + ntTxt('mo-clamp mo-l1 pl-title', p.promo_title) + ntTxt('mo-clamp mo-l2 pl-name', p.name) +
+      '<div class="pl-pill">' + (off ? '<b>' + esc(off) + '</b>' : '') + '<span class="pl-now">' + ntNow(p) + '</span>' + ntWas(p, 'pl-was') + '</div>' +
+      ntTxt('pl-dates', dates(p)) + '</div>';
+  },
+  'neo-brutal': (list) => {
+    const p = list[0];
+    const off = ntOff(p);
+    return '<div class="nbr-card">' + ntPic(p, 'mo-pic nbr-pic') + '<div class="nbr-text">' + ntTxt('mo-clamp mo-l2 nbr-name', p.name) +
+      '<div class="nbr-price">' + ntNow(p) + '</div>' + ntWas(p, 'nbr-was') + (off ? '<div class="nbr-off">' + esc(off) + '</div>' : '') +
+      ntTxt('nbr-dates', dates(p)) + '</div></div>';
+  },
+  'minimal': (list) => {
+    const p = list[0];
+    return ntPic(p, 'mo-pic mn-pic') + '<div class="mn-main">' + ntTxt('mo-clamp mo-l1 mn-title', p.promo_title) + ntTxt('mo-clamp mo-l3 mn-name', p.name) +
+      '<div class="mn-row"><span class="mn-now">' + ntNow(p) + '</span>' + ntWas(p, 'mn-was') + '</div>' + ntTxt('mn-dates', dates(p)) + '</div>';
+  },
+  'gradient-photo': (list) => {
+    const p = list[0];
+    const off = ntOff(p);
+    return ntPic(p, 'mo-pic gp-pic') + (off ? '<div class="gp-chip">' + esc(off) + ' off</div>' : '') +
+      '<div class="gp-text">' + ntTxt('mo-clamp mo-l1 gp-title', p.promo_title) + ntTxt('mo-clamp mo-l2 gp-name', p.name) +
+      '<div class="gp-price"><span class="gp-now">' + ntNow(p) + '</span>' + ntWas(p, 'gp-was') + '</div>' + ntTxt('gp-dates', dates(p)) + '</div>';
+  },
+  'tilt': (list) => {
+    const p = list[0];
+    const off = ntOff(p);
+    return '<div class="tt-stage"><div class="tt-card">' + ntPic(p, 'mo-pic tt-pic') + '<div class="tt-body">' +
+      ntTxt('mo-clamp mo-l2 tt-name', p.name) + '<div class="tt-row"><span class="tt-now">' + ntNow(p) + '</span>' +
+      (off ? '<span class="tt-off">' + esc(off) + '</span>' : '') + '</div>' + ntWas(p, 'tt-was') + ntTxt('tt-dates', dates(p)) + '</div></div></div>';
+  },
+  'stripe-split': (list) => {
+    const p = list[0];
+    const off = ntOff(p);
+    return ntPic(p, 'mo-pic sx-pic') + '<div class="sx-text">' + ntTxt('mo-clamp mo-l1 sx-title', p.promo_title) + ntTxt('mo-clamp mo-l2 sx-name', p.name) +
+      '<div class="sx-price"><span class="sx-now">' + ntNow(p) + '</span>' + ntWas(p, 'sx-was') + (off ? '<span class="sx-off">' + esc(off) + '</span>' : '') + '</div>' +
+      ntTxt('sx-dates', dates(p)) + '</div>';
+  },
   };
   for (const id of ['split', ...Object.keys(LAYOUTS)]) templates[id] = (lists) => panesOf(lists, id);
   // Paper and print looks with sections. Paste right after the `for (const id of ['split', ...Object.keys(LAYOUTS)])` line, so these win.
@@ -385,9 +454,11 @@
       (cfg.background && plain ? 'background:' + cfg.background + ';color:' + readableOn(cfg.background) + ';' : '');
     // the group's QR code, when it has one: the look places it (see .qr in app.css), above the slides and banners
     const qr = cfg.qr ? '<div class="qr"><img src="' + esc(cfg.qr) + '" alt="QR code"></div>' : '';
-    return '<div class="stage ' + cfg.template + ' ' + orientation + (isMulti(cfg.template) ? ' multi' : '') + (footed ? ' has-foot' : '') + (cfg.qr ? ' has-qr' : '') +
+    // the group's special event, when it has one: a frame around the screen and the event's colors (see .ev- in app.css)
+    const frame = cfg.event ? '<div class="ev-frame"></div>' : '';
+    return '<div class="stage ' + cfg.template + ' ' + orientation + (isMulti(cfg.template) ? ' multi' : '') + (footed ? ' has-foot' : '') + (cfg.qr ? ' has-qr' : '') + (cfg.event ? ' ev-' + esc(cfg.event) : '') +
       '" style="width:' + cfg.width + 'px;height:' + cfg.height + 'px;--slide-ms:' + cfg.slide_seconds * 1000 + 'ms;' + look + '">' +
-      '<div class="track"></div><div class="banners">' + banners.map(bannerHTML).join('') + '</div>' + qr +
+      '<div class="track"></div><div class="banners">' + banners.map(bannerHTML).join('') + '</div>' + frame + qr +
       '<div class="progress"><i></i></div>' + foot + '</div>';
   };
 

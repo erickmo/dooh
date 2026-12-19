@@ -17,9 +17,13 @@ const STYLE_OF: Record<string, Style> = {
   'three-columns': 'light', 'three-rows': 'light', 'three-big-left': 'light', 'three-big-right': 'light',
   'three-big-top': 'light', 'three-big-bottom': 'light',
   'front-page': 'light', 'menu-board': 'light', notebook: 'light', 'stamp-sheet': 'light', classifieds: 'light',
+  'big-number': 'light', bento: 'light', pill: 'light', minimal: 'light', 'stripe-split': 'light',
   spotlight: 'dark', ticket: 'dark', 'coin-flip': 'dark', neon: 'dark', receipt: 'dark', 'film-strip': 'dark',
+  glass: 'dark', aurora: 'dark',
   bold: 'photo', hero: 'photo', banner: 'photo', cover: 'photo', 'hang-tag': 'photo', ribbon: 'photo', doorway: 'photo', 'caution-tape': 'photo',
+  'gradient-photo': 'photo',
   sale: 'color', pinboard: 'color', comic: 'color', 'travel-poster': 'color', 'riso-print': 'color',
+  'neo-brutal': 'color', tilt: 'color',
 }
 
 export const styleOf = (id: string): Style | undefined => STYLE_OF[id]

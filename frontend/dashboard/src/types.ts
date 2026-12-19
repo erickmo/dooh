@@ -20,6 +20,7 @@ export type Group = {
   split_third: number
   qr_enabled: boolean
   qr_url: string
+  event: string
   station_count: number
   content_count: number
   created_at: string

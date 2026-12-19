@@ -11,6 +11,7 @@ import { api, errorText } from '../api'
 import { useDialogUrl } from '../data/dialogUrl'
 import { useLoad } from '../data/useLoad'
 import { sectionsOf } from '../data/sections'
+import { EVENTS } from '../data/events'
 import { count, dash } from '../format'
 import type { Content, Group, Section, Station, Template } from '../types'
 import ContentDialog from './ContentDialog'
@@ -265,6 +266,10 @@ export default function GroupDetail() {
                 <div>
                   <dt>QR code</dt>
                   <dd>{g.qr_enabled ? `On. It opens ${g.qr_url}` : 'Off'}</dd>
+                </div>
+                <div>
+                  <dt>Special event</dt>
+                  <dd>{EVENTS.find((e) => e.value === g.event)?.label ?? 'None'}</dd>
                 </div>
                 <div>
                   <dt>News</dt>
