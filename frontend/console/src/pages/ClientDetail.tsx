@@ -73,6 +73,7 @@ export default function ClientDetail() {
           <nav className="pane-menu" aria-label="Client menu">
             <NavLink end to={`/clients/${c.id}`} className="pane-link">Overview</NavLink>
             <NavLink to={`/clients/${c.id}/access`} className="pane-link">Sign-in and access</NavLink>
+            <NavLink to={`/clients/${c.id}/billing`} className="pane-link">Billing</NavLink>
             <NavLink to={`/clients/${c.id}/share`} className="pane-link">Share with client</NavLink>
           </nav>
           <div className="pane-main">
@@ -219,6 +220,97 @@ export function ClientAccess() {
             : 'This client cannot sign in. Its screens show the waiting message.'}
         </p>
       </Card>
+    </div>
+  )
+}
+
+type Billing = {
+  billed: boolean
+  balance: number
+  screens: number
+  off: number
+  price_per_month: number
+  next_end: string | null
+}
+
+// Billing for this client: whether its screens need paid months, its wallet, and adding credit.
+export function ClientBilling() {
+  const { client } = useClientPane()
+  const billing = useLoad<Billing>(`/console/clients/${client.id}/billing`)
+  const b = billing.data
+  const [amount, setAmount] = useState('')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true)
+    setError(undefined)
+    try {
+      await action()
+      billing.reload()
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function addCredit(e: FormEvent) {
+    e.preventDefault()
+    run(async () => {
+      await api('POST', `/console/clients/${client.id}/credit`, { amount: Number(amount), note })
+      setAmount('')
+      setNote('')
+    })
+  }
+
+  return (
+    <div className="pane-cards">
+      {!b && <LoadMessage state={billing} failText="Could not load the billing." />}
+      {b && (
+        <>
+          <Card title="Billing">
+            <label>
+              <input
+                type="checkbox"
+                checked={b.billed}
+                disabled={busy}
+                onChange={() => run(() => api('PUT', `/console/clients/${client.id}/billing`, { billed: !b.billed }))}
+              />{' '}
+              Charge for screens (prepaid)
+            </label>
+            <p className="muted">When this is off, the screens stay on and nothing is charged.</p>
+            <dl className="detail-grid">
+              <dt>Wallet balance</dt>
+              <dd>IDR {b.balance.toLocaleString('en-US')}</dd>
+              <dt>Price per screen a month</dt>
+              <dd>{b.price_per_month ? `IDR ${b.price_per_month.toLocaleString('en-US')}` : 'No price set'}</dd>
+              <dt>Screens</dt>
+              <dd>{count(b.screens, 'screen', 'screens')}</dd>
+              <dt>Screens with no paid month</dt>
+              <dd>{b.off}</dd>
+              <dt>Next paid month ends</dt>
+              <dd>{b.next_end ? when(b.next_end) : '—'}</dd>
+            </dl>
+            {error && <p className="error" role="alert">{error}</p>}
+          </Card>
+          <Card title="Add credit">
+            <p className="muted">Record money this client has paid you. It goes into the wallet. Nothing is charged for it.</p>
+            <form onSubmit={addCredit} noValidate>
+              <Field label="Amount in rupiah" required>
+                <input className="ctl" type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} />
+              </Field>
+              <Field label="Note" hint="For example, the bank transfer reference.">
+                <input className="ctl" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
+              </Field>
+              <button type="submit" className="btn-primary" disabled={busy || !amount}>
+                Add credit
+              </button>
+            </form>
+          </Card>
+        </>
+      )}
     </div>
   )
 }

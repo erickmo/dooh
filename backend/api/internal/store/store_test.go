@@ -28,6 +28,10 @@ func openTest(t *testing.T) *Store {
 	if err := st.Migrate(context.Background()); err != nil {
 		t.Fatal(err)
 	}
+	// clients made by tests start unbilled, so their screens stay on; billing tests turn billing on themselves
+	if err := st.SetNewClientsBilled(context.Background(), false); err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() { st.Close() })
 	return st
 }

@@ -66,6 +66,10 @@ func newTestServer(t *testing.T, configured bool) *testServer {
 	if err := st.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
+	// clients made by tests start unbilled, so their screens stay on; billing tests turn billing on themselves
+	if err := st.SetNewClientsBilled(ctx, false); err != nil {
+		t.Fatal(err)
+	}
 	box, err := secret.NewBox(testSecret)
 	if err != nil {
 		t.Fatal(err)

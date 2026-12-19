@@ -85,6 +85,17 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	// prepaid: once a minute, renew from the wallet the screens whose paid month has run out
+	go func() {
+		for range time.Tick(time.Minute) {
+			if n, err := st.RenewDue(context.Background()); err != nil {
+				log.Error("screen renewal failed", "err", err)
+			} else if n > 0 {
+				log.Info("screens renewed from wallets", "clients", n)
+			}
+		}
+	}()
+
 	httpSrv := &http.Server{Addr: cfg.Listen, Handler: srv.Routes(), ReadHeaderTimeout: 10 * time.Second}
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
