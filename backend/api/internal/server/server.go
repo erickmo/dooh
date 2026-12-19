@@ -42,6 +42,7 @@ type Server struct {
 	store       *store.Store
 	tokens      *auth.Tokens
 	limiter     *auth.Limiter
+	signups     *auth.Limiter // sign-up tries per address; every try counts
 	consoleHost string
 	trustProxy  bool
 	dummyHash   string // checked when an email has no account, so the wait is the same either way
@@ -69,6 +70,7 @@ func New(o Options) (*Server, error) {
 		store:       o.Store,
 		tokens:      o.Tokens,
 		limiter:     auth.NewLimiter(10, 10*time.Minute),
+		signups:     auth.NewLimiter(5, time.Hour),
 		consoleHost: strings.ToLower(o.ConsoleHost),
 		trustProxy:  o.TrustProxy,
 		dummyHash:   dummy,
@@ -158,6 +160,7 @@ func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("POST /api/login", s.login)
+	mux.HandleFunc("POST /api/signup", s.signup)
 	mux.HandleFunc("POST /api/account/password", s.client(s.changePassword))
 
 	// public API guide: no data, no secrets
@@ -415,6 +418,59 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	token, exp := s.tokens.Issue(u.ID)
 	writeJSON(w, http.StatusOK, map[string]any{"token": token, "expires_at": exp, "role": u.Role})
+}
+
+// signup makes a client account from the Daftar page and signs it in. Anyone can call it, so every try
+// counts toward the address limit, even one that fails.
+func (s *Server) signup(w http.ResponseWriter, r *http.Request) {
+	ip := s.clientIP(r)
+	if s.signups.Blocked(ip) {
+		writeError(w, http.StatusTooManyRequests, "Too many sign-up tries. Wait an hour and try again.")
+		return
+	}
+	s.signups.Failed(ip)
+	var in struct {
+		Name     string `json:"name"`
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if msg := s.wrongAddress(r, "client"); msg != "" {
+		writeError(w, http.StatusForbidden, msg)
+		return
+	}
+	in.Name = strings.TrimSpace(in.Name)
+	if msg := checkName(in.Name); msg != "" {
+		writeError(w, http.StatusUnprocessableEntity, msg)
+		return
+	}
+	if msg := checkSignIn(&in.Email, in.Password); msg != "" {
+		writeError(w, http.StatusUnprocessableEntity, msg)
+		return
+	}
+	hash, err := auth.HashPassword(in.Password)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	// shortcut: no email check, so anyone can sign up with an address they do not own; add a confirm-by-email step once mail is set up
+	if _, err := s.store.CreateClient(r.Context(), in.Name, in.Email, hash); err != nil {
+		if errors.Is(err, store.ErrEmailTaken) {
+			writeError(w, http.StatusConflict, "That email already has an account. Sign in instead.")
+			return
+		}
+		s.fail(w, err)
+		return
+	}
+	u, err := s.store.UserByEmail(r.Context(), in.Email)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	token, exp := s.tokens.Issue(u.ID)
+	writeJSON(w, http.StatusCreated, map[string]any{"token": token, "expires_at": exp, "role": u.Role})
 }
 
 // changePassword lets a signed-in client set a new password. The current password must be right first.

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { api, errorText } from '../api'
 import { setToken } from '../auth'
 import Logo from '../components/Logo'
@@ -56,6 +56,9 @@ export default function Login() {
           {error && <p className="error" role="alert">{error}</p>}
           <button type="submit" className="btn-primary" disabled={busy}>Sign in</button>
         </form>
+        <p className="muted small">
+          No account yet? <Link to="/register">Create one</Link>
+        </p>
         <p className="muted small">Forgot your password? Ask the person who set up your account to reset it.</p>
       </section>
       <aside className="login-hero">

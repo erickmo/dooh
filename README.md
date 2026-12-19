@@ -43,7 +43,7 @@ Optional settings: `LISTEN_ADDR` (default `:8080`), `CACHE_TTL` (default `5m`). 
 
 ## Sign-in
 
-- Each client has one sign-in: an email and a password. Developers create clients and set their passwords. There is no public sign-up.
+- Each client has one sign-in: an email and a password. Developers create clients and set their passwords. A client can also sign up on the dashboard's `/register` page. Each address gets 5 sign-up tries per hour, and there is no email check yet.
 - Passwords are stored scrambled. Ten wrong tries in ten minutes from one address blocks that address for the ten minutes.
 - A client can change its own password on the Password page, by typing the current one first.
 - A turned-off client cannot sign in. Its screens show the waiting message.
