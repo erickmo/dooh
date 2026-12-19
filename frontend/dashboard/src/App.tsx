@@ -5,6 +5,8 @@ import { getToken } from './auth'
 import { api } from './api'
 import { setDisplayZone } from './format'
 import Login from './pages/Login'
+import Register from './pages/Register'
+import Verify from './pages/Verify'
 import TimeZone, { type TimeZoneSettings } from './pages/TimeZone'
 import DashboardPage from './pages/DashboardPage'
 import GroupsList from './pages/GroupsList'
@@ -48,6 +50,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/verify" element={<Verify />} />
       <Route
         element={
           <RequireAuth>

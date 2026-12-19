@@ -23,6 +23,7 @@ import (
 	"unicode/utf8"
 
 	"promodisplay/internal/auth"
+	"promodisplay/internal/mail"
 	"promodisplay/internal/secret"
 	"promodisplay/internal/storage"
 	"promodisplay/internal/store"
@@ -30,12 +31,14 @@ import (
 )
 
 type Options struct {
-	Store       *store.Store
-	Tokens      *auth.Tokens
-	ConsoleHost string      // web address that opens the developer console; other addresses open the client dashboard
-	TrustProxy  bool        // read the visitor's address from X-Forwarded-For (set by a proxy in front of the server)
-	Secrets     *secret.Box // encrypts the Space secret key in the database
-	Log         *slog.Logger
+	Store        *store.Store
+	Tokens       *auth.Tokens
+	ConsoleHost  string      // web address that opens the developer console; other addresses open the client dashboard
+	TrustProxy   bool        // read the visitor's address from X-Forwarded-For (set by a proxy in front of the server)
+	Secrets      *secret.Box // encrypts the Space secret key in the database
+	Log          *slog.Logger
+	Mail         mail.Sender // sends sign-up confirm links; nil keeps sign-up closed
+	DashboardURL string      // client dashboard address, the base of the confirm link
 }
 
 type Server struct {
@@ -49,11 +52,14 @@ type Server struct {
 	player      []byte
 	box         *secret.Box
 	// newStorage builds the Space client from saved settings. The tests replace it with a fake.
-	newStorage func(storage.Settings) (storage.Objects, error)
-	storageMu  sync.Mutex
-	storageAt  time.Time       // the saved settings time that storageObj was built from
-	storageObj storage.Objects // cached client, rebuilt when the settings are saved again
-	screens    screenHub       // the open screens, woken after each save
+	newStorage    func(storage.Settings) (storage.Objects, error)
+	storageMu     sync.Mutex
+	storageAt     time.Time       // the saved settings time that storageObj was built from
+	storageObj    storage.Objects // cached client, rebuilt when the settings are saved again
+	screens       screenHub       // the open screens, woken after each save
+	mailer        mail.Sender     // nil when no mail server is set up, so sign-up is closed
+	dashboardURL  string          // no trailing slash
+	signUpLimiter *auth.Limiter   // counts sign-up and resend attempts per visitor address
 }
 
 func New(o Options) (*Server, error) {
@@ -66,16 +72,19 @@ func New(o Options) (*Server, error) {
 		return nil, err
 	}
 	return &Server{
-		store:       o.Store,
-		tokens:      o.Tokens,
-		limiter:     auth.NewLimiter(10, 10*time.Minute),
-		consoleHost: strings.ToLower(o.ConsoleHost),
-		trustProxy:  o.TrustProxy,
-		dummyHash:   dummy,
-		log:         o.Log,
-		player:      page,
-		box:         o.Secrets,
-		newStorage:  storage.New,
+		store:         o.Store,
+		tokens:        o.Tokens,
+		limiter:       auth.NewLimiter(10, 10*time.Minute),
+		consoleHost:   strings.ToLower(o.ConsoleHost),
+		trustProxy:    o.TrustProxy,
+		dummyHash:     dummy,
+		log:           o.Log,
+		player:        page,
+		box:           o.Secrets,
+		newStorage:    storage.New,
+		mailer:        o.Mail,
+		dashboardURL:  strings.TrimRight(o.DashboardURL, "/"),
+		signUpLimiter: auth.NewLimiter(signUpAttemptsPerHour, time.Hour),
 	}, nil
 }
 
@@ -158,6 +167,9 @@ func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("POST /api/login", s.login)
+	mux.HandleFunc("POST /api/register", s.register)
+	mux.HandleFunc("POST /api/register/resend", s.resendSignUp)
+	mux.HandleFunc("POST /api/register/verify", s.verifySignUp)
 	mux.HandleFunc("POST /api/account/password", s.client(s.changePassword))
 
 	// public API guide: no data, no secrets
@@ -405,6 +417,10 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.limiter.Reset(ip)
+	if !u.Verified {
+		writeError(w, http.StatusForbidden, "Open the link in your email to finish sign-up. Send a new link from the sign-up page if it has expired.")
+		return
+	}
 	if u.Role == "client" && !u.ClientActive {
 		writeError(w, http.StatusForbidden, "This client is turned off. Ask your developer.")
 		return

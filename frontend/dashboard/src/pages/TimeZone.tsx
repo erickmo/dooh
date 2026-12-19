@@ -5,14 +5,10 @@ import { Card, Field, PageHeader } from '../components/ui'
 import { api, errorText } from '../api'
 import { setDisplayZone } from '../format'
 import { useLoad } from '../data/useLoad'
+import { zoneNames } from '../data/zones'
 
 export type TimeZoneSettings = { time_zone: string }
 
-// Every zone name the browser knows, for example Asia/Makassar. Old browsers get a short list.
-function zoneNames(): string[] {
-  const list = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf
-  return list ? list('timeZone') : ['UTC', 'Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura']
-}
 
 // The client's own time zone. Once saved, every time on this dashboard shows in it.
 export default function TimeZone() {

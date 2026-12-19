@@ -46,6 +46,7 @@ type User struct {
 	Role         string // "developer" or "client"
 	ClientID     int64  // 0 for a developer
 	ClientActive bool   // false when the client is turned off
+	Verified     bool   // false until a new sign-up opens its confirm link
 }
 
 // Group is a set of screens inside one client. It has a name only.
@@ -226,6 +227,18 @@ var schema = []string{
 		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
 		UNIQUE KEY uq_user_email (email),
 		UNIQUE KEY uq_user_client (client_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	// accounts that existed before sign-up was added stay verified; new sign-ups start at 0 until the link is opened
+	`ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified TINYINT(1) NOT NULL DEFAULT 1`,
+	`CREATE TABLE IF NOT EXISTS email_checks (
+		id BIGINT AUTO_INCREMENT PRIMARY KEY,
+		user_id BIGINT NOT NULL,
+		token_hash CHAR(64) NOT NULL,
+		expires_at DATETIME(3) NOT NULL,
+		used_at DATETIME(3) NULL,
+		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+		UNIQUE KEY uq_email_check_token (token_hash),
+		CONSTRAINT fk_email_check_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 	`CREATE TABLE IF NOT EXISTS screen_groups (
 		id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -606,11 +619,11 @@ func oneRow(res sql.Result) error {
 
 // ---- users and clients ----
 
-const userSelect = `SELECT u.id, u.email, u.password_hash, u.role, COALESCE(u.client_id, 0), COALESCE(c.active, 1) FROM users u LEFT JOIN clients c ON c.id = u.client_id`
+const userSelect = `SELECT u.id, u.email, u.password_hash, u.role, COALESCE(u.client_id, 0), COALESCE(c.active, 1), u.email_verified FROM users u LEFT JOIN clients c ON c.id = u.client_id`
 
 func scanUser(row scanner) (User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.Role, &u.ClientID, &u.ClientActive)
+	err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.Role, &u.ClientID, &u.ClientActive, &u.Verified)
 	return u, notFound(err)
 }
 

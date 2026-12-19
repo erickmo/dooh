@@ -13,6 +13,7 @@ import (
 
 	"promodisplay/internal/auth"
 	"promodisplay/internal/config"
+	"promodisplay/internal/mail"
 	"promodisplay/internal/secret"
 	"promodisplay/internal/server"
 	"promodisplay/internal/store"
@@ -68,13 +69,23 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	// Sign-up needs a way to send confirm links. With no mail server set, sign-up stays closed.
+	var mailer mail.Sender
+	switch {
+	case cfg.SMTPHost != "":
+		mailer = mail.SMTP{Host: cfg.SMTPHost, Port: cfg.SMTPPort, User: cfg.SMTPUser, Password: cfg.SMTPPassword, From: cfg.SMTPFrom}
+	case cfg.RegisterLogLinks:
+		mailer = mail.Logger{Log: log} // development only
+	}
 	srv, err := server.New(server.Options{
-		Store:       st,
-		Tokens:      auth.NewTokens(cfg.AppSecret, 12*time.Hour),
-		ConsoleHost: cfg.ConsoleHost,
-		TrustProxy:  cfg.TrustProxy,
-		Secrets:     box,
-		Log:         log,
+		Store:        st,
+		Tokens:       auth.NewTokens(cfg.AppSecret, 12*time.Hour),
+		ConsoleHost:  cfg.ConsoleHost,
+		TrustProxy:   cfg.TrustProxy,
+		Secrets:      box,
+		Log:          log,
+		Mail:         mailer,
+		DashboardURL: cfg.DashboardURL,
 	})
 	if err != nil {
 		return err
