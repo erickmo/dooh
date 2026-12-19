@@ -9,6 +9,7 @@ import PricingPage from './pages/PricingPage'
 import DashboardPage from './pages/DashboardPage'
 import StoragePage from './pages/StoragePage'
 import MailSettingsPage from './pages/MailSettingsPage'
+import QuotasPage from './pages/QuotasPage'
 
 function RequireAuth({ children }: { children: ReactNode }) {
   return getToken() ? children : <Navigate to="/login" replace />
@@ -45,6 +46,7 @@ export default function App() {
         </Route>
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/storage" element={<StoragePage />} />
+        <Route path="/quotas" element={<QuotasPage />} />
         <Route path="/sign-up" element={<MailSettingsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

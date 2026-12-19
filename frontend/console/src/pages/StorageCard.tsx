@@ -48,7 +48,7 @@ export default function StorageCard() {
 
   return (
     <Card
-      title="Storage"
+      title="Storage quota"
       footer={
         <button type="submit" form="storage-form" className="btn-primary" disabled={busy || !load.data}>
           Save

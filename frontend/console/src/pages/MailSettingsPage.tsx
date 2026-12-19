@@ -7,8 +7,6 @@ import { useDialogUrl } from '../data/dialogUrl'
 import { useLoad } from '../data/useLoad'
 import { dash } from '../format'
 import type { MailSettings } from '../types'
-import FreeScreensCard from './FreeScreensCard'
-import StorageCard from './StorageCard'
 import MailSettingsDialog from './MailSettingsDialog'
 
 type TestResult = { ok: boolean; message: string }
@@ -46,7 +44,7 @@ export default function MailSettingsPage() {
   return (
     <>
       <Breadcrumbs items={[{ label: 'Sign-up' }]} />
-      <PageHeader title="Sign-up" subtitle="The mail server for confirm links, and the free screens for new clients" />
+      <PageHeader title="Sign-up" subtitle="The mail server that sends sign-up confirm links" />
       <div className="row">
         {!s && <LoadMessage state={settings} failText="Could not load the mail settings." />}
         {s && !s.configured && (
@@ -82,8 +80,6 @@ export default function MailSettingsPage() {
             </dl>
           </Card>
         )}
-        <FreeScreensCard />
-        <StorageCard />
         {test && (
           <p className={test.ok ? 'test-ok' : 'error'} role={test.ok ? 'status' : 'alert'}>
             {test.message}
