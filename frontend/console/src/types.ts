@@ -25,7 +25,7 @@ export type PromoSummary = {
   newest_at: string | null
 }
 
-// A station group of a client, with how many screens it has.
+// A screen group of a client, with how many screens it has.
 export type ClientGroup = {
   id: number
   name: string

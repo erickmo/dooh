@@ -130,7 +130,7 @@ export function ClientOverview() {
           <dd>{dash(client.time_zone)}</dd>
           <dt>Sign-in email</dt>
           <dd>{dash(client.email)}</dd>
-          <dt>Station groups</dt>
+          <dt>Screen groups</dt>
           <dd>{client.group_count}</dd>
           <dt>Screens</dt>
           <dd>{client.screen_count}</dd>
@@ -157,11 +157,11 @@ export function ClientOverview() {
         )}
       </AsyncCard>
       <AsyncCard
-        title="Station groups"
+        title="Screen groups"
         state={groups}
-        failText="Could not load the station groups."
+        failText="Could not load the screen groups."
         isEmpty={(list) => list.length === 0}
-        emptyText="No station groups yet."
+        emptyText="No screen groups yet."
       >
         {(list) => (
           <ul className="pane-list">

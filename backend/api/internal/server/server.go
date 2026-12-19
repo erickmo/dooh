@@ -467,7 +467,7 @@ func (s *Server) listTemplates(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// ---- station groups (client dashboard) ----
+// ---- screen groups (client dashboard) ----
 
 type groupDTO struct {
 	ID              int64     `json:"id"`
@@ -774,7 +774,7 @@ func (s *Server) reloadGroup(w http.ResponseWriter, r *http.Request, id int64, s
 
 // ---- sections (client dashboard and content API) ----
 
-// sectionDTO is one part of a station group. content_count counts the promos in it.
+// sectionDTO is one part of a screen group. content_count counts the promos in it.
 type sectionDTO struct {
 	ID           int64     `json:"id"`
 	GroupID      int64     `json:"group_id"`

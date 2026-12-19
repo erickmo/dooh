@@ -493,7 +493,7 @@ textarea.ctl {
   background: var(--page);
 }
 
-/* Station group list on the client page: name, screen count, and a flag when a group has no screens. */
+/* Screen group list on the client page: name, screen count, and a flag when a group has no screens. */
 .pane-list {
   display: grid;
   gap: 10px;

@@ -2,12 +2,12 @@
 
 Approved by the owner on 2026-12-12. The screens, the seven designs (Classic, Bold, Grid, Hero, Sale, Banner, Two grids; the last four were added on 2026-12-16) and the admin page are built to this doc.
 
-Revised 2026-12-15: sections inside station groups; a screen can show one section. Earlier: data model v3 (station groups, contents through the API, templates; connections removed).
+Revised 2026-12-15: sections inside screen groups; a screen can show one section. Earlier: data model v3 (screen groups, contents through the API, templates; connections removed).
 
 ## What it is
 
 Screens that show promo slides: picture, name, price, promo dates, promo scheme.
-Each screen is a **station**. One **master** server manages all station groups, stations, promo contents and templates.
+Each screen is a **station**. One **master** server manages all screen groups, stations, promo contents and templates.
 
 ## The main rule
 
@@ -16,12 +16,12 @@ Stations only talk to the master. A station never holds anything but its station
 ## Parts
 
 1. **Master server**
-   - **Station groups**: name only. One group has many stations.
+   - **Screen groups**: name only. One group has many stations.
    - **Stations**: name, template, screen width and height, group, settings (slide seconds, refresh seconds, items per page), station key, and the one section it shows (or all). A station uses one template.
-   - **Sections**: parts of one station group, for one kind of promo (for example Product promo or Membership invitation). A section has a name only. Deleting a section moves its promos to no section.
+   - **Sections**: parts of one screen group, for one kind of promo (for example Product promo or Membership invitation). A section has a name only. Deleting a section moves its promos to no section.
    - **Contents**: one item each, of two kinds. A **promo** is one product slide: section (or none), name, promo title, price, old price, currency, promo dates and time, discount percent, picture. A **banner** is a label and caption drawn over the slides: format (`full`, `half` or `strip`, a third of the screen), position (top, bottom, left, right or center), label, caption. A banner has no picture. Its price, dates, discount and section are not used on the screen. Each promo also has show time (on or off) and time zone (WIB, WITA or WIT). The time zone is kept for the admin; the screen does not show it. Set only through the Content API. The picture is stored in object storage (DigitalOcean Space); the database keeps only its object key.
    - **Client API tokens**: created and revoked in the client dashboard. Valid for that client only. Only a SHA-256 hash is stored. The token is shown once, at creation.
-   - **Admin page**: password protected. Manage station groups, stations, templates and API tokens. Contents are read-only here.
+   - **Admin page**: password protected. Manage screen groups, stations, templates and API tokens. Contents are read-only here.
    - **Station API**: gives each station its settings, its promo list and its pictures.
    - **Content API**: lets a client add, change and delete contents with its API token.
    - **Picture route**: answers with a short signed link to the stored picture of a content. Stations never get any other address.
@@ -42,7 +42,7 @@ Stations only talk to the master. A station never holds anything but its station
 
 ## Admin API (admin password)
 
-- Station groups: list, create, edit, delete. Delete is refused while the group has stations.
+- Screen groups: list, create, edit, delete. Delete is refused while the group has stations.
 - Stations: list, create, edit, delete. Shows the station key and the screen link.
 - Templates: list (read from the template files)
 - API tokens: list, create (token shown once), revoke
@@ -57,7 +57,7 @@ The master reads the database. There is no outside data source and no cache.
 
 ## Stack (chosen by you)
 
-- **MariaDB** holds station groups, stations, contents (with the object key of each picture) and API token hashes.
+- **MariaDB** holds screen groups, stations, contents (with the object key of each picture) and API token hashes.
 - **Go** backend (standard library HTTP, one database driver). Serves the API, the station pages and the dashboard files.
 - **React** dashboard, built from the ui1 desktop template (`Vernon-ui-dashboard-1/ui1/desktop`, sidebar layout): same components, same tokens, same list and detail patterns.
 - **Station page**: plain JavaScript served by the Go server (no React), so a cheap screen box stays light.
@@ -74,8 +74,8 @@ The master reads the database. There is no outside data source and no cache.
 
 - **Audience**: shoppers in a store. Big picture, big price.
 - **Two grids template** (`split`, added 2026-12-16): the screen is split into two grids, one per section of the group (side by side on a wide screen, one above the other on a tall screen). The group picks the two sections. Each slide shows one page from each grid; a grid with fewer pages starts again while the other is still going. The screen's own "show one section" pick does not apply here.
-- **QR code** (added 2026-12-18): a station group can show a QR code on all its screens (`qr_enabled`, and the link it opens in `qr_url`). The player draws it (`stageHTML` in `backend/api/web/player/app.js`) and `app.css` places it: each look and shape has its own corner (the `--qr-*` rules), bottom right by default. Grids and the looks with sections keep a strip free for it: the right side on a wide screen, the bottom on a tall one. It sits on a white card above the slides, and never over the footer or over text or a promo card. On some looks it covers part of the photo. Banners are not checked against it yet.
-- **Special event** (added 2026-12-19): each station group picks one special event (`event`: `''` for none, or `christmas`, `new-year`, `eid`, `ramadan`, `valentine`, `independence`, `double-date`, `chinese-new-year`). Every screen in the group then shows a colored frame and the event's colors. The player adds an `ev-<id>` class to the stage and an `ev-frame` element (see `app.css`). A group accent color that is set still wins. The server only accepts ids from its list (`specialEvents` in `server.go`), else 422.
+- **QR code** (added 2026-12-18): a screen group can show a QR code on all its screens (`qr_enabled`, and the link it opens in `qr_url`). The player draws it (`stageHTML` in `backend/api/web/player/app.js`) and `app.css` places it: each look and shape has its own corner (the `--qr-*` rules), bottom right by default. Grids and the looks with sections keep a strip free for it: the right side on a wide screen, the bottom on a tall one. It sits on a white card above the slides, and never over the footer or over text or a promo card. On some looks it covers part of the photo. Banners are not checked against it yet.
+- **Special event** (added 2026-12-19): each screen group picks one special event (`event`: `''` for none, or `christmas`, `new-year`, `eid`, `ramadan`, `valentine`, `independence`, `double-date`, `chinese-new-year`). Every screen in the group then shows a colored frame and the event's colors. The player adds an `ev-<id>` class to the stage and an `ev-frame` element (see `app.css`). A group accent color that is set still wins. The server only accepts ids from its list (`specialEvents` in `server.go`), else 422.
 - **Modern looks** (added 2026-12-19): ten more one-promo looks, `glass`, `big-number`, `bento`, `aurora`, `pill`, `neo-brutal`, `minimal`, `gradient-photo`, `tilt` and `stripe-split`. The template list has 49 looks. Their QR corners are set in `app.css` so the code sits on the picture, never on the text.
 - **Looks with sections** (added 2026-12-16): six looks with two grids (`two-side` Side by side, `two-side-left`, `two-side-right`, `two-stack` Top and bottom, `two-stack-top`, `two-stack-bottom`) and six with three grids (`three-columns`, `three-rows`, `three-big-left`, `three-big-right`, `three-big-top`, `three-big-bottom`). Each has a fixed layout, set in `backend/api/web/player/app.css`, and its grid shares are in `LAYOUTS` in `backend/api/web/player/app.js`. The group picks one section per grid, in grid order (`split_left`, `split_right`, `split_third`). Each look is tagged with its section count (`sections` in the templates list) and the dashboard can filter by it. Each slide shows one page from each grid, as for Two grids.
 - **Branding per group** (added 2026-12-16): each group can set a logo, footer news (a ticker along the bottom of the screen, one item per line) an accent color (any color, or the template's own colors; the labels, badges, footer and progress bar use it), a background color (shows on Classic, Grid and Two grids only; the text turns white or dark to read on it), a footer text color, and the logo side (left or right of the footer). Screens of the group show the same branding.
@@ -97,11 +97,11 @@ The master reads the database. There is no outside data source and no cache.
 
 Status: built on 2026-12-12. Server tests and browser checks pass. Sign-in from the wrong address is refused (added 2026-12-12). Not yet live on the real server: DNS, certificates and the first start are still to be done (to-dos 8u69bcmivf, 8ugo9j2ck7, 8uqjfkcrgq). Addresses: `dooh-console.vernon.id` and `dooh-dashboard.vernon.id`. Steps are in README.md under "Going live".
 
-The app becomes a service for many clients. Each client manages its own station groups, screens and API tokens. The developer manages all clients in a separate console.
+The app becomes a service for many clients. Each client manages its own screen groups, screens and API tokens. The developer manages all clients in a separate console.
 
 **Who uses what**
 - **Developer (`frontend/console`, own subdomain `dooh-console.vernon.id`):** creates clients, sees the list of clients, resets a client's password, and turns a client on or off.
-- **Client (`frontend/dashboard`, own subdomain `dooh-dashboard.vernon.id`):** signs in with email and password. Adds its own station groups, screens and API tokens. Sees only its own.
+- **Client (`frontend/dashboard`, own subdomain `dooh-dashboard.vernon.id`):** signs in with email and password. Adds its own screen groups, screens and API tokens. Sees only its own.
 - **Both apps use the ui1 design** (sidebar layout, ui1 shared components and CSS). Forms stay in dialogs. Each dialog has its own address, for example `/groups/1?dialog=edit-group`, so a link opens it. A dialog about one row adds `&item=<id>`. The client dashboard page keeps its purple gradient band.
 - **Screens:** no change. Each screen still opens with its own secret link on the dashboard subdomain, and the screen never knows which client owns it.
 
@@ -114,7 +114,7 @@ The app becomes a service for many clients. Each client manages its own station 
 6. The console and the client dashboard each get their own subdomain. Both use the ui1 design. Names: `dooh-console.vernon.id` and `dooh-dashboard.vernon.id`.
 
 **Rules**
-- Every station group, screen and API token belongs to one client. Asking for another client's item returns "Not found", so nothing leaks.
+- Every screen group, screen and API token belongs to one client. Asking for another client's item returns "Not found", so nothing leaks.
 - A client that is turned off cannot sign in, and its screens show the waiting message.
 - Passwords are stored in scrambled form, never as plain text.
 - Sign-in keeps the same limit: 10 failed tries per 10 minutes from one address. Behind a proxy (`TRUST_PROXY=true`) the address is the one the proxy saw.
@@ -128,8 +128,8 @@ The app becomes a service for many clients. Each client manages its own station 
 - `POST /api/login` with email and password. Returns a sign-in token and the user's role (developer or client). Replaces the old `/api/admin/login`.
 - Developer only: `GET` and `POST /api/console/clients`. `GET`, `PUT` (name, on or off) and `POST /api/console/clients/{id}/reset-password` (sets the sign-in email and a new password; creates the sign-in if the client has none).
 - Developer only: `GET` and `PUT /api/console/dashboard-address` (body `{"address": "..."}`): the client dashboard web address. The console shows it when a client is made and on the Dashboard page. Only `http` or `https` with a host name, at most 200 characters, no user name or password. Empty clears it. Stored in the one-row table `dashboard_settings`.
-- `GET /api/console/clients` and `GET /api/console/clients/{id}`: the client object has `group_count` (station groups, replaces `connection_count`) and `screen_count`.
-- Client: the existing `/api/admin/...` routes, now limited to the client's own station groups, screens and API tokens. The old `/api/admin/login` is replaced by `POST /api/login`.
+- `GET /api/console/clients` and `GET /api/console/clients/{id}`: the client object has `group_count` (screen groups, replaces `connection_count`) and `screen_count`.
+- Client: the existing `/api/admin/...` routes, now limited to the client's own screen groups, screens and API tokens. The old `/api/admin/login` is replaced by `POST /api/login`.
 - A group, screen or API token from another client is "Not found". A screen of a turned-off client returns a "turned off" answer, and its screen shows the waiting message.
 
 ## Migration to version 3
@@ -144,7 +144,7 @@ All errors return JSON `{"error": "message"}` with a fitting status (400, 401, 4
 
 ### Admin API (`/api/admin/...`, header `Authorization: Bearer <token>`)
 
-- Station groups
+- Screen groups
   - `GET /api/admin/groups` → `[{id, name, template, slide_seconds, refresh_seconds, items_per_page, news, color, background_color, footer_text_color, logo_side, logo, split_left, split_right, split_third, qr_enabled, qr_url, station_count, content_count, created_at, updated_at}]`
   - `POST /api/admin/groups` body `{name, template, slide_seconds, refresh_seconds, items_per_page, news, color, background_color, footer_text_color, logo_side, split_left, split_right, split_third, qr_enabled, qr_url}` → created. A field that is not sent gets the default: classic, 10, 300, 6, no news, template colors, left logo, no sections, QR code off.
   - `GET|PUT|DELETE /api/admin/groups/{id}`. A PUT keeps the saved value of any field it does not send. Delete returns 409 if the group still has stations. Otherwise it removes the group's promo slides, their pictures and the logo.
@@ -155,7 +155,7 @@ All errors return JSON `{"error": "message"}` with a fitting status (400, 401, 4
   - `GET /api/admin/groups/{id}/contents` → the group's promo slides, oldest first.
   - `POST /api/admin/groups/{id}/contents`, `multipart/form-data` → created. Same fields and rules as the Content API below.
   - `PUT /api/admin/contents/{id}`, `DELETE /api/admin/contents/{id}`: same as the Content API below.
-- Sections (inside one station group)
+- Sections (inside one screen group)
   - `GET /api/admin/groups/{id}/sections` → `[{id, group_id, name, content_count, created_at, updated_at}]`, oldest first. The same list is at `GET /api/v1/groups/{id}/sections` for the Content API.
   - `POST /api/admin/groups/{id}/sections` body `{name}` → created (201).
   - `PUT /api/admin/sections/{id}` body `{name}` → renamed. Its promos stay where they are.

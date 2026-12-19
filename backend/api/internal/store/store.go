@@ -1,4 +1,4 @@
-// Package store keeps clients, their sign-in accounts, station groups (with their settings and contents), screens and client API tokens in MariaDB.
+// Package store keeps clients, their sign-in accounts, screen groups (with their settings and contents), screens and client API tokens in MariaDB.
 package store
 
 import (
@@ -74,7 +74,7 @@ type Group struct {
 	UpdatedAt       time.Time
 }
 
-// Section is a part of a station group, for one kind of promo (for example product promos or membership invitations).
+// Section is a part of a screen group, for one kind of promo (for example product promos or membership invitations).
 type Section struct {
 	ID           int64
 	GroupID      int64
@@ -309,7 +309,7 @@ var schema = []string{
 	// older databases kept the picture bytes in contents; dropPictureBlob removes that column once every picture is in storage
 	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS picture_key VARCHAR(255) NULL`,
 	`ALTER TABLE contents ADD INDEX IF NOT EXISTS ix_content_picture (picture_key)`,
-	// sections are the parts of a station group; deleting the group deletes them. A promo with section 0 is in none.
+	// sections are the parts of a screen group; deleting the group deletes them. A promo with section 0 is in none.
 	`CREATE TABLE IF NOT EXISTS sections (
 		id BIGINT AUTO_INCREMENT PRIMARY KEY,
 		group_id BIGINT NOT NULL,
@@ -667,7 +667,7 @@ func (s *Store) SetClientLogin(ctx context.Context, clientID int64, email, passw
 	return err
 }
 
-// ---- station groups (always inside one client) ----
+// ---- screen groups (always inside one client) ----
 
 const groupSelect = `SELECT g.id, g.client_id, g.name, g.template, g.slide_seconds, g.refresh_seconds, g.items_per_page, g.news, g.color, g.background_color, g.footer_text_color, g.logo_side, g.logo_key, g.split_left, g.split_right, g.split_third, g.qr_enabled, g.qr_url, g.event, (SELECT COUNT(*) FROM stations s WHERE s.group_id = g.id), (SELECT COUNT(*) FROM contents k WHERE k.group_id = g.id), g.created_at, g.updated_at FROM station_groups g`
 
@@ -881,7 +881,7 @@ func (s *Store) CountStationsByTemplate(ctx context.Context, clientID int64) (ma
 	return out, rows.Err()
 }
 
-// ---- contents (a station group's promo slides, shown on every screen in the group) ----
+// ---- contents (a screen group's promo slides, shown on every screen in the group) ----
 
 // contentSelect leaves out the picture itself, which is in storage. The picture key is included.
 const contentSelect = `SELECT k.id, k.group_id, k.section_id, k.kind, k.name, k.promo_title, k.caption, k.price, k.old_price, k.currency, k.promo_start, k.promo_end, k.show_time, k.time_zone, k.discount_percent, k.banner_format, k.banner_position, COALESCE(k.picture_key, ''), k.created_at, k.updated_at FROM contents k`
@@ -986,7 +986,7 @@ func (s *Store) PictureKeyInUse(ctx context.Context, key string) (bool, error) {
 	return n > 0, err
 }
 
-// ---- sections (the parts of one station group) ----
+// ---- sections (the parts of one screen group) ----
 
 const sectionSelect = `SELECT sec.id, sec.group_id, sec.name, (SELECT COUNT(*) FROM contents k WHERE k.section_id = sec.id), sec.created_at, sec.updated_at FROM sections sec`
 

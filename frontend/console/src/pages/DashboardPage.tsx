@@ -48,12 +48,12 @@ export default function DashboardPage() {
   return (
     <>
       <section className="dash-hero">
-        <PageHeader title="Dashboard" subtitle="All clients, their station groups and their screens." />
+        <PageHeader title="Dashboard" subtitle="All clients, their screen groups and their screens." />
         <div className="stat-grid">
           <Stat label="Clients" value={clients.data && list.length} to="/clients" />
           <Stat label="Can sign in" value={clients.data && on} to="/clients" />
           <Stat label="Turned off" value={clients.data && off} to="/clients" />
-          <Stat label="Station groups" value={clients.data && sum((c) => c.group_count)} to="/clients" />
+          <Stat label="Screen groups" value={clients.data && sum((c) => c.group_count)} to="/clients" />
           <Stat label="Screens" value={clients.data && sum((c) => c.screen_count)} to="/clients" />
         </div>
       </section>
@@ -63,7 +63,7 @@ export default function DashboardPage() {
           <ol className="start-steps">
             <li>Add a client. Give it a name, a sign-in email and a starting password.</li>
             <li>Send the client its sign-in email and starting password. {addressLine}</li>
-            <li>The client signs in and sets up its station groups, promo slides and screens.</li>
+            <li>The client signs in and sets up its screen groups, promo slides and screens.</li>
           </ol>
         </Card>
       )}

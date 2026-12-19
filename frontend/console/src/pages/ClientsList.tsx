@@ -27,7 +27,7 @@ export default function ClientsList() {
       sortBy: (c) => (c.active ? 'On' : 'Off'),
       render: (c) => <Badge tone={c.active ? 'ok' : 'danger'}>{c.active ? 'On' : 'Turned off'}</Badge>,
     },
-    { key: 'groups', header: 'Station groups', align: 'end', sortBy: (c) => c.group_count, render: (c) => c.group_count },
+    { key: 'groups', header: 'Screen groups', align: 'end', sortBy: (c) => c.group_count, render: (c) => c.group_count },
     { key: 'screens', header: 'Screens', align: 'end', sortBy: (c) => c.screen_count, render: (c) => c.screen_count },
   ]
   const { list, sortKey, sortOrder, page, total } = useListPage(clients.data, columns)
@@ -44,7 +44,7 @@ export default function ClientsList() {
           </button>
         }
       />
-      <p className="muted">A client is one customer. It signs in to its own dashboard and sees only its own station groups and screens.</p>
+      <p className="muted">A client is one customer. It signs in to its own dashboard and sees only its own screen groups and screens.</p>
       {clients.error && <LoadMessage state={clients} failText="Could not load clients." />}
       <section className="card">
         <DataTable

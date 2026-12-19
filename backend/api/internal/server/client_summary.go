@@ -56,7 +56,7 @@ type clientGroupDTO struct {
 	ScreenCount int    `json:"screen_count"`
 }
 
-// clientGroups lists a client's station groups with how many screens each has.
+// clientGroups lists a client's screen groups with how many screens each has.
 func (s *Server) clientGroups(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
