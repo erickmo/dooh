@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"errors"
+	"sync"
 	"testing"
 	"time"
 )
@@ -100,6 +102,20 @@ func TestPaidOrderKeepsMoneyWhenPurchaseIsRefused(t *testing.T) {
 	if b, err := s.BillingFor(ctx, id); err != nil || b.Balance != q.Total {
 		t.Fatalf("balance %d, err %v; want the paid %d to stay in the wallet", b.Balance, err, q.Total)
 	}
+	// the pack comes back: the retry buys it from the money that stayed in the wallet
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO storage_packs (id, size_mb, price_per_month) VALUES (?, 100, 20000)`, pack); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RetryPaidOrders(ctx); err != nil {
+		t.Fatal(err)
+	}
+	done, err := s.PaymentByOrder(ctx, p.OrderID)
+	if err != nil || done.Status != PaymentDone || done.Note != "" {
+		t.Fatalf("retry: %+v, %v; want done with no note", done, err)
+	}
+	if b, err := s.BillingFor(ctx, id); err != nil || b.Balance != 0 || b.StorageExtraMB != 100 {
+		t.Fatalf("after retry: balance %d, storage extra %d MB, err %v; want 0, 100", b.Balance, b.StorageExtraMB, err)
+	}
 }
 
 // An order that expires is closed, and a late report of payment does not reopen it.
@@ -159,5 +175,133 @@ func TestUpcomingChargesCoverTheNext30Days(t *testing.T) {
 	}
 	if b, err := s.BillingFor(ctx, id); err != nil || len(b.Upcoming) != 0 || b.UpcomingTotal != 0 {
 		t.Fatalf("upcoming after 40 days: %+v, total %d, err %v; want none", b.Upcoming, b.UpcomingTotal, err)
+	}
+}
+
+// A purchase refused part way rolls back the part that went through: the order stays paid, the storage is not bought,
+// and the retry buys both once the wallet can pay, with one debit each even when several retries run at once.
+func TestRefusedPartPurchaseRollsBackAndRetryBuysOnce(t *testing.T) {
+	s := openTest(t)
+	ctx, id, pack := paymentSetup(t, s)
+	// a pack and one screen, but only the pack price is paid in
+	p := Payment{ClientID: id, OrderID: uniq("DOOH-partial"), Amount: 20000, PackID: pack, PackQty: 1, Slots: 1}
+	if err := s.CreatePayment(ctx, &p); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.SettleOrder(ctx, p.OrderID, "settlement", "tx-3")
+	if err != nil || got.Status != PaymentPaid || got.Note == "" {
+		t.Fatalf("settle: %+v, %v; want paid with a note", got, err)
+	}
+	if b, err := s.BillingFor(ctx, id); err != nil || b.Balance != 20000 || b.StorageExtraMB != 0 || b.ExtraScreens != 0 {
+		t.Fatalf("after refusal: balance %d, storage extra %d MB, extra screens %d, err %v; want 20000, 0, 0", b.Balance, b.StorageExtraMB, b.ExtraScreens, err)
+	}
+	if err := s.AddCredit(ctx, id, 50000, "test"); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for i := 0; i < 5; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_ = s.RetryPaidOrders(ctx)
+		}()
+	}
+	wg.Wait()
+	done, err := s.PaymentByOrder(ctx, p.OrderID)
+	if err != nil || done.Status != PaymentDone {
+		t.Fatalf("retry: %+v, %v; want done", done, err)
+	}
+	if b, err := s.BillingFor(ctx, id); err != nil || b.Balance != 0 || b.StorageExtraMB != 100 || b.ExtraScreens != 1 {
+		t.Fatalf("after retry: balance %d, storage extra %d MB, extra screens %d, err %v; want 0, 100, 1", b.Balance, b.StorageExtraMB, b.ExtraScreens, err)
+	}
+	var debits int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wallet_entries WHERE client_id = ? AND kind IN ('storage quota', 'screen quota')`, id).Scan(&debits); err != nil || debits != 2 {
+		t.Fatalf("purchase ledger lines: %d, err %v; want 2, one storage and one screen", debits, err)
+	}
+}
+
+// The same choice asked twice gives the same waiting order, and a client cannot have more than the cap waiting at once.
+func TestOpenPaymentReusesAndCapsWaitingOrders(t *testing.T) {
+	s := openTest(t)
+	ctx, id, pack := paymentSetup(t, s)
+	open := func(slots int) (Payment, bool, error) {
+		p := Payment{ClientID: id, OrderID: uniq("DOOH-cap"), Amount: int64(50000 * slots), PackID: pack, Slots: slots}
+		reused, err := s.OpenPayment(ctx, &p, 2)
+		return p, reused, err
+	}
+	first, reused, err := open(1)
+	if err != nil || reused {
+		t.Fatalf("first: reused %v, err %v; want a new order", reused, err)
+	}
+	again, reused, err := open(1)
+	if err != nil || !reused || again.ID != first.ID {
+		t.Fatalf("same choice: reused %v, order %d, err %v; want order %d again", reused, again.ID, err, first.ID)
+	}
+	if _, _, err := open(2); err != nil {
+		t.Fatalf("second choice: %v", err)
+	}
+	if _, _, err := open(3); !errors.Is(err, ErrTooManyOpen) {
+		t.Fatalf("third waiting order: err %v; want ErrTooManyOpen", err)
+	}
+}
+
+// An order Midtrans has never seen is closed only once it is older than the given age, judged by the database clock.
+func TestStaleUnpaidOrderIsClosedOnlyWhenOld(t *testing.T) {
+	s := openTest(t)
+	ctx, id, _ := paymentSetup(t, s)
+	p := Payment{ClientID: id, OrderID: uniq("DOOH-stale"), Amount: 50000, Slots: 1}
+	if err := s.CreatePayment(ctx, &p); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CloseStaleOrder(ctx, p.OrderID, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.PaymentByOrder(ctx, p.OrderID); err != nil || got.Status != PaymentPending {
+		t.Fatalf("new order: %+v, %v; want still pending", got, err)
+	}
+	if _, err := s.db.ExecContext(ctx, `UPDATE payments SET created_at = DATE_SUB(NOW(3), INTERVAL 2 HOUR) WHERE order_id = ?`, p.OrderID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CloseStaleOrder(ctx, p.OrderID, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.PaymentByOrder(ctx, p.OrderID); err != nil || got.Status != PaymentFailed {
+		t.Fatalf("old order: %+v, %v; want failed", got, err)
+	}
+}
+
+// A flagged order is left out of the sweep, even when it is old. An old order that is not flagged is in it (the control).
+func TestFlaggedOrderIsLeftOutOfTheSweep(t *testing.T) {
+	s := openTest(t)
+	ctx, id, _ := paymentSetup(t, s)
+	flagged := Payment{ClientID: id, OrderID: uniq("DOOH-flag"), Amount: 50000, Slots: 1}
+	control := Payment{ClientID: id, OrderID: uniq("DOOH-ctl"), Amount: 50000, Slots: 1}
+	for _, p := range []*Payment{&flagged, &control} {
+		if err := s.CreatePayment(ctx, p); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.db.ExecContext(ctx, `UPDATE payments SET created_at = DATE_SUB(NOW(3), INTERVAL 1 HOUR) WHERE order_id = ?`, p.OrderID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.FlagReview(ctx, flagged.OrderID, "check the amount"); err != nil {
+		t.Fatal(err)
+	}
+	orders, err := s.PendingPayments(ctx, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, o := range orders {
+		seen[o.OrderID] = true
+	}
+	if !seen[control.OrderID] {
+		t.Fatalf("control order is not in the sweep; the check below proves nothing")
+	}
+	if seen[flagged.OrderID] {
+		t.Fatalf("flagged order is in the sweep")
+	}
+	if got, err := s.PaymentByOrder(ctx, flagged.OrderID); err != nil || got.Status != PaymentReview {
+		t.Fatalf("flagged: %+v, %v; want review", got, err)
 	}
 }

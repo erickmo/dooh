@@ -16,13 +16,25 @@ import (
 // end date (screen_quota_until): while it runs, the new screens get the rest of it and the full month price is charged,
 // the same rule as storage packs. When it has run out, the new month starts now.
 func (s *Store) BuyScreenQuota(ctx context.Context, clientID int64, slots int) (int64, error) {
-	free, err := s.GetFreeScreens(ctx)
-	if err != nil {
-		return 0, err
-	}
 	var cost int64
-	err = s.inTx(ctx, func(tx *sql.Tx) error {
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		var err error
+		cost, err = s.buyScreenQuotaTx(ctx, tx, clientID, slots)
+		return err
+	})
+	return cost, err
+}
+
+// buyScreenQuotaTx is BuyScreenQuota inside a transaction that the caller runs.
+func (s *Store) buyScreenQuotaTx(ctx context.Context, tx *sql.Tx, clientID int64, slots int) (int64, error) {
+	var cost int64
+	err := func() error {
 		_, balance, err := lockClient(ctx, tx, clientID)
+		if err != nil {
+			return err
+		}
+		// read inside the transaction, after the lock, so it uses this connection and sees the current count
+		free, err := freeScreens(ctx, tx)
 		if err != nil {
 			return err
 		}
@@ -44,7 +56,7 @@ func (s *Store) BuyScreenQuota(ctx context.Context, clientID int64, slots int) (
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE clients SET screen_quota = ?, screen_quota_until = CASE WHEN screen_quota_until > NOW(3) THEN screen_quota_until ELSE DATE_ADD(NOW(3), INTERVAL 1 MONTH) END WHERE id = ?`, newExtra, clientID)
 		return err
-	})
+	}()
 	return cost, err
 }
 

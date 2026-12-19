@@ -63,6 +63,8 @@ type Server struct {
 	mailOverride     mail.Sender      // tests only: sends sign-up mail instead of the saved mail server
 	logLinks         bool             // development only: confirm links go to the log when no mail server is saved
 	pay              *midtrans.Client // online QR payments; nil when online payment is off
+	orderLimiter     *auth.Limiter    // counts QR order attempts per client
+	payPollGap       time.Duration    // least time between two status checks of one order with Midtrans
 	signUpLimiter    *auth.Limiter    // counts sign-up and resend attempts per visitor address
 	recipientLimiter *auth.Limiter    // counts confirm emails per address, from any path
 	verifyLimiter    *auth.Limiter    // counts confirm attempts per visitor address
@@ -92,6 +94,8 @@ func New(o Options) (*Server, error) {
 		newStorage:       storage.New,
 		logLinks:         o.RegisterLogLinks,
 		pay:              o.Midtrans,
+		orderLimiter:     auth.NewLimiter(ordersPerHour, time.Hour),
+		payPollGap:       10 * time.Second,
 		jobs:             jobOrder{last: map[string]chan struct{}{}},
 		signUpLimiter:    auth.NewLimiter(signUpAttemptsPerHour, time.Hour),
 		recipientLimiter: auth.NewLimiter(mailsPerRecipientPerHour, time.Hour),

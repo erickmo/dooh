@@ -5,6 +5,7 @@ import Dialog from './Dialog'
 import { Field } from './ui'
 import { api, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
+import { announceBillingChanged, useBillingChanged } from '../data/billingChanged'
 import { money } from '../format'
 import { t } from '../i18n'
 
@@ -52,6 +53,7 @@ function megabytes(bytes: number): string {
 export default function QuotaBar() {
   const billing = useLoad<QuotaBilling>('/admin/billing')
   const { reload } = billing
+  useBillingChanged(reload)
   const { pathname } = useLocation()
   const seen = useRef(pathname)
   const [open, setOpen] = useState<Which>()
@@ -86,7 +88,7 @@ export default function QuotaBar() {
           onClose={() => setOpen(undefined)}
           onDone={() => {
             setOpen(undefined)
-            reload()
+            announceBillingChanged()
           }}
         />
       )}
@@ -170,6 +172,11 @@ function BuyDialog({ packs, start, onClose, onDone }: { packs: StoragePack[]; st
       window.clearInterval(timer)
     }
   }, [orderID, orderStatus])
+
+  // Once the payment is in, the wallet has changed: the top bar and the Billing page reload.
+  useEffect(() => {
+    if (orderStatus === 'paid' || orderStatus === 'done') announceBillingChanged()
+  }, [orderStatus])
 
   async function pay() {
     setBusy(true)

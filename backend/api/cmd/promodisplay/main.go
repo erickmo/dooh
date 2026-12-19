@@ -106,10 +106,18 @@ func run(log *slog.Logger) error {
 			} else if n > 0 {
 				log.Info("screens renewed from wallets", "clients", n)
 			}
-			// online QR payments: check the orders still waiting, in case the client closed the dialog
-			if err := srv.SettlePendingPayments(context.Background()); err != nil {
+		}
+	}()
+
+	// online QR payments: check the orders still waiting, in case the client closed the dialog. Its own loop and a
+	// deadline, so a slow Midtrans call cannot hold up the renewals above.
+	go func() {
+		for range time.Tick(time.Minute) {
+			ctx, cancel := context.WithTimeout(context.Background(), 50*time.Second)
+			if err := srv.SettlePendingPayments(ctx); err != nil {
 				log.Error("payment check failed", "err", err)
 			}
+			cancel()
 		}
 	}()
 

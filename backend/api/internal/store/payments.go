@@ -4,21 +4,29 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"time"
 )
 
 // Online payment by QR code. One order is storage packs and/or extra screens. Its price is worked out here, from the
 // current prices; the browser sends only what it wants. When the payment comes through, the amount goes into the wallet
-// once, and the purchase is then made from the wallet, so the wallet ledger shows both steps.
+// once. The purchase is then made from the wallet in one transaction with the order row locked: either all of it goes
+// through, or none of it does. A refused purchase (a pack was removed, a price went up, the wallet is short) leaves the
+// order paid with a note, and the sweep tries again for a week.
 
-// Payment status. pending: waiting for the QR payment. paid: the money is in the wallet and the purchase may not be made
-// yet. done: paid and bought. failed: expired, cancelled, denied, or it could not start.
+// Payment status. pending: waiting for the QR payment. paid: the money is in the wallet and the purchase is not all made
+// yet. done: paid and bought. failed: expired, cancelled, denied, or it could not start. review: the paid amount did not
+// match the order, so nothing was credited and a person must look.
 const (
 	PaymentPending = "pending"
 	PaymentPaid    = "paid"
 	PaymentDone    = "done"
 	PaymentFailed  = "failed"
+	PaymentReview  = "review"
 )
+
+// ErrTooManyOpen means the client already has as many orders waiting for payment as it may have.
+var ErrTooManyOpen = errors.New("too many orders waiting for payment")
 
 // Payment is one order.
 type Payment struct {
@@ -32,8 +40,9 @@ type Payment struct {
 	Status      string
 	QRString    string // the QRIS text the client turns into a QR code
 	ProviderRef string // the payment company's transaction id
-	Note        string // why the purchase did not go through after payment; "" when it did
+	Note        string // why the purchase is not all made; "" when it is
 	CreatedAt   time.Time
+	CheckedAt   time.Time // when the payment company was last asked about it; zero when never
 }
 
 // Quote is the price of a purchase at today's prices, in rupiah.
@@ -78,13 +87,17 @@ func (s *Store) QuotePurchase(ctx context.Context, clientID, packID int64, packQ
 	return q, nil
 }
 
-// CreatePayment records a new order. It starts pending.
-func (s *Store) CreatePayment(ctx context.Context, p *Payment) error {
+// statementRunner is a *sql.DB or a *sql.Tx.
+type statementRunner interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+func insertPayment(ctx context.Context, ex statementRunner, p *Payment) error {
 	var pack sql.NullInt64
 	if p.PackQty > 0 {
 		pack = sql.NullInt64{Int64: p.PackID, Valid: true}
 	}
-	res, err := s.db.ExecContext(ctx, `INSERT INTO payments (client_id, order_id, amount, pack_id, pack_qty, slots) VALUES (?, ?, ?, ?, ?, ?)`,
+	res, err := ex.ExecContext(ctx, `INSERT INTO payments (client_id, order_id, amount, pack_id, pack_qty, slots) VALUES (?, ?, ?, ?, ?, ?)`,
 		p.ClientID, p.OrderID, p.Amount, pack, p.PackQty, p.Slots)
 	if err != nil {
 		return err
@@ -94,9 +107,55 @@ func (s *Store) CreatePayment(ctx context.Context, p *Payment) error {
 	return err
 }
 
+// CreatePayment records a new order. It starts pending.
+func (s *Store) CreatePayment(ctx context.Context, p *Payment) error {
+	return insertPayment(ctx, s.db, p)
+}
+
+// OpenPayment records a new order for the client. If the client already has a pending order for the same choice and
+// amount, that order is returned instead (reused is true), so a double click shows the same QR code. It refuses with
+// ErrTooManyOpen when the client already has maxOpen orders waiting. The client row is locked for the check and the
+// insert, so two requests at once cannot both get through.
+func (s *Store) OpenPayment(ctx context.Context, p *Payment, maxOpen int) (reused bool, err error) {
+	if p.PackQty == 0 {
+		p.PackID = 0
+	}
+	err = s.inTx(ctx, func(tx *sql.Tx) error {
+		if _, _, err := lockClient(ctx, tx, p.ClientID); err != nil {
+			return err
+		}
+		got, err := scanPaymentRow(tx.QueryRowContext(ctx, paymentSelect+` WHERE client_id = ? AND status = 'pending' AND amount = ? AND COALESCE(pack_id, 0) = ? AND pack_qty = ? AND slots = ? ORDER BY id DESC LIMIT 1`,
+			p.ClientID, p.Amount, p.PackID, p.PackQty, p.Slots))
+		if err == nil {
+			*p = got
+			reused = true
+			return nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		var open int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM payments WHERE client_id = ? AND status = 'pending'`, p.ClientID).Scan(&open); err != nil {
+			return err
+		}
+		if open >= maxOpen {
+			return ErrTooManyOpen
+		}
+		return insertPayment(ctx, tx, p)
+	})
+	return reused, err
+}
+
 // SetPaymentQR saves the QR text and the payment company's transaction id of a pending order.
 func (s *Store) SetPaymentQR(ctx context.Context, orderID, qr, providerRef string) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE payments SET qr_string = ?, provider_ref = ? WHERE order_id = ? AND status = 'pending'`, qr, providerRef, orderID)
+	return err
+}
+
+// TouchChecked records when the payment company was last asked about the order. The time comes from Go, in UTC, so it
+// compares right with the time the server reads back.
+func (s *Store) TouchChecked(ctx context.Context, orderID string, at time.Time) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE payments SET checked_at = ? WHERE order_id = ?`, at.UTC(), orderID)
 	return err
 }
 
@@ -110,9 +169,10 @@ func (s *Store) PaymentByOrder(ctx context.Context, orderID string) (Payment, er
 	return scanPayment(s.db.QueryRowContext(ctx, paymentSelect+` WHERE order_id = ?`, orderID))
 }
 
-// PendingPayments lists orders still waiting for payment that are older than age, oldest first (at most 50).
+// PendingPayments lists orders still waiting for payment that are older than age, the ones checked longest ago first
+// (at most 50). A never-checked order comes first.
 func (s *Store) PendingPayments(ctx context.Context, age time.Duration) ([]Payment, error) {
-	rows, err := s.db.QueryContext(ctx, paymentSelect+` WHERE status = 'pending' AND created_at < DATE_SUB(NOW(3), INTERVAL ? SECOND) ORDER BY id LIMIT 50`, int(age.Seconds()))
+	rows, err := s.db.QueryContext(ctx, paymentSelect+` WHERE status = 'pending' AND created_at < DATE_SUB(NOW(3), INTERVAL ? SECOND) ORDER BY checked_at, id LIMIT 50`, int(age.Seconds()))
 	if err != nil {
 		return nil, err
 	}
@@ -135,6 +195,19 @@ func (s *Store) CloseOrder(ctx context.Context, orderID string) error {
 	return err
 }
 
+// CloseStaleOrder closes a pending order that is older than age. The age is judged by the database clock, the same
+// clock that set created_at.
+func (s *Store) CloseStaleOrder(ctx context.Context, orderID string, age time.Duration) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE payments SET status = 'failed' WHERE order_id = ? AND status = 'pending' AND created_at < DATE_SUB(NOW(3), INTERVAL ? SECOND)`, orderID, int(age.Seconds()))
+	return err
+}
+
+// FlagReview sets aside a pending order whose paid amount does not match it. Nothing is credited.
+func (s *Store) FlagReview(ctx context.Context, orderID, note string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE payments SET status = 'review', note = ? WHERE order_id = ? AND status = 'pending'`, note, orderID)
+	return err
+}
+
 // SettleOrder applies the payment company's status for an order. "settlement" means paid: the amount goes into the
 // wallet once, and the order's items are bought from the wallet. "expire", "cancel", "deny" and "failure" close a pending
 // order. Any other status changes nothing. It is safe to run again and again for the same order: the money goes in once.
@@ -151,7 +224,7 @@ func (s *Store) SettleOrder(ctx context.Context, orderID, transactionStatus, pro
 }
 
 // markPaid moves a pending order to paid and puts its amount in the wallet, in one transaction that holds the order row
-// and the client row. A second call finds the order already paid and does nothing more.
+// and the client row. Then it buys what the order asked for. A second call finds the order already paid and does nothing.
 func (s *Store) markPaid(ctx context.Context, orderID, providerRef string) (Payment, error) {
 	var p Payment
 	paidNow := false
@@ -183,33 +256,108 @@ func (s *Store) markPaid(ctx context.Context, orderID, providerRef string) (Paym
 	if err != nil || !paidNow {
 		return p, err
 	}
-	return s.fulfil(ctx, p)
+	return s.fulfil(ctx, orderID)
 }
 
-// fulfil buys what a paid order asked for, from the wallet that the payment just filled. If a purchase is refused (a pack
-// was removed, a price went up), the money stays in the wallet and the note says so. The order becomes done when all of
-// it is bought. The error is only for a failed database write; a refused purchase is recorded in the note.
-func (s *Store) fulfil(ctx context.Context, p Payment) (Payment, error) {
-	var buyErr error
-	if p.PackQty > 0 {
-		_, buyErr = s.BuyStoragePack(ctx, p.ClientID, p.PackID, p.PackQty)
-	}
-	if buyErr == nil && p.Slots > 0 {
-		_, buyErr = s.BuyScreenQuota(ctx, p.ClientID, p.Slots)
-	}
-	if buyErr != nil {
-		p.Note = "Paid, but the purchase did not go through. The money is in your wallet."
-		_, err := s.db.ExecContext(ctx, `UPDATE payments SET note = ? WHERE id = ?`, p.Note, p.ID)
-		return p, err
-	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE payments SET status = 'done' WHERE id = ?`, p.ID); err != nil {
-		return p, err
-	}
-	p.Status = PaymentDone
-	return p, nil
+// refusal is a purchase the wallet could not make: a pack was removed, a price is missing or went up, or the wallet is short.
+type refusal struct {
+	item string
+	err  error
 }
 
-const paymentSelect = `SELECT id, client_id, order_id, amount, COALESCE(pack_id, 0), pack_qty, slots, status, COALESCE(qr_string, ''), provider_ref, note, created_at FROM payments`
+func (r refusal) Error() string { return r.item + ": " + r.err.Error() }
+func (r refusal) Unwrap() error { return r.err }
+
+// isRefusal reports whether a purchase was turned down, as opposed to a database failure.
+func isRefusal(err error) bool {
+	return errors.Is(err, ErrNotFound) || errors.Is(err, ErrNotEnoughCredit) || errors.Is(err, ErrNoPricing)
+}
+
+// fulfil buys what the paid order asked for, from the wallet, in one transaction with the order row locked. When all of it
+// goes through, the order becomes done. When a purchase is refused, the whole transaction rolls back (nothing is half
+// bought), and the order stays paid with a note. The money stays in the wallet. A database failure is returned, and the
+// sweep tries again.
+func (s *Store) fulfil(ctx context.Context, orderID string) (Payment, error) {
+	var out Payment
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		p, err := scanPaymentRow(tx.QueryRowContext(ctx, paymentSelect+` WHERE order_id = ? FOR UPDATE`, orderID))
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		out = p
+		if p.Status != PaymentPaid {
+			return nil
+		}
+		if _, _, err := lockClient(ctx, tx, p.ClientID); err != nil {
+			return err
+		}
+		if p.PackQty > 0 {
+			if _, err := s.buyStoragePackTx(ctx, tx, p.ClientID, p.PackID, p.PackQty); err != nil {
+				if isRefusal(err) {
+					return refusal{"storage pack", err}
+				}
+				return err
+			}
+		}
+		if p.Slots > 0 {
+			if _, err := s.buyScreenQuotaTx(ctx, tx, p.ClientID, p.Slots); err != nil {
+				if isRefusal(err) {
+					return refusal{"extra screens", err}
+				}
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE payments SET status = 'done', note = '' WHERE id = ?`, p.ID); err != nil {
+			return err
+		}
+		out.Status = PaymentDone
+		out.Note = ""
+		return nil
+	})
+	var r refusal
+	if errors.As(err, &r) {
+		note := fmt.Sprintf("Paid. Not bought yet: %s. The money is in your wallet; we try again for a week.", r.item)
+		if _, err := s.db.ExecContext(ctx, `UPDATE payments SET note = ? WHERE order_id = ? AND status = 'paid'`, note, orderID); err != nil {
+			return out, err
+		}
+		return s.PaymentByOrder(ctx, orderID)
+	}
+	return out, err
+}
+
+// RetryPaidOrders tries again to buy what paid orders still wait for. Orders paid more than a week ago are left with their
+// note. It keeps going after a failure, and returns the first one.
+func (s *Store) RetryPaidOrders(ctx context.Context) error {
+	rows, err := s.db.QueryContext(ctx, `SELECT order_id FROM payments WHERE status = 'paid' AND paid_at > DATE_SUB(NOW(3), INTERVAL 7 DAY) ORDER BY paid_at, id LIMIT 50`)
+	if err != nil {
+		return err
+	}
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	var first error
+	for _, id := range ids {
+		if _, err := s.fulfil(ctx, id); err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
+}
+
+const paymentSelect = `SELECT id, client_id, order_id, amount, COALESCE(pack_id, 0), pack_qty, slots, status, COALESCE(qr_string, ''), provider_ref, note, created_at, checked_at FROM payments`
 
 // rowScanner is a *sql.Row or a *sql.Rows.
 type rowScanner interface {
@@ -218,7 +366,11 @@ type rowScanner interface {
 
 func scanPaymentRow(sc rowScanner) (Payment, error) {
 	var p Payment
-	err := sc.Scan(&p.ID, &p.ClientID, &p.OrderID, &p.Amount, &p.PackID, &p.PackQty, &p.Slots, &p.Status, &p.QRString, &p.ProviderRef, &p.Note, &p.CreatedAt)
+	var checked sql.NullTime
+	err := sc.Scan(&p.ID, &p.ClientID, &p.OrderID, &p.Amount, &p.PackID, &p.PackQty, &p.Slots, &p.Status, &p.QRString, &p.ProviderRef, &p.Note, &p.CreatedAt, &checked)
+	if checked.Valid {
+		p.CheckedAt = checked.Time
+	}
 	return p, err
 }
 

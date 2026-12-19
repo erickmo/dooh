@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"promodisplay/internal/midtrans"
 	"promodisplay/internal/store"
@@ -21,6 +22,21 @@ type paySite struct {
 	amount int64
 	status string
 	code   string
+	gross  int64 // when set, the amount the site reports as paid, instead of the amount charged
+}
+
+// reportedAmount is the amount the fake site says was paid.
+func (p *paySite) reportedAmount() int64 {
+	if p.gross != 0 {
+		return p.gross
+	}
+	return p.amount
+}
+
+func (p *paySite) setGross(amount int64) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.gross = amount
 }
 
 func (p *paySite) setStatus(status string) {
@@ -60,7 +76,7 @@ func newPaySite(t *testing.T) (*paySite, *httptest.Server) {
 		}
 		if r.Method == http.MethodGet && site.order != "" && r.URL.Path == "/v2/"+site.order+"/status" {
 			_, _ = fmt.Fprintf(w, `{"status_code":"%s","order_id":"%s","transaction_id":"tx-1","transaction_status":"%s","gross_amount":"%d.00"}`,
-				site.code, site.order, site.status, site.amount)
+				site.code, site.order, site.status, site.reportedAmount())
 			return
 		}
 		w.WriteHeader(http.StatusNotFound)
@@ -87,6 +103,7 @@ func TestPaymentRefusesBadChoices(t *testing.T) {
 	site, ts := newPaySite(t)
 	_ = site
 	env.srv.pay = midtrans.New("sb-test-key", ts.URL)
+	env.srv.payPollGap = 0
 	for _, body := range []map[string]any{
 		{},                                 // nothing chosen
 		{"slots": 101},                     // too many screens
@@ -105,6 +122,7 @@ func TestOnlinePaymentIsCreditedOnceAndBought(t *testing.T) {
 	_, client, _, _, env := billingSetup(t)
 	site, ts := newPaySite(t)
 	env.srv.pay = midtrans.New("sb-test-key", ts.URL)
+	env.srv.payPollGap = 0
 	ctx := context.Background()
 	if err := env.st.SaveStoragePacks(ctx, []store.StoragePack{{SizeMB: 100, PricePerMonth: 20000}}); err != nil {
 		t.Fatal(err)
@@ -155,6 +173,7 @@ func TestExpiredOrderIsClosedWhateverTheStatusCode(t *testing.T) {
 	_, client, _, _, env := billingSetup(t)
 	site, ts := newPaySite(t)
 	env.srv.pay = midtrans.New("sb-test-key", ts.URL)
+	env.srv.payPollGap = 0
 	code, out := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"slots": 1})
 	if code != http.StatusCreated {
 		t.Fatalf("create: status %d, %v", code, out)
@@ -174,6 +193,7 @@ func TestOrdersAreOnlyForTheirClient(t *testing.T) {
 	site, ts := newPaySite(t)
 	_ = site
 	env.srv.pay = midtrans.New("sb-test-key", ts.URL)
+	env.srv.payPollGap = 0
 	code, out := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"slots": 1})
 	if code != http.StatusCreated {
 		t.Fatalf("create: status %d, %v", code, out)
@@ -190,5 +210,134 @@ func TestOrdersAreOnlyForTheirClient(t *testing.T) {
 	other := tokenFor(t, env.st, env.tk, otherEmail)
 	if code, out := call(t, env.ts, "GET", path, other, nil); code != http.StatusNotFound {
 		t.Fatalf("another client: status %d, %v; want 404", code, out)
+	}
+}
+
+// A paid amount that does not match the order is never credited. The order is set aside as failed, for a person to check.
+func TestWrongAmountIsSetAsideNotCredited(t *testing.T) {
+	_, client, _, _, env := billingSetup(t)
+	site, ts := newPaySite(t)
+	env.srv.pay = midtrans.New("sb-test-key", ts.URL)
+	env.srv.payPollGap = 0
+	code, out := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"slots": 1})
+	if code != http.StatusCreated {
+		t.Fatalf("create: status %d, %v", code, out)
+	}
+	path := fmt.Sprintf("/api/admin/payments/%v", out["id"])
+	site.setGross(49999)
+	site.setStatus("settlement")
+	code, out = call(t, env.ts, "GET", path, client, nil)
+	if code != http.StatusOK || out["status"] != "failed" || out["note"] == "" {
+		t.Fatalf("wrong amount: status %d, %v; want failed with a note", code, out)
+	}
+	// a look after that still credits nothing
+	if code, out := call(t, env.ts, "GET", path, client, nil); code != http.StatusOK || out["status"] != "failed" {
+		t.Fatalf("second look: status %d, %v; want failed", code, out)
+	}
+	if code, out := call(t, env.ts, "GET", "/api/admin/billing", client, nil); code != http.StatusOK || out["balance"] != float64(0) {
+		t.Fatalf("billing after wrong amount: status %d, %v; want balance 0", code, out)
+	}
+}
+
+// The same choice asked twice gives the same waiting order, with its QR picture, and no second order.
+func TestSameChoiceGivesTheWaitingOrder(t *testing.T) {
+	_, client, _, _, env := billingSetup(t)
+	_, ts := newPaySite(t)
+	env.srv.pay = midtrans.New("sb-test-key", ts.URL)
+	env.srv.payPollGap = 0
+	code, first := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"slots": 1})
+	if code != http.StatusCreated {
+		t.Fatalf("first: status %d, %v", code, first)
+	}
+	code, again := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"slots": 1})
+	if code != http.StatusOK || again["id"] != first["id"] {
+		t.Fatalf("second: status %d, %v; want 200 with order %v", code, again, first["id"])
+	}
+	if qr, _ := again["qr_image"].(string); !strings.HasPrefix(qr, "data:image/png;base64,") {
+		t.Fatalf("second: qr_image %.40q; want the QR picture again", qr)
+	}
+}
+
+// A client may have five orders waiting at once. The sixth is refused until one of them is paid or closed.
+func TestSixthWaitingOrderIsRefused(t *testing.T) {
+	_, client, _, _, env := billingSetup(t)
+	_, ts := newPaySite(t)
+	env.srv.pay = midtrans.New("sb-test-key", ts.URL)
+	env.srv.payPollGap = 0
+	ctx := context.Background()
+	if err := env.st.SaveStoragePacks(ctx, []store.StoragePack{{SizeMB: 100, PricePerMonth: 20000}}); err != nil {
+		t.Fatal(err)
+	}
+	packs, err := env.st.ListStoragePacks(ctx)
+	if err != nil || len(packs) == 0 {
+		t.Fatalf("storage packs: %v, %v", packs, err)
+	}
+	for qty := 1; qty <= 5; qty++ {
+		code, out := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"pack_id": packs[0].ID, "pack_qty": qty})
+		if code != http.StatusCreated {
+			t.Fatalf("order %d: status %d, %v; want 201", qty, code, out)
+		}
+	}
+	if code, out := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"pack_id": packs[0].ID, "pack_qty": 6}); code != http.StatusUnprocessableEntity {
+		t.Fatalf("sixth: status %d, %v; want 422", code, out)
+	}
+}
+
+// While an order waits, Midtrans is asked at most once per gap, so the dialog's polling does not hammer it.
+func TestStatusCheckWaitsForTheGap(t *testing.T) {
+	_, client, _, _, env := billingSetup(t)
+	site, ts := newPaySite(t)
+	env.srv.pay = midtrans.New("sb-test-key", ts.URL)
+	env.srv.payPollGap = time.Hour
+	code, out := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"slots": 1})
+	if code != http.StatusCreated {
+		t.Fatalf("create: status %d, %v", code, out)
+	}
+	path := fmt.Sprintf("/api/admin/payments/%v", out["id"])
+	// the first look asks Midtrans and sees it still pending
+	if code, out := call(t, env.ts, "GET", path, client, nil); code != http.StatusOK || out["status"] != "pending" {
+		t.Fatalf("first look: status %d, %v; want pending", code, out)
+	}
+	site.setStatus("settlement")
+	// inside the gap the payment is not seen yet
+	if code, out := call(t, env.ts, "GET", path, client, nil); code != http.StatusOK || out["status"] != "pending" {
+		t.Fatalf("inside the gap: status %d, %v; want still pending", code, out)
+	}
+	env.srv.payPollGap = 0
+	if code, out := call(t, env.ts, "GET", path, client, nil); code != http.StatusOK || out["status"] != "done" {
+		t.Fatalf("after the gap: status %d, %v; want done", code, out)
+	}
+}
+
+// Midtrans has no record of a new order yet (status 404): the order stays pending. It is closed only after an hour.
+func TestNewOrderMidtransNeverSawStaysPending(t *testing.T) {
+	_, client, _, _, env := billingSetup(t)
+	site, ts := newPaySite(t)
+	env.srv.pay = midtrans.New("sb-test-key", ts.URL)
+	env.srv.payPollGap = 0
+	code, out := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"slots": 1})
+	if code != http.StatusCreated {
+		t.Fatalf("create: status %d, %v", code, out)
+	}
+	site.setCode("404")
+	path := fmt.Sprintf("/api/admin/payments/%v", out["id"])
+	if code, out := call(t, env.ts, "GET", path, client, nil); code != http.StatusOK || out["status"] != "pending" {
+		t.Fatalf("404 on a new order: status %d, %v; want pending", code, out)
+	}
+}
+
+// A client may make ordersPerHour order attempts an hour. The next attempt is refused with 429.
+func TestOrderAttemptsAreLimitedPerHour(t *testing.T) {
+	_, client, _, _, env := billingSetup(t)
+	_, ts := newPaySite(t)
+	env.srv.pay = midtrans.New("sb-test-key", ts.URL)
+	env.srv.payPollGap = 0
+	for i := 1; i <= ordersPerHour; i++ {
+		if code, out := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"slots": 1}); code != http.StatusCreated && code != http.StatusOK {
+			t.Fatalf("attempt %d: status %d, %v", i, code, out)
+		}
+	}
+	if code, out := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"slots": 1}); code != http.StatusTooManyRequests {
+		t.Fatalf("attempt %d: status %d, %v; want 429", ordersPerHour+1, code, out)
 	}
 }

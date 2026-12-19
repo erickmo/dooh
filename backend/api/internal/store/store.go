@@ -347,6 +347,7 @@ var schema = []string{
 		KEY payments_client (client_id, created_at),
 		KEY payments_status (status, created_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	`ALTER TABLE payments ADD COLUMN IF NOT EXISTS checked_at DATETIME(3) NULL`,
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS storage_quota_mb INT NOT NULL DEFAULT 0`,
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS storage_quota_cost BIGINT NOT NULL DEFAULT 0`,
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS storage_quota_until DATETIME(3) NULL`,
@@ -1283,8 +1284,13 @@ const defaultFreeScreens = 1
 
 // GetFreeScreens returns how many screens a self-signed client may have.
 func (s *Store) GetFreeScreens(ctx context.Context) (int, error) {
+	return freeScreens(ctx, s.db)
+}
+
+// freeScreens reads the free screens count with the given query runner: the database, or a transaction.
+func freeScreens(ctx context.Context, q rowQuerier) (int, error) {
 	var n int
-	err := s.db.QueryRowContext(ctx, `SELECT free_screens FROM signup_settings WHERE id = 1`).Scan(&n)
+	err := q.QueryRowContext(ctx, `SELECT free_screens FROM signup_settings WHERE id = 1`).Scan(&n)
 	if errors.Is(err, sql.ErrNoRows) {
 		return defaultFreeScreens, nil
 	}

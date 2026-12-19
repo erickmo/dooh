@@ -4,6 +4,7 @@ import { LoadMessage } from '../components/AsyncCard'
 import { Card, Field, PageHeader } from '../components/ui'
 import { api, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
+import { announceBillingChanged, useBillingChanged } from '../data/billingChanged'
 import { dateTime, money } from '../format'
 import { t } from '../i18n'
 
@@ -23,6 +24,7 @@ type Billing = {
 // A screen shows only while its paid month lasts. Buying takes the cost from the wallet. Credit is added by the Promo Display team for now.
 export default function BillingPage() {
   const billing = useLoad<Billing>('/admin/billing')
+  useBillingChanged(billing.reload)
   const b = billing.data
   const [months, setMonths] = useState(1)
   const [busy, setBusy] = useState(false)
@@ -41,7 +43,7 @@ export default function BillingPage() {
     try {
       await api('POST', '/admin/screen-quota/buy', { slots })
       setScreensBought(slots === 1 ? t('Bought {n} more screen for one month.', { n: slots }) : t('Bought {n} more screens for one month.', { n: slots }))
-      billing.reload()
+      announceBillingChanged()
     } catch (err) {
       setScreensError(errorText(err))
     } finally {
@@ -57,7 +59,7 @@ export default function BillingPage() {
     try {
       await api('POST', '/admin/billing/buy', { months })
       setBought(months === 1 ? t('Bought {n} month for all your screens.', { n: months }) : t('Bought {n} months for all your screens.', { n: months }))
-      billing.reload()
+      announceBillingChanged()
     } catch (err) {
       setError(errorText(err))
     } finally {

@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"math"
 	"net/http"
 	"strconv"
 	"time"
@@ -17,6 +16,12 @@ import (
 // Online payment by QR code, through Midtrans (QRIS). One order is storage packs and/or extra screens. The price is
 // worked out here, never taken from the browser. The client sees the QR code, and this server asks Midtrans, with the
 // server key, whether it was paid. A background check does the same for orders the client left behind.
+
+const (
+	maxWaitingOrders    = 5         // orders a client may have waiting for payment at once
+	ordersPerHour       = 20        // order attempts a client may make in an hour
+	noPaymentCloseAfter = time.Hour // an order Midtrans has never heard of is closed after this long
+)
 
 // paymentIn is what the buy dialog sends: a storage pack with how many, and how many extra screens.
 type paymentIn struct {
@@ -39,8 +44,16 @@ type paymentView struct {
 
 func viewOf(p store.Payment) paymentView {
 	v := paymentView{ID: p.ID, OrderID: p.OrderID, Status: p.Status, Amount: p.Amount, PackQty: p.PackQty, Slots: p.Slots, Note: p.Note}
-	if p.Status == store.PaymentPending {
-		v.QRImage = qrImage(p.QRString)
+	switch p.Status {
+	case store.PaymentPending:
+		// a reused order may still be getting its QR text from the company; the dialog polls until it appears
+		if p.QRString != "" {
+			v.QRImage = qrImage(p.QRString)
+		}
+	case store.PaymentReview:
+		// the dialog shows a set-aside order as failed; a person looks at it
+		v.Status = store.PaymentFailed
+		v.Note = "The paid amount did not match the order. Nothing was added to your wallet. Ask your provider."
 	}
 	return v
 }
@@ -90,7 +103,8 @@ func (s *Server) quotePayment(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, q)
 }
 
-// createPayment opens an order and asks Midtrans for its QR code. The price is worked out again here.
+// createPayment opens an order and asks Midtrans for its QR code. The price is worked out again here. Asking again for
+// the same choice gives back the order already waiting, so a double click shows one QR code.
 func (s *Server) createPayment(w http.ResponseWriter, r *http.Request) {
 	if s.pay == nil {
 		writeError(w, http.StatusServiceUnavailable, "Online payment is not set up yet. Ask your provider.")
@@ -105,6 +119,10 @@ func (s *Server) createPayment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := clientID(r)
+	if !s.orderLimiter.Allow(strconv.FormatInt(id, 10)) {
+		writeError(w, http.StatusTooManyRequests, "Too many payment tries. Wait a few minutes and try again.")
+		return
+	}
 	q, err := s.store.QuotePurchase(r.Context(), id, in.PackID, in.PackQty, in.Slots)
 	if s.quoteFailed(w, err) {
 		return
@@ -119,20 +137,30 @@ func (s *Server) createPayment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := store.Payment{ClientID: id, OrderID: orderID, Amount: q.Total, PackID: in.PackID, PackQty: in.PackQty, Slots: in.Slots}
-	if err := s.store.CreatePayment(r.Context(), &p); err != nil {
+	reused, err := s.store.OpenPayment(r.Context(), &p, maxWaitingOrders)
+	switch {
+	case errors.Is(err, store.ErrTooManyOpen):
+		writeError(w, http.StatusUnprocessableEntity, fmt.Sprintf("You already have %d orders waiting for payment. Pay or wait for one of them first.", maxWaitingOrders))
+		return
+	case err != nil:
 		s.fail(w, err)
+		return
+	}
+	if reused {
+		writeJSON(w, http.StatusOK, viewOf(p))
 		return
 	}
 	charge, err := s.pay.ChargeQRIS(r.Context(), orderID, q.Total)
 	if err != nil {
 		s.log.Error("qr payment could not start", "order", orderID, "error", err)
-		if cerr := s.store.CloseOrder(r.Context(), orderID); cerr != nil {
+		// the close must happen even if the client has gone away
+		if cerr := s.store.CloseOrder(context.WithoutCancel(r.Context()), orderID); cerr != nil {
 			s.log.Error("could not close the order", "order", orderID, "error", cerr)
 		}
 		writeError(w, http.StatusBadGateway, "Could not start the QR payment. Try again in a minute.")
 		return
 	}
-	if err := s.store.SetPaymentQR(r.Context(), orderID, charge.QRString, charge.TransactionID); err != nil {
+	if err := s.store.SetPaymentQR(context.WithoutCancel(r.Context()), orderID, charge.QRString, charge.TransactionID); err != nil {
 		s.fail(w, err)
 		return
 	}
@@ -140,7 +168,8 @@ func (s *Server) createPayment(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, viewOf(p))
 }
 
-// getPayment reads one order. While it waits for payment, the server asks Midtrans first, so the dialog sees a payment at once.
+// getPayment reads one order. While it waits for payment, the server asks Midtrans first, so the dialog sees a payment
+// at once. Midtrans is asked at most once per payPollGap, so the dialog's polling does not hammer it.
 func (s *Server) getPayment(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -150,10 +179,10 @@ func (s *Server) getPayment(w http.ResponseWriter, r *http.Request) {
 	if s.lookupFailed(w, err, "Not found.") {
 		return
 	}
-	if p.Status == store.PaymentPending && s.pay != nil {
-		checked, err := s.askMidtrans(r.Context(), p)
+	if p.Status == store.PaymentPending && s.pay != nil && time.Since(p.CheckedAt) >= s.payPollGap {
+		// the client may have gone away: the check and any purchase must still finish
+		checked, err := s.askMidtrans(context.WithoutCancel(r.Context()), p)
 		if err != nil {
-			// Midtrans did not answer: the order stays pending and the dialog asks again
 			s.log.Error("payment status check failed", "order", p.OrderID, "error", err)
 		} else {
 			p = checked
@@ -162,42 +191,57 @@ func (s *Server) getPayment(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, viewOf(p))
 }
 
-// askMidtrans asks Midtrans about one pending order and applies the answer. The paid amount must match the order.
-// It returns the order unchanged when Midtrans has no payment for it yet.
+// askMidtrans asks Midtrans about one pending order and applies the answer. A paid amount that does not match the order
+// is never credited: the order is set aside for a person to check.
 func (s *Server) askMidtrans(ctx context.Context, p store.Payment) (store.Payment, error) {
+	// recorded before the call, so an order that keeps failing moves to the back of the sweep queue
+	if err := s.store.TouchChecked(ctx, p.OrderID, time.Now()); err != nil {
+		return p, err
+	}
 	st, err := s.pay.Status(ctx, p.OrderID)
 	if err != nil {
 		return p, err
 	}
 	if st.StatusCode == "404" {
-		return p, nil // Midtrans has no payment for this order yet
+		// Midtrans has no payment for this order. After an hour nobody can pay it any more, so it is closed.
+		if err := s.store.CloseStaleOrder(ctx, p.OrderID, noPaymentCloseAfter); err != nil {
+			return p, err
+		}
+		return s.store.PaymentByOrder(ctx, p.OrderID)
 	}
-	// The status words decide what happens (paid, expired, cancelled), whatever the code is.
 	if st.TransactionStatus == "settlement" {
 		paid, err := strconv.ParseFloat(st.GrossAmount, 64)
-		if err != nil || int64(math.Round(paid)) != p.Amount {
-			return p, fmt.Errorf("order %s: Midtrans amount %q does not match %d", p.OrderID, st.GrossAmount, p.Amount)
+		if err != nil || paid != float64(p.Amount) {
+			s.log.Error("paid amount does not match the order; set aside for a check", "order", p.OrderID, "order_amount", p.Amount, "paid", st.GrossAmount)
+			if err := s.store.FlagReview(ctx, p.OrderID, "Paid amount does not match the order. Needs a check."); err != nil {
+				return p, err
+			}
+			return s.store.PaymentByOrder(ctx, p.OrderID)
 		}
 	}
+	// the status words decide what happens (paid, expired, cancelled), whatever the status code is
 	return s.store.SettleOrder(ctx, p.OrderID, st.TransactionStatus, st.TransactionID)
 }
 
-// SettlePendingPayments asks Midtrans about orders still waiting for payment after a minute. This covers a client who
-// closed the dialog before the payment came through. main calls it once a minute.
+// SettlePendingPayments asks Midtrans about orders still waiting for payment after a minute, and retries purchases that
+// paid orders still wait for. This covers a client who closed the dialog before the payment came through.
+// main calls it once a minute, with a deadline.
 func (s *Server) SettlePendingPayments(ctx context.Context) error {
-	if s.pay == nil {
-		return nil
-	}
-	orders, err := s.store.PendingPayments(ctx, time.Minute)
-	if err != nil {
-		return err
-	}
-	for _, p := range orders {
-		if _, err := s.askMidtrans(ctx, p); err != nil {
-			s.log.Error("payment status check failed", "order", p.OrderID, "error", err)
+	if s.pay != nil {
+		orders, err := s.store.PendingPayments(ctx, time.Minute)
+		if err != nil {
+			return err
+		}
+		for _, p := range orders {
+			if ctx.Err() != nil {
+				break
+			}
+			if _, err := s.askMidtrans(ctx, p); err != nil {
+				s.log.Error("payment status check failed", "order", p.OrderID, "error", err)
+			}
 		}
 	}
-	return nil
+	return s.store.RetryPaidOrders(ctx)
 }
 
 // newOrderID makes a new order id: DOOH- and 16 random hex digits. Midtrans accepts letters, digits, - and _.

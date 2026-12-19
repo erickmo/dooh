@@ -131,6 +131,17 @@ func (s *Store) StorageQuotaOf(ctx context.Context, clientID int64) (StorageQuot
 func (s *Store) BuyStoragePack(ctx context.Context, clientID, packID int64, quantity int) (int64, error) {
 	var cost int64
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		var err error
+		cost, err = s.buyStoragePackTx(ctx, tx, clientID, packID, quantity)
+		return err
+	})
+	return cost, err
+}
+
+// buyStoragePackTx is BuyStoragePack inside a transaction that the caller runs.
+func (s *Store) buyStoragePackTx(ctx context.Context, tx *sql.Tx, clientID, packID int64, quantity int) (int64, error) {
+	var cost int64
+	err := func() error {
 		_, balance, err := lockClient(ctx, tx, clientID)
 		if err != nil {
 			return err
@@ -163,7 +174,7 @@ func (s *Store) BuyStoragePack(ctx context.Context, clientID, packID int64, quan
 				sizeMB*quantity, cost, clientID)
 		}
 		return err
-	})
+	}()
 	return cost, err
 }
 
