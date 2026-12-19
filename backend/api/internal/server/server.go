@@ -232,6 +232,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/console/storage/test", s.developer(s.testStorage))
 	mux.HandleFunc("GET /api/console/dashboard-address", s.developer(s.getDashboardAddress))
 	mux.HandleFunc("PUT /api/console/dashboard-address", s.developer(s.saveDashboardAddress))
+	mux.HandleFunc("GET /api/console/free-screens", s.developer(s.getFreeScreens))
+	mux.HandleFunc("PUT /api/console/free-screens", s.developer(s.saveFreeScreens))
 	mux.HandleFunc("GET /api/console/mail", s.developer(s.getMail))
 	mux.HandleFunc("PUT /api/console/mail", s.developer(s.saveMail))
 	mux.HandleFunc("POST /api/console/mail/test", s.developer(s.testMail))
@@ -1076,7 +1078,12 @@ func (s *Server) createScreen(w http.ResponseWriter, r *http.Request) {
 		GroupID: in.GroupID, SlideSeconds: in.SlideSeconds, RefreshSeconds: in.RefreshSeconds, ItemsPerPage: in.ItemsPerPage,
 		UseGroupSettings: in.UseGroupSettings, Key: key,
 	}
-	if err := s.store.SaveScreen(r.Context(), &st); err != nil {
+	if err := s.store.AddScreen(r.Context(), &st); err != nil {
+		var limit store.ScreenLimitError
+		if errors.As(err, &limit) {
+			writeError(w, http.StatusUnprocessableEntity, screenLimitMessage(limit.Limit))
+			return
+		}
 		s.fail(w, err)
 		return
 	}

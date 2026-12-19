@@ -42,7 +42,7 @@ export default function App() {
           <Route path="share" element={<ClientShare />} />
         </Route>
         <Route path="/storage" element={<StoragePage />} />
-        <Route path="/sign-up-email" element={<MailSettingsPage />} />
+        <Route path="/sign-up" element={<MailSettingsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>

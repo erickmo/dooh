@@ -50,6 +50,11 @@ export type StorageSettings = {
   configured: boolean
 }
 
+// How many screens a self-signed client may have.
+export type FreeScreens = {
+  free_screens: number
+}
+
 // The mail server for sign-up confirm emails. The password is never sent back, only whether one is saved.
 export type MailSettings = {
   host: string

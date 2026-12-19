@@ -63,7 +63,8 @@ func TestDeveloperResetConfirmsPendingClient(t *testing.T) {
 	if code, _ := call(t, env.ts, "POST", "/api/login", "", map[string]string{"email": email, "password": "developer-set-1"}); code != http.StatusOK {
 		t.Fatalf("sign-in after developer reset: status %d, want 200", code)
 	}
-	if code := confirm(t, env.ts, old, "long-enough-1"); code != http.StatusUnprocessableEntity {
+	// The developer's password is the one that would confirm the link. If the cancel were missing, this would be 200.
+	if code := confirm(t, env.ts, old, "developer-set-1"); code != http.StatusUnprocessableEntity {
 		t.Fatalf("old link after developer reset: status %d, want 422", code)
 	}
 }

@@ -229,6 +229,8 @@ var schema = []string{
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 	// existing clients start on Jakarta time (WIB); each client can pick its own zone
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS time_zone VARCHAR(64) NOT NULL DEFAULT 'Asia/Jakarta'`,
+	// clients that signed up themselves are on the free screen plan; the developer's own clients are not
+	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS self_signed TINYINT(1) NOT NULL DEFAULT 0`,
 	`CREATE TABLE IF NOT EXISTS users (
 		id BIGINT AUTO_INCREMENT PRIMARY KEY,
 		email VARCHAR(190) NOT NULL,
@@ -357,6 +359,11 @@ var schema = []string{
 		bucket VARCHAR(100) NOT NULL,
 		access_key VARCHAR(128) NOT NULL,
 		secret_enc TEXT NOT NULL,
+		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	`CREATE TABLE IF NOT EXISTS signup_settings (
+		id TINYINT UNSIGNED PRIMARY KEY,
+		free_screens INT UNSIGNED NOT NULL,
 		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 	`CREATE TABLE IF NOT EXISTS mail_settings (
@@ -942,16 +949,10 @@ func (s *Store) GetScreenByKey(ctx context.Context, key string) (Screen, error) 
 }
 
 // SaveScreen inserts when ID is 0 (Key and ClientID must be set). Updates never change the key or owner.
+// A new screen made by a client goes through AddScreen, so the plan limit applies.
 func (s *Store) SaveScreen(ctx context.Context, st *Screen) error {
 	if st.ID == 0 {
-		res, err := s.db.ExecContext(ctx,
-			`INSERT INTO screens (client_id, name, template, width, height, group_id, slide_seconds, refresh_seconds, items_per_page, use_group_settings, screen_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			st.ClientID, st.Name, st.Template, st.Width, st.Height, st.GroupID, st.SlideSeconds, st.RefreshSeconds, st.ItemsPerPage, st.UseGroupSettings, st.Key)
-		if err != nil {
-			return err
-		}
-		st.ID, err = res.LastInsertId()
-		return err
+		return insertScreen(ctx, s.db, st)
 	}
 	_, err := s.db.ExecContext(ctx,
 		`UPDATE screens SET name = ?, template = ?, width = ?, height = ?, group_id = ?, slide_seconds = ?, refresh_seconds = ?, items_per_page = ?, use_group_settings = ?, shown_section_id = ? WHERE id = ? AND client_id = ?`,
@@ -1191,6 +1192,72 @@ func (s *Store) SaveStorageSettings(ctx context.Context, v StorageSettings) erro
 		`INSERT INTO storage_settings (id, endpoint, region, bucket, access_key, secret_enc) VALUES (1, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE endpoint = VALUES(endpoint), region = VALUES(region), bucket = VALUES(bucket), access_key = VALUES(access_key), secret_enc = VALUES(secret_enc)`,
 		v.Endpoint, v.Region, v.Bucket, v.AccessKey, v.SecretEnc)
 	return err
+}
+
+// execer is what an insert needs. Both *sql.DB and *sql.Tx have it.
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+func insertScreen(ctx context.Context, ex execer, st *Screen) error {
+	res, err := ex.ExecContext(ctx,
+		`INSERT INTO screens (client_id, name, template, width, height, group_id, slide_seconds, refresh_seconds, items_per_page, use_group_settings, screen_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		st.ClientID, st.Name, st.Template, st.Width, st.Height, st.GroupID, st.SlideSeconds, st.RefreshSeconds, st.ItemsPerPage, st.UseGroupSettings, st.Key)
+	if err != nil {
+		return err
+	}
+	st.ID, err = res.LastInsertId()
+	return err
+}
+
+// ScreenLimitError means a self-signed client already has all the screens its free plan allows.
+type ScreenLimitError struct{ Limit int }
+
+func (e ScreenLimitError) Error() string { return fmt.Sprintf("screen limit %d reached", e.Limit) }
+
+// defaultFreeScreens is how many screens a self-signed client may have until the developer saves another number.
+const defaultFreeScreens = 1
+
+// GetFreeScreens returns how many screens a self-signed client may have.
+func (s *Store) GetFreeScreens(ctx context.Context) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT free_screens FROM signup_settings WHERE id = 1`).Scan(&n)
+	if errors.Is(err, sql.ErrNoRows) {
+		return defaultFreeScreens, nil
+	}
+	return n, err
+}
+
+// SaveFreeScreens replaces the one free screens setting.
+func (s *Store) SaveFreeScreens(ctx context.Context, n int) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO signup_settings (id, free_screens) VALUES (1, ?) ON DUPLICATE KEY UPDATE free_screens = VALUES(free_screens)`, n)
+	return err
+}
+
+// AddScreen saves a new screen for the client. A self-signed client may not go past the free screens limit.
+// The client row is locked first, so two requests cannot both pass the limit.
+func (s *Store) AddScreen(ctx context.Context, st *Screen) error {
+	limit, err := s.GetFreeScreens(ctx)
+	if err != nil {
+		return err
+	}
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		var selfSigned bool
+		if err := tx.QueryRowContext(ctx, `SELECT self_signed FROM clients WHERE id = ? FOR UPDATE`, st.ClientID).Scan(&selfSigned); err != nil {
+			return err
+		}
+		if selfSigned {
+			var n int
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM screens WHERE client_id = ?`, st.ClientID).Scan(&n); err != nil {
+				return err
+			}
+			if n >= limit {
+				return ScreenLimitError{Limit: limit}
+			}
+		}
+		return insertScreen(ctx, tx, st)
+	})
 }
 
 // GetDashboardAddress returns the client dashboard web address the developer saved. ErrNotFound when none is saved.

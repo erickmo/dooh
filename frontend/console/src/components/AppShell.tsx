@@ -13,7 +13,7 @@ const MENU: NavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/clients', label: 'Clients', icon: Users },
   { to: '/storage', label: 'Storage', icon: HardDrive },
-  { to: '/sign-up-email', label: 'Sign-up email', icon: Mail },
+  { to: '/sign-up', label: 'Sign-up', icon: Mail },
 ]
 
 export default function AppShell({ children }: { children: ReactNode }) {
