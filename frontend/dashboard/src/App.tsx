@@ -6,6 +6,7 @@ import { api } from './api'
 import { setDisplayZone } from './format'
 import Login from './pages/Login'
 import Register from './pages/Register'
+import BillingPage from './pages/Billing'
 import Verify from './pages/Verify'
 import TimeZone, { type TimeZoneSettings } from './pages/TimeZone'
 import DashboardPage from './pages/DashboardPage'
@@ -73,6 +74,7 @@ export default function App() {
         <Route path="/api-access" element={<ApiAccess />} />
         <Route path="/password" element={<Password />} />
         <Route path="/time-zone" element={<TimeZone />} />
+        <Route path="/billing" element={<BillingPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>

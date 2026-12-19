@@ -92,6 +92,7 @@ type Screen struct {
 	ID               int64
 	ClientID         int64
 	ClientActive     bool
+	Paid             bool   // false when the client is billed and this screen's paid month has run out
 	ClientTimeZone   string // the client's zone: the day that decides which slides show on this screen
 	Name             string
 	Template         string
@@ -293,6 +294,25 @@ var schema = []string{
 	`ALTER TABLE screens CHANGE COLUMN IF EXISTS design template VARCHAR(40) NOT NULL`,
 	// on: the screen shows its group's template and timing; off: its own
 	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS use_group_settings TINYINT(1) NOT NULL DEFAULT 0`,
+	// prepaid: a billed client's screen shows only while its paid month lasts. Clients that existed before billing stay unbilled.
+	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS billed TINYINT(1) NOT NULL DEFAULT 0`,
+	`ALTER TABLE clients ALTER COLUMN billed SET DEFAULT 1`,
+	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS balance BIGINT NOT NULL DEFAULT 0`,
+	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS paid_until DATETIME(3) NULL`,
+	`CREATE TABLE IF NOT EXISTS price_tiers (
+		from_screens INT NOT NULL PRIMARY KEY,
+		price_per_month BIGINT NOT NULL
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	// shortcut: no index on client_id, the code filters by it. Add an index when a client has many entries.
+	`CREATE TABLE IF NOT EXISTS wallet_entries (
+		id BIGINT AUTO_INCREMENT PRIMARY KEY,
+		client_id BIGINT NOT NULL,
+		amount BIGINT NOT NULL,
+		balance_after BIGINT NOT NULL,
+		kind VARCHAR(20) NOT NULL,
+		note VARCHAR(200) NOT NULL DEFAULT '',
+		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 	// contents belong to a group; the foreign key to the group is added in Migrate, after old rows move
 	`CREATE TABLE IF NOT EXISTS contents (
 		id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -875,7 +895,8 @@ s.template, s.slide_seconds, s.refresh_seconds, s.items_per_page,
 IF(s.use_group_settings, g.template, s.template), IF(s.use_group_settings, g.slide_seconds, s.slide_seconds),
 IF(s.use_group_settings, g.refresh_seconds, s.refresh_seconds), IF(s.use_group_settings, g.items_per_page, s.items_per_page),
 s.screen_key, (SELECT COUNT(*) FROM contents k WHERE k.group_id = s.group_id), s.created_at, s.updated_at, s.shown_section_id,
-g.news, g.color, g.background_color, g.footer_text_color, g.logo_side, g.logo_key, g.split_left, g.split_right, g.split_third, g.qr_enabled, g.qr_url, g.event
+g.news, g.color, g.background_color, g.footer_text_color, g.logo_side, g.logo_key, g.split_left, g.split_right, g.split_third, g.qr_enabled, g.qr_url, g.event,
+(cl.billed = 0 OR COALESCE(s.paid_until > NOW(3), FALSE))
 FROM screens s JOIN screen_groups g ON g.id = s.group_id JOIN clients cl ON cl.id = s.client_id`
 
 func scanScreen(row scanner) (Screen, error) {
@@ -883,7 +904,7 @@ func scanScreen(row scanner) (Screen, error) {
 	err := row.Scan(&st.ID, &st.ClientID, &st.ClientActive, &st.ClientTimeZone, &st.Name, &st.Width, &st.Height, &st.GroupID, &st.GroupName, &st.UseGroupSettings,
 		&st.OwnTemplate, &st.OwnSlideSeconds, &st.OwnRefreshSeconds, &st.OwnItemsPerPage,
 		&st.Template, &st.SlideSeconds, &st.RefreshSeconds, &st.ItemsPerPage, &st.Key, &st.ContentCount, &st.CreatedAt, &st.UpdatedAt, &st.ShownSectionID,
-		&st.News, &st.Color, &st.BackgroundColor, &st.FooterTextColor, &st.LogoSide, &st.LogoKey, &st.SplitLeft, &st.SplitRight, &st.SplitThird, &st.QREnabled, &st.QRURL, &st.Event)
+		&st.News, &st.Color, &st.BackgroundColor, &st.FooterTextColor, &st.LogoSide, &st.LogoKey, &st.SplitLeft, &st.SplitRight, &st.SplitThird, &st.QREnabled, &st.QRURL, &st.Event, &st.Paid)
 	return st, err
 }
 

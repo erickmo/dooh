@@ -209,6 +209,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/admin/api-tokens", s.client(s.listAPITokens))
 	mux.HandleFunc("POST /api/admin/api-tokens", s.client(s.createAPIToken))
 	mux.HandleFunc("DELETE /api/admin/api-tokens/{id}", s.client(s.deleteAPIToken))
+	mux.HandleFunc("GET /api/admin/billing", s.client(s.clientBilling))
+	mux.HandleFunc("POST /api/admin/billing/buy", s.client(s.buyMonths))
 
 	// content API: a client's own system adds and changes promo slides, with a client API token
 	mux.HandleFunc("GET /api/v1/groups/{id}/sections", s.apiClient(s.listSections))
@@ -230,6 +232,11 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/console/storage", s.developer(s.saveStorage))
 	mux.HandleFunc("POST /api/console/storage/test", s.developer(s.testStorage))
 	mux.HandleFunc("GET /api/console/dashboard-address", s.developer(s.getDashboardAddress))
+	mux.HandleFunc("GET /api/console/pricing", s.developer(s.getPricing))
+	mux.HandleFunc("PUT /api/console/pricing", s.developer(s.savePricing))
+	mux.HandleFunc("GET /api/console/clients/{id}/billing", s.developer(s.consoleBilling))
+	mux.HandleFunc("PUT /api/console/clients/{id}/billing", s.developer(s.setClientBilling))
+	mux.HandleFunc("POST /api/console/clients/{id}/credit", s.developer(s.addCredit))
 	mux.HandleFunc("PUT /api/console/dashboard-address", s.developer(s.saveDashboardAddress))
 
 	// screens: no sign-in, the key in the address is the only access. Screens in the field still use the old
@@ -1656,9 +1663,14 @@ func (s *Server) screenByKey(w http.ResponseWriter, r *http.Request) (store.Scre
 }
 
 // turnedOff answers a screen request for a client that is switched off. The screen shows its waiting message.
-func turnedOff(w http.ResponseWriter) {
+// turnedOff answers the player when the screen may not show: its client is off, or its paid month has run out.
+func turnedOff(w http.ResponseWriter, st store.Screen) {
 	noStore(w)
-	writeError(w, http.StatusForbidden, "This client is turned off.")
+	msg := "This client is turned off."
+	if st.ClientActive {
+		msg = "This screen's paid month has ended. Add credit to the wallet to turn it back on."
+	}
+	writeError(w, http.StatusForbidden, msg)
 }
 
 func (s *Server) screenPage(w http.ResponseWriter, r *http.Request) {
@@ -1675,8 +1687,8 @@ func (s *Server) screenConfig(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !st.ClientActive {
-		turnedOff(w)
+	if !st.ClientActive || !st.Paid {
+		turnedOff(w, st)
 		return
 	}
 	logo := ""
@@ -1715,8 +1727,8 @@ func (s *Server) screenLogo(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !st.ClientActive {
-		turnedOff(w)
+	if !st.ClientActive || !st.Paid {
+		turnedOff(w, st)
 		return
 	}
 	if st.LogoKey == "" {
@@ -1731,8 +1743,8 @@ func (s *Server) screenPromos(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !st.ClientActive {
-		turnedOff(w)
+	if !st.ClientActive || !st.Paid {
+		turnedOff(w, st)
 		return
 	}
 	list, err := s.store.ListContents(r.Context(), st.GroupID)
@@ -1776,8 +1788,8 @@ func (s *Server) screenPicture(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !st.ClientActive {
-		turnedOff(w)
+	if !st.ClientActive || !st.Paid {
+		turnedOff(w, st)
 		return
 	}
 	pic, err := s.store.ContentPicture(r.Context(), st.GroupID, idFrom(r))
