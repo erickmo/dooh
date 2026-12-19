@@ -31,14 +31,14 @@ import (
 )
 
 type Options struct {
-	Store        *store.Store
-	Tokens       *auth.Tokens
-	ConsoleHost  string      // web address that opens the developer console; other addresses open the client dashboard
-	TrustProxy   bool        // read the visitor's address from X-Forwarded-For (set by a proxy in front of the server)
-	Secrets      *secret.Box // encrypts the Space secret key in the database
-	Log          *slog.Logger
-	Mail         mail.Sender // sends sign-up confirm links; nil keeps sign-up closed
-	DashboardURL string      // client dashboard address, the base of the confirm link
+	Store       *store.Store
+	Tokens      *auth.Tokens
+	ConsoleHost string      // web address that opens the developer console; other addresses open the client dashboard
+	TrustProxy  bool        // read the visitor's address from X-Forwarded-For (set by a proxy in front of the server)
+	Secrets     *secret.Box // encrypts the Space secret key in the database
+	Log         *slog.Logger
+	// RegisterLogLinks is development only: with no mail server saved, sign-up confirm links go to the log.
+	RegisterLogLinks bool
 }
 
 type Server struct {
@@ -57,12 +57,13 @@ type Server struct {
 	storageAt        time.Time       // the saved settings time that storageObj was built from
 	storageObj       storage.Objects // cached client, rebuilt when the settings are saved again
 	screens          screenHub       // the open screens, woken after each save
-	mailer           mail.Sender     // nil when no mail server is set up, so sign-up is closed
-	dashboardURL     string          // no trailing slash
+	mailOverride     mail.Sender     // tests only: sends sign-up mail instead of the saved mail server
+	logLinks         bool            // development only: confirm links go to the log when no mail server is saved
 	signUpLimiter    *auth.Limiter   // counts sign-up and resend attempts per visitor address
 	recipientLimiter *auth.Limiter   // counts confirm emails per address, from any path
 	verifyLimiter    *auth.Limiter   // counts confirm attempts per visitor address
-	mailWG           sync.WaitGroup  // background emails still sending; tests wait on it
+	jobs             jobOrder        // sign-up jobs still running, in order per address
+	mailWG           sync.WaitGroup  // background sign-up jobs still running; tests wait on it
 }
 
 func New(o Options) (*Server, error) {
@@ -85,8 +86,8 @@ func New(o Options) (*Server, error) {
 		player:           page,
 		box:              o.Secrets,
 		newStorage:       storage.New,
-		mailer:           o.Mail,
-		dashboardURL:     strings.TrimRight(o.DashboardURL, "/"),
+		logLinks:         o.RegisterLogLinks,
+		jobs:             jobOrder{last: map[string]chan struct{}{}},
 		signUpLimiter:    auth.NewLimiter(signUpAttemptsPerHour, time.Hour),
 		recipientLimiter: auth.NewLimiter(mailsPerRecipientPerHour, time.Hour),
 		verifyLimiter:    auth.NewLimiter(verifyTriesPerHour, time.Hour),
@@ -231,6 +232,9 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/console/storage/test", s.developer(s.testStorage))
 	mux.HandleFunc("GET /api/console/dashboard-address", s.developer(s.getDashboardAddress))
 	mux.HandleFunc("PUT /api/console/dashboard-address", s.developer(s.saveDashboardAddress))
+	mux.HandleFunc("GET /api/console/mail", s.developer(s.getMail))
+	mux.HandleFunc("PUT /api/console/mail", s.developer(s.saveMail))
+	mux.HandleFunc("POST /api/console/mail/test", s.developer(s.testMail))
 
 	// screens: no sign-in, the key in the address is the only access. Screens in the field still use the old
 	// /station/ links, so both prefixes are served.

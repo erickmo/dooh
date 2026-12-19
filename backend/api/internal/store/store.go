@@ -170,6 +170,17 @@ type StorageSettings struct {
 	UpdatedAt time.Time
 }
 
+// MailSettings is the one saved mail server for sign-up emails. PasswordEnc is the encrypted password, empty when
+// the server needs none.
+type MailSettings struct {
+	Host        string
+	Port        int
+	Username    string
+	From        string
+	PasswordEnc string
+	UpdatedAt   time.Time
+}
+
 // APIToken lets a client's own system add and change contents. Only the hash of the token is stored.
 type APIToken struct {
 	ID         int64
@@ -346,6 +357,15 @@ var schema = []string{
 		bucket VARCHAR(100) NOT NULL,
 		access_key VARCHAR(128) NOT NULL,
 		secret_enc TEXT NOT NULL,
+		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	`CREATE TABLE IF NOT EXISTS mail_settings (
+		id TINYINT UNSIGNED PRIMARY KEY,
+		host VARCHAR(255) NOT NULL,
+		port INT UNSIGNED NOT NULL,
+		username VARCHAR(255) NOT NULL DEFAULT '',
+		from_address VARCHAR(255) NOT NULL,
+		password_enc TEXT NOT NULL,
 		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 	`CREATE TABLE IF NOT EXISTS dashboard_settings (
@@ -741,7 +761,12 @@ func (s *Store) SetClientLogin(ctx context.Context, clientID int64, email, passw
 		if err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE users SET email = ?, password_hash = ?, password_changed_at = ? WHERE id = ?`, email, passwordHash, passwordChangeTime(), id)
+		// The developer sets this sign-in, so the email counts as confirmed and any open confirm link is cancelled.
+		_, err = tx.ExecContext(ctx, `UPDATE users SET email = ?, password_hash = ?, password_changed_at = ?, email_verified = 1 WHERE id = ?`, email, passwordHash, passwordChangeTime(), id)
+		if err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE email_checks SET used_at = NOW(3) WHERE user_id = ? AND used_at IS NULL`, id)
 		return err
 	})
 	if hasMySQLError(err, 1062) {
@@ -1179,6 +1204,21 @@ func (s *Store) GetDashboardAddress(ctx context.Context) (string, error) {
 func (s *Store) SaveDashboardAddress(ctx context.Context, address string) error {
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO dashboard_settings (id, address) VALUES (1, ?) ON DUPLICATE KEY UPDATE address = VALUES(address)`, address)
+	return err
+}
+
+// GetMailSettings returns the saved mail server. ErrNotFound means none is saved yet.
+func (s *Store) GetMailSettings(ctx context.Context) (MailSettings, error) {
+	var v MailSettings
+	err := s.db.QueryRowContext(ctx, `SELECT host, port, username, from_address, password_enc, updated_at FROM mail_settings WHERE id = 1`).Scan(&v.Host, &v.Port, &v.Username, &v.From, &v.PasswordEnc, &v.UpdatedAt)
+	return v, notFound(err)
+}
+
+// SaveMailSettings replaces the one settings row. The caller has already encrypted the password.
+func (s *Store) SaveMailSettings(ctx context.Context, v MailSettings) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO mail_settings (id, host, port, username, from_address, password_enc) VALUES (1, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE host = VALUES(host), port = VALUES(port), username = VALUES(username), from_address = VALUES(from_address), password_enc = VALUES(password_enc)`,
+		v.Host, v.Port, v.Username, v.From, v.PasswordEnc)
 	return err
 }
 

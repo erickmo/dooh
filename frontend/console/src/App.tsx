@@ -7,6 +7,7 @@ import ClientsList from './pages/ClientsList'
 import ClientDetail, { ClientAccess, ClientOverview, ClientShare } from './pages/ClientDetail'
 import DashboardPage from './pages/DashboardPage'
 import StoragePage from './pages/StoragePage'
+import MailSettingsPage from './pages/MailSettingsPage'
 
 function RequireAuth({ children }: { children: ReactNode }) {
   return getToken() ? children : <Navigate to="/login" replace />
@@ -41,6 +42,7 @@ export default function App() {
           <Route path="share" element={<ClientShare />} />
         </Route>
         <Route path="/storage" element={<StoragePage />} />
+        <Route path="/sign-up-email" element={<MailSettingsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>

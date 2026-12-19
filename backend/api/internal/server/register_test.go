@@ -76,13 +76,15 @@ func (f *fakeMail) lastToken(t *testing.T) string {
 	return m[1]
 }
 
-// signUpEnv is a test server with a fake mail sender and the dashboard address set.
+// signUpEnv is a test server with a fake mail sender and the dashboard address saved, as the console does.
 func signUpEnv(t *testing.T) (*testServer, *fakeMail) {
 	t.Helper()
 	env := newTestServer(t, true)
 	mailer := &fakeMail{wg: &env.srv.mailWG}
-	env.srv.mailer = mailer
-	env.srv.dashboardURL = "https://dashboard.test"
+	env.srv.mailOverride = mailer
+	if err := env.st.SaveDashboardAddress(context.Background(), "https://dashboard.test"); err != nil {
+		t.Fatal(err)
+	}
 	return env, mailer
 }
 
@@ -304,6 +306,7 @@ func TestRecipientCapHoldsWithoutCancellingLink(t *testing.T) {
 	postAt(t, env.ts, "/api/register", "", signUp("Cap", "cap@test.test"))
 	postAt(t, env.ts, "/api/register/resend", "", map[string]string{"email": "cap@test.test"})
 	postAt(t, env.ts, "/api/register/resend", "", map[string]string{"email": "cap@test.test"})
+	mailer.settle() // the account work and mail run after the reply
 	if mailer.count() != mailsPerRecipientPerHour {
 		t.Fatalf("%d emails, want %d", mailer.count(), mailsPerRecipientPerHour)
 	}
@@ -314,6 +317,7 @@ func TestRecipientCapHoldsWithoutCancellingLink(t *testing.T) {
 	if code, _ := postAt(t, env.ts, "/api/register/resend", "", map[string]string{"email": "cap@test.test"}); code != http.StatusAccepted {
 		t.Fatalf("capped resend: status %d, want the same 202", code)
 	}
+	mailer.settle()
 	if mailer.count() != mailsPerRecipientPerHour {
 		t.Fatalf("%d emails after the cap, want %d", mailer.count(), mailsPerRecipientPerHour)
 	}

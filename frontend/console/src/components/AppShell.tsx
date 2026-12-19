@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router'
-import { HardDrive, LayoutDashboard, LogOut, Menu, Search, User, Users, X, type LucideIcon } from 'lucide-react'
+import { HardDrive, LayoutDashboard, LogOut, Mail, Menu, Search, User, Users, X, type LucideIcon } from 'lucide-react'
 import { clearToken } from '../auth'
 import Logo from './Logo'
 
@@ -13,6 +13,7 @@ const MENU: NavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/clients', label: 'Clients', icon: Users },
   { to: '/storage', label: 'Storage', icon: HardDrive },
+  { to: '/sign-up-email', label: 'Sign-up email', icon: Mail },
 ]
 
 export default function AppShell({ children }: { children: ReactNode }) {

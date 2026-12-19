@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -15,8 +16,8 @@ import (
 )
 
 // Sign-up for new clients. A new client can sign in only after it opens the link sent to its email,
-// and enters the password it chose. The replies are the same whether or not an email has an account,
-// and mail goes out in the background, so the time taken does not show it either.
+// and enters the password it chose. The replies are the same whether or not an email has an account.
+// The account work and the mail run after the reply, so the time taken does not show it either.
 
 const (
 	signUpAttemptsPerHour    = 5  // sign-up and resend attempts from one visitor address
@@ -26,7 +27,7 @@ const (
 
 const signUpSentMessage = "Check your email for a link to finish sign-up. If it does not come, send the link again."
 
-// signUpClosedMessage is sent when no mail server is set up, so no one can sign up without a way to confirm.
+// signUpClosedMessage is sent when no mail server or dashboard address is saved, so no one can sign up without a way to confirm.
 const signUpClosedMessage = "Sign-up is not open yet."
 
 const confirmSubject = "Confirm your Promo Display sign-up"
@@ -49,9 +50,34 @@ func (s *Server) visitorAllowed(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// register makes a new client, or replaces an unconfirmed sign-up, and emails the confirm link.
+// mailKey is the address the per-recipient cap counts. The plus tag is dropped, so a+1@x.com and a+2@x.com
+// share one cap. The stored address keeps its tag.
+func mailKey(email string) string {
+	at := strings.LastIndexByte(email, '@')
+	if at < 0 {
+		return email
+	}
+	local := email[:at]
+	if plus := strings.IndexByte(local, '+'); plus >= 0 {
+		local = local[:plus]
+	}
+	return local + email[at:]
+}
+
+// signUpJob is one sign-up, ready to save and mail after the reply.
+type signUpJob struct {
+	name, email, zone, passwordHash, token, base string
+	sender                                       mail.Sender
+}
+
+// register checks the form, then saves the sign-up and sends the confirm link after the reply.
 func (s *Server) register(w http.ResponseWriter, r *http.Request) {
-	if s.mailer == nil {
+	sender, base, err := s.signUpSetup(r.Context())
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	if sender == nil {
 		writeError(w, http.StatusServiceUnavailable, signUpClosedMessage)
 		return
 	}
@@ -87,25 +113,10 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, "Pick a time zone from the list.")
 		return
 	}
-	ctx := r.Context()
+	// The hash costs the same for every email, so it stays in the request.
 	hash, err := auth.HashPassword(in.Password)
 	if err != nil {
 		s.fail(w, err)
-		return
-	}
-	// A confirmed account is left alone and gets the same reply, with no mail.
-	existing, err := s.store.UserByEmail(ctx, email)
-	if err == nil && existing.Verified {
-		writeJSON(w, http.StatusAccepted, map[string]string{"message": signUpSentMessage})
-		return
-	}
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
-		s.fail(w, err)
-		return
-	}
-	// Past the per-address cap nothing changes and no mail goes out. The reply stays the same.
-	if !s.recipientLimiter.Allow(email) {
-		writeJSON(w, http.StatusAccepted, map[string]string{"message": signUpSentMessage})
 		return
 	}
 	token, err := randomHex(32)
@@ -113,22 +124,45 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	job := signUpJob{name: name, email: email, zone: zone, passwordHash: hash, token: token, base: base, sender: sender}
+	s.inBackground(mailKey(email), func(ctx context.Context) error { return s.runSignUp(ctx, job) })
+	writeJSON(w, http.StatusAccepted, map[string]string{"message": signUpSentMessage})
+}
+
+// runSignUp saves the sign-up and sends the confirm email. It runs after the reply.
+func (s *Server) runSignUp(ctx context.Context, j signUpJob) error {
+	// A confirmed account is left alone: nothing changes and no mail goes out.
+	existing, err := s.store.UserByEmail(ctx, j.email)
+	if err == nil && existing.Verified {
+		return nil
+	}
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	// Past the per-address cap nothing changes and no mail goes out.
+	if !s.recipientLimiter.Allow(mailKey(j.email)) {
+		return nil
+	}
 	outcome, err := s.store.SignUp(ctx, store.SignUpInput{
-		Name: name, Email: email, PasswordHash: hash, TimeZone: zone, LinkHash: store.LinkHash(token),
+		Name: j.name, Email: j.email, PasswordHash: j.passwordHash, TimeZone: j.zone, LinkHash: store.LinkHash(j.token),
 	})
+	if err != nil {
+		return err
+	}
+	if outcome == store.SignUpTaken {
+		return nil
+	}
+	return j.sender.Send(ctx, j.email, confirmSubject, confirmBody(j.base, j.token))
+}
+
+// resendSignUp sends a new confirm link to a sign-up that has not confirmed yet. The link goes out after the reply.
+func (s *Server) resendSignUp(w http.ResponseWriter, r *http.Request) {
+	sender, base, err := s.signUpSetup(r.Context())
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	if outcome != store.SignUpTaken {
-		s.sendInBackground(email, confirmSubject, confirmBody(s.dashboardURL, token))
-	}
-	writeJSON(w, http.StatusAccepted, map[string]string{"message": signUpSentMessage})
-}
-
-// resendSignUp sends a new confirm link to a sign-up that has not confirmed yet.
-func (s *Server) resendSignUp(w http.ResponseWriter, r *http.Request) {
-	if s.mailer == nil {
+	if sender == nil {
 		writeError(w, http.StatusServiceUnavailable, signUpClosedMessage)
 		return
 	}
@@ -141,31 +175,39 @@ func (s *Server) resendSignUp(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	ctx := r.Context()
-	u, err := s.store.UnverifiedClientByEmail(ctx, cleanEmail(in.Email))
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
+	token, err := randomHex(32)
+	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	// Unknown, confirmed, or over the cap: the same reply, and nothing is sent.
-	if err == nil && s.recipientLimiter.Allow(u.Email) {
-		token, err := randomHex(32)
-		if err != nil {
-			s.fail(w, err)
-			return
-		}
-		err = s.store.ResendEmailCheck(ctx, u.ID, store.LinkHash(token))
-		switch {
-		case err == nil:
-			s.sendInBackground(u.Email, confirmSubject, confirmBody(s.dashboardURL, token))
-		case errors.Is(err, store.ErrNotFound):
-			// confirmed in the meantime; nothing to send
-		default:
-			s.fail(w, err)
-			return
-		}
-	}
+	email := cleanEmail(in.Email)
+	s.inBackground(mailKey(email), func(ctx context.Context) error {
+		return s.runResend(ctx, email, token, base, sender)
+	})
 	writeJSON(w, http.StatusAccepted, map[string]string{"message": signUpSentMessage})
+}
+
+// runResend replaces the link of an unconfirmed sign-up and mails the new one. An unknown, confirmed or
+// over-cap email changes nothing.
+func (s *Server) runResend(ctx context.Context, email, token, base string, sender mail.Sender) error {
+	u, err := s.store.UnverifiedClientByEmail(ctx, email)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !s.recipientLimiter.Allow(mailKey(u.Email)) {
+		return nil
+	}
+	err = s.store.ResendEmailCheck(ctx, u.ID, store.LinkHash(token))
+	if errors.Is(err, store.ErrNotFound) {
+		return nil // confirmed in the meantime; nothing to send
+	}
+	if err != nil {
+		return err
+	}
+	return sender.Send(ctx, u.Email, confirmSubject, confirmBody(base, token))
 }
 
 // verifySignUp opens a confirm link and checks the password chosen at sign-up. Only then is the email confirmed.
@@ -207,23 +249,47 @@ func (s *Server) verifySignUp(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// sendInBackground sends one email without making the request wait. A failure is only logged: the
-// sign-up stays, and the person can ask for the link again.
-func (s *Server) sendInBackground(to, subject, body string) {
+// inBackground runs one sign-up job after the reply has gone out. The job gets its own 30 second limit. A failure
+// is only logged, without the address: the person can ask for the link again.
+// key is the address the job is about. Jobs for one key run in the order their requests came in, so a resend
+// never runs before the sign-up it follows. The place in line is taken here, before the reply.
+func (s *Server) inBackground(key string, job func(ctx context.Context) error) {
+	done := make(chan struct{})
+	s.jobs.mu.Lock()
+	prev := s.jobs.last[key]
+	s.jobs.last[key] = done
+	s.jobs.mu.Unlock()
 	s.mailWG.Add(1)
 	go func() {
 		defer s.mailWG.Done()
+		defer func() {
+			s.jobs.mu.Lock()
+			if s.jobs.last[key] == done {
+				delete(s.jobs.last, key)
+			}
+			s.jobs.mu.Unlock()
+			close(done)
+		}()
+		if prev != nil {
+			<-prev
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		if err := s.mailer.Send(ctx, to, subject, body); err != nil {
-			s.log.Error("sign-up email not sent", "err", err)
+		if err := job(ctx); err != nil {
+			s.log.Error("sign-up step failed", "err", err)
 		}
 	}()
 }
 
-// confirmBody is the text of the confirm email. The link uses the dashboard address from the server
-// settings, never the address the request came in on.
-func confirmBody(dashboardURL, token string) string {
+// jobOrder holds, for each address, the done channel of its newest sign-up job.
+type jobOrder struct {
+	mu   sync.Mutex
+	last map[string]chan struct{}
+}
+
+// confirmBody is the text of the confirm email. The link uses the dashboard address saved in the console,
+// never the address the request came in on.
+func confirmBody(base, token string) string {
 	return fmt.Sprintf("Hello,\n\nOpen this link to confirm your email, then type the password you chose at sign-up. It works once and for 24 hours.\n\n%s/verify?token=%s\n\nIf you did not sign up, ignore this email.\n",
-		dashboardURL, token)
+		base, token)
 }

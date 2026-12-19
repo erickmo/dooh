@@ -13,7 +13,6 @@ import (
 
 	"promodisplay/internal/auth"
 	"promodisplay/internal/config"
-	"promodisplay/internal/mail"
 	"promodisplay/internal/secret"
 	"promodisplay/internal/server"
 	"promodisplay/internal/store"
@@ -69,24 +68,18 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	// Sign-up needs a way to send confirm links. With no mail server set, sign-up stays closed.
-	var mailer mail.Sender
-	switch {
-	case cfg.SMTPHost != "":
-		mailer = mail.SMTP{Host: cfg.SMTPHost, Port: cfg.SMTPPort, User: cfg.SMTPUser, Password: cfg.SMTPPassword, From: cfg.SMTPFrom}
-	case cfg.RegisterLogLinks:
-		mailer = mail.Logger{Log: log} // development only
-		log.Warn("REGISTER_LOG_LINKS is on: sign-up confirm links are written to the log. Never use this on live.")
+	if cfg.RegisterLogLinks {
+		log.Warn("REGISTER_LOG_LINKS is on: sign-up confirm links go to the log when no mail server is saved in the console. Never use this on live.")
 	}
+	// Sign-up needs a saved mail server and dashboard address in the console. Until then sign-up stays closed.
 	srv, err := server.New(server.Options{
-		Store:        st,
-		Tokens:       auth.NewTokens(cfg.AppSecret, 12*time.Hour),
-		ConsoleHost:  cfg.ConsoleHost,
-		TrustProxy:   cfg.TrustProxy,
-		Secrets:      box,
-		Log:          log,
-		Mail:         mailer,
-		DashboardURL: cfg.DashboardURL,
+		Store:            st,
+		Tokens:           auth.NewTokens(cfg.AppSecret, 12*time.Hour),
+		ConsoleHost:      cfg.ConsoleHost,
+		TrustProxy:       cfg.TrustProxy,
+		Secrets:          box,
+		Log:              log,
+		RegisterLogLinks: cfg.RegisterLogLinks,
 	})
 	if err != nil {
 		return err

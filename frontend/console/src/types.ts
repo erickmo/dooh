@@ -49,3 +49,13 @@ export type StorageSettings = {
   secret_saved: boolean
   configured: boolean
 }
+
+// The mail server for sign-up confirm emails. The password is never sent back, only whether one is saved.
+export type MailSettings = {
+  host: string
+  port: number
+  username: string
+  from: string
+  password_saved: boolean
+  configured: boolean
+}
