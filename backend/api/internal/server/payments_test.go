@@ -20,6 +20,7 @@ type paySite struct {
 	order  string
 	amount int64
 	status string
+	code   string
 }
 
 func (p *paySite) setStatus(status string) {
@@ -28,9 +29,15 @@ func (p *paySite) setStatus(status string) {
 	p.status = status
 }
 
+func (p *paySite) setCode(code string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.code = code
+}
+
 func newPaySite(t *testing.T) (*paySite, *httptest.Server) {
 	t.Helper()
-	site := &paySite{status: "pending"}
+	site := &paySite{status: "pending", code: "200"}
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		site.mu.Lock()
 		defer site.mu.Unlock()
@@ -52,8 +59,8 @@ func newPaySite(t *testing.T) (*paySite, *httptest.Server) {
 			return
 		}
 		if r.Method == http.MethodGet && site.order != "" && r.URL.Path == "/v2/"+site.order+"/status" {
-			_, _ = fmt.Fprintf(w, `{"status_code":"200","order_id":"%s","transaction_id":"tx-1","transaction_status":"%s","gross_amount":"%d.00"}`,
-				site.order, site.status, site.amount)
+			_, _ = fmt.Fprintf(w, `{"status_code":"%s","order_id":"%s","transaction_id":"tx-1","transaction_status":"%s","gross_amount":"%d.00"}`,
+				site.code, site.order, site.status, site.amount)
 			return
 		}
 		w.WriteHeader(http.StatusNotFound)
@@ -140,6 +147,24 @@ func TestOnlinePaymentIsCreditedOnceAndBought(t *testing.T) {
 	code, out = call(t, env.ts, "GET", "/api/admin/billing", client, nil)
 	if code != http.StatusOK || out["balance"] != float64(0) || out["storage_extra_mb"] != float64(100) {
 		t.Fatalf("billing after second look: status %d, %v; want no change", code, out)
+	}
+}
+
+// An order the site reports as expired is closed, even when the site answers with a status code other than 200.
+func TestExpiredOrderIsClosedWhateverTheStatusCode(t *testing.T) {
+	_, client, _, _, env := billingSetup(t)
+	site, ts := newPaySite(t)
+	env.srv.pay = midtrans.New("sb-test-key", ts.URL)
+	code, out := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"slots": 1})
+	if code != http.StatusCreated {
+		t.Fatalf("create: status %d, %v", code, out)
+	}
+	path := fmt.Sprintf("/api/admin/payments/%v", out["id"])
+	site.setCode("407")
+	site.setStatus("expire")
+	code, out = call(t, env.ts, "GET", path, client, nil)
+	if code != http.StatusOK || out["status"] != "failed" {
+		t.Fatalf("expired: status %d, %v; want failed", code, out)
 	}
 }
 

@@ -169,12 +169,15 @@ func (s *Server) askMidtrans(ctx context.Context, p store.Payment) (store.Paymen
 	if err != nil {
 		return p, err
 	}
-	if st.StatusCode != "200" {
-		return p, nil // "404": Midtrans has no payment for this order yet
+	if st.StatusCode == "404" {
+		return p, nil // Midtrans has no payment for this order yet
 	}
-	paid, err := strconv.ParseFloat(st.GrossAmount, 64)
-	if err != nil || int64(math.Round(paid)) != p.Amount {
-		return p, fmt.Errorf("order %s: Midtrans amount %q does not match %d", p.OrderID, st.GrossAmount, p.Amount)
+	// The status words decide what happens (paid, expired, cancelled), whatever the code is.
+	if st.TransactionStatus == "settlement" {
+		paid, err := strconv.ParseFloat(st.GrossAmount, 64)
+		if err != nil || int64(math.Round(paid)) != p.Amount {
+			return p, fmt.Errorf("order %s: Midtrans amount %q does not match %d", p.OrderID, st.GrossAmount, p.Amount)
+		}
 	}
 	return s.store.SettleOrder(ctx, p.OrderID, st.TransactionStatus, st.TransactionID)
 }

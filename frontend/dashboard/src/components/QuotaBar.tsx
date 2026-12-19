@@ -127,7 +127,7 @@ function BuyDialog({ packs, start, onClose, onDone }: { packs: StoragePack[]; st
     slots: screens ? slots : 0,
   }
   const canBuy = choice.pack_qty > 0 || choice.slots > 0
-  const key = `${choice.pack_id}:${choice.pack_qty}:${choice.slots}`
+  const key = JSON.stringify(choice)
   const shown = priced?.key === key ? priced : undefined
 
   // The price is asked again whenever the choice changes. An answer for an old choice is ignored.
