@@ -6,7 +6,7 @@ import { api, errorText } from '../api'
 import type { Section } from '../types'
 import '../styles/cd-content.css'
 
-// New or renamed section of a station group. Its promos stay in the group when it is renamed.
+// New or renamed section of a screen group. Its promos stay in the group when it is renamed.
 export default function SectionDialog({
   groupId,
   section,

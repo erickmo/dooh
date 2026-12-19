@@ -24,7 +24,7 @@ function KpiCard({ label, hint, to, value, error, onRetry }: { label: string; hi
   )
 }
 
-// Overview of this client's data: how many station groups, screens and templates, and the newest screens.
+// Overview of this client's data: how many screen groups, screens and templates, and the newest screens.
 // The top part sits on the purple gradient band (.dash-hero), like the ui2 overview.
 export default function DashboardPage() {
   const navigate = useNavigate()
@@ -50,7 +50,7 @@ export default function DashboardPage() {
   // With no slides yet, the button opens the first group's promo slide popup straight from its address.
   const firstGroup = groups.data?.[0]
   const next = !hasGroup
-    ? { label: 'New station group', to: '/groups?dialog=new-group' }
+    ? { label: 'New screen group', to: '/groups?dialog=new-group' }
     : !hasSlides
       ? { label: 'Add promo slides', to: firstGroup ? `/groups/${firstGroup.id}?dialog=new-content` : '/groups' }
       : !hasScreen
@@ -60,9 +60,9 @@ export default function DashboardPage() {
   return (
     <>
       <section className="dash-hero">
-        <PageHeader title="Dashboard" subtitle="Your station groups, screens and templates at a glance." />
+        <PageHeader title="Dashboard" subtitle="Your screen groups, screens and templates at a glance." />
         <div className="dash-kpis">
-          <KpiCard label="Station groups" hint="Groups that hold your screens." to="/groups" value={groups.data?.length} error={groups.error} onRetry={groups.reload} />
+          <KpiCard label="Screen groups" hint="Groups that hold your screens." to="/groups" value={groups.data?.length} error={groups.error} onRetry={groups.reload} />
           <KpiCard label="Screens" hint="Screens that show promos." to="/stations" value={stations.data?.length} error={stations.error} onRetry={stations.reload} />
           <KpiCard label="Looks to pick from" hint="Choose one for each screen that does not use group settings." to="/templates" value={templates.data?.length} error={templates.error} onRetry={templates.reload} />
         </div>
@@ -71,7 +71,7 @@ export default function DashboardPage() {
         <Card className="dashboard-card" title="Start here" footer={<Link to={next.to} className="btn-primary">{next.label}</Link>}>
           <ol className="start-steps">
             <li>
-              Make a station group. It holds the look, timing, logo, colours, news and promo slides.
+              Make a screen group. It holds the look, timing, logo, colours, news and promo slides.
               {hasGroup && <span className="start-done">Done</span>}
             </li>
             <li>
@@ -97,7 +97,7 @@ export default function DashboardPage() {
           columns={columns}
           onRowClick={(s) => navigate(`/stations/${s.id}`)}
           loading={stations.loading && stations.data === undefined}
-          empty={stations.error ? 'Could not load the screens. Reload the page to try again.' : 'No screens yet. Add one under Screens, after you make a station group.'}
+          empty={stations.error ? 'Could not load the screens. Reload the page to try again.' : 'No screens yet. Open a screen group and use New screen to add one.'}
         />
       </Card>
     </>

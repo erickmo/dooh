@@ -129,10 +129,10 @@ function startNews(group: Group | undefined): NewsItem[] {
 }
 
 function dialogTitle(group: Group | undefined) {
-  return group ? 'Edit station group' : 'New station group'
+  return group ? 'Edit screen group' : 'New screen group'
 }
 
-// New or edit station group, in a form dialog. The templates load first.
+// New or edit screen group, in a form dialog. The templates load first.
 // The layout, timing and branding here are what screens use when they turn on group settings.
 export default function GroupDialog({ group, onSaved, onClose }: { group?: Group; onSaved: (g: Group) => void; onClose: () => void }) {
   const templates = useLoad<Template[]>('/admin/templates')

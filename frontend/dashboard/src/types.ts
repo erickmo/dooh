@@ -1,6 +1,6 @@
 // Shapes returned by the admin API (contract v3). Secrets are never returned.
 
-// A station group: its layout and timing (screens inherit them when they turn on group settings), its branding
+// A screen group: its layout and timing (screens inherit them when they turn on group settings), its branding
 // (logo, footer news, color), the sections of a look with sections, and its promo slides.
 export type Group = {
   id: number
@@ -27,7 +27,7 @@ export type Group = {
   updated_at: string
 }
 
-// A part of a station group, for one kind of promo (for example product promos or membership invitations).
+// A part of a screen group, for one kind of promo (for example product promos or membership invitations).
 export type Section = {
   id: number
   group_id: number
@@ -72,7 +72,7 @@ export type TimeZone = 'Asia/Jakarta' | 'Asia/Makassar' | 'Asia/Jayapura'
 export type BannerFormat = 'full' | 'half' | 'strip'
 export type BannerPosition = 'top' | 'bottom' | 'left' | 'right' | 'center'
 
-// One slide: a product promo or a banner. It belongs to a station group and shows on every screen in that group.
+// One slide: a product promo or a banner. It belongs to a screen group and shows on every screen in that group.
 // kind is set when it is made and never changes. Fields of the other kind come back empty ("", 0, null or false).
 export type Content = {
   id: number

@@ -79,7 +79,7 @@ export default function TemplatesList() {
       <PageHeader
         title="Templates"
         badge={templates.data && <Badge>{count(templates.data.length, 'look', 'looks')}</Badge>}
-        subtitle="A template is a look a screen can use. Pick one on a station group, or on a screen that does not use group settings."
+        subtitle="A template is a look a screen can use. Pick one on a screen group, or on a screen that does not use group settings."
       />
       <LoadMessage state={templates} failText="Could not load templates." />
       {templates.data?.length === 0 && <p className="muted">No templates found.</p>}

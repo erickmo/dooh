@@ -11,7 +11,7 @@ import { count } from '../format'
 import type { Group } from '../types'
 import GroupDialog from './GroupDialog'
 
-// Station groups: every screen belongs to one group. Row opens the group. New group has its own address: ?dialog=new-group.
+// Screen groups: every screen belongs to one group. Row opens the group. New group has its own address: ?dialog=new-group.
 export default function GroupsList() {
   const navigate = useNavigate()
   const groups = useLoad<Group[]>('/admin/groups')
@@ -24,18 +24,18 @@ export default function GroupsList() {
 
   return (
     <>
-      <Breadcrumbs items={[{ label: 'Station groups' }]} />
+      <Breadcrumbs items={[{ label: 'Screen groups' }]} />
       <PageHeader
-        title="Station groups"
+        title="Screen groups"
         subtitle={groups.data && count(groups.data.length, 'group', 'groups')}
         actions={
           <button type="button" className="btn-primary" onClick={() => open('new-group')}>
-            <Plus size={16} aria-hidden="true" /> New station group
+            <Plus size={16} aria-hidden="true" /> New screen group
           </button>
         }
       />
-      <p className="muted">A station group holds the look, timing, logo, colours, news and promo slides. Every screen belongs to one group.</p>
-      {groups.error && <LoadMessage state={groups} failText="Could not load station groups." />}
+      <p className="muted">A screen group holds the look, timing, logo, colours, news and promo slides. Every screen belongs to one group.</p>
+      {groups.error && <LoadMessage state={groups} failText="Could not load screen groups." />}
       <section className="card">
         <DataTable
           rows={page}
@@ -45,7 +45,7 @@ export default function GroupsList() {
           onSort={list.toggleSort}
           onRowClick={(g) => navigate(`/groups/${g.id}`)}
           loading={groups.loading && groups.data === undefined}
-          empty={groups.error ? null : 'No station groups yet. Add one with New station group.'}
+          empty={groups.error ? null : 'No screen groups yet. Add one with New screen group.'}
         />
         <Pager start={list.start} pageLength={list.pageLength} total={total} onStart={list.setStart} onPageLength={list.setPageLength} />
       </section>

@@ -3,17 +3,17 @@ import { Link } from 'react-router'
 import { Images, Layers, Maximize, Minus, Monitor, Plus, Tv, type LucideIcon } from 'lucide-react'
 import '../styles/dsh-flow.css'
 
-// How the pieces fit together, drawn on a canvas you can drag and zoom: a station group, its promo slides,
+// How the pieces fit together, drawn on a canvas you can drag and zoom: a screen group, its promo slides,
 // its screens, and the TV browser. Each step opens its page; the TV browser is outside the app.
 type Step = { title: string; note: string; icon: LucideIcon; to?: string; outside?: string }
 const STEPS: Step[] = [
-  { title: 'Station group', note: 'Holds the look, timing and logo.', icon: Layers, to: '/groups' },
+  { title: 'Screen group', note: 'Holds the look, timing and logo.', icon: Layers, to: '/groups' },
   { title: 'Promo slides', note: 'Added on the group page.', icon: Images, to: '/groups' },
   { title: 'Screens', note: 'Each one shows its group.', icon: Monitor, to: '/stations' },
   { title: 'TV browser', note: 'Opens the screen link.', icon: Tv, outside: 'On the TV, not in this app' },
 ]
 const DESCRIPTION =
-  'A station group holds the look and the promo slides. Its screens show them. Each screen opens its link in the TV browser.'
+  'A screen group holds the look and the promo slides. Its screens show them. Each screen opens its link in the TV browser.'
 
 // Node size per layout: wider and shorter when stacked, so the text stays big enough on a phone.
 const SIZE = { row: { w: 200, h: 150 }, column: { w: 280, h: 130 } }

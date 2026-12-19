@@ -50,7 +50,7 @@ th { background: #f6f7fb; }
 <li>Every request goes to the base address over HTTPS.</li>
 <li>Responses are JSON, except a successful delete, which has no body.</li>
 <li>Send <code>multipart/form-data</code> when you create or change a promo slide, because the picture is a file. Use JSON for the token steps.</li>
-<li>Each API token belongs to one client. It can only read and change that client's station groups and promo slides.</li>
+<li>Each API token belongs to one client. It can only read and change that client's screen groups and promo slides.</li>
 </ul>
 
 <h2 id="token">Step 1: Get an API token</h2>
@@ -67,7 +67,7 @@ th { background: #f6f7fb; }
 <p>Sign-in is limited. After 10 wrong tries from one address, sign-in is blocked for 10 minutes.</p>
 
 <h2 id="groups">Step 2: Find the group id</h2>
-<p>Every promo slide belongs to one station group. The slides show on every screen in that group. You need the group's <code>id</code> for the endpoints below.</p>
+<p>Every promo slide belongs to one screen group. The slides show on every screen in that group. You need the group's <code>id</code> for the endpoints below.</p>
 <p><span class="method">GET</span> <code>/api/admin/groups</code> with the header <code>Authorization: Bearer SESSION_TOKEN</code> returns your groups. Each group has an <code>id</code>, a <code>name</code>, its <code>template</code>, its timing, and a <code>content_count</code>.</p>
 <p>This step uses the session token from Step 1, Way B. It does not use the API token.</p>
 

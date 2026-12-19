@@ -5,6 +5,7 @@ import Breadcrumbs from '../components/Breadcrumbs'
 import ConfirmDialog from '../components/ConfirmDialog'
 import GrpPaged from '../components/GrpPaged'
 import GrpSlideCard from '../components/GrpSlideCard'
+import ScreenGroupInfo from '../components/ScreenGroupInfo'
 import { LoadMessage } from '../components/AsyncCard'
 import { Card, EmptyState } from '../components/ui'
 import { api, errorText } from '../api'
@@ -20,7 +21,7 @@ import SectionDialog from './SectionDialog'
 import StationDialog from './StationDialog'
 import '../styles/grp-detail.css'
 
-// One station group: its layout and timing, its sections and promo slides (add, edit, delete), its screens, and delete.
+// One screen group: its layout and timing, its sections and promo slides (add, edit, delete), its screens, and delete.
 // Each dialog has its own address, for example ?dialog=edit-content&item=5 (see data/dialogUrl.ts).
 export default function GroupDetail() {
   const { id } = useParams()
@@ -180,15 +181,18 @@ export default function GroupDetail() {
 
   return (
     <div className="grp-page">
-      <Breadcrumbs items={[{ label: 'Station groups', to: '/groups' }, { label: g?.name ?? 'Station group' }]} />
+      <Breadcrumbs items={[{ label: 'Screen groups', to: '/groups' }, { label: g?.name ?? 'Screen group' }]} />
       <header className="grp-hero" style={g?.color ? { ['--grp-accent' as string]: g.color } : undefined}>
         <div className="grp-hero-main">
           <span className="grp-hero-icon" aria-hidden="true">
             <Monitor size={24} />
           </span>
           <div className="grp-hero-text">
-            <p className="grp-eyebrow">Station group</p>
-            <h1>{g?.name ?? 'Station group'}</h1>
+            <p className="grp-eyebrow">Screen group</p>
+            <div className="sgi-title">
+              <h1>{g?.name ?? 'Screen group'}</h1>
+              <ScreenGroupInfo />
+            </div>
             {g && (
               <ul className="grp-chips" aria-label="About this group">
                 {stations.data && (
@@ -216,7 +220,7 @@ export default function GroupDetail() {
           </div>
         )}
       </header>
-      {!g && <LoadMessage state={group} failText="Could not load this station group." />}
+      {!g && <LoadMessage state={group} failText="Could not load this screen group." />}
       {g && (
         <>
           <div className="grp-summary">
@@ -405,9 +409,9 @@ export default function GroupDetail() {
             )}
           </Card>
 
-          <section className="grp-danger" aria-label="Delete this station group">
+          <section className="grp-danger" aria-label="Delete this screen group">
             <div>
-              <h2>Delete this station group</h2>
+              <h2>Delete this screen group</h2>
               <p className="muted small">
                 {hasScreens
                   ? `This group has ${count(groupStations.length, 'screen', 'screens')}. Move or delete them before you delete the group.`
@@ -500,7 +504,7 @@ export default function GroupDetail() {
       />
       <ConfirmDialog
         open={dialog === 'delete-group'}
-        title="Delete this station group?"
+        title="Delete this screen group?"
         message="The group, its promo slides and their pictures are removed. This cannot be undone."
         confirmLabel="Delete"
         danger

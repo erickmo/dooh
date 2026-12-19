@@ -1000,7 +1000,7 @@ func (s *Server) checkStation(r *http.Request, in *stationInput) (string, error)
 	}
 	_, err := s.store.GetGroup(r.Context(), clientID(r), in.GroupID)
 	if errors.Is(err, store.ErrNotFound) {
-		return "Pick a station group.", nil
+		return "Pick a screen group.", nil
 	}
 	return "", err
 }

@@ -45,7 +45,7 @@ export default function Login() {
       <section className="login-card">
         <Logo height={36} />
         <h1>Sign in</h1>
-        <p className="muted">Sign in to see your station groups, screens and templates.</p>
+        <p className="muted">Sign in to see your screen groups, screens and templates.</p>
         <form onSubmit={onSubmit} noValidate>
           <Field label="Email">
             <input className="ctl" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />

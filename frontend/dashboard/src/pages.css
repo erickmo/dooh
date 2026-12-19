@@ -4247,7 +4247,7 @@ textarea.ctl {
   transform: translateX(18px);
 }
 
-/* A section of a station group on its group page: heading row, then its promo slides. */
+/* A section of a screen group on its group page: heading row, then its promo slides. */
 .section-block + .section-block {
   margin-top: 20px;
 }

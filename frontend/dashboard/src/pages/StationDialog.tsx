@@ -190,7 +190,7 @@ function StationForm({
             {groups.length === 0 && (
               <div className="field full">
                 <p className="alert alert-warning">
-                  A screen needs a station group. <a href="/groups?dialog=new-group" target="_blank" rel="noopener noreferrer">Add a station group</a> in a new tab. Then reload this page. The screen form opens again by itself.
+                  A screen needs a screen group. <a href="/groups?dialog=new-group" target="_blank" rel="noopener noreferrer">Add a screen group</a> in a new tab. Then reload this page. The screen form opens again by itself.
                 </p>
               </div>
             )}

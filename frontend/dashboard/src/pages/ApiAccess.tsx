@@ -190,7 +190,7 @@ export default function ApiAccess() {
             </div>
           </header>
           {(groups.error || groups.data === undefined) && <LoadMessage state={groups} failText="Could not load your groups." />}
-          {groups.data?.length === 0 && <p className="muted small">No station groups yet. Add one first.</p>}
+          {groups.data?.length === 0 && <p className="muted small">No screen groups yet. Add one first.</p>}
           {groups.data && groups.data.length > 0 && (
             <ul className="api-group-list">
               {groups.data.map((g) => (

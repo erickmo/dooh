@@ -41,7 +41,7 @@ export default function StationsList() {
           </button>
         }
       />
-      <p className="muted">A screen is one TV. It belongs to one station group and shows that group’s promo slides.</p>
+      <p className="muted">A screen is one TV. It belongs to one screen group and shows that group’s promo slides.</p>
       {stations.error && <LoadMessage state={stations} failText="Could not load screens." />}
       <section className="card">
         <DataTable
