@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { Eye, Layers, Monitor } from 'lucide-react'
+import { Eye, Layers, Monitor, Palette } from 'lucide-react'
 import Breadcrumbs from '../components/Breadcrumbs'
 import SectionFilter from '../components/SectionFilter'
+import StyleFilter from '../components/StyleFilter'
 import { sectionTag } from '../data/sections'
+import { styleLabel, styleOf, type Style } from '../data/styles'
 import { LoadMessage } from '../components/AsyncCard'
 import { Badge, PageHeader } from '../components/ui'
 import TplPreviewDialog, { TplThumb } from '../components/TplPreviewDialog'
@@ -10,7 +12,7 @@ import { useLoad } from '../data/useLoad'
 import { count } from '../format'
 import type { Template } from '../types'
 
-// Read only: templates are fixed looks, each tagged with how many sections of its group it shows. One card per template; its only action opens a bigger, read-only preview.
+// Read only: templates are fixed looks, each tagged with its style and with how many sections of its group it shows. One card per template; its only action opens a bigger, read-only preview.
 // What each look does on the screen, in plain words. Ids match the server.
 const DESCRIPTIONS: Record<string, string> = {
   classic: 'One promo at a time. Each slides in from the right.',
@@ -47,8 +49,9 @@ const DESCRIPTIONS: Record<string, string> = {
 export default function TemplatesList() {
   const templates = useLoad<Template[]>('/admin/templates')
   const [sections, setSections] = useState(0)
+  const [style, setStyle] = useState<Style | ''>('')
   const [preview, setPreview] = useState<Template | null>(null)
-  const shown = templates.data?.filter((t) => sections === 0 || t.sections === sections)
+  const shown = templates.data?.filter((t) => (sections === 0 || t.sections === sections) && (style === '' || styleOf(t.id) === style))
 
   return (
     <div className="tpl-page">
@@ -62,11 +65,20 @@ export default function TemplatesList() {
       {templates.data?.length === 0 && <p className="muted">No templates found.</p>}
       {templates.data && templates.data.length > 0 && (
         <div className="tpl-toolbar">
-          <SectionFilter templates={templates.data} value={sections} onChange={setSections} />
+          <div className="tpl-filter">
+            <span className="tpl-filter-label">Sections</span>
+            <SectionFilter templates={templates.data} value={sections} onChange={setSections} />
+          </div>
+          <div className="tpl-filter">
+            <span className="tpl-filter-label">Style</span>
+            <StyleFilter templates={templates.data} value={style} onChange={setStyle} />
+          </div>
         </div>
       )}
       <div className="tpl-grid">
-        {shown?.map((t) => (
+        {shown?.map((t) => {
+          const s = styleOf(t.id)
+          return (
           <article key={t.id} className="tpl-card">
             {/* shortcut: thumbnails are PNGs of the real player with sample promos, remake them when a template changes */}
             <button type="button" className="tpl-card-media" onClick={() => setPreview(t)} aria-label={`Preview the ${t.name} template`}>
@@ -78,6 +90,13 @@ export default function TemplatesList() {
             <div className="tpl-card-body">
               <div className="tpl-card-title">
                 <h2>{t.name}</h2>
+              </div>
+              <div className="tpl-tags">
+                {s && (
+                  <span className={`tpl-chip tpl-style-${s}`}>
+                    <Palette size={12} aria-hidden /> {styleLabel(s)}
+                  </span>
+                )}
                 <span className="tpl-chip">
                   <Layers size={12} aria-hidden /> {sectionTag(t.sections)}
                 </span>
@@ -94,8 +113,17 @@ export default function TemplatesList() {
               </button>
             </footer>
           </article>
-        ))}
+          )
+        })}
       </div>
+      {templates.data && templates.data.length > 0 && shown?.length === 0 && (
+        <div className="tpl-empty">
+          <p className="muted">No looks match these filters.</p>
+          <button type="button" className="btn-outline btn-small" onClick={() => { setSections(0); setStyle('') }}>
+            Show all looks
+          </button>
+        </div>
+      )}
       <TplPreviewDialog template={preview} description={preview ? (DESCRIPTIONS[preview.id] ?? '') : ''} onClose={() => setPreview(null)} />
     </div>
   )
