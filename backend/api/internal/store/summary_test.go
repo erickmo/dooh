@@ -102,8 +102,8 @@ func TestScreenCountsPerGroup(t *testing.T) {
 	}
 	for i := 0; i < 2; i++ {
 		key := fmt.Sprintf("%032d", time.Now().UnixNano()+int64(i))
-		st := Station{ClientID: clientID, Name: fmt.Sprintf("screen %d", i), Template: "classic", Width: 1920, Height: 1080, GroupID: full.ID, SlideSeconds: 5, RefreshSeconds: 300, ItemsPerPage: 6, Key: key}
-		if err := s.SaveStation(ctx, &st); err != nil {
+		st := Screen{ClientID: clientID, Name: fmt.Sprintf("screen %d", i), Template: "classic", Width: 1920, Height: 1080, GroupID: full.ID, SlideSeconds: 5, RefreshSeconds: 300, ItemsPerPage: 6, Key: key}
+		if err := s.SaveScreen(ctx, &st); err != nil {
 			t.Fatal(err)
 		}
 	}

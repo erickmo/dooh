@@ -9,7 +9,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': 'http://localhost:8080',
-      '/station': 'http://localhost:8080',
+      '/screen': 'http://localhost:8080',
     },
   },
   build: {

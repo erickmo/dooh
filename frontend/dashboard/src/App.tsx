@@ -9,8 +9,8 @@ import TimeZone, { type TimeZoneSettings } from './pages/TimeZone'
 import DashboardPage from './pages/DashboardPage'
 import GroupsList from './pages/GroupsList'
 import GroupDetail from './pages/GroupDetail'
-import StationsList from './pages/StationsList'
-import StationDetail from './pages/StationDetail'
+import ScreensList from './pages/ScreensList'
+import ScreenDetail from './pages/ScreenDetail'
 import TemplatesList from './pages/TemplatesList'
 import ApiAccess from './pages/ApiAccess'
 import Password from './pages/Password'
@@ -59,10 +59,11 @@ export default function App() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/groups" element={<GroupsList />} />
         <Route path="/groups/:id" element={<GroupDetail />} />
-        <Route path="/stations" element={<StationsList />} />
-        <Route path="/stations/new" element={<Navigate to="/stations" replace />} />
-        <Route path="/stations/:id" element={<StationDetail />} />
-        <Route path="/stations/:id/edit" element={<Navigate to="/stations" replace />} />
+        <Route path="/screens" element={<ScreensList />} />
+        <Route path="/screens/new" element={<Navigate to="/screens" replace />} />
+        <Route path="/screens/:id" element={<ScreenDetail />} />
+        <Route path="/screens/:id/edit" element={<Navigate to="/screens" replace />} />
+        <Route path="/stations/*" element={<Navigate to="/screens" replace />} />
         <Route path="/templates" element={<TemplatesList />} />
         <Route path="/designs" element={<Navigate to="/templates" replace />} />
         <Route path="/api-access" element={<ApiAccess />} />

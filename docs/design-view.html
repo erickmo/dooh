@@ -129,19 +129,19 @@ th { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(-
       <h3>Master server (one place)</h3>
       <ul>
         <li>Data connections and their keys</li>
-        <li>List of stations</li>
+        <li>List of screens</li>
         <li>Designs</li>
         <li>Admin page (password)</li>
-        <li>Promos and pictures for stations</li>
+        <li>Promos and pictures for screens</li>
       </ul>
     </div>
     <div class="arrow">screens get data from master only</div>
     <div class="box">
-      <h3>Stations (screens)</h3>
+      <h3>Screens (screens)</h3>
       <ul><li>Shop front (wide)</li><li>Counter (tall)</li><li>More screens</li></ul>
     </div>
   </div>
-  <p class="note">You manage everything on the admin page. Stations never see the data source address or its key.</p>
+  <p class="note">You manage everything on the admin page. Screens never see the data source address or its key.</p>
 
   <h2>2. Screen designs</h2>
   <p class="lead">A design takes the promo list and the screen size, then draws the slides. Each design is one file, and it sets its own animation. New designs can be added later. Both examples cycle through the same three sample products.</p>
@@ -169,12 +169,12 @@ th { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(-
   <div class="admin">
     <div class="bar">
       <b>Promo Display · Master</b>
-      <span class="tab on">Stations</span>
+      <span class="tab on">Screens</span>
       <span class="tab">Data connections</span>
       <span class="tab">Designs</span>
     </div>
     <table>
-      <tr><th>Station</th><th>Design</th><th>Screen size</th><th>Data connection</th><th>Station key</th><th></th></tr>
+      <tr><th>Screen</th><th>Design</th><th>Screen size</th><th>Data connection</th><th>Screen key</th><th></th></tr>
       <tr><td>Shop front</td><td>Classic</td><td>1920 × 1080</td><td>ERPNext test</td><td class="mask">k7f9…2a</td><td><span class="btn">Edit</span></td></tr>
       <tr><td>Counter</td><td>Bold</td><td>1080 × 1920</td><td>ERPNext test</td><td class="mask">p2d8…9e</td><td><span class="btn">Edit</span></td></tr>
       <tr><td>Back room</td><td>Classic</td><td>1920 × 1080</td><td>ERPNext test</td><td class="mask">q1m4…c7</td><td><span class="btn">Edit</span></td></tr>
@@ -190,9 +190,9 @@ th { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(-
   <div class="card">
     <table>
       <tr><th>Screen asks for</th><th>Master gives back</th></tr>
-      <tr><td><code>/station/&lt;key&gt;/config</code></td><td>Name, design, screen width and height, slide time, refresh time</td></tr>
-      <tr><td><code>/station/&lt;key&gt;/promos</code></td><td>List of promos. Same shape for every data source.</td></tr>
-      <tr><td><code>/station/&lt;key&gt;/picture/&lt;promo id&gt;</code></td><td>The picture for one promo</td></tr>
+      <tr><td><code>/screen/&lt;key&gt;/config</code></td><td>Name, design, screen width and height, slide time, refresh time</td></tr>
+      <tr><td><code>/screen/&lt;key&gt;/promos</code></td><td>List of promos. Same shape for every data source.</td></tr>
+      <tr><td><code>/screen/&lt;key&gt;/picture/&lt;promo id&gt;</code></td><td>The picture for one promo</td></tr>
     </table>
     <p class="note">A screen only needs its own key. No admin login.</p>
   </div>

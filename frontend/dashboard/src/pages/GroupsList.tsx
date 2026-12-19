@@ -18,7 +18,7 @@ export default function GroupsList() {
   const { dialog, open, close } = useDialogUrl()
   const columns: Column<Group>[] = [
     { key: 'name', header: 'Name', sortBy: (g) => g.name, render: (g) => g.name },
-    { key: 'screens', header: 'Screens', align: 'end', sortBy: (g) => g.station_count, render: (g) => g.station_count },
+    { key: 'screens', header: 'Screens', align: 'end', sortBy: (g) => g.screen_count, render: (g) => g.screen_count },
   ]
   const { list, sortKey, sortOrder, page, total } = useListPage(groups.data, columns)
 

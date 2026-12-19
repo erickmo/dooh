@@ -7,60 +7,60 @@ Revised 2026-12-15: sections inside screen groups; a screen can show one section
 ## What it is
 
 Screens that show promo slides: picture, name, price, promo dates, promo scheme.
-Each screen is a **station**. One **master** server manages all screen groups, stations, promo contents and templates.
+Each screen is a **screen**. One **master** server manages all screen groups, screens, promo contents and templates.
 
 ## The main rule
 
-Stations only talk to the master. A station never holds anything but its station key.
+Screens only talk to the master. A screen never holds anything but its screen key.
 
 ## Parts
 
 1. **Master server**
-   - **Screen groups**: name only. One group has many stations.
-   - **Stations**: name, template, screen width and height, group, settings (slide seconds, refresh seconds, items per page), station key, and the one section it shows (or all). A station uses one template.
+   - **Screen groups**: name only. One group has many screens.
+   - **Screens**: name, template, screen width and height, group, settings (slide seconds, refresh seconds, items per page), screen key, and the one section it shows (or all). A screen uses one template.
    - **Sections**: parts of one screen group, for one kind of promo (for example Product promo or Membership invitation). A section has a name only. Deleting a section moves its promos to no section.
    - **Contents**: one item each, of two kinds. A **promo** is one product slide: section (or none), name, promo title, price, old price, currency, promo dates and time, discount percent, picture. A **banner** is a label and caption drawn over the slides: format (`full`, `half` or `strip`, a third of the screen), position (top, bottom, left, right or center), label, caption. A banner has no picture. Its price, dates, discount and section are not used on the screen. Each promo also has show time (on or off) and time zone (WIB, WITA or WIT). The time zone is kept for the admin; the screen does not show it. Set only through the Content API. The picture is stored in object storage (DigitalOcean Space); the database keeps only its object key.
    - **Client API tokens**: created and revoked in the client dashboard. Valid for that client only. Only a SHA-256 hash is stored. The token is shown once, at creation.
-   - **Admin page**: password protected. Manage screen groups, stations, templates and API tokens. Contents are read-only here.
-   - **Station API**: gives each station its settings, its promo list and its pictures.
+   - **Admin page**: password protected. Manage screen groups, screens, templates and API tokens. Contents are read-only here.
+   - **Screen API**: gives each screen its settings, its promo list and its pictures.
    - **Content API**: lets a client add, change and delete contents with its API token.
-   - **Picture route**: answers with a short signed link to the stored picture of a content. Stations never get any other address.
+   - **Picture route**: answers with a short signed link to the stored picture of a content. Screens never get any other address.
 2. **Templates**: one file per template. Takes the common promo format and the screen size, and draws the slides. Each template also sets its own animation. New template = new file.
-3. **Station page**: opens in the screen's browser with the station key in the address. Reads its settings and promos, shows slides, refreshes itself.
+3. **Screen page**: opens in the screen's browser with the screen key in the address. Reads its settings and promos, shows slides, refreshes itself.
 
 ## Common promo format
 
 `id, kind, name, promo_title, caption, price, old_price, currency, promo_start, promo_end, show_time, time_zone, discount_percent, banner_format, banner_position`
 
-`picture` is a master address, for a promo only (for example `/station/<key>/picture/<content_id>`).
+`picture` is a master address, for a promo only (for example `/screen/<key>/picture/<content_id>`).
 
-## Station API (only its own key, no admin login)
+## Screen API (only its own key, no admin login)
 
-- `GET /station/{key}/config`: name, template, width, height, slide_seconds, refresh_seconds, items_per_page
-- `GET /station/{key}/promos`: list of promos in the common format
-- `GET /station/{key}/picture/{content_id}`: answers 302 to a short signed link to the picture in object storage (DigitalOcean Spaces). Only contents of this screen's group can be fetched; other contents give 404. 503 while storage is not set (Storage page in the console) or the link cannot be made. It never fetches an address set by a client.
+- `GET /screen/{key}/config`: name, template, width, height, slide_seconds, refresh_seconds, items_per_page
+- `GET /screen/{key}/promos`: list of promos in the common format
+- `GET /screen/{key}/picture/{content_id}`: answers 302 to a short signed link to the picture in object storage (DigitalOcean Spaces). Only contents of this screen's group can be fetched; other contents give 404. 503 while storage is not set (Storage page in the console) or the link cannot be made. It never fetches an address set by a client.
 
 ## Admin API (admin password)
 
-- Screen groups: list, create, edit, delete. Delete is refused while the group has stations.
-- Stations: list, create, edit, delete. Shows the station key and the screen link.
+- Screen groups: list, create, edit, delete. Delete is refused while the group has screens.
+- Screens: list, create, edit, delete. Shows the screen key and the screen link.
 - Templates: list (read from the template files)
 - API tokens: list, create (token shown once), revoke
-- Contents: read-only list for each station
+- Contents: read-only list for each screen
 
 ## Data flow
 
 Client's system → Content API (API token) → MariaDB.
-Screen → master (station key) → MariaDB.
+Screen → master (screen key) → MariaDB.
 
 The master reads the database. There is no outside data source and no cache.
 
 ## Stack (chosen by you)
 
-- **MariaDB** holds screen groups, stations, contents (with the object key of each picture) and API token hashes.
-- **Go** backend (standard library HTTP, one database driver). Serves the API, the station pages and the dashboard files.
+- **MariaDB** holds screen groups, screens, contents (with the object key of each picture) and API token hashes.
+- **Go** backend (standard library HTTP, one database driver). Serves the API, the screen pages and the dashboard files.
 - **React** dashboard, built from the ui1 desktop template (`Vernon-ui-dashboard-1/ui1/desktop`, sidebar layout): same components, same tokens, same list and detail patterns.
-- **Station page**: plain JavaScript served by the Go server (no React), so a cheap screen box stays light.
+- **Screen page**: plain JavaScript served by the Go server (no React), so a cheap screen box stays light.
 
 ## Non-goals (version 1)
 
@@ -84,7 +84,7 @@ The master reads the database. There is no outside data source and no cache.
 - **Grid template**: one page of promos per slide. The number per page is set per screen (1, 2, 3, 4, 6, 8, 9 or 12). Rows and columns follow the screen shape; a last page with fewer promos fills only the cells it needs.
 - **Screen size**: each screen has its own width and height. Presets: 1920×1080 (wide) and 1080×1920 (tall). The template scales to fit.
 - **Promo source**: each promo is a content added through the API. No outside data source.
-- **Station key**: random. Shown in the admin page. Can be made new again.
+- **Screen key**: random. Shown in the admin page. Can be made new again.
 - **Picture storage**: the picture is uploaded with the content to object storage (DigitalOcean Space, set on the console Storage page). The database keeps only its object key. No fetching from any other address.
 - **Animation**: products slide one after another, each shown for the screen's slide time (default 5 seconds). Classic slides in from the right. Bold slides up from the bottom. Hero, Sale, Banner and Two grids slide in from the right, like Classic. The picture slowly zooms out, and the text rises in. A progress bar shows time left. A screen can turn animation off when the reduce-motion setting is on.
 
@@ -134,7 +134,7 @@ The app becomes a service for many clients. Each client manages its own screen g
 
 ## Migration to version 3
 
-Dev only for now. On start the server drops the `connections` table. Each client's screens with no group go into a group named "Default". Station keys and client logins are kept. Stations with no contents show the waiting message until contents arrive.
+Dev only for now. On start the server drops the `connections` table. Each client's screens with no group go into a group named "Default". Screen keys and client logins are kept. Screens with no contents show the waiting message until contents arrive.
 
 ## API contract (version 3)
 
@@ -145,9 +145,9 @@ All errors return JSON `{"error": "message"}` with a fitting status (400, 401, 4
 ### Admin API (`/api/admin/...`, header `Authorization: Bearer <token>`)
 
 - Screen groups
-  - `GET /api/admin/groups` → `[{id, name, template, slide_seconds, refresh_seconds, items_per_page, news, color, background_color, footer_text_color, logo_side, logo, split_left, split_right, split_third, qr_enabled, qr_url, station_count, content_count, created_at, updated_at}]`
+  - `GET /api/admin/groups` → `[{id, name, template, slide_seconds, refresh_seconds, items_per_page, news, color, background_color, footer_text_color, logo_side, logo, split_left, split_right, split_third, qr_enabled, qr_url, screen_count, content_count, created_at, updated_at}]`
   - `POST /api/admin/groups` body `{name, template, slide_seconds, refresh_seconds, items_per_page, news, color, background_color, footer_text_color, logo_side, split_left, split_right, split_third, qr_enabled, qr_url}` → created. A field that is not sent gets the default: classic, 10, 300, 6, no news, template colors, left logo, no sections, QR code off.
-  - `GET|PUT|DELETE /api/admin/groups/{id}`. A PUT keeps the saved value of any field it does not send. Delete returns 409 if the group still has stations. Otherwise it removes the group's promo slides, their pictures and the logo.
+  - `GET|PUT|DELETE /api/admin/groups/{id}`. A PUT keeps the saved value of any field it does not send. Delete returns 409 if the group still has screens. Otherwise it removes the group's promo slides, their pictures and the logo.
   - Branding (applies to every screen of the group, whatever its own settings): `news` is the footer news, one item per line, up to 1000 characters. `color`, `background_color` and `footer_text_color` are `""` (the default) or a color as `#rrggbb`. `logo_side` is `left` or `right`. Anything else → 422.
   - QR code (on every screen of the group): `qr_enabled` is a boolean. When it is on, `qr_url` is the link the code opens: `http://` or `https://`, up to 500 characters, else 422. A link is kept while the code is off.
   - `PUT /api/admin/groups/{id}/logo`, `multipart/form-data` with the image in the `picture` field (JPEG, PNG or WebP, 5 MB or less) → the group (200). A new logo replaces the old one. `DELETE /api/admin/groups/{id}/logo` → the group (200), with no logo.
@@ -162,17 +162,17 @@ All errors return JSON `{"error": "message"}` with a fitting status (400, 401, 4
   - `DELETE /api/admin/sections/{id}` → 204. Its promos go to no section (`section_id` 0). A screen that showed only this section shows all sections again.
   - Name 1–100 characters. Another client's section is "Not found".
   - A promo's `section_id` must be a section of the same group, or 0 for no section. Anything else → 400 "Pick a section of this group."
-- Stations
-  - `GET /api/admin/stations` → list
-  - `POST /api/admin/stations` body `{name, template, width, height, group_id, slide_seconds, refresh_seconds, items_per_page}` → created, with a new `station_key`
-  - `GET|PUT|DELETE /api/admin/stations/{id}`
-  - `POST /api/admin/stations/{id}/new-key` → station with a new key. The old key stops working.
-  - `PUT /api/admin/stations/{id}/shown-section` body `{section_id}` → station. `0` shows every section of the screen's group; otherwise one of its sections. Moving a screen to another group resets this to 0. The screen's promo list (`GET /station/<key>/promos`) gives only that section's promos.
+- Screens
+  - `GET /api/admin/screens` → list
+  - `POST /api/admin/screens` body `{name, template, width, height, group_id, slide_seconds, refresh_seconds, items_per_page}` → created, with a new `screen_key`
+  - `GET|PUT|DELETE /api/admin/screens/{id}`
+  - `POST /api/admin/screens/{id}/new-key` → screen with a new key. The old key stops working.
+  - `PUT /api/admin/screens/{id}/shown-section` body `{section_id}` → screen. `0` shows every section of the screen's group; otherwise one of its sections. Moving a screen to another group resets this to 0. The screen's promo list (`GET /screen/<key>/promos`) gives only that section's promos.
   - `use_group_settings` (boolean): when true, the screen shows its group's `template`, `slide_seconds`, `refresh_seconds` and `items_per_page`. `own_settings` always holds the screen's own four values, kept while the switch is on, so turning it off brings them back. The four top-level values are the effective ones (what the screen shows).
-  - Fields returned: `id, name, template, width, height, group_id, group_name, slide_seconds, refresh_seconds, items_per_page, station_key, screen_path, content_count, created_at, updated_at`. `screen_path` is `/station/<key>/`.
+  - Fields returned: `id, name, template, width, height, group_id, group_name, slide_seconds, refresh_seconds, items_per_page, screen_key, screen_path, content_count, created_at, updated_at`. `screen_path` is `/screen/<key>/`.
   - Limits: name 1–100 characters. width 320–7680, height 320–4320. slide_seconds 2–120. refresh_seconds 30–3600. items_per_page is one of 1, 2, 3, 4, 6, 8, 9, 12 (default 6). template is one of classic, bold, grid, hero, sale, banner, split. group_id must be one of this client's groups.
 - Templates
-  - `GET /api/admin/templates` → `[{id, name, sections, station_count}]`. `sections` is how many sections of the group the look shows: 1 for `classic` (Classic), `bold` (Bold), `grid` (Grid), `hero` (Hero), `sale` (Sale) and `banner` (Banner); 2 for `split` (Two grids) and the six two-grid looks; 3 for the six three-grid looks.
+  - `GET /api/admin/templates` → `[{id, name, sections, screen_count}]`. `sections` is how many sections of the group the look shows: 1 for `classic` (Classic), `bold` (Bold), `grid` (Grid), `hero` (Hero), `sale` (Sale) and `banner` (Banner); 2 for `split` (Two grids) and the six two-grid looks; 3 for the six three-grid looks.
 - API tokens
   - `GET /api/admin/api-tokens` → `[{id, name, created_at, last_used_at}]`. Never the token value.
   - `POST /api/admin/api-tokens` body `{name}` → `{id, name, token, created_at}`. `token` is shown only in this response.
@@ -183,7 +183,7 @@ All errors return JSON `{"error": "message"}` with a fitting status (400, 401, 4
 The token is created and revoked in the client dashboard (API access). It works for one client only.
 
 - Missing or unknown token → 401. Token of a turned-off client → 403 `{"error": "This client is turned off."}`.
-- Station or content of another client → 404 `{"error": "Not found"}`.
+- Screen or content of another client → 404 `{"error": "Not found"}`.
 - `GET /api/v1/groups/{group_id}/contents` → list, oldest first.
 - `POST /api/v1/groups/{group_id}/contents`, `multipart/form-data` → 201 with the content object.
   - Text fields: `kind` (optional: `promo` (default) or `banner`; set on create only); `section_id` (optional: a section of this group, or `0` for none); `name` (required, 1–100 characters; for a banner, the label); `promo_title` (optional, up to 200); `caption` (optional, up to 200; the text under a banner's label); `price` (required for a promo, 0 to 999999999.99); `old_price` (optional, same range); `currency` (optional, 3 capital letters, default `IDR`); `promo_start` and `promo_end` (optional `YYYY-MM-DDTHH:MM`, or `YYYY-MM-DD` for midnight; end not before start); `discount_percent` (optional, 0 to 100); `show_time` (optional, `true` or `false`, default `false`: the screen shows the time after the day); `time_zone` (optional: `Asia/Jakarta` (default), `Asia/Makassar` or `Asia/Jayapura`); `banner_format` and `banner_position` (banner only: format `full`, `half` (default) or `strip` (a third of the screen); position `top` (default), `bottom`, `left`, `right` or `center`).
@@ -195,20 +195,22 @@ The token is created and revoked in the client dashboard (API access). It works 
 Content object (used by the admin list and the Content API):
 `{id, group_id, kind, section_id, name, promo_title, caption, price, old_price, currency, promo_start, promo_end, show_time, time_zone, discount_percent, banner_format, banner_position, created_at, updated_at}`
 - `section_id` is the section the promo is in, or `0` for no section. Send it on create or update to move the promo. It is optional on create (default `0`).
-- The admin and Content API replies have no picture path. A screen's promo list adds `picture`: the path `/station/<key>/picture/<id>` on that screen's own address.
+- The admin and Content API replies have no picture path. A screen's promo list adds `picture`: the path `/screen/<key>/picture/<id>` on that screen's own address.
 - `promo_start` and `promo_end` are `YYYY-MM-DDTHH:MM` or `null`.
 - `old_price` and `discount_percent` are numbers (0 when not set).
 
-### Station API (no login, the key in the address is the only access)
+### Screen API (no login, the key in the address is the only access)
 
-- `GET /station/{key}/` → the player page (HTML)
-- `GET /station/{key}/config` → `{name, template, width, height, slide_seconds, refresh_seconds, items_per_page, logo, news, accent, background, footer_text, logo_side, split, qr, event}`. `logo` is the logo's path, or `""`. `news` is a list of items. `accent`, `background` and `footer_text` are a color as `#rrggbb`, or `""`. `logo_side` is `left` or `right`. `split` is the section ids of the look's grids, in grid order (two or three for a look with sections; the first two for the others). `qr` is the QR code as a picture (`data:image/png;base64,...`), or `""` when the group's QR code is off.
-- `GET /station/{key}/logo` → a short signed link to the group's logo (302). 404 when the group has no logo.
-- `GET /station/{key}/promos` → `{updated_at, promos: [...]}`. Each item is a content, with `id, kind, name, promo_title, caption, price, old_price, currency, promo_start, promo_end, show_time, time_zone, discount_percent, banner_format, banner_position`, and `picture` (a path on the master) for a promo only. Banners are sent to every screen of the group, whatever section the screen shows. Order: `created_at`, then `id`. Dates are `YYYY-MM-DDTHH:MM` or `null`.
-- `GET /station/{key}/picture/{content_id}` → a short signed link to the stored picture (302). 404 unless the content belongs to this screen's group.
+Every address below also works with `/station/` in place of `/screen/`. Screens set up before the rename still use those old links, so keep both.
+
+- `GET /screen/{key}/` → the player page (HTML)
+- `GET /screen/{key}/config` → `{name, template, width, height, slide_seconds, refresh_seconds, items_per_page, logo, news, accent, background, footer_text, logo_side, split, qr, event}`. `logo` is the logo's path, or `""`. `news` is a list of items. `accent`, `background` and `footer_text` are a color as `#rrggbb`, or `""`. `logo_side` is `left` or `right`. `split` is the section ids of the look's grids, in grid order (two or three for a look with sections; the first two for the others). `qr` is the QR code as a picture (`data:image/png;base64,...`), or `""` when the group's QR code is off.
+- `GET /screen/{key}/logo` → a short signed link to the group's logo (302). 404 when the group has no logo.
+- `GET /screen/{key}/promos` → `{updated_at, promos: [...]}`. Each item is a content, with `id, kind, name, promo_title, caption, price, old_price, currency, promo_start, promo_end, show_time, time_zone, discount_percent, banner_format, banner_position`, and `picture` (a path on the master) for a promo only. Banners are sent to every screen of the group, whatever section the screen shows. Order: `created_at`, then `id`. Dates are `YYYY-MM-DDTHH:MM` or `null`.
+- `GET /screen/{key}/picture/{content_id}` → a short signed link to the stored picture (302). 404 unless the content belongs to this screen's group.
 - Unknown key → 404 with no other detail.
 
 ### Dashboard
 
 - Served by the Go server at `/admin/`. Any path under `/admin/` returns the dashboard page, so the browser can reload any screen.
-- Pages: `/groups`, `/stations`, `/templates`, `/api-access`.
+- Pages: `/groups`, `/screens`, `/templates`, `/api-access`.

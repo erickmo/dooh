@@ -14,11 +14,11 @@ import { useLoad } from '../data/useLoad'
 import { sectionsOf } from '../data/sections'
 import { EVENTS } from '../data/events'
 import { count, dash } from '../format'
-import type { Content, Group, Section, Station, Template } from '../types'
+import type { Content, Group, Section, Screen, Template } from '../types'
 import ContentDialog from './ContentDialog'
 import GroupDialog from './GroupDialog'
 import SectionDialog from './SectionDialog'
-import StationDialog from './StationDialog'
+import ScreenDialog from './ScreenDialog'
 import '../styles/grp-detail.css'
 
 // One screen group: its layout and timing, its sections and promo slides (add, edit, delete), its screens, and delete.
@@ -28,7 +28,7 @@ export default function GroupDetail() {
   const navigate = useNavigate()
   const { dialog, item, open, close } = useDialogUrl()
   const group = useLoad<Group>(`/admin/groups/${id}`)
-  const stations = useLoad<Station[]>('/admin/stations')
+  const screens = useLoad<Screen[]>('/admin/screens')
   const templates = useLoad<Template[]>('/admin/templates')
   const contents = useLoad<Content[]>(`/admin/groups/${id}/contents`)
   const sections = useLoad<Section[]>(`/admin/groups/${id}/sections`)
@@ -44,8 +44,8 @@ export default function GroupDetail() {
   const [moveError, setMoveError] = useState<string>()
 
   const g = group.data
-  const groupStations = (stations.data ?? []).filter((s) => s.group_id === Number(id))
-  const hasScreens = groupStations.length > 0
+  const groupScreens = (screens.data ?? []).filter((s) => s.group_id === Number(id))
+  const hasScreens = groupScreens.length > 0
   const templateName = (templateID: string) => dash(templates.data?.find((t) => t.id === templateID)?.name ?? templateID)
 
   async function remove() {
@@ -120,8 +120,8 @@ export default function GroupDetail() {
   const news = g ? g.news.split('\n').map((t) => t.trim()).filter((t) => t !== '') : []
   const gridSections = g ? sectionsOf(templates.data, g.template) : 1
   // Pictures come through a screen of this group, so there is none to show until the group has a screen.
-  const pictureKey = groupStations[0]?.station_key
-  const pictureOf = (c: Content) => (pictureKey ? `/station/${encodeURIComponent(pictureKey)}/picture/${c.id}` : '')
+  const pictureKey = groupScreens[0]?.screen_key
+  const pictureOf = (c: Content) => (pictureKey ? `/screen/${encodeURIComponent(pictureKey)}/picture/${c.id}` : '')
   const [today] = useState(() => new Date().toLocaleDateString('en-CA')) // "YYYY-MM-DD" in local time, read once
   // A section (or No section) accepts a dropped slide. It lights up while a slide is over it.
   const dropOn = (sectionID: number) => ({
@@ -195,9 +195,9 @@ export default function GroupDetail() {
             </div>
             {g && (
               <ul className="grp-chips" aria-label="About this group">
-                {stations.data && (
+                {screens.data && (
                   <li>
-                    <Monitor size={14} aria-hidden="true" /> {count(groupStations.length, 'screen', 'screens')}
+                    <Monitor size={14} aria-hidden="true" /> {count(groupScreens.length, 'screen', 'screens')}
                   </li>
                 )}
                 {contents.data && (
@@ -368,13 +368,13 @@ export default function GroupDetail() {
             className="grp-block"
             title="Screens in this group"
             action={
-              <button type="button" className="btn-primary" onClick={() => open('new-station')}>
+              <button type="button" className="btn-primary" onClick={() => open('new-screen')}>
                 <Plus size={16} aria-hidden="true" /> New screen
               </button>
             }
           >
-            {stations.data === undefined && <LoadMessage state={stations} failText="Could not load the screens." />}
-            {stations.data && !hasScreens && (
+            {screens.data === undefined && <LoadMessage state={screens} failText="Could not load the screens." />}
+            {screens.data && !hasScreens && (
               <EmptyState
                 size="sm"
                 icon={<Monitor size={28} />}
@@ -383,12 +383,12 @@ export default function GroupDetail() {
               />
             )}
             {hasScreens && (
-              <GrpPaged rows={groupStations}>
+              <GrpPaged rows={groupScreens}>
                 {(page) => (
                   <ul className="grp-screens">
                     {page.map((s) => (
                       <li key={s.id}>
-                        <Link className="grp-screen" to={`/stations/${s.id}`}>
+                        <Link className="grp-screen" to={`/screens/${s.id}`}>
                           <span className="grp-screen-icon" aria-hidden="true">
                             <Monitor size={20} />
                           </span>
@@ -414,7 +414,7 @@ export default function GroupDetail() {
               <h2>Delete this screen group</h2>
               <p className="muted small">
                 {hasScreens
-                  ? `This group has ${count(groupStations.length, 'screen', 'screens')}. Move or delete them before you delete the group.`
+                  ? `This group has ${count(groupScreens.length, 'screen', 'screens')}. Move or delete them before you delete the group.`
                   : 'The group, its promo slides and their pictures are removed. This cannot be undone.'}
               </p>
             </div>
@@ -435,12 +435,12 @@ export default function GroupDetail() {
           onClose={close}
         />
       )}
-      {dialog === 'new-station' && (
-        <StationDialog
+      {dialog === 'new-screen' && (
+        <ScreenDialog
           groupId={Number(id)}
           onSaved={() => {
             close()
-            stations.reload()
+            screens.reload()
           }}
           onClose={close}
         />

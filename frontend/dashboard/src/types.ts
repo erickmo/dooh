@@ -21,7 +21,7 @@ export type Group = {
   qr_enabled: boolean
   qr_url: string
   event: string
-  station_count: number
+  screen_count: number
   content_count: number
   created_at: string
   updated_at: string
@@ -37,7 +37,7 @@ export type Section = {
   updated_at: string
 }
 
-export type Station = {
+export type Screen = {
   id: number
   name: string
   template: string
@@ -53,7 +53,7 @@ export type Station = {
   slide_seconds: number
   refresh_seconds: number
   items_per_page: number
-  station_key: string
+  screen_key: string
   screen_path: string
   content_count: number
   created_at: string
@@ -63,7 +63,7 @@ export type Station = {
 export type Template = {
   id: string
   name: string
-  station_count: number
+  screen_count: number
   sections: number
 }
 

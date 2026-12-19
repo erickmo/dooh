@@ -18,7 +18,7 @@ func TestOpenScreenHearsAboutASave(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, env.ts.URL+"/station/"+key+"/events", nil)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, env.ts.URL+"/screen/"+key+"/events", nil)
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)

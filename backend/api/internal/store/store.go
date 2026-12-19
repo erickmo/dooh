@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"log"
 	"strings"
 	"time"
@@ -68,7 +69,7 @@ type Group struct {
 	QREnabled       bool   // a QR code shows on every screen of the group
 	QRURL           string // the link the QR code opens, "" when none
 	Event           string // a special event's look for every screen of the group, "" for none
-	StationCount    int
+	ScreenCount     int
 	ContentCount    int
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
@@ -84,8 +85,8 @@ type Section struct {
 	UpdatedAt    time.Time
 }
 
-// Station is a screen. It is in one group and is drawn with one template.
-type Station struct {
+// Screen is a screen. It is in one group and is drawn with one template.
+type Screen struct {
 	ID               int64
 	ClientID         int64
 	ClientActive     bool
@@ -226,36 +227,36 @@ var schema = []string{
 		UNIQUE KEY uq_user_email (email),
 		UNIQUE KEY uq_user_client (client_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
-	`CREATE TABLE IF NOT EXISTS station_groups (
+	`CREATE TABLE IF NOT EXISTS screen_groups (
 		id BIGINT AUTO_INCREMENT PRIMARY KEY,
 		client_id BIGINT NOT NULL,
 		name VARCHAR(100) NOT NULL,
 		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
-	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS template VARCHAR(40) NOT NULL DEFAULT 'classic'`,
-	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS slide_seconds INT NOT NULL DEFAULT 10`,
-	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS refresh_seconds INT NOT NULL DEFAULT 300`,
-	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS items_per_page TINYINT UNSIGNED NOT NULL DEFAULT 6`,
+	`ALTER TABLE screen_groups ADD COLUMN IF NOT EXISTS template VARCHAR(40) NOT NULL DEFAULT 'classic'`,
+	`ALTER TABLE screen_groups ADD COLUMN IF NOT EXISTS slide_seconds INT NOT NULL DEFAULT 10`,
+	`ALTER TABLE screen_groups ADD COLUMN IF NOT EXISTS refresh_seconds INT NOT NULL DEFAULT 300`,
+	`ALTER TABLE screen_groups ADD COLUMN IF NOT EXISTS items_per_page TINYINT UNSIGNED NOT NULL DEFAULT 6`,
 	// branding: footer news, colors, the logo side, and the logo's object key (kept in the Space like a picture)
-	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS news VARCHAR(1000) NOT NULL DEFAULT ''`,
-	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS color VARCHAR(20) NOT NULL DEFAULT ''`,
-	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS background_color VARCHAR(20) NOT NULL DEFAULT ''`,
-	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS footer_text_color VARCHAR(20) NOT NULL DEFAULT ''`,
-	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS logo_side VARCHAR(10) NOT NULL DEFAULT 'left'`,
+	`ALTER TABLE screen_groups ADD COLUMN IF NOT EXISTS news VARCHAR(1000) NOT NULL DEFAULT ''`,
+	`ALTER TABLE screen_groups ADD COLUMN IF NOT EXISTS color VARCHAR(20) NOT NULL DEFAULT ''`,
+	`ALTER TABLE screen_groups ADD COLUMN IF NOT EXISTS background_color VARCHAR(20) NOT NULL DEFAULT ''`,
+	`ALTER TABLE screen_groups ADD COLUMN IF NOT EXISTS footer_text_color VARCHAR(20) NOT NULL DEFAULT ''`,
+	`ALTER TABLE screen_groups ADD COLUMN IF NOT EXISTS logo_side VARCHAR(10) NOT NULL DEFAULT 'left'`,
 	// the first color choices were names; they become their hex colors (matches nothing once done)
-	`UPDATE station_groups SET color = CASE color WHEN 'red' THEN '#b91c1c' WHEN 'green' THEN '#15803d' WHEN 'blue' THEN '#1d4ed8' WHEN 'purple' THEN '#7e22ce' END WHERE color IN ('red', 'green', 'blue', 'purple')`,
-	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS logo_key VARCHAR(255) NOT NULL DEFAULT ''`,
+	`UPDATE screen_groups SET color = CASE color WHEN 'red' THEN '#b91c1c' WHEN 'green' THEN '#15803d' WHEN 'blue' THEN '#1d4ed8' WHEN 'purple' THEN '#7e22ce' END WHERE color IN ('red', 'green', 'blue', 'purple')`,
+	`ALTER TABLE screen_groups ADD COLUMN IF NOT EXISTS logo_key VARCHAR(255) NOT NULL DEFAULT ''`,
 	// the two sections the split template shows, one per grid; 0 means none
-	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS split_left BIGINT NOT NULL DEFAULT 0`,
-	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS split_right BIGINT NOT NULL DEFAULT 0`,
-	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS split_third BIGINT NOT NULL DEFAULT 0`,
+	`ALTER TABLE screen_groups ADD COLUMN IF NOT EXISTS split_left BIGINT NOT NULL DEFAULT 0`,
+	`ALTER TABLE screen_groups ADD COLUMN IF NOT EXISTS split_right BIGINT NOT NULL DEFAULT 0`,
+	`ALTER TABLE screen_groups ADD COLUMN IF NOT EXISTS split_third BIGINT NOT NULL DEFAULT 0`,
 	// the QR code: shown on every screen of the group when on, and it opens qr_url ("" when none)
-	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS qr_enabled BOOLEAN NOT NULL DEFAULT FALSE`,
-	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS qr_url VARCHAR(500) NOT NULL DEFAULT ''`,
-	`ALTER TABLE station_groups ADD COLUMN IF NOT EXISTS event VARCHAR(20) NOT NULL DEFAULT ''`,
+	`ALTER TABLE screen_groups ADD COLUMN IF NOT EXISTS qr_enabled BOOLEAN NOT NULL DEFAULT FALSE`,
+	`ALTER TABLE screen_groups ADD COLUMN IF NOT EXISTS qr_url VARCHAR(500) NOT NULL DEFAULT ''`,
+	`ALTER TABLE screen_groups ADD COLUMN IF NOT EXISTS event VARCHAR(20) NOT NULL DEFAULT ''`,
 	// The group foreign key is added in Migrate, after old screens get their group.
-	`CREATE TABLE IF NOT EXISTS stations (
+	`CREATE TABLE IF NOT EXISTS screens (
 		id BIGINT AUTO_INCREMENT PRIMARY KEY,
 		name VARCHAR(100) NOT NULL,
 		template VARCHAR(40) NOT NULL,
@@ -264,18 +265,18 @@ var schema = []string{
 		group_id BIGINT NOT NULL,
 		slide_seconds INT NOT NULL,
 		refresh_seconds INT NOT NULL,
-		station_key CHAR(32) NOT NULL,
+		screen_key CHAR(32) NOT NULL,
 		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-		UNIQUE KEY uq_station_key (station_key)
+		UNIQUE KEY uq_screen_key (screen_key)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
-	`ALTER TABLE stations ADD COLUMN IF NOT EXISTS items_per_page TINYINT UNSIGNED NOT NULL DEFAULT 6`,
+	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS items_per_page TINYINT UNSIGNED NOT NULL DEFAULT 6`,
 	// shortcut: no foreign key or index on client_id, the code checks it. Add an index when lists get long.
-	`ALTER TABLE stations ADD COLUMN IF NOT EXISTS client_id BIGINT NOT NULL DEFAULT 0`,
-	`ALTER TABLE stations ADD COLUMN IF NOT EXISTS group_id BIGINT NOT NULL DEFAULT 0`,
-	`ALTER TABLE stations CHANGE COLUMN IF EXISTS design template VARCHAR(40) NOT NULL`,
+	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS client_id BIGINT NOT NULL DEFAULT 0`,
+	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS group_id BIGINT NOT NULL DEFAULT 0`,
+	`ALTER TABLE screens CHANGE COLUMN IF EXISTS design template VARCHAR(40) NOT NULL`,
 	// on: the screen shows its group's template and timing; off: its own
-	`ALTER TABLE stations ADD COLUMN IF NOT EXISTS use_group_settings TINYINT(1) NOT NULL DEFAULT 0`,
+	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS use_group_settings TINYINT(1) NOT NULL DEFAULT 0`,
 	// contents belong to a group; the foreign key to the group is added in Migrate, after old rows move
 	`CREATE TABLE IF NOT EXISTS contents (
 		id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -317,11 +318,11 @@ var schema = []string{
 		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
 		KEY ix_section_group (group_id),
-		CONSTRAINT fk_section_group FOREIGN KEY (group_id) REFERENCES station_groups (id) ON DELETE CASCADE
+		CONSTRAINT fk_section_group FOREIGN KEY (group_id) REFERENCES screen_groups (id) ON DELETE CASCADE
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS section_id BIGINT NOT NULL DEFAULT 0`,
 	// 0 shows every section of the screen's group
-	`ALTER TABLE stations ADD COLUMN IF NOT EXISTS shown_section_id BIGINT NOT NULL DEFAULT 0`,
+	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS shown_section_id BIGINT NOT NULL DEFAULT 0`,
 	`CREATE TABLE IF NOT EXISTS storage_settings (
 		id TINYINT UNSIGNED PRIMARY KEY,
 		endpoint VARCHAR(255) NOT NULL,
@@ -349,8 +350,63 @@ var schema = []string{
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 }
 
+// renameOldNames moves a database made under the old "station" names to the "screen" names. It runs before the
+// schema, or the schema would make empty screen tables beside the old ones. Each step does nothing once done.
+func (s *Store) renameOldNames(ctx context.Context) error {
+	if err := s.renameTable(ctx, "stations", "screens"); err != nil {
+		return err
+	}
+	if err := s.renameTable(ctx, "station_groups", "screen_groups"); err != nil {
+		return err
+	}
+	for _, step := range []struct{ check, stmt string }{
+		{`SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'screens' AND COLUMN_NAME = 'station_key'`,
+			"ALTER TABLE screens CHANGE COLUMN station_key screen_key CHAR(32) NOT NULL"},
+		{`SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'screens' AND INDEX_NAME = 'uq_station_key'`,
+			"ALTER TABLE screens DROP INDEX uq_station_key, ADD UNIQUE KEY uq_screen_key (screen_key)"},
+		// Migrate adds the group link back under the new name, after the rows have their group
+		{`SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'screens' AND CONSTRAINT_NAME = 'fk_station_group'`,
+			"ALTER TABLE screens DROP FOREIGN KEY fk_station_group"},
+	} {
+		var n int
+		if err := s.db.QueryRowContext(ctx, step.check).Scan(&n); err != nil {
+			return err
+		}
+		if n == 0 {
+			continue
+		}
+		if _, err := s.db.ExecContext(ctx, step.stmt); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// renameTable renames a table only when the old name is there and the new name is not. Both names at once is an
+// error, so no rows are moved or lost.
+func (s *Store) renameTable(ctx context.Context, from, to string) error {
+	var oldN, newN int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`, from).Scan(&oldN); err != nil {
+		return err
+	}
+	if oldN == 0 {
+		return nil
+	}
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`, to).Scan(&newN); err != nil {
+		return err
+	}
+	if newN > 0 {
+		return fmt.Errorf("both tables %s and %s exist; move the rows by hand before starting again", from, to)
+	}
+	_, err := s.db.ExecContext(ctx, "RENAME TABLE `"+from+"` TO `"+to+"`")
+	return err
+}
+
 // Migrate creates and updates the tables. Safe to run on every start.
 func (s *Store) Migrate(ctx context.Context) error {
+	if err := s.renameOldNames(ctx); err != nil {
+		return err
+	}
 	for _, stmt := range schema {
 		if _, err := s.db.ExecContext(ctx, stmt); err != nil {
 			return err
@@ -373,8 +429,8 @@ func (s *Store) Migrate(ctx context.Context) error {
 	}
 	// Added last: the rows with group 0 must have their group first.
 	for _, stmt := range []string{
-		`ALTER TABLE stations ADD CONSTRAINT fk_station_group FOREIGN KEY IF NOT EXISTS (group_id) REFERENCES station_groups (id)`,
-		`ALTER TABLE contents ADD CONSTRAINT fk_content_group FOREIGN KEY IF NOT EXISTS (group_id) REFERENCES station_groups (id)`,
+		`ALTER TABLE screens ADD CONSTRAINT fk_screen_group FOREIGN KEY IF NOT EXISTS (group_id) REFERENCES screen_groups (id)`,
+		`ALTER TABLE contents ADD CONSTRAINT fk_content_group FOREIGN KEY IF NOT EXISTS (group_id) REFERENCES screen_groups (id)`,
 	} {
 		if _, err := s.db.ExecContext(ctx, stmt); err != nil {
 			return err
@@ -391,7 +447,7 @@ func (s *Store) moveContentsToGroups(ctx context.Context) error {
 	if err != nil || n == 0 {
 		return err
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE contents k JOIN stations st ON st.id = k.station_id SET k.group_id = st.group_id WHERE k.group_id = 0`); err != nil {
+	if _, err := s.db.ExecContext(ctx, `UPDATE contents k JOIN screens st ON st.id = k.station_id SET k.group_id = st.group_id WHERE k.group_id = 0`); err != nil {
 		return err
 	}
 	// MariaDB may have named the link itself, so its name is looked up first (as in dropConnections)
@@ -450,7 +506,7 @@ func (s *Store) dropPictureBlob(ctx context.Context) error {
 // dropConnections removes the old link from screens to connections, then the connections table. MariaDB may have
 // named the link itself, so its name is looked up first. Once connection_id is gone, this does nothing.
 func (s *Store) dropConnections(ctx context.Context) error {
-	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'stations' AND COLUMN_NAME = 'connection_id' AND REFERENCED_TABLE_NAME IS NOT NULL`)
+	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'screens' AND COLUMN_NAME = 'connection_id' AND REFERENCED_TABLE_NAME IS NOT NULL`)
 	if err != nil {
 		return err
 	}
@@ -468,13 +524,13 @@ func (s *Store) dropConnections(ctx context.Context) error {
 	}
 	for _, name := range links {
 		// the name comes from the catalog; quote it as one identifier
-		stmt := "ALTER TABLE stations DROP FOREIGN KEY `" + strings.ReplaceAll(name, "`", "``") + "`"
+		stmt := "ALTER TABLE screens DROP FOREIGN KEY `" + strings.ReplaceAll(name, "`", "``") + "`"
 		if _, err := s.db.ExecContext(ctx, stmt); err != nil {
 			return err
 		}
 	}
 	for _, stmt := range []string{
-		`ALTER TABLE stations DROP COLUMN IF EXISTS connection_id`,
+		`ALTER TABLE screens DROP COLUMN IF EXISTS connection_id`,
 		`DROP TABLE IF EXISTS connections`,
 	} {
 		if _, err := s.db.ExecContext(ctx, stmt); err != nil {
@@ -487,7 +543,7 @@ func (s *Store) dropConnections(ctx context.Context) error {
 // adoptOldRows gives screens from before clients existed to a first client, "Test client".
 func (s *Store) adoptOldRows(ctx context.Context) error {
 	var n int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM stations WHERE client_id = 0`).Scan(&n)
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM screens WHERE client_id = 0`).Scan(&n)
 	if err != nil || n == 0 {
 		return err
 	}
@@ -500,7 +556,7 @@ func (s *Store) adoptOldRows(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE stations SET client_id = ? WHERE client_id = 0`, id)
+		_, err = tx.ExecContext(ctx, `UPDATE screens SET client_id = ? WHERE client_id = 0`, id)
 		return err
 	})
 }
@@ -509,10 +565,10 @@ func (s *Store) adoptOldRows(ctx context.Context) error {
 // Screens that already have a group are not touched, so a second run does nothing.
 func (s *Store) moveToDefaultGroups(ctx context.Context) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO station_groups (client_id, name) SELECT DISTINCT client_id, 'Default' FROM stations WHERE group_id = 0`); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO screen_groups (client_id, name) SELECT DISTINCT client_id, 'Default' FROM screens WHERE group_id = 0`); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE stations s SET s.group_id = (SELECT g.id FROM station_groups g WHERE g.client_id = s.client_id AND g.name = 'Default' ORDER BY g.id LIMIT 1) WHERE s.group_id = 0`)
+		_, err := tx.ExecContext(ctx, `UPDATE screens s SET s.group_id = (SELECT g.id FROM screen_groups g WHERE g.client_id = s.client_id AND g.name = 'Default' ORDER BY g.id LIMIT 1) WHERE s.group_id = 0`)
 		return err
 	})
 }
@@ -588,8 +644,8 @@ func (s *Store) CreateDeveloper(ctx context.Context, email, passwordHash string)
 }
 
 const clientSelect = `SELECT c.id, c.name, c.active, COALESCE(u.email, ''),
-	(SELECT COUNT(*) FROM station_groups g WHERE g.client_id = c.id),
-	(SELECT COUNT(*) FROM stations y WHERE y.client_id = c.id),
+	(SELECT COUNT(*) FROM screen_groups g WHERE g.client_id = c.id),
+	(SELECT COUNT(*) FROM screens y WHERE y.client_id = c.id),
 	c.created_at, c.updated_at, c.time_zone
 	FROM clients c LEFT JOIN users u ON u.client_id = c.id`
 
@@ -669,11 +725,11 @@ func (s *Store) SetClientLogin(ctx context.Context, clientID int64, email, passw
 
 // ---- screen groups (always inside one client) ----
 
-const groupSelect = `SELECT g.id, g.client_id, g.name, g.template, g.slide_seconds, g.refresh_seconds, g.items_per_page, g.news, g.color, g.background_color, g.footer_text_color, g.logo_side, g.logo_key, g.split_left, g.split_right, g.split_third, g.qr_enabled, g.qr_url, g.event, (SELECT COUNT(*) FROM stations s WHERE s.group_id = g.id), (SELECT COUNT(*) FROM contents k WHERE k.group_id = g.id), g.created_at, g.updated_at FROM station_groups g`
+const groupSelect = `SELECT g.id, g.client_id, g.name, g.template, g.slide_seconds, g.refresh_seconds, g.items_per_page, g.news, g.color, g.background_color, g.footer_text_color, g.logo_side, g.logo_key, g.split_left, g.split_right, g.split_third, g.qr_enabled, g.qr_url, g.event, (SELECT COUNT(*) FROM screens s WHERE s.group_id = g.id), (SELECT COUNT(*) FROM contents k WHERE k.group_id = g.id), g.created_at, g.updated_at FROM screen_groups g`
 
 func scanGroup(row scanner) (Group, error) {
 	var g Group
-	err := row.Scan(&g.ID, &g.ClientID, &g.Name, &g.Template, &g.SlideSeconds, &g.RefreshSeconds, &g.ItemsPerPage, &g.News, &g.Color, &g.BackgroundColor, &g.FooterTextColor, &g.LogoSide, &g.LogoKey, &g.SplitLeft, &g.SplitRight, &g.SplitThird, &g.QREnabled, &g.QRURL, &g.Event, &g.StationCount, &g.ContentCount, &g.CreatedAt, &g.UpdatedAt)
+	err := row.Scan(&g.ID, &g.ClientID, &g.Name, &g.Template, &g.SlideSeconds, &g.RefreshSeconds, &g.ItemsPerPage, &g.News, &g.Color, &g.BackgroundColor, &g.FooterTextColor, &g.LogoSide, &g.LogoKey, &g.SplitLeft, &g.SplitRight, &g.SplitThird, &g.QREnabled, &g.QRURL, &g.Event, &g.ScreenCount, &g.ContentCount, &g.CreatedAt, &g.UpdatedAt)
 	return g, err
 }
 
@@ -704,7 +760,7 @@ func (s *Store) GetGroup(ctx context.Context, clientID, id int64) (Group, error)
 func (s *Store) SaveGroup(ctx context.Context, g *Group) error {
 	if g.ID == 0 {
 		res, err := s.db.ExecContext(ctx,
-			`INSERT INTO station_groups (client_id, name, template, slide_seconds, refresh_seconds, items_per_page, news, color, background_color, footer_text_color, logo_side, split_left, split_right, split_third, qr_enabled, qr_url, event) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO screen_groups (client_id, name, template, slide_seconds, refresh_seconds, items_per_page, news, color, background_color, footer_text_color, logo_side, split_left, split_right, split_third, qr_enabled, qr_url, event) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			g.ClientID, g.Name, g.Template, g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage, g.News, g.Color, g.BackgroundColor, g.FooterTextColor, g.LogoSide, g.SplitLeft, g.SplitRight, g.SplitThird, g.QREnabled, g.QRURL, g.Event)
 		if err != nil {
 			return err
@@ -714,7 +770,7 @@ func (s *Store) SaveGroup(ctx context.Context, g *Group) error {
 	}
 	// the logo is not written here: SetGroupLogo owns it
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE station_groups SET name = ?, template = ?, slide_seconds = ?, refresh_seconds = ?, items_per_page = ?, news = ?, color = ?, background_color = ?, footer_text_color = ?, logo_side = ?, split_left = ?, split_right = ?, split_third = ?, qr_enabled = ?, qr_url = ?, event = ? WHERE id = ? AND client_id = ?`,
+		`UPDATE screen_groups SET name = ?, template = ?, slide_seconds = ?, refresh_seconds = ?, items_per_page = ?, news = ?, color = ?, background_color = ?, footer_text_color = ?, logo_side = ?, split_left = ?, split_right = ?, split_third = ?, qr_enabled = ?, qr_url = ?, event = ? WHERE id = ? AND client_id = ?`,
 		g.Name, g.Template, g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage, g.News, g.Color, g.BackgroundColor, g.FooterTextColor, g.LogoSide, g.SplitLeft, g.SplitRight, g.SplitThird, g.QREnabled, g.QRURL, g.Event, g.ID, g.ClientID)
 	return err
 }
@@ -724,10 +780,10 @@ func (s *Store) SaveGroup(ctx context.Context, g *Group) error {
 func (s *Store) SetGroupLogo(ctx context.Context, clientID, id int64, key string) (string, error) {
 	var old string
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := tx.QueryRowContext(ctx, `SELECT logo_key FROM station_groups WHERE id = ? AND client_id = ? FOR UPDATE`, id, clientID).Scan(&old); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT logo_key FROM screen_groups WHERE id = ? AND client_id = ? FOR UPDATE`, id, clientID).Scan(&old); err != nil {
 			return notFound(err)
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE station_groups SET logo_key = ? WHERE id = ? AND client_id = ?`, key, id, clientID)
+		_, err := tx.ExecContext(ctx, `UPDATE screen_groups SET logo_key = ? WHERE id = ? AND client_id = ?`, key, id, clientID)
 		return err
 	})
 	return old, err
@@ -739,7 +795,7 @@ func (s *Store) DeleteGroup(ctx context.Context, clientID, id int64) ([]string, 
 	var keys []string
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		var found int64
-		if err := tx.QueryRowContext(ctx, `SELECT id FROM station_groups WHERE id = ? AND client_id = ? FOR UPDATE`, id, clientID).Scan(&found); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT id FROM screen_groups WHERE id = ? AND client_id = ? FOR UPDATE`, id, clientID).Scan(&found); err != nil {
 			return notFound(err)
 		}
 		var err error
@@ -747,7 +803,7 @@ func (s *Store) DeleteGroup(ctx context.Context, clientID, id int64) ([]string, 
 			return err
 		}
 		var logo string
-		if err := tx.QueryRowContext(ctx, `SELECT logo_key FROM station_groups WHERE id = ?`, id).Scan(&logo); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT logo_key FROM screen_groups WHERE id = ?`, id).Scan(&logo); err != nil {
 			return err
 		}
 		if logo != "" {
@@ -756,7 +812,7 @@ func (s *Store) DeleteGroup(ctx context.Context, clientID, id int64) ([]string, 
 		if _, err := tx.ExecContext(ctx, `DELETE FROM contents WHERE group_id = ?`, id); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `DELETE FROM station_groups WHERE id = ? AND client_id = ?`, id, clientID)
+		_, err = tx.ExecContext(ctx, `DELETE FROM screen_groups WHERE id = ? AND client_id = ?`, id, clientID)
 		if hasMySQLError(err, 1451) {
 			return ErrInUse
 		}
@@ -785,18 +841,18 @@ func groupKeys(ctx context.Context, tx *sql.Tx, groupID int64) ([]string, error)
 
 // ---- screens (always inside one client) ----
 
-// stationSelect gives the screen's effective timing and layout: the group's when the screen uses group settings,
+// screenSelect gives the screen's effective timing and layout: the group's when the screen uses group settings,
 // otherwise its own. The screen keeps its own values, so switching the setting off brings them back.
-const stationSelect = `SELECT s.id, s.client_id, cl.active, cl.time_zone, s.name, s.width, s.height, s.group_id, g.name, s.use_group_settings,
+const screenSelect = `SELECT s.id, s.client_id, cl.active, cl.time_zone, s.name, s.width, s.height, s.group_id, g.name, s.use_group_settings,
 s.template, s.slide_seconds, s.refresh_seconds, s.items_per_page,
 IF(s.use_group_settings, g.template, s.template), IF(s.use_group_settings, g.slide_seconds, s.slide_seconds),
 IF(s.use_group_settings, g.refresh_seconds, s.refresh_seconds), IF(s.use_group_settings, g.items_per_page, s.items_per_page),
-s.station_key, (SELECT COUNT(*) FROM contents k WHERE k.group_id = s.group_id), s.created_at, s.updated_at, s.shown_section_id,
+s.screen_key, (SELECT COUNT(*) FROM contents k WHERE k.group_id = s.group_id), s.created_at, s.updated_at, s.shown_section_id,
 g.news, g.color, g.background_color, g.footer_text_color, g.logo_side, g.logo_key, g.split_left, g.split_right, g.split_third, g.qr_enabled, g.qr_url, g.event
-FROM stations s JOIN station_groups g ON g.id = s.group_id JOIN clients cl ON cl.id = s.client_id`
+FROM screens s JOIN screen_groups g ON g.id = s.group_id JOIN clients cl ON cl.id = s.client_id`
 
-func scanStation(row scanner) (Station, error) {
-	var st Station
+func scanScreen(row scanner) (Screen, error) {
+	var st Screen
 	err := row.Scan(&st.ID, &st.ClientID, &st.ClientActive, &st.ClientTimeZone, &st.Name, &st.Width, &st.Height, &st.GroupID, &st.GroupName, &st.UseGroupSettings,
 		&st.OwnTemplate, &st.OwnSlideSeconds, &st.OwnRefreshSeconds, &st.OwnItemsPerPage,
 		&st.Template, &st.SlideSeconds, &st.RefreshSeconds, &st.ItemsPerPage, &st.Key, &st.ContentCount, &st.CreatedAt, &st.UpdatedAt, &st.ShownSectionID,
@@ -804,15 +860,15 @@ func scanStation(row scanner) (Station, error) {
 	return st, err
 }
 
-func (s *Store) ListStations(ctx context.Context, clientID int64) ([]Station, error) {
-	rows, err := s.db.QueryContext(ctx, stationSelect+` WHERE s.client_id = ? ORDER BY s.name, s.id`, clientID)
+func (s *Store) ListScreens(ctx context.Context, clientID int64) ([]Screen, error) {
+	rows, err := s.db.QueryContext(ctx, screenSelect+` WHERE s.client_id = ? ORDER BY s.name, s.id`, clientID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []Station
+	var out []Screen
 	for rows.Next() {
-		st, err := scanStation(rows)
+		st, err := scanScreen(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -821,23 +877,23 @@ func (s *Store) ListStations(ctx context.Context, clientID int64) ([]Station, er
 	return out, rows.Err()
 }
 
-// GetStation returns ErrNotFound for another client's screen too.
-func (s *Store) GetStation(ctx context.Context, clientID, id int64) (Station, error) {
-	st, err := scanStation(s.db.QueryRowContext(ctx, stationSelect+` WHERE s.id = ? AND s.client_id = ?`, id, clientID))
+// GetScreen returns ErrNotFound for another client's screen too.
+func (s *Store) GetScreen(ctx context.Context, clientID, id int64) (Screen, error) {
+	st, err := scanScreen(s.db.QueryRowContext(ctx, screenSelect+` WHERE s.id = ? AND s.client_id = ?`, id, clientID))
 	return st, notFound(err)
 }
 
-// GetStationByKey is for screens. The key in the address is the only access.
-func (s *Store) GetStationByKey(ctx context.Context, key string) (Station, error) {
-	st, err := scanStation(s.db.QueryRowContext(ctx, stationSelect+` WHERE s.station_key = ?`, key))
+// GetScreenByKey is for screens. The key in the address is the only access.
+func (s *Store) GetScreenByKey(ctx context.Context, key string) (Screen, error) {
+	st, err := scanScreen(s.db.QueryRowContext(ctx, screenSelect+` WHERE s.screen_key = ?`, key))
 	return st, notFound(err)
 }
 
-// SaveStation inserts when ID is 0 (Key and ClientID must be set). Updates never change the key or owner.
-func (s *Store) SaveStation(ctx context.Context, st *Station) error {
+// SaveScreen inserts when ID is 0 (Key and ClientID must be set). Updates never change the key or owner.
+func (s *Store) SaveScreen(ctx context.Context, st *Screen) error {
 	if st.ID == 0 {
 		res, err := s.db.ExecContext(ctx,
-			`INSERT INTO stations (client_id, name, template, width, height, group_id, slide_seconds, refresh_seconds, items_per_page, use_group_settings, station_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO screens (client_id, name, template, width, height, group_id, slide_seconds, refresh_seconds, items_per_page, use_group_settings, screen_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			st.ClientID, st.Name, st.Template, st.Width, st.Height, st.GroupID, st.SlideSeconds, st.RefreshSeconds, st.ItemsPerPage, st.UseGroupSettings, st.Key)
 		if err != nil {
 			return err
@@ -846,25 +902,25 @@ func (s *Store) SaveStation(ctx context.Context, st *Station) error {
 		return err
 	}
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE stations SET name = ?, template = ?, width = ?, height = ?, group_id = ?, slide_seconds = ?, refresh_seconds = ?, items_per_page = ?, use_group_settings = ?, shown_section_id = ? WHERE id = ? AND client_id = ?`,
+		`UPDATE screens SET name = ?, template = ?, width = ?, height = ?, group_id = ?, slide_seconds = ?, refresh_seconds = ?, items_per_page = ?, use_group_settings = ?, shown_section_id = ? WHERE id = ? AND client_id = ?`,
 		st.Name, st.Template, st.Width, st.Height, st.GroupID, st.SlideSeconds, st.RefreshSeconds, st.ItemsPerPage, st.UseGroupSettings, st.ShownSectionID, st.ID, st.ClientID)
 	return err
 }
 
-func (s *Store) SetStationKey(ctx context.Context, clientID, id int64, key string) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE stations SET station_key = ? WHERE id = ? AND client_id = ?`, key, id, clientID)
+func (s *Store) SetScreenKey(ctx context.Context, clientID, id int64, key string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE screens SET screen_key = ? WHERE id = ? AND client_id = ?`, key, id, clientID)
 	return err
 }
 
-// DeleteStation removes a screen. Its group's contents stay: other screens in the group still show them.
-func (s *Store) DeleteStation(ctx context.Context, clientID, id int64) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM stations WHERE id = ? AND client_id = ?`, id, clientID)
+// DeleteScreen removes a screen. Its group's contents stay: other screens in the group still show them.
+func (s *Store) DeleteScreen(ctx context.Context, clientID, id int64) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM screens WHERE id = ? AND client_id = ?`, id, clientID)
 	return err
 }
 
-// CountStationsByTemplate counts a client's screens by the template each one shows (its group's, when it uses group settings).
-func (s *Store) CountStationsByTemplate(ctx context.Context, clientID int64) (map[string]int, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT t.template, COUNT(*) FROM (SELECT IF(s.use_group_settings, g.template, s.template) AS template FROM stations s JOIN station_groups g ON g.id = s.group_id WHERE s.client_id = ?) t GROUP BY t.template`, clientID)
+// CountScreensByTemplate counts a client's screens by the template each one shows (its group's, when it uses group settings).
+func (s *Store) CountScreensByTemplate(ctx context.Context, clientID int64) (map[string]int, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT t.template, COUNT(*) FROM (SELECT IF(s.use_group_settings, g.template, s.template) AS template FROM screens s JOIN screen_groups g ON g.id = s.group_id WHERE s.client_id = ?) t GROUP BY t.template`, clientID)
 	if err != nil {
 		return nil, err
 	}
@@ -912,7 +968,7 @@ func (s *Store) ListContents(ctx context.Context, groupID int64) ([]Content, err
 
 // GetContent returns ErrNotFound for a content of another client too.
 func (s *Store) GetContent(ctx context.Context, clientID, id int64) (Content, error) {
-	c, err := scanContent(s.db.QueryRowContext(ctx, contentSelect+` JOIN station_groups g ON g.id = k.group_id WHERE k.id = ? AND g.client_id = ?`, id, clientID))
+	c, err := scanContent(s.db.QueryRowContext(ctx, contentSelect+` JOIN screen_groups g ON g.id = k.group_id WHERE k.id = ? AND g.client_id = ?`, id, clientID))
 	return c, notFound(err)
 }
 
@@ -955,11 +1011,11 @@ func (s *Store) DeleteContent(ctx context.Context, clientID, id int64) (string, 
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		// Lock the group first, the same order as DeleteGroup, so the two cannot deadlock.
 		var gid int64
-		if err := tx.QueryRowContext(ctx, `SELECT k.group_id FROM contents k JOIN station_groups g ON g.id = k.group_id WHERE k.id = ? AND g.client_id = ?`, id, clientID).Scan(&gid); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT k.group_id FROM contents k JOIN screen_groups g ON g.id = k.group_id WHERE k.id = ? AND g.client_id = ?`, id, clientID).Scan(&gid); err != nil {
 			return notFound(err)
 		}
 		var locked int64
-		if err := tx.QueryRowContext(ctx, `SELECT id FROM station_groups WHERE id = ? FOR UPDATE`, gid).Scan(&locked); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT id FROM screen_groups WHERE id = ? FOR UPDATE`, gid).Scan(&locked); err != nil {
 			return notFound(err)
 		}
 		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(picture_key, '') FROM contents WHERE id = ? AND group_id = ? FOR UPDATE`, id, gid).Scan(&key); err != nil {
@@ -982,7 +1038,7 @@ func (s *Store) ContentPicture(ctx context.Context, groupID, id int64) (Picture,
 // PictureKeyInUse tells whether any content or group logo still uses a picture key.
 func (s *Store) PictureKeyInUse(ctx context.Context, key string) (bool, error) {
 	var n int
-	err := s.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM contents WHERE picture_key = ?) + (SELECT COUNT(*) FROM station_groups WHERE logo_key = ?)`, key, key).Scan(&n)
+	err := s.db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM contents WHERE picture_key = ?) + (SELECT COUNT(*) FROM screen_groups WHERE logo_key = ?)`, key, key).Scan(&n)
 	return n > 0, err
 }
 
@@ -1016,7 +1072,7 @@ func (s *Store) ListSections(ctx context.Context, groupID int64) ([]Section, err
 
 // GetSection returns ErrNotFound for another client's section too.
 func (s *Store) GetSection(ctx context.Context, clientID, id int64) (Section, error) {
-	sec, err := scanSection(s.db.QueryRowContext(ctx, sectionSelect+` JOIN station_groups g ON g.id = sec.group_id WHERE sec.id = ? AND g.client_id = ?`, id, clientID))
+	sec, err := scanSection(s.db.QueryRowContext(ctx, sectionSelect+` JOIN screen_groups g ON g.id = sec.group_id WHERE sec.id = ? AND g.client_id = ?`, id, clientID))
 	return sec, notFound(err)
 }
 
@@ -1040,20 +1096,20 @@ func (s *Store) DeleteSection(ctx context.Context, clientID, id int64) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		// Lock the group first, the same order as DeleteContent and DeleteGroup, so they cannot deadlock.
 		var gid int64
-		if err := tx.QueryRowContext(ctx, `SELECT sec.group_id FROM sections sec JOIN station_groups g ON g.id = sec.group_id WHERE sec.id = ? AND g.client_id = ?`, id, clientID).Scan(&gid); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT sec.group_id FROM sections sec JOIN screen_groups g ON g.id = sec.group_id WHERE sec.id = ? AND g.client_id = ?`, id, clientID).Scan(&gid); err != nil {
 			return notFound(err)
 		}
 		var locked int64
-		if err := tx.QueryRowContext(ctx, `SELECT id FROM station_groups WHERE id = ? FOR UPDATE`, gid).Scan(&locked); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT id FROM screen_groups WHERE id = ? FOR UPDATE`, gid).Scan(&locked); err != nil {
 			return notFound(err)
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE contents SET section_id = 0 WHERE section_id = ?`, id); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE stations SET shown_section_id = 0 WHERE shown_section_id = ?`, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE screens SET shown_section_id = 0 WHERE shown_section_id = ?`, id); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE station_groups SET split_left = IF(split_left = ?, 0, split_left), split_right = IF(split_right = ?, 0, split_right), split_third = IF(split_third = ?, 0, split_third) WHERE id = ?`, id, id, id, gid); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE screen_groups SET split_left = IF(split_left = ?, 0, split_left), split_right = IF(split_right = ?, 0, split_right), split_third = IF(split_third = ?, 0, split_third) WHERE id = ?`, id, id, id, gid); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `DELETE FROM sections WHERE id = ?`, id)
@@ -1063,8 +1119,8 @@ func (s *Store) DeleteSection(ctx context.Context, clientID, id int64) error {
 
 // SetShownSection sets the one section a screen shows. 0 shows every section. The caller has checked that the
 // section belongs to the screen's group.
-func (s *Store) SetShownSection(ctx context.Context, clientID, stationID, sectionID int64) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE stations SET shown_section_id = ? WHERE id = ? AND client_id = ?`, sectionID, stationID, clientID)
+func (s *Store) SetShownSection(ctx context.Context, clientID, screenID, sectionID int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE screens SET shown_section_id = ? WHERE id = ? AND client_id = ?`, sectionID, screenID, clientID)
 	return err
 }
 

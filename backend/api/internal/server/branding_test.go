@@ -50,17 +50,17 @@ func TestTwoGridsShowTwoSectionsOfTheGroup(t *testing.T) {
 	}
 
 	// the screen takes its group's settings, so it gets the two picks and shows only their promos
-	if code, out := call(t, env.ts, "PUT", fmt.Sprintf("/api/admin/stations/%d", sid), tok, map[string]any{
+	if code, out := call(t, env.ts, "PUT", fmt.Sprintf("/api/admin/screens/%d", sid), tok, map[string]any{
 		"name": "Grid screen", "template": "classic", "width": 1920, "height": 1080, "group_id": gid,
 		"slide_seconds": 5, "refresh_seconds": 300, "items_per_page": 6, "use_group_settings": true,
 	}); code != 200 || out["template"] != "split" {
 		t.Fatalf("screen takes group settings: status %d, body %v", code, out)
 	}
-	_, _, cfg := getRaw(t, env.ts, "/station/"+key+"/config")
+	_, _, cfg := getRaw(t, env.ts, "/screen/"+key+"/config")
 	if !strings.Contains(string(cfg), fmt.Sprintf(`"split":[%d,%d]`, left, right)) {
 		t.Fatalf("config %s does not carry the split sections", cfg)
 	}
-	_, _, promos := getRaw(t, env.ts, "/station/"+key+"/promos")
+	_, _, promos := getRaw(t, env.ts, "/screen/"+key+"/promos")
 	var reply struct {
 		Promos []struct {
 			Name string `json:"name"`
@@ -133,13 +133,13 @@ func TestSectionLooksPickOneSectionForEachGrid(t *testing.T) {
 	}
 
 	// the screen takes its group's settings, so it gets the three picks and shows only their promos
-	if code, out := call(t, env.ts, "PUT", fmt.Sprintf("/api/admin/stations/%d", sid), tok, map[string]any{
+	if code, out := call(t, env.ts, "PUT", fmt.Sprintf("/api/admin/screens/%d", sid), tok, map[string]any{
 		"name": "Three screen", "template": "classic", "width": 1920, "height": 1080, "group_id": gid,
 		"slide_seconds": 5, "refresh_seconds": 300, "items_per_page": 6, "use_group_settings": true,
 	}); code != 200 || out["template"] != "three-big-left" {
 		t.Fatalf("screen takes group settings: status %d, body %v", code, out)
 	}
-	_, _, cfg := getRaw(t, env.ts, "/station/"+key+"/config")
+	_, _, cfg := getRaw(t, env.ts, "/screen/"+key+"/config")
 	if !strings.Contains(string(cfg), fmt.Sprintf(`"split":[%d,%d,%d]`, a, b, c)) {
 		t.Fatalf("config %s does not carry the three sections", cfg)
 	}
@@ -151,7 +151,7 @@ func TestSectionLooksPickOneSectionForEachGrid(t *testing.T) {
 	if code, out := pick("split", a, b); code != 200 {
 		t.Fatalf("switch to two grids: status %d, body %v", code, out)
 	}
-	_, _, cfg = getRaw(t, env.ts, "/station/"+key+"/config")
+	_, _, cfg = getRaw(t, env.ts, "/screen/"+key+"/config")
 	if !strings.Contains(string(cfg), fmt.Sprintf(`"split":[%d,%d]`, a, b)) {
 		t.Fatalf("config %s after switching does not carry two sections", cfg)
 	}
@@ -163,7 +163,7 @@ func TestSectionLooksPickOneSectionForEachGrid(t *testing.T) {
 // screenPromoNames returns the names of the promos a screen gets, in order, as fmt prints them.
 func screenPromoNames(t *testing.T, ts *httptest.Server, key string) string {
 	t.Helper()
-	_, _, promos := getRaw(t, ts, "/station/"+key+"/promos")
+	_, _, promos := getRaw(t, ts, "/screen/"+key+"/promos")
 	var reply struct {
 		Promos []struct {
 			Name string `json:"name"`
@@ -199,7 +199,7 @@ func TestGroupBrandingReachesTheScreen(t *testing.T) {
 		t.Fatalf("save branding: status %d, body %v", code, out)
 	}
 	cfg := func() string {
-		_, _, body := getRaw(t, env.ts, "/station/"+key+"/config")
+		_, _, body := getRaw(t, env.ts, "/screen/"+key+"/config")
 		return string(body)
 	}
 	if c := cfg(); !strings.Contains(c, `"news":["Store opens at 9","Free coffee on Monday"]`) || !strings.Contains(c, `"accent":"#b91c1c"`) || !strings.Contains(c, `"logo":""`) {
@@ -238,10 +238,10 @@ func TestGroupLogoIsSavedShownAndRemoved(t *testing.T) {
 	if !strings.HasPrefix(first, fmt.Sprintf("dooh/%d/%d/", clientID, gid)) || !env.objs.has(first) {
 		t.Fatalf("logo key %q is not kept in the Space", first)
 	}
-	if _, _, cfg := getRaw(t, env.ts, "/station/"+key+"/config"); !strings.Contains(string(cfg), fmt.Sprintf(`"logo":"/station/%s/logo?v=`, key)) {
+	if _, _, cfg := getRaw(t, env.ts, "/screen/"+key+"/config"); !strings.Contains(string(cfg), fmt.Sprintf(`"logo":"/screen/%s/logo?v=`, key)) {
 		t.Fatalf("config %s does not point at the logo", cfg)
 	}
-	if code, _ := getNoRedirect(t, env.ts, "/station/"+key+"/logo"); code != 302 {
+	if code, _ := getNoRedirect(t, env.ts, "/screen/"+key+"/logo"); code != 302 {
 		t.Fatalf("screen logo: status %d, want 302 to the signed link", code)
 	}
 
@@ -258,7 +258,7 @@ func TestGroupLogoIsSavedShownAndRemoved(t *testing.T) {
 	if code, out := call(t, env.ts, "DELETE", logoPath, tok, nil); code != 200 || out["logo"] != false {
 		t.Fatalf("remove logo: status %d, body %v", code, out)
 	}
-	if code, _ := getNoRedirect(t, env.ts, "/station/"+key+"/logo"); code != 404 {
+	if code, _ := getNoRedirect(t, env.ts, "/screen/"+key+"/logo"); code != 404 {
 		t.Fatalf("screen logo after removal: status %d, want 404", code)
 	}
 	if env.objs.has(g.LogoKey) {
@@ -301,7 +301,7 @@ func TestGroupLookReachesTheScreen(t *testing.T) {
 	if code != 200 || out["background_color"] != "#eef0f3" || out["footer_text_color"] != "#ffffff" || out["logo_side"] != "right" {
 		t.Fatalf("save look: status %d, body %v", code, out)
 	}
-	_, _, body := getRaw(t, env.ts, "/station/"+key+"/config")
+	_, _, body := getRaw(t, env.ts, "/screen/"+key+"/config")
 	if c := string(body); !strings.Contains(c, `"background":"#eef0f3"`) || !strings.Contains(c, `"footer_text":"#ffffff"`) || !strings.Contains(c, `"logo_side":"right"`) {
 		t.Fatalf("config = %s; want the background, footer text and right logo side", c)
 	}

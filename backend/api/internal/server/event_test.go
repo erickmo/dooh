@@ -20,7 +20,7 @@ func TestGroupEventSavesAndReachesTheScreen(t *testing.T) {
 	if code, out := call(t, env.ts, "PUT", group, tok, map[string]any{"event": "christmas"}); code != 200 || out["event"] != "christmas" {
 		t.Fatalf("christmas: status %d, body %v", code, out)
 	}
-	_, _, cfg := getRaw(t, env.ts, "/station/"+key+"/config")
+	_, _, cfg := getRaw(t, env.ts, "/screen/"+key+"/config")
 	if !strings.Contains(string(cfg), `"event":"christmas"`) {
 		t.Fatalf("config %s has no event", cfg)
 	}

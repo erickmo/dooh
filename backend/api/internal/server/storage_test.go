@@ -275,7 +275,7 @@ func TestPictureObjectsFollowTheirContents(t *testing.T) {
 	otherKey := mustKey(t, env, ogid, int64(out["id"].(float64)))
 
 	// deleting a screen keeps its group's contents: the pictures stay
-	if code, _ := call(t, env.ts, "DELETE", fmt.Sprintf("/api/admin/stations/%d", sid), tok, nil); code != 204 {
+	if code, _ := call(t, env.ts, "DELETE", fmt.Sprintf("/api/admin/screens/%d", sid), tok, nil); code != 204 {
 		t.Fatalf("delete screen: status %d, want 204", code)
 	}
 	if !env.objs.has(second.Key) || !env.objs.has(hatKey) {

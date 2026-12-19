@@ -4,7 +4,7 @@ import FlowDiagram from '../components/FlowDiagram'
 import { Card, PageHeader } from '../components/ui'
 import { useLoad } from '../data/useLoad'
 import { dash } from '../format'
-import type { Group, Station, Template } from '../types'
+import type { Group, Screen, Template } from '../types'
 
 // One number card, same look as the ui2 dashboards: label, big number, a hint, and a link to the list.
 function KpiCard({ label, hint, to, value, error, onRetry }: { label: string; hint: string; to: string; value?: number; error?: string; onRetry: () => void }) {
@@ -29,12 +29,12 @@ function KpiCard({ label, hint, to, value, error, onRetry }: { label: string; hi
 export default function DashboardPage() {
   const navigate = useNavigate()
   const groups = useLoad<Group[]>('/admin/groups')
-  const stations = useLoad<Station[]>('/admin/stations')
+  const screens = useLoad<Screen[]>('/admin/screens')
   const templates = useLoad<Template[]>('/admin/templates')
 
-  const templateName = (s: Station) => dash(templates.data?.find((t) => t.id === s.template)?.name ?? s.template)
-  const newest = [...(stations.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5)
-  const columns: Column<Station>[] = [
+  const templateName = (s: Screen) => dash(templates.data?.find((t) => t.id === s.template)?.name ?? s.template)
+  const newest = [...(screens.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5)
+  const columns: Column<Screen>[] = [
     { key: 'name', header: 'Name', render: (s) => s.name },
     { key: 'template', header: 'Template', render: templateName },
     { key: 'size', header: 'Screen size', nowrap: true, render: (s) => `${s.width} × ${s.height}` },
@@ -43,10 +43,10 @@ export default function DashboardPage() {
 
   // Start steps for a new client, in order. A step is done when its data exists.
   // The card waits until all three lists have loaded, so it does not flash on the way in.
-  const ready = groups.data !== undefined && stations.data !== undefined && templates.data !== undefined
+  const ready = groups.data !== undefined && screens.data !== undefined && templates.data !== undefined
   const hasGroup = (groups.data?.length ?? 0) > 0
   const hasSlides = (groups.data ?? []).some((g) => g.content_count > 0)
-  const hasScreen = (stations.data?.length ?? 0) > 0
+  const hasScreen = (screens.data?.length ?? 0) > 0
   // With no slides yet, the button opens the first group's promo slide popup straight from its address.
   const firstGroup = groups.data?.[0]
   const next = !hasGroup
@@ -54,7 +54,7 @@ export default function DashboardPage() {
     : !hasSlides
       ? { label: 'Add promo slides', to: firstGroup ? `/groups/${firstGroup.id}?dialog=new-content` : '/groups' }
       : !hasScreen
-        ? { label: 'New station', to: '/stations?dialog=new-station' }
+        ? { label: 'New screen', to: '/screens?dialog=new-screen' }
         : undefined
 
   return (
@@ -63,7 +63,7 @@ export default function DashboardPage() {
         <PageHeader title="Dashboard" subtitle="Your screen groups, screens and templates at a glance." />
         <div className="dash-kpis">
           <KpiCard label="Screen groups" hint="Groups that hold your screens." to="/groups" value={groups.data?.length} error={groups.error} onRetry={groups.reload} />
-          <KpiCard label="Screens" hint="Screens that show promos." to="/stations" value={stations.data?.length} error={stations.error} onRetry={stations.reload} />
+          <KpiCard label="Screens" hint="Screens that show promos." to="/screens" value={screens.data?.length} error={screens.error} onRetry={screens.reload} />
           <KpiCard label="Looks to pick from" hint="Choose one for each screen that does not use group settings." to="/templates" value={templates.data?.length} error={templates.error} onRetry={templates.reload} />
         </div>
       </section>
@@ -91,13 +91,13 @@ export default function DashboardPage() {
       <Card className="dashboard-card" title="How it fits together">
         <FlowDiagram />
       </Card>
-      <Card className="dashboard-card" title="Newest screens" action={<Link to="/stations" className="btn-outline">All screens</Link>}>
+      <Card className="dashboard-card" title="Newest screens" action={<Link to="/screens" className="btn-outline">All screens</Link>}>
         <DataTable
           rows={newest}
           columns={columns}
-          onRowClick={(s) => navigate(`/stations/${s.id}`)}
-          loading={stations.loading && stations.data === undefined}
-          empty={stations.error ? 'Could not load the screens. Reload the page to try again.' : 'No screens yet. Open a screen group and use New screen to add one.'}
+          onRowClick={(s) => navigate(`/screens/${s.id}`)}
+          loading={screens.loading && screens.data === undefined}
+          empty={screens.error ? 'Could not load the screens. Reload the page to try again.' : 'No screens yet. Open a screen group and use New screen to add one.'}
         />
       </Card>
     </>

@@ -12,7 +12,7 @@ import { useLoad } from '../data/useLoad'
 import TemplatePicker from '../components/TemplatePicker'
 import { EVENTS } from '../data/events'
 import { sectionsOf } from '../data/sections'
-import type { Group, Section, Station, Template } from '../types'
+import type { Group, Section, Screen, Template } from '../types'
 
 // Promos per page for the grid and the looks with sections.
 const ITEMS_PER_PAGE = [1, 2, 3, 4, 6, 8, 9, 12]
@@ -92,7 +92,7 @@ type Body = {
 }
 
 // A change waiting for the owner to confirm: the body to save, and the screens it reaches.
-type Review = { body: Body; following: Station[]; keeping: Station[] }
+type Review = { body: Body; following: Screen[]; keeping: Screen[] }
 
 // A new group starts with the classic layout, 10 seconds a slide, a 300 second refresh and 6 items.
 function startDraft(group: Group | undefined): Draft {
@@ -250,7 +250,7 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
       // Read the screens now, so the list is current. A failed read stops the save and shows why.
       const groupId = saved.id
       try {
-        const screens = (await api<Station[]>('GET', '/admin/stations')).filter((x) => x.group_id === groupId)
+        const screens = (await api<Screen[]>('GET', '/admin/screens')).filter((x) => x.group_id === groupId)
         // Closed while the check ran: save nothing.
         if (!mounted.current) return
         const following = screens.filter((x) => x.use_group_settings)

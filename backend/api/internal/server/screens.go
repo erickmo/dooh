@@ -70,10 +70,10 @@ func (r *statusRecorder) WriteHeader(code int) {
 	r.ResponseWriter.WriteHeader(code)
 }
 
-// stationEvents keeps one screen's connection open. After each save the server writes "changed", and the screen then
+// screenEvents keeps one screen's connection open. After each save the server writes "changed", and the screen then
 // reads its settings and promos again. A comment line every 25 seconds keeps proxies from closing the idle connection.
-func (s *Server) stationEvents(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.stationByKey(w, r); !ok {
+func (s *Server) screenEvents(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.screenByKey(w, r); !ok {
 		return
 	}
 	noStore(w)

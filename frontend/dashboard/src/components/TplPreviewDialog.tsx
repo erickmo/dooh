@@ -54,7 +54,7 @@ export default function TplPreviewDialog({ template, description, onClose }: { t
               <Layers size={14} aria-hidden /> Shows {sectionTag(template.sections)}
             </li>
             <li>
-              <Monitor size={14} aria-hidden /> {template.station_count === 0 ? 'Not on any screen yet' : `Used on ${count(template.station_count, 'screen', 'screens')}`}
+              <Monitor size={14} aria-hidden /> {template.screen_count === 0 ? 'Not on any screen yet' : `Used on ${count(template.screen_count, 'screen', 'screens')}`}
             </li>
           </ul>
           <p className="muted small">The pictures and prices here are samples. Your screens show your own promos.</p>

@@ -174,17 +174,17 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("DELETE /api/admin/groups/{id}", s.client(s.deleteGroup))
 	mux.HandleFunc("PUT /api/admin/groups/{id}/logo", s.client(s.saveGroupLogo))
 	mux.HandleFunc("DELETE /api/admin/groups/{id}/logo", s.client(s.deleteGroupLogo))
-	mux.HandleFunc("GET /api/admin/stations", s.client(s.listStations))
-	mux.HandleFunc("POST /api/admin/stations", s.client(s.createStation))
-	mux.HandleFunc("GET /api/admin/stations/{id}", s.client(s.getStation))
-	mux.HandleFunc("PUT /api/admin/stations/{id}", s.client(s.updateStation))
-	mux.HandleFunc("DELETE /api/admin/stations/{id}", s.client(s.deleteStation))
-	mux.HandleFunc("POST /api/admin/stations/{id}/new-key", s.client(s.newStationKey))
+	mux.HandleFunc("GET /api/admin/screens", s.client(s.listScreens))
+	mux.HandleFunc("POST /api/admin/screens", s.client(s.createScreen))
+	mux.HandleFunc("GET /api/admin/screens/{id}", s.client(s.getScreen))
+	mux.HandleFunc("PUT /api/admin/screens/{id}", s.client(s.updateScreen))
+	mux.HandleFunc("DELETE /api/admin/screens/{id}", s.client(s.deleteScreen))
+	mux.HandleFunc("POST /api/admin/screens/{id}/new-key", s.client(s.newScreenKey))
 	mux.HandleFunc("GET /api/admin/groups/{id}/sections", s.client(s.listSections))
 	mux.HandleFunc("POST /api/admin/groups/{id}/sections", s.client(s.createSection))
 	mux.HandleFunc("PUT /api/admin/sections/{id}", s.client(s.updateSection))
 	mux.HandleFunc("DELETE /api/admin/sections/{id}", s.client(s.deleteSection))
-	mux.HandleFunc("PUT /api/admin/stations/{id}/shown-section", s.client(s.setShownSection))
+	mux.HandleFunc("PUT /api/admin/screens/{id}/shown-section", s.client(s.setShownSection))
 	mux.HandleFunc("GET /api/admin/groups/{id}/contents", s.client(s.listGroupContents))
 	mux.HandleFunc("POST /api/admin/groups/{id}/contents", s.client(s.createContent))
 	mux.HandleFunc("PUT /api/admin/contents/{id}", s.client(s.updateContent))
@@ -215,16 +215,19 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/console/dashboard-address", s.developer(s.getDashboardAddress))
 	mux.HandleFunc("PUT /api/console/dashboard-address", s.developer(s.saveDashboardAddress))
 
-	// screens: no sign-in, the key in the address is the only access
-	mux.HandleFunc("GET /station/{key}", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/station/"+r.PathValue("key")+"/", http.StatusMovedPermanently)
-	})
-	mux.HandleFunc("GET /station/{key}/{$}", s.screenPage)
-	mux.HandleFunc("GET /station/{key}/config", s.stationConfig)
-	mux.HandleFunc("GET /station/{key}/promos", s.stationPromos)
-	mux.HandleFunc("GET /station/{key}/picture/{id}", s.stationPicture)
-	mux.HandleFunc("GET /station/{key}/logo", s.stationLogo)
-	mux.HandleFunc("GET /station/{key}/events", s.stationEvents)
+	// screens: no sign-in, the key in the address is the only access. Screens in the field still use the old
+	// /station/ links, so both prefixes are served.
+	for _, p := range []string{"/screen/", "/station/"} {
+		mux.HandleFunc("GET "+p+"{key}", func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "/screen/"+r.PathValue("key")+"/", http.StatusMovedPermanently)
+		})
+		mux.HandleFunc("GET "+p+"{key}/{$}", s.screenPage)
+		mux.HandleFunc("GET "+p+"{key}/config", s.screenConfig)
+		mux.HandleFunc("GET "+p+"{key}/promos", s.screenPromos)
+		mux.HandleFunc("GET "+p+"{key}/picture/{id}", s.screenPicture)
+		mux.HandleFunc("GET "+p+"{key}/logo", s.screenLogo)
+		mux.HandleFunc("GET "+p+"{key}/events", s.screenEvents)
+	}
 
 	mux.Handle("GET /player/", http.StripPrefix("/player/", http.FileServerFS(web.PlayerFS())))
 	// older links used /admin/; send them to the home page
@@ -449,16 +452,16 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) listTemplates(w http.ResponseWriter, r *http.Request) {
-	counts, err := s.store.CountStationsByTemplate(r.Context(), clientID(r))
+	counts, err := s.store.CountScreensByTemplate(r.Context(), clientID(r))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
 	type row struct {
-		ID           string `json:"id"`
-		Name         string `json:"name"`
-		StationCount int    `json:"station_count"`
-		Sections     int    `json:"sections"`
+		ID          string `json:"id"`
+		Name        string `json:"name"`
+		ScreenCount int    `json:"screen_count"`
+		Sections    int    `json:"sections"`
 	}
 	out := make([]row, 0, len(templates))
 	for _, t := range templates {
@@ -488,7 +491,7 @@ type groupDTO struct {
 	QREnabled       bool      `json:"qr_enabled"`
 	QRURL           string    `json:"qr_url"` // the link the QR code opens, "" when none
 	Event           string    `json:"event"`
-	StationCount    int       `json:"station_count"`
+	ScreenCount     int       `json:"screen_count"`
 	ContentCount    int       `json:"content_count"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
@@ -500,7 +503,7 @@ func toGroupDTO(g store.Group) groupDTO {
 		ItemsPerPage: g.ItemsPerPage, News: g.News, Color: g.Color, Logo: g.LogoKey != "",
 		BackgroundColor: g.BackgroundColor, FooterTextColor: g.FooterTextColor, LogoSide: g.LogoSide,
 		SplitLeft: g.SplitLeft, SplitRight: g.SplitRight, SplitThird: g.SplitThird, QREnabled: g.QREnabled, QRURL: g.QRURL, Event: g.Event,
-		StationCount: g.StationCount, ContentCount: g.ContentCount,
+		ScreenCount: g.ScreenCount, ContentCount: g.ContentCount,
 		CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
 	}
 }
@@ -911,7 +914,7 @@ func (s *Server) setShownSection(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	st, err := s.store.GetStation(r.Context(), clientID(r), id)
+	st, err := s.store.GetScreen(r.Context(), clientID(r), id)
 	if s.lookupFailed(w, err, "Screen not found.") {
 		return
 	}
@@ -926,7 +929,7 @@ func (s *Server) setShownSection(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	s.reloadStation(w, r, id, http.StatusOK)
+	s.reloadScreen(w, r, id, http.StatusOK)
 }
 
 // ---- screens (client dashboard) ----
@@ -939,7 +942,7 @@ type ownSettingsDTO struct {
 	ItemsPerPage   int    `json:"items_per_page"`
 }
 
-type stationDTO struct {
+type screenDTO struct {
 	ID               int64          `json:"id"`
 	Name             string         `json:"name"`
 	UseGroupSettings bool           `json:"use_group_settings"`
@@ -954,26 +957,26 @@ type stationDTO struct {
 	SlideSeconds   int       `json:"slide_seconds"`
 	RefreshSeconds int       `json:"refresh_seconds"`
 	ItemsPerPage   int       `json:"items_per_page"`
-	StationKey     string    `json:"station_key"`
+	ScreenKey      string    `json:"screen_key"`
 	ScreenPath     string    `json:"screen_path"`
 	ContentCount   int       `json:"content_count"`
 	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
 }
 
-func toStationDTO(st store.Station) stationDTO {
-	return stationDTO{
+func toScreenDTO(st store.Screen) screenDTO {
+	return screenDTO{
 		ID: st.ID, Name: st.Name, UseGroupSettings: st.UseGroupSettings,
 		OwnSettings: ownSettingsDTO{Template: st.OwnTemplate, SlideSeconds: st.OwnSlideSeconds, RefreshSeconds: st.OwnRefreshSeconds, ItemsPerPage: st.OwnItemsPerPage},
 		Template:    st.Template, Width: st.Width, Height: st.Height,
 		GroupID: st.GroupID, GroupName: st.GroupName, ShownSectionID: st.ShownSectionID,
 		SlideSeconds: st.SlideSeconds, RefreshSeconds: st.RefreshSeconds, ItemsPerPage: st.ItemsPerPage,
-		StationKey: st.Key, ScreenPath: "/station/" + st.Key + "/", ContentCount: st.ContentCount,
+		ScreenKey: st.Key, ScreenPath: "/screen/" + st.Key + "/", ContentCount: st.ContentCount,
 		CreatedAt: st.CreatedAt, UpdatedAt: st.UpdatedAt,
 	}
 }
 
-type stationInput struct {
+type screenInput struct {
 	Name             string `json:"name"`
 	UseGroupSettings bool   `json:"use_group_settings"`
 	Template         string `json:"template"`
@@ -985,9 +988,9 @@ type stationInput struct {
 	ItemsPerPage     int    `json:"items_per_page"`
 }
 
-// checkStation returns a message for the first problem, or "". The error is for database failures.
+// checkScreen returns a message for the first problem, or "". The error is for database failures.
 // The group must belong to the same client, so a client cannot use another client's group.
-func (s *Server) checkStation(r *http.Request, in *stationInput) (string, error) {
+func (s *Server) checkScreen(r *http.Request, in *screenInput) (string, error) {
 	in.Name = strings.TrimSpace(in.Name)
 	switch {
 	case in.Name == "" || len(in.Name) > 100:
@@ -1005,25 +1008,25 @@ func (s *Server) checkStation(r *http.Request, in *stationInput) (string, error)
 	return "", err
 }
 
-func (s *Server) listStations(w http.ResponseWriter, r *http.Request) {
-	list, err := s.store.ListStations(r.Context(), clientID(r))
+func (s *Server) listScreens(w http.ResponseWriter, r *http.Request) {
+	list, err := s.store.ListScreens(r.Context(), clientID(r))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	out := make([]stationDTO, 0, len(list))
+	out := make([]screenDTO, 0, len(list))
 	for _, st := range list {
-		out = append(out, toStationDTO(st))
+		out = append(out, toScreenDTO(st))
 	}
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (s *Server) createStation(w http.ResponseWriter, r *http.Request) {
-	var in stationInput
+func (s *Server) createScreen(w http.ResponseWriter, r *http.Request) {
+	var in screenInput
 	if !decode(w, r, &in) {
 		return
 	}
-	msg, err := s.checkStation(r, &in)
+	msg, err := s.checkScreen(r, &in)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -1037,40 +1040,40 @@ func (s *Server) createStation(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	st := store.Station{
+	st := store.Screen{
 		ClientID: clientID(r), Name: in.Name, Template: in.Template, Width: in.Width, Height: in.Height,
 		GroupID: in.GroupID, SlideSeconds: in.SlideSeconds, RefreshSeconds: in.RefreshSeconds, ItemsPerPage: in.ItemsPerPage,
 		UseGroupSettings: in.UseGroupSettings, Key: key,
 	}
-	if err := s.store.SaveStation(r.Context(), &st); err != nil {
+	if err := s.store.SaveScreen(r.Context(), &st); err != nil {
 		s.fail(w, err)
 		return
 	}
-	s.reloadStation(w, r, st.ID, http.StatusCreated)
+	s.reloadScreen(w, r, st.ID, http.StatusCreated)
 }
 
-func (s *Server) getStation(w http.ResponseWriter, r *http.Request) {
+func (s *Server) getScreen(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
-	s.reloadStation(w, r, id, http.StatusOK)
+	s.reloadScreen(w, r, id, http.StatusOK)
 }
 
-func (s *Server) updateStation(w http.ResponseWriter, r *http.Request) {
+func (s *Server) updateScreen(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
-	st, err := s.store.GetStation(r.Context(), clientID(r), id)
+	st, err := s.store.GetScreen(r.Context(), clientID(r), id)
 	if s.lookupFailed(w, err, "Screen not found.") {
 		return
 	}
-	var in stationInput
+	var in screenInput
 	if !decode(w, r, &in) {
 		return
 	}
-	msg, err := s.checkStation(r, &in)
+	msg, err := s.checkScreen(r, &in)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -1086,36 +1089,36 @@ func (s *Server) updateStation(w http.ResponseWriter, r *http.Request) {
 	st.GroupID, st.SlideSeconds, st.RefreshSeconds = in.GroupID, in.SlideSeconds, in.RefreshSeconds
 	st.ItemsPerPage = in.ItemsPerPage
 	st.UseGroupSettings = in.UseGroupSettings
-	if err := s.store.SaveStation(r.Context(), &st); err != nil {
+	if err := s.store.SaveScreen(r.Context(), &st); err != nil {
 		s.fail(w, err)
 		return
 	}
-	s.reloadStation(w, r, id, http.StatusOK)
+	s.reloadScreen(w, r, id, http.StatusOK)
 }
 
-func (s *Server) deleteStation(w http.ResponseWriter, r *http.Request) {
+func (s *Server) deleteScreen(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
-	_, err := s.store.GetStation(r.Context(), clientID(r), id)
+	_, err := s.store.GetScreen(r.Context(), clientID(r), id)
 	if s.lookupFailed(w, err, "Screen not found.") {
 		return
 	}
-	if err := s.store.DeleteStation(r.Context(), clientID(r), id); err != nil {
+	if err := s.store.DeleteScreen(r.Context(), clientID(r), id); err != nil {
 		s.fail(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// newStationKey gives the screen a new key. The old screen link stops working.
-func (s *Server) newStationKey(w http.ResponseWriter, r *http.Request) {
+// newScreenKey gives the screen a new key. The old screen link stops working.
+func (s *Server) newScreenKey(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
-	_, err := s.store.GetStation(r.Context(), clientID(r), id)
+	_, err := s.store.GetScreen(r.Context(), clientID(r), id)
 	if s.lookupFailed(w, err, "Screen not found.") {
 		return
 	}
@@ -1124,19 +1127,19 @@ func (s *Server) newStationKey(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	if err := s.store.SetStationKey(r.Context(), clientID(r), id, key); err != nil {
+	if err := s.store.SetScreenKey(r.Context(), clientID(r), id, key); err != nil {
 		s.fail(w, err)
 		return
 	}
-	s.reloadStation(w, r, id, http.StatusOK)
+	s.reloadScreen(w, r, id, http.StatusOK)
 }
 
-func (s *Server) reloadStation(w http.ResponseWriter, r *http.Request, id int64, status int) {
-	st, err := s.store.GetStation(r.Context(), clientID(r), id)
+func (s *Server) reloadScreen(w http.ResponseWriter, r *http.Request, id int64, status int) {
+	st, err := s.store.GetScreen(r.Context(), clientID(r), id)
 	if s.lookupFailed(w, err, "Screen not found.") {
 		return
 	}
-	writeJSON(w, status, toStationDTO(st))
+	writeJSON(w, status, toScreenDTO(st))
 }
 
 // ---- client API tokens (client dashboard) ----
@@ -1249,7 +1252,7 @@ func toPromoDTOs(list []store.Content, screenKey string) []contentDTO {
 		dto := toContentDTO(c)
 		// the time in the address changes with each save, so a new picture is fetched and not the old one from the cache
 		if c.Kind == "promo" {
-			dto.Picture = "/station/" + screenKey + "/picture/" + strconv.FormatInt(c.ID, 10) + "?v=" + strconv.FormatInt(c.UpdatedAt.Unix(), 10)
+			dto.Picture = "/screen/" + screenKey + "/picture/" + strconv.FormatInt(c.ID, 10) + "?v=" + strconv.FormatInt(c.UpdatedAt.Unix(), 10)
 		}
 		out = append(out, dto)
 	}
@@ -1612,8 +1615,8 @@ func dateTime(v string) (sql.NullTime, bool) {
 
 // ---- screen API (no login, the key in the address is the only access) ----
 
-func (s *Server) stationByKey(w http.ResponseWriter, r *http.Request) (store.Station, bool) {
-	st, err := s.store.GetStationByKey(r.Context(), r.PathValue("key"))
+func (s *Server) screenByKey(w http.ResponseWriter, r *http.Request) (store.Screen, bool) {
+	st, err := s.store.GetScreenByKey(r.Context(), r.PathValue("key"))
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "Not found.")
 		return st, false
@@ -1632,7 +1635,7 @@ func turnedOff(w http.ResponseWriter) {
 }
 
 func (s *Server) screenPage(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.stationByKey(w, r); !ok {
+	if _, ok := s.screenByKey(w, r); !ok {
 		return
 	}
 	noStore(w)
@@ -1640,8 +1643,8 @@ func (s *Server) screenPage(w http.ResponseWriter, r *http.Request) {
 	w.Write(s.player)
 }
 
-func (s *Server) stationConfig(w http.ResponseWriter, r *http.Request) {
-	st, ok := s.stationByKey(w, r)
+func (s *Server) screenConfig(w http.ResponseWriter, r *http.Request) {
+	st, ok := s.screenByKey(w, r)
 	if !ok {
 		return
 	}
@@ -1652,7 +1655,7 @@ func (s *Server) stationConfig(w http.ResponseWriter, r *http.Request) {
 	logo := ""
 	if st.LogoKey != "" {
 		// the key in the address changes when the logo does, so the screen sees a new logo and shows it
-		logo = "/station/" + st.Key + "/logo?v=" + url.QueryEscape(st.LogoKey)
+		logo = "/screen/" + st.Key + "/logo?v=" + url.QueryEscape(st.LogoKey)
 	}
 	noStore(w)
 	// the QR code is a picture the screen shows as it is; "" when the group has none
@@ -1679,9 +1682,9 @@ func newsLines(text string) []string {
 	return out
 }
 
-// stationLogo sends the player to a short signed link to the group's logo. A group with no logo gives 404.
-func (s *Server) stationLogo(w http.ResponseWriter, r *http.Request) {
-	st, ok := s.stationByKey(w, r)
+// screenLogo sends the player to a short signed link to the group's logo. A group with no logo gives 404.
+func (s *Server) screenLogo(w http.ResponseWriter, r *http.Request) {
+	st, ok := s.screenByKey(w, r)
 	if !ok {
 		return
 	}
@@ -1696,8 +1699,8 @@ func (s *Server) stationLogo(w http.ResponseWriter, r *http.Request) {
 	s.redirectToPicture(w, r, st.LogoKey)
 }
 
-func (s *Server) stationPromos(w http.ResponseWriter, r *http.Request) {
-	st, ok := s.stationByKey(w, r)
+func (s *Server) screenPromos(w http.ResponseWriter, r *http.Request) {
+	st, ok := s.screenByKey(w, r)
 	if !ok {
 		return
 	}
@@ -1740,9 +1743,9 @@ func (s *Server) stationPromos(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"updated_at": time.Now().UTC(), "promos": toPromoDTOs(list, st.Key)})
 }
 
-// stationPicture sends the player to a short signed link to the picture in the Space. The link is never cached.
-func (s *Server) stationPicture(w http.ResponseWriter, r *http.Request) {
-	st, ok := s.stationByKey(w, r)
+// screenPicture sends the player to a short signed link to the picture in the Space. The link is never cached.
+func (s *Server) screenPicture(w http.ResponseWriter, r *http.Request) {
+	st, ok := s.screenByKey(w, r)
 	if !ok {
 		return
 	}
@@ -1853,7 +1856,7 @@ func cleanEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
 }
 
-// newKey makes a 32-character random station key. Guessing it is not practical.
+// newKey makes a 32-character random screen key. Guessing it is not practical.
 func newKey() (string, error) {
 	return randomHex(16)
 }

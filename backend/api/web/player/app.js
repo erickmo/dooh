@@ -6,7 +6,7 @@
 
   const screenEl = document.getElementById('screen');
   const key = decodeURIComponent(location.pathname.split('/').filter(Boolean)[1] || '');
-  const base = '/station/' + encodeURIComponent(key);
+  const base = '/screen/' + encodeURIComponent(key);
 
   let cfg = null;        // settings from the master
   let stage = null;      // the on-screen stage element

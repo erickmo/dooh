@@ -39,7 +39,7 @@ func uniq(prefix string) string {
 
 var testPNG = &Picture{Type: "image/png", Key: "shared/first.png"}
 
-func TestStationLifecycle(t *testing.T) {
+func TestScreenLifecycle(t *testing.T) {
 	s := openTest(t)
 	ctx := context.Background()
 
@@ -52,28 +52,28 @@ func TestStationLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := fmt.Sprintf("%032d", time.Now().UnixNano())
-	st := Station{ClientID: clientID, Name: "test screen", Template: "classic", Width: 1920, Height: 1080, GroupID: g.ID, SlideSeconds: 5, RefreshSeconds: 300, ItemsPerPage: 6, Key: key}
-	if err := s.SaveStation(ctx, &st); err != nil {
+	st := Screen{ClientID: clientID, Name: "test screen", Template: "classic", Width: 1920, Height: 1080, GroupID: g.ID, SlideSeconds: 5, RefreshSeconds: 300, ItemsPerPage: 6, Key: key}
+	if err := s.SaveScreen(ctx, &st); err != nil {
 		t.Fatal(err)
 	}
 
-	got, err := s.GetStationByKey(ctx, key)
+	got, err := s.GetScreenByKey(ctx, key)
 	if err != nil || got.GroupName != "Lobby" || got.Template != "classic" || got.Width != 1920 || got.ClientID != clientID || !got.ClientActive {
-		t.Fatalf("GetStationByKey = %+v, %v", got, err)
+		t.Fatalf("GetScreenByKey = %+v, %v", got, err)
 	}
 	list, err := s.ListGroups(ctx, clientID)
-	if err != nil || len(list) != 1 || list[0].StationCount != 1 {
+	if err != nil || len(list) != 1 || list[0].ScreenCount != 1 {
 		t.Fatalf("ListGroups = %+v, %v; want one group with one screen", list, err)
 	}
 	if _, err := s.DeleteGroup(ctx, clientID, g.ID); !errors.Is(err, ErrInUse) {
 		t.Fatalf("deleting a group with a screen: err = %v, want ErrInUse", err)
 	}
 
-	if _, err := s.GetStationByKey(ctx, "no-such-key"); !errors.Is(err, ErrNotFound) {
+	if _, err := s.GetScreenByKey(ctx, "no-such-key"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown key error = %v, want ErrNotFound", err)
 	}
 
-	if err := s.DeleteStation(ctx, clientID, st.ID); err != nil {
+	if err := s.DeleteScreen(ctx, clientID, st.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.DeleteGroup(ctx, clientID, g.ID); err != nil {
@@ -100,8 +100,8 @@ func TestClientsCannotSeeEachOthersItems(t *testing.T) {
 	if err := s.SaveGroup(ctx, &g); err != nil {
 		t.Fatal(err)
 	}
-	st := Station{ClientID: a, Name: "a screen", Template: "bold", Width: 1920, Height: 1080, GroupID: g.ID, SlideSeconds: 5, RefreshSeconds: 300, ItemsPerPage: 6, Key: fmt.Sprintf("%032d", time.Now().UnixNano())}
-	if err := s.SaveStation(ctx, &st); err != nil {
+	st := Screen{ClientID: a, Name: "a screen", Template: "bold", Width: 1920, Height: 1080, GroupID: g.ID, SlideSeconds: 5, RefreshSeconds: 300, ItemsPerPage: 6, Key: fmt.Sprintf("%032d", time.Now().UnixNano())}
+	if err := s.SaveScreen(ctx, &st); err != nil {
 		t.Fatal(err)
 	}
 	c := Content{GroupID: g.ID, Name: "a promo", Currency: "IDR", Price: 1000}
@@ -144,16 +144,16 @@ func TestContentsAndPictures(t *testing.T) {
 	if err := s.SaveGroup(ctx, &g); err != nil {
 		t.Fatal(err)
 	}
-	newStation := func(key string) Station {
+	newScreen := func(key string) Screen {
 		t.Helper()
-		st := Station{ClientID: clientID, Name: "screen", Template: "grid", Width: 1920, Height: 1080, GroupID: g.ID, SlideSeconds: 5, RefreshSeconds: 300, ItemsPerPage: 4, Key: key}
-		if err := s.SaveStation(ctx, &st); err != nil {
+		st := Screen{ClientID: clientID, Name: "screen", Template: "grid", Width: 1920, Height: 1080, GroupID: g.ID, SlideSeconds: 5, RefreshSeconds: 300, ItemsPerPage: 4, Key: key}
+		if err := s.SaveScreen(ctx, &st); err != nil {
 			t.Fatal(err)
 		}
 		return st
 	}
-	st := newStation(fmt.Sprintf("%032d", time.Now().UnixNano()))
-	other := newStation(fmt.Sprintf("%032d", time.Now().UnixNano()+1))
+	st := newScreen(fmt.Sprintf("%032d", time.Now().UnixNano()))
+	other := newScreen(fmt.Sprintf("%032d", time.Now().UnixNano()+1))
 
 	first := &Picture{Type: "image/png", Key: uniq("first") + ".png"}
 	c := Content{GroupID: g.ID, Name: "Promo A", Currency: "IDR", Price: 150000, OldPrice: 200000, DiscountPercent: 25,
@@ -202,7 +202,7 @@ func TestContentsAndPictures(t *testing.T) {
 	}
 
 	// deleting a screen keeps its group's contents: the group's other screen still shows them
-	if err := s.DeleteStation(ctx, clientID, st.ID); err != nil {
+	if err := s.DeleteScreen(ctx, clientID, st.ID); err != nil {
 		t.Fatal(err)
 	}
 	if list, err := s.ListContents(ctx, g.ID); err != nil || len(list) != 1 {
@@ -213,7 +213,7 @@ func TestContentsAndPictures(t *testing.T) {
 	if _, err := s.DeleteGroup(ctx, clientID, g.ID); !errors.Is(err, ErrInUse) {
 		t.Fatalf("deleting a group with a screen: err = %v, want ErrInUse", err)
 	}
-	if err := s.DeleteStation(ctx, clientID, other.ID); err != nil {
+	if err := s.DeleteScreen(ctx, clientID, other.ID); err != nil {
 		t.Fatal(err)
 	}
 	keys, err := s.DeleteGroup(ctx, clientID, g.ID)
@@ -246,8 +246,8 @@ func TestContentsMoveToGroups(t *testing.T) {
 	if err := st.SaveGroup(ctx, &g); err != nil {
 		t.Fatal(err)
 	}
-	station := Station{ClientID: clientID, Name: "old screen", Template: "classic", Width: 1920, Height: 1080, GroupID: g.ID, SlideSeconds: 5, RefreshSeconds: 300, ItemsPerPage: 6, Key: fmt.Sprintf("%032d", time.Now().UnixNano())}
-	if err := st.SaveStation(ctx, &station); err != nil {
+	screen := Screen{ClientID: clientID, Name: "old screen", Template: "classic", Width: 1920, Height: 1080, GroupID: g.ID, SlideSeconds: 5, RefreshSeconds: 300, ItemsPerPage: 6, Key: fmt.Sprintf("%032d", time.Now().UnixNano())}
+	if err := st.SaveScreen(ctx, &screen); err != nil {
 		t.Fatal(err)
 	}
 	c := Content{GroupID: g.ID, Name: "Old promo", Currency: "IDR", Price: 1000}
@@ -261,11 +261,11 @@ func TestContentsMoveToGroups(t *testing.T) {
 		`ALTER TABLE contents DROP COLUMN group_id`,
 		`ALTER TABLE contents ADD COLUMN station_id BIGINT NOT NULL DEFAULT 0`,
 		`UPDATE contents SET station_id = ?`,
-		`ALTER TABLE contents ADD CONSTRAINT fk_content_station FOREIGN KEY (station_id) REFERENCES stations (id) ON DELETE CASCADE`,
+		`ALTER TABLE contents ADD CONSTRAINT fk_content_station FOREIGN KEY (station_id) REFERENCES screens (id) ON DELETE CASCADE`,
 	} {
 		var err error
 		if stmt == `UPDATE contents SET station_id = ?` {
-			_, err = st.db.ExecContext(ctx, stmt, station.ID)
+			_, err = st.db.ExecContext(ctx, stmt, screen.ID)
 		} else {
 			_, err = st.db.ExecContext(ctx, stmt)
 		}
@@ -286,7 +286,7 @@ func TestContentsMoveToGroups(t *testing.T) {
 	if n := scalar(t, st, `SELECT COUNT(*) FROM contents WHERE id = ? AND group_id = ?`, c.ID, g.ID); n != 1 {
 		t.Fatalf("content not moved to its screen's group: %d rows, want 1", n)
 	}
-	if n := scalar(t, st, `SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contents' AND CONSTRAINT_NAME = 'fk_content_group' AND REFERENCED_TABLE_NAME = 'station_groups'`); n != 1 {
+	if n := scalar(t, st, `SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'contents' AND CONSTRAINT_NAME = 'fk_content_group' AND REFERENCED_TABLE_NAME = 'screen_groups'`); n != 1 {
 		t.Fatalf("group link on contents: %d, want 1", n)
 	}
 	if p, err := st.ContentPicture(ctx, g.ID, c.ID); err != nil || p.Key != "move/key.png" {
@@ -532,15 +532,15 @@ func TestMigrationFromOldSchema(t *testing.T) {
 	}
 
 	// keys and sign-ins are kept; each client's screens are in one "Default" group
-	a1, err := st.GetStationByKey(ctx, "old-key-a1")
+	a1, err := st.GetScreenByKey(ctx, "old-key-a1")
 	if err != nil || a1.ClientID != clientA || a1.Template != "bold" || a1.Width != 1920 || a1.GroupName != "Default" {
 		t.Fatalf("old screen a1 = %+v, %v", a1, err)
 	}
-	a2, err := st.GetStationByKey(ctx, "old-key-a2")
+	a2, err := st.GetScreenByKey(ctx, "old-key-a2")
 	if err != nil || a2.Template != "grid" || a2.ItemsPerPage != 4 || a2.GroupID != a1.GroupID {
 		t.Fatalf("old screen a2 = %+v, %v; want template grid in the same group as a1", a2, err)
 	}
-	b1, err := st.GetStationByKey(ctx, "old-key-b1")
+	b1, err := st.GetScreenByKey(ctx, "old-key-b1")
 	if err != nil || b1.GroupName != "Default" || b1.GroupID == a1.GroupID {
 		t.Fatalf("old screen b1 = %+v, %v; want a Default group of its own", b1, err)
 	}
@@ -548,7 +548,7 @@ func TestMigrationFromOldSchema(t *testing.T) {
 		t.Fatalf("sign-in after migration = %+v, %v", u, err)
 	}
 	groups, err := st.ListGroups(ctx, clientA)
-	if err != nil || len(groups) != 1 || groups[0].Name != "Default" || groups[0].StationCount != 2 {
+	if err != nil || len(groups) != 1 || groups[0].Name != "Default" || groups[0].ScreenCount != 2 {
 		t.Fatalf("groups of client A = %+v, %v; want one Default group with 2 screens", groups, err)
 	}
 	if groups, err := st.ListGroups(ctx, clientC); err != nil || len(groups) != 0 {
@@ -556,16 +556,16 @@ func TestMigrationFromOldSchema(t *testing.T) {
 	}
 
 	// design is now template, connection is gone, and the new tables exist
-	if n := scalar(t, st, `SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'stations' AND COLUMN_NAME IN ('template', 'group_id')`); n != 2 {
-		t.Fatalf("stations has %d of template and group_id, want 2", n)
+	if n := scalar(t, st, `SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'screens' AND COLUMN_NAME IN ('template', 'group_id')`); n != 2 {
+		t.Fatalf("screens has %d of template and group_id, want 2", n)
 	}
-	if n := scalar(t, st, `SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'stations' AND COLUMN_NAME IN ('design', 'connection_id')`); n != 0 {
-		t.Fatalf("stations still has design or connection_id (%d columns)", n)
+	if n := scalar(t, st, `SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'screens' AND COLUMN_NAME IN ('design', 'connection_id')`); n != 0 {
+		t.Fatalf("screens still has design or connection_id (%d columns)", n)
 	}
 	if n := scalar(t, st, `SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'connections'`); n != 0 {
 		t.Fatal("connections table still exists")
 	}
-	if n := scalar(t, st, `SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('contents', 'api_tokens', 'station_groups', 'storage_settings')`); n != 4 {
+	if n := scalar(t, st, `SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('contents', 'api_tokens', 'screen_groups', 'storage_settings')`); n != 4 {
 		t.Fatalf("new tables present = %d of 4", n)
 	}
 
@@ -573,7 +573,7 @@ func TestMigrationFromOldSchema(t *testing.T) {
 	if err := st.Migrate(ctx); err != nil {
 		t.Fatalf("second migrate: %v", err)
 	}
-	if groups, err := st.ListGroups(ctx, clientA); err != nil || len(groups) != 1 || groups[0].StationCount != 2 {
+	if groups, err := st.ListGroups(ctx, clientA); err != nil || len(groups) != 1 || groups[0].ScreenCount != 2 {
 		t.Fatalf("groups after a second migrate = %+v, %v", groups, err)
 	}
 }
@@ -627,8 +627,8 @@ func TestPictureBlobIsDroppedOnlyWhenMoved(t *testing.T) {
 	if err := st.SaveGroup(ctx, &g); err != nil {
 		t.Fatal(err)
 	}
-	station := Station{ClientID: clientID, Name: "old screen", Template: "classic", Width: 1920, Height: 1080, GroupID: g.ID, SlideSeconds: 5, RefreshSeconds: 300, ItemsPerPage: 6, Key: fmt.Sprintf("%032d", time.Now().UnixNano())}
-	if err := st.SaveStation(ctx, &station); err != nil {
+	screen := Screen{ClientID: clientID, Name: "old screen", Template: "classic", Width: 1920, Height: 1080, GroupID: g.ID, SlideSeconds: 5, RefreshSeconds: 300, ItemsPerPage: 6, Key: fmt.Sprintf("%032d", time.Now().UnixNano())}
+	if err := st.SaveScreen(ctx, &screen); err != nil {
 		t.Fatal(err)
 	}
 	c := Content{GroupID: g.ID, Name: "Old promo", Currency: "IDR", Price: 1000}

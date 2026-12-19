@@ -8,18 +8,18 @@ import { useDialogUrl } from '../data/dialogUrl'
 import { useListPage } from '../data/useListPage'
 import { useLoad } from '../data/useLoad'
 import { count, dash } from '../format'
-import type { Station, Template } from '../types'
-import StationDialog from './StationDialog'
+import type { Screen, Template } from '../types'
+import ScreenDialog from './ScreenDialog'
 
-// New screen has its own address: ?dialog=new-station.
-export default function StationsList() {
+// New screen has its own address: ?dialog=new-screen.
+export default function ScreensList() {
   const navigate = useNavigate()
-  const stations = useLoad<Station[]>('/admin/stations')
+  const screens = useLoad<Screen[]>('/admin/screens')
   const templates = useLoad<Template[]>('/admin/templates')
   const { dialog, open, close } = useDialogUrl()
 
-  const templateName = (s: Station) => dash(templates.data?.find((t) => t.id === s.template)?.name ?? s.template)
-  const columns: Column<Station>[] = [
+  const templateName = (s: Screen) => dash(templates.data?.find((t) => t.id === s.template)?.name ?? s.template)
+  const columns: Column<Screen>[] = [
     { key: 'name', header: 'Name', sortBy: (s) => s.name, render: (s) => s.name },
     { key: 'group', header: 'Group', sortBy: (s) => s.group_name, render: (s) => dash(s.group_name) },
     { key: 'template', header: 'Template', sortBy: templateName, render: templateName },
@@ -27,22 +27,22 @@ export default function StationsList() {
     { key: 'slides', header: 'Group promo slides', nowrap: true, sortBy: (s) => s.content_count, render: (s) => s.content_count },
     { key: 'settings', header: 'Settings', nowrap: true, render: (s) => (s.use_group_settings ? 'Group' : 'Own') },
   ]
-  const { list, sortKey, sortOrder, page, total } = useListPage(stations.data, columns)
+  const { list, sortKey, sortOrder, page, total } = useListPage(screens.data, columns)
 
   return (
     <>
       <Breadcrumbs items={[{ label: 'Screens' }]} />
       <PageHeader
         title="Screens"
-        subtitle={stations.data && count(stations.data.length, 'screen', 'screens')}
+        subtitle={screens.data && count(screens.data.length, 'screen', 'screens')}
         actions={
-          <button type="button" className="btn-primary" onClick={() => open('new-station')}>
+          <button type="button" className="btn-primary" onClick={() => open('new-screen')}>
             <Plus size={16} aria-hidden="true" /> New screen
           </button>
         }
       />
       <p className="muted">A screen is one TV. It belongs to one screen group and shows that group’s promo slides.</p>
-      {stations.error && <LoadMessage state={stations} failText="Could not load screens." />}
+      {screens.error && <LoadMessage state={screens} failText="Could not load screens." />}
       <section className="card">
         <DataTable
           rows={page}
@@ -50,15 +50,15 @@ export default function StationsList() {
           sortBy={sortKey}
           sortOrder={sortOrder}
           onSort={list.toggleSort}
-          onRowClick={(s) => navigate(`/stations/${s.id}`)}
-          loading={stations.loading && stations.data === undefined}
-          empty={stations.error ? null : 'No screens yet. Add one with New screen.'}
+          onRowClick={(s) => navigate(`/screens/${s.id}`)}
+          loading={screens.loading && screens.data === undefined}
+          empty={screens.error ? null : 'No screens yet. Add one with New screen.'}
         />
         <Pager start={list.start} pageLength={list.pageLength} total={total} onStart={list.setStart} onPageLength={list.setPageLength} />
       </section>
-      {dialog === 'new-station' && (
-        <StationDialog
-          onSaved={(s) => navigate(`/stations/${s.id}`, { replace: true })}
+      {dialog === 'new-screen' && (
+        <ScreenDialog
+          onSaved={(s) => navigate(`/screens/${s.id}`, { replace: true })}
           onClose={close}
         />
       )}

@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 )
@@ -60,7 +61,7 @@ func TestQRGroupSavesAndReachesTheScreen(t *testing.T) {
 		out["qr_enabled"] != true || out["qr_url"] != "https://example.com/join" {
 		t.Fatalf("QR on: status %d, body %v", code, out)
 	}
-	_, _, cfg := getRaw(t, env.ts, "/station/"+key+"/config")
+	_, _, cfg := getRaw(t, env.ts, "/screen/"+key+"/config")
 	if !strings.Contains(string(cfg), `"qr":"data:image/png;base64,`) {
 		t.Fatalf("config %s has no QR code", cfg)
 	}
@@ -68,8 +69,30 @@ func TestQRGroupSavesAndReachesTheScreen(t *testing.T) {
 	if code, out := call(t, env.ts, "PUT", group, tok, map[string]any{"qr_enabled": false}); code != 200 || out["qr_url"] != "https://example.com/join" {
 		t.Fatalf("QR off keeps the link: status %d, body %v", code, out)
 	}
-	_, _, cfg = getRaw(t, env.ts, "/station/"+key+"/config")
+	_, _, cfg = getRaw(t, env.ts, "/screen/"+key+"/config")
 	if !strings.Contains(string(cfg), `"qr":""`) {
 		t.Fatalf("config %s still has a QR code after it was turned off", cfg)
+	}
+}
+
+// TestOldStationLinksStillWork: screens in the field still use the old /station/ links. They must keep working next
+// to the new /screen/ links, and the old screen page link goes to the new address.
+func TestOldStationLinksStillWork(t *testing.T) {
+	env := newTestServer(t, true)
+	tok, _ := clientToken(t, env, "Old links client", uniqEmail("old"))
+	_, key := makeScreen(t, env.ts, tok, "Field screen")
+	for _, path := range []string{"/screen/" + key + "/config", "/station/" + key + "/config"} {
+		if code, _, body := getRaw(t, env.ts, path); code != 200 || !strings.Contains(string(body), `"height":1080`) {
+			t.Fatalf("GET %s: status %d, body %.80s; want 200 with the screen's config", path, code, body)
+		}
+	}
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Get(env.ts.URL + "/station/" + key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusMovedPermanently || resp.Header.Get("Location") != "/screen/"+key+"/" {
+		t.Fatalf("old screen page: status %d, Location %q; want a redirect to /screen/%s/", resp.StatusCode, resp.Header.Get("Location"), key)
 	}
 }

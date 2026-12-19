@@ -10,7 +10,7 @@ import { BN_ZONES } from '../components/BnBanner'
 import { Field } from '../components/ui'
 import { api, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
-import type { BannerFormat, BannerPosition, Content, ContentKind, Section, Station, TimeZone } from '../types'
+import type { BannerFormat, BannerPosition, Content, ContentKind, Section, Screen, TimeZone } from '../types'
 import '../styles/bn-banner.css'
 import '../styles/cd-content.css'
 
@@ -104,12 +104,12 @@ export default function ContentDialog({
   const [picture, setPicture] = useState<File>()
   const [formError, setFormError] = useState<string>()
   const [busy, setBusy] = useState(false)
-  // The admin list has no picture address, so an edit borrows one of the group's screens: /station/{key}/picture/{id}.
+  // The admin list has no picture address, so an edit borrows one of the group's screens: /screen/{key}/picture/{id}.
   // The ?v= part changes with each save, so the browser does not show an old cached picture.
   const banner = draft.kind === 'banner'
-  const stations = useLoad<Station[]>(content && !banner ? '/admin/stations' : null)
-  const screen = content && stations.data?.find((s) => s.group_id === content.group_id)
-  const savedPicture = content && screen ? `/station/${screen.station_key}/picture/${content.id}?v=${Math.floor(Date.parse(content.updated_at) / 1000)}` : undefined
+  const screens = useLoad<Screen[]>(content && !banner ? '/admin/screens' : null)
+  const screen = content && screens.data?.find((s) => s.group_id === content.group_id)
+  const savedPicture = content && screen ? `/screen/${screen.screen_key}/picture/${content.id}?v=${Math.floor(Date.parse(content.updated_at) / 1000)}` : undefined
 
   // Typing clears the old error, so the message does not stay after the fix.
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {

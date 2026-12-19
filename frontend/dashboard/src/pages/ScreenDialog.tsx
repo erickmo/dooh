@@ -9,7 +9,7 @@ import { Field } from '../components/ui'
 import { api, ApiError, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
 import { sectionsOf } from '../data/sections'
-import type { Group, Station, Template } from '../types'
+import type { Group, Screen, Template } from '../types'
 import '../styles/bn-banner.css'
 import '../styles/cd-content.css'
 
@@ -38,8 +38,8 @@ type Draft = {
 }
 
 // A new screen starts in the given group (or the first group), with the group's settings on, and the first template.
-function startDraft(station: Station | undefined, templates: Template[], groups: Group[], groupId: number | undefined): Draft {
-  if (!station) {
+function startDraft(screen: Screen | undefined, templates: Template[], groups: Group[], groupId: number | undefined): Draft {
+  if (!screen) {
     return {
       name: '',
       size: '1920x1080',
@@ -53,16 +53,16 @@ function startDraft(station: Station | undefined, templates: Template[], groups:
       items_per_page: '6',
     }
   }
-  const preset = SIZES.find((p) => p.size?.[0] === station.width && p.size?.[1] === station.height)
+  const preset = SIZES.find((p) => p.size?.[0] === screen.width && p.size?.[1] === screen.height)
   // the screen's own layout and timing, not the group's: they come back when the switch is turned off
-  const own = station.own_settings
+  const own = screen.own_settings
   return {
-    name: station.name,
+    name: screen.name,
     size: preset?.value ?? 'custom',
-    width: String(station.width),
-    height: String(station.height),
-    group_id: String(station.group_id),
-    inherit: station.use_group_settings,
+    width: String(screen.width),
+    height: String(screen.height),
+    group_id: String(screen.group_id),
+    inherit: screen.use_group_settings,
     template: own.template,
     slide_seconds: String(own.slide_seconds),
     refresh_seconds: String(own.refresh_seconds),
@@ -72,12 +72,12 @@ function startDraft(station: Station | undefined, templates: Template[], groups:
 
 // New or edit screen, in a form dialog. The groups and templates load first.
 // groupId preselects the group (used from a group's page).
-export default function StationDialog({ station, groupId, onSaved, onClose }: { station?: Station; groupId?: number; onSaved: (s: Station) => void; onClose: () => void }) {
+export default function ScreenDialog({ screen, groupId, onSaved, onClose }: { screen?: Screen; groupId?: number; onSaved: (s: Screen) => void; onClose: () => void }) {
   const templates = useLoad<Template[]>('/admin/templates')
   const groups = useLoad<Group[]>('/admin/groups')
   if (!templates.data || !groups.data) {
     return (
-      <Dialog open title={station ? 'Edit screen' : 'New screen'} onDismiss={onClose} size="lg">
+      <Dialog open title={screen ? 'Edit screen' : 'New screen'} onDismiss={onClose} size="lg">
         <LoadMessage state={!templates.data ? templates : groups} failText={!templates.data ? 'Could not load the templates.' : 'Could not load the groups.'} />
         <div className="dialog-actions">
           <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
@@ -85,25 +85,25 @@ export default function StationDialog({ station, groupId, onSaved, onClose }: { 
       </Dialog>
     )
   }
-  return <StationForm station={station} groupId={groupId} templates={templates.data} groups={groups.data} onSaved={onSaved} onClose={onClose} />
+  return <ScreenForm screen={screen} groupId={groupId} templates={templates.data} groups={groups.data} onSaved={onSaved} onClose={onClose} />
 }
 
-function StationForm({
-  station,
+function ScreenForm({
+  screen,
   groupId,
   templates,
   groups,
   onSaved,
   onClose,
 }: {
-  station?: Station
+  screen?: Screen
   groupId?: number
   templates: Template[]
   groups: Group[]
-  onSaved: (s: Station) => void
+  onSaved: (s: Screen) => void
   onClose: () => void
 }) {
-  const [draft, setDraft] = useState(() => startDraft(station, templates, groups, groupId))
+  const [draft, setDraft] = useState(() => startDraft(screen, templates, groups, groupId))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string>()
   const [busy, setBusy] = useState(false)
@@ -144,7 +144,7 @@ function StationForm({
     setFormError(undefined)
     // Always the screen's own layout and timing. With group settings on, the screen shows the group's instead.
     // The timing fields are hidden then, so the saved own timing is sent: a half-typed hidden value cannot cause a save error nobody can see.
-    const kept = station?.own_settings ?? { slide_seconds: 5, refresh_seconds: 300, items_per_page: 6 }
+    const kept = screen?.own_settings ?? { slide_seconds: 5, refresh_seconds: 300, items_per_page: 6 }
     const body = {
       name: draft.name.trim(),
       width: Number(draft.width),
@@ -157,9 +157,9 @@ function StationForm({
       items_per_page: draft.inherit ? kept.items_per_page : Number(draft.items_per_page),
     }
     try {
-      const saved = station
-        ? await api<Station>('PUT', `/admin/stations/${station.id}`, body)
-        : await api<Station>('POST', '/admin/stations', body)
+      const saved = screen
+        ? await api<Screen>('PUT', `/admin/screens/${screen.id}`, body)
+        : await api<Screen>('POST', '/admin/screens', body)
       onSaved(saved)
     } catch (err) {
       if (err instanceof ApiError && Object.keys(err.fields).length > 0) setErrors(err.fields)
@@ -169,8 +169,8 @@ function StationForm({
   }
 
   return (
-    <Dialog open title={station ? 'Edit screen' : 'New screen'} description="Fill in what the screen needs. Fields marked * are needed." onDismiss={onClose} size="lg">
-      <form id="station-form" className="cd-form" onSubmit={onSubmit} noValidate>
+    <Dialog open title={screen ? 'Edit screen' : 'New screen'} description="Fill in what the screen needs. Fields marked * are needed." onDismiss={onClose} size="lg">
+      <form id="screen-form" className="cd-form" onSubmit={onSubmit} noValidate>
         <fieldset className="cd-section">
           <legend className="cd-legend"><span className="cd-legend-icon" aria-hidden="true"><Monitor size={16} /></span>The screen</legend>
           <div className="cd-grid">
@@ -194,7 +194,7 @@ function StationForm({
                 </p>
               </div>
             )}
-            {station && station.shown_section_id !== 0 && draft.group_id !== String(station.group_id) && (
+            {screen && screen.shown_section_id !== 0 && draft.group_id !== String(screen.group_id) && (
               <div className="field full">
                 <p className="alert alert-warning">Moving this screen to another group clears its section. It will show every section of the new group.</p>
               </div>
@@ -265,7 +265,7 @@ function StationForm({
       </form>
       <div className="dialog-actions">
         <button type="button" className="btn-outline" data-cancel onClick={onClose}>Cancel</button>
-        <button type="submit" form="station-form" className="btn-primary" disabled={busy || groups.length === 0}>Save</button>
+        <button type="submit" form="screen-form" className="btn-primary" disabled={busy || groups.length === 0}>Save</button>
       </div>
     </Dialog>
   )

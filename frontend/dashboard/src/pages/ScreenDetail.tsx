@@ -11,18 +11,18 @@ import { useDialogUrl } from '../data/dialogUrl'
 import { useLoad } from '../data/useLoad'
 import { sectionsOf } from '../data/sections'
 import { dash } from '../format'
-import type { Section, Station, Template } from '../types'
-import StationDialog from './StationDialog'
+import type { Section, Screen, Template } from '../types'
+import ScreenDialog from './ScreenDialog'
 import '../styles/grp-detail.css'
-import '../styles/station-detail.css'
+import '../styles/screen-detail.css'
 
 // One screen: its link for the TV, the sections it shows, its settings, its group's promo slides, and delete.
-// Each dialog has its own address: ?dialog=edit-station, new-key or delete-station (see data/dialogUrl.ts).
-export default function StationDetail() {
+// Each dialog has its own address: ?dialog=edit-screen, new-key or delete-screen (see data/dialogUrl.ts).
+export default function ScreenDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { dialog, open, close } = useDialogUrl()
-  const station = useLoad<Station>(`/admin/stations/${id}`)
+  const screen = useLoad<Screen>(`/admin/screens/${id}`)
   const templates = useLoad<Template[]>('/admin/templates')
   const [copied, setCopied] = useState(false)
   const [copyFailed, setCopyFailed] = useState(false)
@@ -34,7 +34,7 @@ export default function StationDetail() {
   // The "Saved" note names the screen it was shown for, so it never shows on another screen.
   const [savedFor, setSavedFor] = useState<string>()
 
-  const s = station.data
+  const s = screen.data
   const sections = useLoad<Section[]>(s ? `/admin/groups/${s.group_id}/sections` : null)
   const templateName = s ? dash(templates.data?.find((t) => t.id === s.template)?.name ?? s.template) : '—'
   const screenUrl = s ? `${window.location.origin}${s.screen_path}` : ''
@@ -44,9 +44,9 @@ export default function StationDetail() {
     setShownError(undefined)
     setSavedFor(undefined)
     try {
-      await api('PUT', `/admin/stations/${id}/shown-section`, { section_id: Number(value) })
+      await api('PUT', `/admin/screens/${id}/shown-section`, { section_id: Number(value) })
       setSavedFor(id)
-      station.reload()
+      screen.reload()
     } catch (err) {
       setShownError(errorText(err))
     }
@@ -67,11 +67,11 @@ export default function StationDetail() {
     setKeyBusy(true)
     setKeyError(undefined)
     try {
-      await api('POST', `/admin/stations/${id}/new-key`)
+      await api('POST', `/admin/screens/${id}/new-key`)
       close()
       setCopied(false)
       setCopyFailed(false)
-      station.reload()
+      screen.reload()
     } catch (err) {
       setKeyError(errorText(err))
     } finally {
@@ -79,12 +79,12 @@ export default function StationDetail() {
     }
   }
 
-  async function removeStation() {
+  async function removeScreen() {
     setDeleteBusy(true)
     setDeleteError(undefined)
     try {
-      await api('DELETE', `/admin/stations/${id}`)
-      navigate('/stations', { replace: true })
+      await api('DELETE', `/admin/screens/${id}`)
+      navigate('/screens', { replace: true })
     } catch (err) {
       setDeleteError(errorText(err))
       setDeleteBusy(false)
@@ -93,7 +93,7 @@ export default function StationDetail() {
 
   return (
     <div className="grp-page">
-      <Breadcrumbs items={[{ label: 'Screens', to: '/stations' }, { label: s?.name ?? 'Screen' }]} />
+      <Breadcrumbs items={[{ label: 'Screens', to: '/screens' }, { label: s?.name ?? 'Screen' }]} />
       <header className="grp-hero">
         <div className="grp-hero-main">
           <span className="grp-hero-icon" aria-hidden="true">
@@ -120,13 +120,13 @@ export default function StationDetail() {
         </div>
         {s && (
           <div className="head-actions">
-            <button type="button" className="btn-primary" onClick={() => open('edit-station')}>
+            <button type="button" className="btn-primary" onClick={() => open('edit-screen')}>
               <Pencil size={16} aria-hidden="true" /> Edit screen
             </button>
           </div>
         )}
       </header>
-      {!s && <LoadMessage state={station} failText="Could not load this screen." />}
+      {!s && <LoadMessage state={screen} failText="Could not load this screen." />}
       {s && (
         <>
           <div className="grp-summary">
@@ -146,7 +146,7 @@ export default function StationDetail() {
               <dl className="grp-rows st-key">
                 <div>
                   <dt>Screen key</dt>
-                  <dd>{dash(s.station_key)}</dd>
+                  <dd>{dash(s.screen_key)}</dd>
                 </div>
               </dl>
             </Card>
@@ -233,19 +233,19 @@ export default function StationDetail() {
               <h2>Delete this screen</h2>
               <p className="muted small">The screen and its screen link are removed. This cannot be undone.</p>
             </div>
-            <button type="button" className="btn-danger" onClick={() => open('delete-station')}>
+            <button type="button" className="btn-danger" onClick={() => open('delete-screen')}>
               <Trash2 size={16} aria-hidden="true" /> Delete screen
             </button>
           </section>
         </>
       )}
 
-      {dialog === 'edit-station' && s && (
-        <StationDialog
-          station={s}
+      {dialog === 'edit-screen' && s && (
+        <ScreenDialog
+          screen={s}
           onSaved={() => {
             close()
-            station.reload()
+            screen.reload()
           }}
           onClose={close}
         />
@@ -266,14 +266,14 @@ export default function StationDetail() {
         }}
       />
       <ConfirmDialog
-        open={dialog === 'delete-station'}
+        open={dialog === 'delete-screen'}
         title="Delete this screen?"
         message="The screen and its screen link are removed. This cannot be undone."
         confirmLabel="Delete"
         danger
         busy={deleteBusy}
         error={deleteError}
-        onConfirm={removeStation}
+        onConfirm={removeScreen}
         onCancel={() => {
           close()
           setDeleteError(undefined)

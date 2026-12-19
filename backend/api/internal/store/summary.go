@@ -29,7 +29,7 @@ func (s *Store) PromoSummary(ctx context.Context, clientID int64, day time.Time)
 		COALESCE(SUM(CASE WHEN DATE(k.promo_end) < ? THEN 1 ELSE 0 END), 0),
 		COALESCE(SUM(CASE WHEN DATE(k.promo_start) > ? AND DATE(k.promo_start) <= ? THEN 1 ELSE 0 END), 0),
 		MAX(k.created_at)
-		FROM contents k JOIN station_groups g ON g.id = k.group_id WHERE g.client_id = ?`,
+		FROM contents k JOIN screen_groups g ON g.id = k.group_id WHERE g.client_id = ?`,
 		today, today, today, today, soon, clientID).
 		Scan(&out.Total, &out.Running, &out.Ended, &out.StartingSoon, &newest)
 	if err != nil {
@@ -57,7 +57,7 @@ func RunningOn(c Content, day time.Time) bool {
 
 // ScreenCounts returns how many screens each group of a client has, keyed by group id. A group with no screens is not in the map.
 func (s *Store) ScreenCounts(ctx context.Context, clientID int64) (map[int64]int, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT group_id, COUNT(*) FROM stations WHERE client_id = ? GROUP BY group_id`, clientID)
+	rows, err := s.db.QueryContext(ctx, `SELECT group_id, COUNT(*) FROM screens WHERE client_id = ? GROUP BY group_id`, clientID)
 	if err != nil {
 		return nil, err
 	}

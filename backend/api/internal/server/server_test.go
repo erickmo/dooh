@@ -215,20 +215,20 @@ func makeScreen(t *testing.T, ts *httptest.Server, tok, name string) (int64, str
 		t.Fatalf("create group: status %d, body %v", code, out)
 	}
 	gid := int64(out["id"].(float64))
-	code, out = call(t, ts, "POST", "/api/admin/stations", tok, map[string]any{
+	code, out = call(t, ts, "POST", "/api/admin/screens", tok, map[string]any{
 		"name": name, "template": "classic", "width": 1920, "height": 1080, "group_id": gid,
 		"slide_seconds": 5, "refresh_seconds": 300, "items_per_page": 6,
 	})
 	if code != 201 {
 		t.Fatalf("create screen: status %d, body %v", code, out)
 	}
-	return int64(out["id"].(float64)), out["station_key"].(string)
+	return int64(out["id"].(float64)), out["screen_key"].(string)
 }
 
 // groupOfScreen returns the group a screen is in, read with the client's session token.
 func groupOfScreen(t *testing.T, ts *httptest.Server, tok string, screenID int64) int64 {
 	t.Helper()
-	code, out := call(t, ts, "GET", fmt.Sprintf("/api/admin/stations/%d", screenID), tok, nil)
+	code, out := call(t, ts, "GET", fmt.Sprintf("/api/admin/screens/%d", screenID), tok, nil)
 	if code != 200 {
 		t.Fatalf("read screen %d: status %d, body %v", screenID, code, out)
 	}
@@ -301,16 +301,16 @@ func TestClientsAreSeparatedAndRolesAreEnforced(t *testing.T) {
 		t.Fatalf("create group: status %d, body %v", code, out)
 	}
 	groupID := int64(out["id"].(float64))
-	code, out = call(t, ts, "POST", "/api/admin/stations", tokA, map[string]any{
+	code, out = call(t, ts, "POST", "/api/admin/screens", tokA, map[string]any{
 		"name": "A screen", "template": "classic", "width": 1920, "height": 1080, "group_id": groupID,
 		"slide_seconds": 5, "refresh_seconds": 300, "items_per_page": 6,
 	})
 	if code != 201 {
 		t.Fatalf("create screen: status %d, body %v", code, out)
 	}
-	key := out["station_key"].(string)
-	stationID := int64(out["id"].(float64))
-	if out["template"] != "classic" || out["group_name"] != "A lobby" || out["screen_path"] != "/station/"+key+"/" {
+	key := out["screen_key"].(string)
+	screenID := int64(out["id"].(float64))
+	if out["template"] != "classic" || out["group_name"] != "A lobby" || out["screen_path"] != "/screen/"+key+"/" {
 		t.Fatalf("screen object = %v", out)
 	}
 
@@ -321,14 +321,14 @@ func TestClientsAreSeparatedAndRolesAreEnforced(t *testing.T) {
 	if code, _ := call(t, ts, "PUT", fmt.Sprintf("/api/admin/groups/%d", groupID), tokB, map[string]string{"name": "x"}); code != 404 {
 		t.Fatalf("B renames A's group: status %d, want 404", code)
 	}
-	if code, _ := call(t, ts, "GET", fmt.Sprintf("/api/admin/stations/%d", stationID), tokB, nil); code != 404 {
+	if code, _ := call(t, ts, "GET", fmt.Sprintf("/api/admin/screens/%d", screenID), tokB, nil); code != 404 {
 		t.Fatalf("B reads A's screen: status %d, want 404", code)
 	}
 	if code, list := rawList(t, ts, "/api/admin/groups", tokB); code != 200 || len(list) != 0 {
 		t.Fatalf("B sees %d groups (status %d), want 0", len(list), code)
 	}
 	bScreen := map[string]any{"name": "B screen", "template": "classic", "width": 1920, "height": 1080, "group_id": groupID, "slide_seconds": 5, "refresh_seconds": 300, "items_per_page": 6}
-	if code, out := call(t, ts, "POST", "/api/admin/stations", tokB, bScreen); code != 422 {
+	if code, out := call(t, ts, "POST", "/api/admin/screens", tokB, bScreen); code != 422 {
 		t.Fatalf("B uses A's group: status %d (%v), want 422", code, out)
 	}
 
@@ -366,7 +366,7 @@ func TestClientsAreSeparatedAndRolesAreEnforced(t *testing.T) {
 	}
 
 	// the screen works while the client is on, and its config uses template
-	code, cfg := getRawJSON(t, ts, "/station/"+key+"/config")
+	code, cfg := getRawJSON(t, ts, "/screen/"+key+"/config")
 	if code != 200 || cfg["template"] != "classic" {
 		t.Fatalf("screen config while on: status %d, body %v; want template classic", code, cfg)
 	}
@@ -381,10 +381,10 @@ func TestClientsAreSeparatedAndRolesAreEnforced(t *testing.T) {
 	if code, _ := call(t, ts, "POST", "/api/login", "", map[string]string{"email": emailA, "password": "correct-horse"}); code != 403 {
 		t.Fatalf("turned-off client sign-in: status %d, want 403", code)
 	}
-	if code, _ := call(t, ts, "GET", "/station/"+key+"/promos", "", nil); code != 403 {
+	if code, _ := call(t, ts, "GET", "/screen/"+key+"/promos", "", nil); code != 403 {
 		t.Fatalf("turned-off client screen promos: status %d, want 403", code)
 	}
-	if code, _ := call(t, ts, "GET", "/station/"+key+"/config", "", nil); code != 403 {
+	if code, _ := call(t, ts, "GET", "/screen/"+key+"/config", "", nil); code != 403 {
 		t.Fatalf("turned-off client screen config: status %d, want 403", code)
 	}
 
@@ -429,7 +429,7 @@ func TestGroupDeleteNeedsAnEmptyGroup(t *testing.T) {
 		t.Fatalf("create group: status %d, body %v", code, out)
 	}
 	gid := int64(out["id"].(float64))
-	code, out = call(t, ts, "POST", "/api/admin/stations", tok, map[string]any{
+	code, out = call(t, ts, "POST", "/api/admin/screens", tok, map[string]any{
 		"name": "Hall screen", "template": "bold", "width": 1920, "height": 1080, "group_id": gid,
 		"slide_seconds": 5, "refresh_seconds": 300, "items_per_page": 6,
 	})
@@ -441,7 +441,7 @@ func TestGroupDeleteNeedsAnEmptyGroup(t *testing.T) {
 	if code, out := call(t, ts, "DELETE", fmt.Sprintf("/api/admin/groups/%d", gid), tok, nil); code != 409 || out["error"] == nil {
 		t.Fatalf("delete group with a screen: status %d, body %v; want 409 with a message", code, out)
 	}
-	if code, _ := call(t, ts, "DELETE", fmt.Sprintf("/api/admin/stations/%d", sid), tok, nil); code != 204 {
+	if code, _ := call(t, ts, "DELETE", fmt.Sprintf("/api/admin/screens/%d", sid), tok, nil); code != 204 {
 		t.Fatalf("delete screen: status %d, want 204", code)
 	}
 	if code, _ := call(t, ts, "DELETE", fmt.Sprintf("/api/admin/groups/%d", gid), tok, nil); code != 204 {
@@ -694,7 +694,7 @@ func TestContentLifecycle(t *testing.T) {
 		t.Fatalf("create content: status %d, body %v", code, out)
 	}
 	cid := int64(out["id"].(float64))
-	picPath := fmt.Sprintf("/station/%s/picture/%d", key, cid)
+	picPath := fmt.Sprintf("/screen/%s/picture/%d", key, cid)
 	if _, has := out["picture"]; has || out["promo_start"] != "2026-12-01T09:30" || out["promo_end"] != "2026-12-31T18:00" || out["old_price"] != 200000.0 || out["group_id"] != float64(gid) {
 		t.Fatalf("content object = %v; want no picture path (screens get it in promos), the dates, and group_id", out)
 	}
@@ -706,11 +706,11 @@ func TestContentLifecycle(t *testing.T) {
 		t.Fatalf("picture: status %d, location %q, cache %q; want 302 to a signed link, no-store", pcode, firstLink, hdr.Get("Cache-Control"))
 	}
 	// the same picture id under another screen is not found
-	if pcode, _, _ := getRaw(t, ts, fmt.Sprintf("/station/%s/picture/%d", key2, cid)); pcode != 404 {
+	if pcode, _, _ := getRaw(t, ts, fmt.Sprintf("/screen/%s/picture/%d", key2, cid)); pcode != 404 {
 		t.Fatalf("picture under another screen: status %d, want 404", pcode)
 	}
 	// the screen's promo list has it, with the picture path
-	pcode, _, body := getRaw(t, ts, "/station/"+key+"/promos")
+	pcode, _, body := getRaw(t, ts, "/screen/"+key+"/promos")
 	var promos struct {
 		Promos []map[string]any `json:"promos"`
 	}
@@ -825,7 +825,7 @@ func TestUploadValidation(t *testing.T) {
 
 func TestUnknownScreenPictureIsNotFound(t *testing.T) {
 	ts, _, _ := setup(t)
-	if code, _, _ := getRaw(t, ts, "/station/no-such-key/picture/1"); code != 404 {
+	if code, _, _ := getRaw(t, ts, "/screen/no-such-key/picture/1"); code != 404 {
 		t.Fatalf("unknown screen picture: status %d, want 404", code)
 	}
 }
@@ -872,15 +872,15 @@ func TestScreensInheritGroupSettingsOrKeepTheirOwn(t *testing.T) {
 		return map[string]any{"name": "Lobby", "template": "grid", "width": 1920, "height": 1080, "group_id": gid,
 			"slide_seconds": 9, "refresh_seconds": 60, "items_per_page": 4, "use_group_settings": inherit}
 	}
-	code, out = call(t, ts, "POST", "/api/admin/stations", tok, screen(false))
+	code, out = call(t, ts, "POST", "/api/admin/screens", tok, screen(false))
 	if code != 201 {
 		t.Fatalf("create screen: status %d, body %v", code, out)
 	}
 	sid := int64(out["id"].(float64))
-	key := out["station_key"].(string)
+	key := out["screen_key"].(string)
 	check := func(why, template string, slide, refresh, items float64) {
 		t.Helper()
-		code, cfg := getRawJSON(t, ts, "/station/"+key+"/config")
+		code, cfg := getRawJSON(t, ts, "/screen/"+key+"/config")
 		if code != 200 || cfg["template"] != template || cfg["slide_seconds"] != slide || cfg["refresh_seconds"] != refresh || cfg["items_per_page"] != items {
 			t.Fatalf("%s: config = %d %v; want %s %v/%v/%v", why, code, cfg, template, slide, refresh, items)
 		}
@@ -890,7 +890,7 @@ func TestScreensInheritGroupSettingsOrKeepTheirOwn(t *testing.T) {
 		_, list := rawList(t, ts, "/api/admin/templates", tok)
 		for _, row := range list {
 			if row["id"] == id {
-				return row["station_count"].(float64)
+				return row["screen_count"].(float64)
 			}
 		}
 		t.Fatalf("template %s not listed", id)
@@ -898,12 +898,12 @@ func TestScreensInheritGroupSettingsOrKeepTheirOwn(t *testing.T) {
 	}
 
 	check("own settings", "grid", 9, 60, 4)
-	if code, out := call(t, ts, "PUT", fmt.Sprintf("/api/admin/stations/%d", sid), tok, screen(true)); code != 200 {
+	if code, out := call(t, ts, "PUT", fmt.Sprintf("/api/admin/screens/%d", sid), tok, screen(true)); code != 200 {
 		t.Fatalf("switch on: status %d, body %v", code, out)
 	}
 	check("inherits the group", "bold", 7, 120, 6)
 	// the screen's own settings are kept while it inherits: the reply still shows them
-	if code, out := call(t, ts, "GET", fmt.Sprintf("/api/admin/stations/%d", sid), tok, nil); code != 200 {
+	if code, out := call(t, ts, "GET", fmt.Sprintf("/api/admin/screens/%d", sid), tok, nil); code != 200 {
 		t.Fatalf("read screen: status %d, body %v", code, out)
 	} else if own, _ := out["own_settings"].(map[string]any); own["template"] != "grid" || own["slide_seconds"] != 9.0 || own["refresh_seconds"] != 60.0 || own["items_per_page"] != 4.0 {
 		t.Fatalf("own settings while inheriting = %v; want grid 9/60/4", out["own_settings"])
@@ -917,7 +917,7 @@ func TestScreensInheritGroupSettingsOrKeepTheirOwn(t *testing.T) {
 	}
 	check("a group change reaches the inheriting screen", "classic", 12, 120, 6)
 
-	if code, out := call(t, ts, "PUT", fmt.Sprintf("/api/admin/stations/%d", sid), tok, screen(false)); code != 200 {
+	if code, out := call(t, ts, "PUT", fmt.Sprintf("/api/admin/screens/%d", sid), tok, screen(false)); code != 200 {
 		t.Fatalf("switch off: status %d, body %v", code, out)
 	}
 	check("switching off brings back the screen's own settings", "grid", 9, 60, 4)
@@ -949,13 +949,13 @@ func TestGroupContentsShowOnEveryScreenOfTheGroup(t *testing.T) {
 	gid := int64(out["id"].(float64))
 	sized := func(gid int64, name string) (int64, string) {
 		t.Helper()
-		code, out := call(t, ts, "POST", "/api/admin/stations", tok, map[string]any{
+		code, out := call(t, ts, "POST", "/api/admin/screens", tok, map[string]any{
 			"name": name, "template": "classic", "width": 1920, "height": 1080, "group_id": gid,
 			"slide_seconds": 5, "refresh_seconds": 300, "items_per_page": 6})
 		if code != 201 {
 			t.Fatalf("create screen: status %d, body %v", code, out)
 		}
-		return int64(out["id"].(float64)), out["station_key"].(string)
+		return int64(out["id"].(float64)), out["screen_key"].(string)
 	}
 	_, key1 := sized(gid, "Entrance")
 	_, key2 := sized(gid, "Lift lobby")
@@ -968,13 +968,13 @@ func TestGroupContentsShowOnEveryScreenOfTheGroup(t *testing.T) {
 	cid := int64(out["id"].(float64))
 
 	for _, key := range []string{key1, key2} {
-		_, promos := getRawJSON(t, ts, "/station/"+key+"/promos")
+		_, promos := getRawJSON(t, ts, "/screen/"+key+"/promos")
 		list, _ := promos["promos"].([]any)
-		if len(list) != 1 || !strings.HasPrefix(fmt.Sprint(list[0].(map[string]any)["picture"]), fmt.Sprintf("/station/%s/picture/%d", key, cid)) {
+		if len(list) != 1 || !strings.HasPrefix(fmt.Sprint(list[0].(map[string]any)["picture"]), fmt.Sprintf("/screen/%s/picture/%d", key, cid)) {
 			t.Fatalf("promos for %s = %v; want the group's one promo with a picture path on that screen", key, promos)
 		}
 	}
-	if _, promos := getRawJSON(t, ts, "/station/"+otherKey+"/promos"); len(promos["promos"].([]any)) != 0 {
+	if _, promos := getRawJSON(t, ts, "/screen/"+otherKey+"/promos"); len(promos["promos"].([]any)) != 0 {
 		t.Fatalf("another group's screen shows the promo: %v", promos)
 	}
 	if _, list := rawList(t, ts, fmt.Sprintf("/api/admin/groups/%d/contents", gid), tok); len(list) != 1 || list[0]["picture"] != nil {
@@ -1079,7 +1079,7 @@ func TestBannersAndTimeSettings(t *testing.T) {
 	}
 
 	// the screen gets the banner with no picture, and each promo with its time setting
-	_, screen := getRawJSON(t, ts, "/station/"+key+"/promos")
+	_, screen := getRawJSON(t, ts, "/screen/"+key+"/promos")
 	list, _ := screen["promos"].([]any)
 	if len(list) != 3 {
 		t.Fatalf("screen promos = %v; want the banner and two promos", screen)

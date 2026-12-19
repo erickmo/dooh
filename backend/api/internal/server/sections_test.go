@@ -84,7 +84,7 @@ func TestSectionsSplitAGroupAndScreensPickOne(t *testing.T) {
 
 	// what a screen shows: all promos by default, then only the picked section
 	promoNames := func(key string) []string {
-		_, _, body := getRaw(t, ts, "/station/"+key+"/promos")
+		_, _, body := getRaw(t, ts, "/screen/"+key+"/promos")
 		var reply struct {
 			Promos []struct {
 				Name string `json:"name"`
@@ -98,7 +98,7 @@ func TestSectionsSplitAGroupAndScreensPickOne(t *testing.T) {
 		return names
 	}
 	pick := func(screen, section int64) (int, map[string]any) {
-		return call(t, ts, "PUT", fmt.Sprintf("/api/admin/stations/%d/shown-section", screen), tok, map[string]int64{"section_id": section})
+		return call(t, ts, "PUT", fmt.Sprintf("/api/admin/screens/%d/shown-section", screen), tok, map[string]int64{"section_id": section})
 	}
 	if got := promoNames(key); len(got) != 3 {
 		t.Fatalf("screen shows %v; want all three promos", got)
@@ -148,7 +148,7 @@ func TestSectionsSplitAGroupAndScreensPickOne(t *testing.T) {
 	if code, _ := call(t, ts, "DELETE", fmt.Sprintf("/api/admin/sections/%d", invite), tok, nil); code != 404 {
 		t.Fatalf("delete section twice: status %d, want 404", code)
 	}
-	if _, screen := call(t, ts, "GET", fmt.Sprintf("/api/admin/stations/%d", sid), tok, nil); screen["shown_section_id"] != 0.0 {
+	if _, screen := call(t, ts, "GET", fmt.Sprintf("/api/admin/screens/%d", sid), tok, nil); screen["shown_section_id"] != 0.0 {
 		t.Fatalf("screen still picks the deleted section: %v", screen["shown_section_id"])
 	}
 	if _, promos := rawList(t, ts, fmt.Sprintf("/api/admin/groups/%d/contents", gid), tok); !hasPromo(promos, "Concert ticket", 0) {
@@ -162,7 +162,7 @@ func TestSectionsSplitAGroupAndScreensPickOne(t *testing.T) {
 	if code, _ := pick(sid, promo); code != 200 {
 		t.Fatalf("pick before move: status %d", code)
 	}
-	code, out = call(t, ts, "PUT", fmt.Sprintf("/api/admin/stations/%d", sid), tok, map[string]any{
+	code, out = call(t, ts, "PUT", fmt.Sprintf("/api/admin/screens/%d", sid), tok, map[string]any{
 		"name": "Lobby screen", "template": "classic", "width": 1920, "height": 1080, "group_id": ogid,
 		"slide_seconds": 5, "refresh_seconds": 300, "items_per_page": 6, "use_group_settings": false,
 	})
@@ -175,7 +175,7 @@ func TestSectionsSplitAGroupAndScreensPickOne(t *testing.T) {
 
 	// a group that still has sections deletes once its screens are gone, and its sections go with it
 	for _, id := range []int64{sid, osid} {
-		if code, _ := call(t, ts, "DELETE", fmt.Sprintf("/api/admin/stations/%d", id), tok, nil); code != 204 {
+		if code, _ := call(t, ts, "DELETE", fmt.Sprintf("/api/admin/screens/%d", id), tok, nil); code != 204 {
 			t.Fatalf("delete screen %d: status %d", id, code)
 		}
 	}

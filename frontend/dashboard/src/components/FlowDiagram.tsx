@@ -9,7 +9,7 @@ type Step = { title: string; note: string; icon: LucideIcon; to?: string; outsid
 const STEPS: Step[] = [
   { title: 'Screen group', note: 'Holds the look, timing and logo.', icon: Layers, to: '/groups' },
   { title: 'Promo slides', note: 'Added on the group page.', icon: Images, to: '/groups' },
-  { title: 'Screens', note: 'Each one shows its group.', icon: Monitor, to: '/stations' },
+  { title: 'Screens', note: 'Each one shows its group.', icon: Monitor, to: '/screens' },
   { title: 'TV browser', note: 'Opens the screen link.', icon: Tv, outside: 'On the TV, not in this app' },
 ]
 const DESCRIPTION =

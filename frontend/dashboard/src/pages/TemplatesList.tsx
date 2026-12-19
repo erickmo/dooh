@@ -124,9 +124,9 @@ export default function TemplatesList() {
               <p className="tpl-card-desc">{DESCRIPTIONS[t.id] ?? ''}</p>
             </div>
             <footer className="tpl-card-foot">
-              <span className={t.station_count === 0 ? 'tpl-usage tpl-usage-none' : 'tpl-usage'}>
+              <span className={t.screen_count === 0 ? 'tpl-usage tpl-usage-none' : 'tpl-usage'}>
                 <Monitor size={14} aria-hidden />
-                {t.station_count === 0 ? 'Not on any screen yet' : `Used on ${count(t.station_count, 'screen', 'screens')}`}
+                {t.screen_count === 0 ? 'Not on any screen yet' : `Used on ${count(t.screen_count, 'screen', 'screens')}`}
               </span>
               <button type="button" className="btn-outline btn-small" onClick={() => setPreview(t)}>
                 <Eye size={14} aria-hidden /> Preview
