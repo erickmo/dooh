@@ -37,8 +37,17 @@ func signedUpClient(t *testing.T, env *testServer, mailer *fakeMail, email strin
 // A self-signed client gets one free screen. A second one is refused with the plan message.
 func TestSelfSignedClientGetsOneFreeScreen(t *testing.T) {
 	env, mailer := signUpEnv(t)
+	// production default: new clients are billed. The test setup turns that off, so turn it back on here.
+	if err := env.st.SetNewClientsBilled(context.Background(), true); err != nil {
+		t.Fatal(err)
+	}
 	tok := signedUpClient(t, env, mailer, uniqEmail("free"))
-	id, _ := makeScreen(t, env.ts, tok, "Front")
+	id, key := makeScreen(t, env.ts, tok, "Front")
+	// the free screen must count as paid, or the player hides it (billing made clients billed by default)
+	st, err := env.st.GetScreenByKey(context.Background(), key)
+	if err != nil || !st.Paid {
+		t.Fatalf("free screen paid = %v, err = %v; want the free screen to show", st.Paid, err)
+	}
 	gid := groupOfScreen(t, env.ts, tok, id)
 	code, out := call(t, env.ts, "POST", "/api/admin/screens", tok, screenBody("Back", gid))
 	if code != http.StatusUnprocessableEntity || !strings.Contains(fmt.Sprint(out["error"]), "1 screen") {

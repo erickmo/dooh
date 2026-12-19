@@ -76,7 +76,8 @@ func (s *Store) SignUp(ctx context.Context, in SignUpInput) (SignUpOutcome, erro
 }
 
 func insertSignUp(ctx context.Context, tx *sql.Tx, in SignUpInput) error {
-	res, err := tx.ExecContext(ctx, `INSERT INTO clients (name, active, time_zone, self_signed) VALUES (?, 1, ?, 1)`, in.Name, in.TimeZone)
+	// billed 0: the free screen must show without a paid month (the column defaults to billed since billing was added)
+	res, err := tx.ExecContext(ctx, `INSERT INTO clients (name, active, time_zone, self_signed, billed) VALUES (?, 1, ?, 1, 0)`, in.Name, in.TimeZone)
 	if err != nil {
 		return err
 	}
