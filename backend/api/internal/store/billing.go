@@ -30,6 +30,9 @@ type Billing struct {
 	Off           int        `json:"off"`             // screens with no paid month left (only counts when billed)
 	PricePerMonth int64      `json:"price_per_month"` // per screen, for the client's screen count; 0 when no price applies
 	NextEnd       *time.Time `json:"next_end"`        // earliest paid-until date among paid screens; nil when none
+	ScreenCap     int        `json:"screen_cap"`      // most screens the client may have now: free screens plus extra
+	ExtraScreens  int        `json:"extra_screens"`   // bought extra screens while their month lasts; 0 when none
+	ExtraUntil    *time.Time `json:"extra_until"`     // when the extra screens run out; nil when none
 }
 
 // rowQuerier is a database or a transaction.
@@ -143,6 +146,18 @@ func (s *Store) BillingFor(ctx context.Context, clientID int64) (Billing, error)
 		}
 		b.PricePerMonth = price
 	}
+	free, err := s.GetFreeScreens(ctx)
+	if err != nil {
+		return b, err
+	}
+	var until sql.NullTime
+	if err := s.db.QueryRowContext(ctx, `SELECT CASE WHEN screen_quota_until > NOW(3) THEN screen_quota ELSE 0 END, CASE WHEN screen_quota_until > NOW(3) THEN screen_quota_until END FROM clients WHERE id = ?`, clientID).Scan(&b.ExtraScreens, &until); err != nil {
+		return b, err
+	}
+	b.ScreenCap = free + b.ExtraScreens
+	if until.Valid {
+		b.ExtraUntil = &until.Time
+	}
 	return b, nil
 }
 
@@ -213,7 +228,11 @@ func (s *Store) RenewDue(ctx context.Context) (int, error) {
 			renewed++
 		}
 	}
-	return renewed, nil
+	quotas, err := s.renewScreenQuotas(ctx)
+	if err != nil {
+		return renewed, err
+	}
+	return renewed + quotas, nil
 }
 
 func (s *Store) renewClient(ctx context.Context, clientID int64) (bool, error) {

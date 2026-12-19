@@ -79,18 +79,29 @@ func TestFreeScreensSettingSetsTheLimit(t *testing.T) {
 	}
 }
 
-// A client the developer made has no screen limit.
-func TestDeveloperClientHasNoScreenLimit(t *testing.T) {
+// Every client is capped, the developer's own too. The developer can raise a client's cap by hand.
+func TestDeveloperClientIsCappedToo(t *testing.T) {
 	env := newTestServer(t, true)
 	hash, err := auth.HashPassword("correct-horse")
 	if err != nil {
 		t.Fatal(err)
 	}
 	email := uniqEmail("plain")
-	if _, err := env.st.CreateClient(context.Background(), "Plain Client", email, hash); err != nil {
+	ctx := context.Background()
+	cid, err := env.st.CreateClient(ctx, "Plain Client", email, hash)
+	if err != nil {
 		t.Fatal(err)
 	}
 	tok := tokenFor(t, env.st, env.tk, email)
-	makeScreen(t, env.ts, tok, "One")
-	makeScreen(t, env.ts, tok, "Two")
+	id, _ := makeScreen(t, env.ts, tok, "One")
+	gid := groupOfScreen(t, env.ts, tok, id)
+	if code, out := call(t, env.ts, "POST", "/api/admin/screens", tok, screenBody("Two", gid)); code != http.StatusUnprocessableEntity {
+		t.Fatalf("second screen: status %d, %v, want 422", code, out)
+	}
+	if err := env.st.SetScreenQuota(ctx, cid, 1, 1); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := call(t, env.ts, "POST", "/api/admin/screens", tok, screenBody("Two", gid)); code != http.StatusCreated {
+		t.Fatalf("second screen after quota: status %d, %v, want 201", code, out)
+	}
 }

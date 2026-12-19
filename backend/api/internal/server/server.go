@@ -212,6 +212,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("DELETE /api/admin/api-tokens/{id}", s.client(s.deleteAPIToken))
 	mux.HandleFunc("GET /api/admin/billing", s.client(s.clientBilling))
 	mux.HandleFunc("POST /api/admin/billing/buy", s.client(s.buyMonths))
+	mux.HandleFunc("POST /api/admin/screen-quota/buy", s.client(s.buyScreenQuota))
 
 	// content API: a client's own system adds and changes promo slides, with a client API token
 	mux.HandleFunc("GET /api/v1/groups/{id}/sections", s.apiClient(s.listSections))
@@ -237,6 +238,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/console/pricing", s.developer(s.savePricing))
 	mux.HandleFunc("GET /api/console/clients/{id}/billing", s.developer(s.consoleBilling))
 	mux.HandleFunc("PUT /api/console/clients/{id}/billing", s.developer(s.setClientBilling))
+	mux.HandleFunc("PUT /api/console/clients/{id}/screen-quota", s.developer(s.setScreenQuota))
 	mux.HandleFunc("POST /api/console/clients/{id}/credit", s.developer(s.addCredit))
 	mux.HandleFunc("PUT /api/console/dashboard-address", s.developer(s.saveDashboardAddress))
 	mux.HandleFunc("GET /api/console/free-screens", s.developer(s.getFreeScreens))

@@ -1,0 +1,124 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+)
+
+// Screen quota: a client may have the free screens plus extra screens bought from its wallet.
+// The extra screens last one month at a time (screen_quota_until). The month is charged at the price tier for the
+// client's screen cap. When the wallet cannot pay, the extra screens go away; screens already made stay.
+
+// BuyScreenQuota adds slots more screens for months months, paid from the wallet. It returns the cost in rupiah.
+// Each slot is priced at the tier for the cap the client will have after the purchase.
+func (s *Store) BuyScreenQuota(ctx context.Context, clientID int64, slots, months int) (int64, error) {
+	free, err := s.GetFreeScreens(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var cost int64
+	err = s.inTx(ctx, func(tx *sql.Tx) error {
+		_, balance, err := lockClient(ctx, tx, clientID)
+		if err != nil {
+			return err
+		}
+		var extra int
+		if err := tx.QueryRowContext(ctx, `SELECT CASE WHEN screen_quota_until > NOW(3) THEN screen_quota ELSE 0 END FROM clients WHERE id = ?`, clientID).Scan(&extra); err != nil {
+			return err
+		}
+		newExtra := extra + slots
+		price, err := tierFor(ctx, tx, free+newExtra)
+		if err != nil {
+			return err
+		}
+		cost = price * int64(slots) * int64(months)
+		if balance < cost {
+			return ErrNotEnoughCredit
+		}
+		if err := move(ctx, tx, clientID, -cost, "screen quota", fmt.Sprintf("%d more screens for %d months", slots, months)); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE clients SET screen_quota = ?, screen_quota_until = DATE_ADD(IF(screen_quota_until > NOW(3), screen_quota_until, NOW(3)), INTERVAL ? MONTH) WHERE id = ?`, newExtra, months, clientID)
+		return err
+	})
+	return cost, err
+}
+
+// SetScreenQuota sets the extra screens by hand for months months, with no charge. Zero extra clears them.
+func (s *Store) SetScreenQuota(ctx context.Context, clientID int64, extra, months int) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE clients SET screen_quota = ?, screen_quota_until = IF(? = 0, NULL, DATE_ADD(NOW(3), INTERVAL ? MONTH)) WHERE id = ?`, extra, extra, months, clientID)
+	return err
+}
+
+// renewScreenQuotas renews the extra screens of every client whose month has run out. It returns how many renewed.
+func (s *Store) renewScreenQuotas(ctx context.Context) (int, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM clients WHERE screen_quota > 0 AND screen_quota_until IS NOT NULL AND screen_quota_until <= NOW(3)`)
+	if err != nil {
+		return 0, err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	renewed := 0
+	for _, id := range ids {
+		done, err := s.renewScreenQuota(ctx, id)
+		if err != nil {
+			return renewed, err
+		}
+		if done {
+			renewed++
+		}
+	}
+	return renewed, nil
+}
+
+func (s *Store) renewScreenQuota(ctx context.Context, clientID int64) (bool, error) {
+	free, err := s.GetFreeScreens(ctx)
+	if err != nil {
+		return false, err
+	}
+	done := false
+	err = s.inTx(ctx, func(tx *sql.Tx) error {
+		_, balance, err := lockClient(ctx, tx, clientID)
+		if err != nil {
+			return err
+		}
+		var extra int
+		err = tx.QueryRowContext(ctx, `SELECT screen_quota FROM clients WHERE id = ? AND screen_quota > 0 AND screen_quota_until IS NOT NULL AND screen_quota_until <= NOW(3)`, clientID).Scan(&extra)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		price, err := tierFor(ctx, tx, free+extra)
+		if err != nil && !errors.Is(err, ErrNoPricing) {
+			return err
+		}
+		cost := price * int64(extra)
+		if errors.Is(err, ErrNoPricing) || balance < cost {
+			// the wallet cannot pay (or no price is set): the extra screens go away
+			_, err := tx.ExecContext(ctx, `UPDATE clients SET screen_quota = 0, screen_quota_until = NULL WHERE id = ?`, clientID)
+			return err
+		}
+		if err := move(ctx, tx, clientID, -cost, "screen quota", fmt.Sprintf("%d more screens for one month", extra)); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE clients SET screen_quota_until = DATE_ADD(NOW(3), INTERVAL 1 MONTH) WHERE id = ?`, clientID)
+		done = err == nil
+		return err
+	})
+	return done, err
+}

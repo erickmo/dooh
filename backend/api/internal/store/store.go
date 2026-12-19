@@ -311,6 +311,9 @@ var schema = []string{
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS billed TINYINT(1) NOT NULL DEFAULT 0`,
 	`ALTER TABLE clients ALTER COLUMN billed SET DEFAULT 1`,
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS balance BIGINT NOT NULL DEFAULT 0`,
+	// screen quota: extra screens bought on top of the free number, while screen_quota_until is in the future
+	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS screen_quota INT NOT NULL DEFAULT 0`,
+	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS screen_quota_until DATETIME(3) NULL`,
 	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS paid_until DATETIME(3) NULL`,
 	`CREATE TABLE IF NOT EXISTS price_tiers (
 		from_screens INT NOT NULL PRIMARY KEY,
@@ -1264,18 +1267,17 @@ func (s *Store) AddScreen(ctx context.Context, st *Screen) error {
 		return err
 	}
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		var selfSigned bool
-		if err := tx.QueryRowContext(ctx, `SELECT self_signed FROM clients WHERE id = ? FOR UPDATE`, st.ClientID).Scan(&selfSigned); err != nil {
+		// the client row lock is taken first, so two requests cannot both pass the cap
+		var extra int
+		if err := tx.QueryRowContext(ctx, `SELECT CASE WHEN screen_quota_until > NOW(3) THEN screen_quota ELSE 0 END FROM clients WHERE id = ? FOR UPDATE`, st.ClientID).Scan(&extra); err != nil {
 			return err
 		}
-		if selfSigned {
-			var n int
-			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM screens WHERE client_id = ?`, st.ClientID).Scan(&n); err != nil {
-				return err
-			}
-			if n >= limit {
-				return ScreenLimitError{Limit: limit}
-			}
+		var n int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM screens WHERE client_id = ?`, st.ClientID).Scan(&n); err != nil {
+			return err
+		}
+		if n >= limit+extra {
+			return ScreenLimitError{Limit: limit + extra}
 		}
 		return insertScreen(ctx, tx, st)
 	})

@@ -40,7 +40,7 @@ func (s *Server) saveFreeScreens(w http.ResponseWriter, r *http.Request) {
 // screenLimitMessage is what a self-signed client sees when it tries to add a screen past its free limit.
 func screenLimitMessage(limit int) string {
 	if limit == 1 {
-		return "Your free plan allows 1 screen. Ask for more screens."
+		return "Your plan allows 1 screen. Buy more screen quota to add screens."
 	}
-	return fmt.Sprintf("Your free plan allows %d screens. Ask for more screens.", limit)
+	return fmt.Sprintf("Your plan allows %d screens. Buy more screen quota to add screens.", limit)
 }

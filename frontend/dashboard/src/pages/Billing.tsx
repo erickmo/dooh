@@ -13,10 +13,13 @@ type Billing = {
   off: number
   price_per_month: number
   next_end: string | null
+  screen_cap: number
+  extra_screens: number
+  extra_until: string | null
 }
 
-// Billing: your wallet and the months your screens are paid for. A screen shows only while its paid month lasts.
-// Buying months takes the cost from the wallet. Credit is added by the Promo Display team for now.
+// Billing: your wallet, the screens you may have, and the months your screens are paid for.
+// A screen shows only while its paid month lasts. Buying takes the cost from the wallet. Credit is added by the Promo Display team for now.
 export default function BillingPage() {
   const billing = useLoad<Billing>('/admin/billing')
   const b = billing.data
@@ -24,6 +27,27 @@ export default function BillingPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const [bought, setBought] = useState<string>()
+  const [slots, setSlots] = useState(1)
+  const [screenMonths, setScreenMonths] = useState(1)
+  const [screensBusy, setScreensBusy] = useState(false)
+  const [screensError, setScreensError] = useState<string>()
+  const [screensBought, setScreensBought] = useState<string>()
+
+  async function buyScreens(e: FormEvent) {
+    e.preventDefault()
+    setScreensBusy(true)
+    setScreensError(undefined)
+    setScreensBought(undefined)
+    try {
+      await api('POST', '/admin/screen-quota/buy', { slots, months: screenMonths })
+      setScreensBought(`Bought ${slots} more ${slots === 1 ? 'screen' : 'screens'} for ${screenMonths} ${screenMonths === 1 ? 'month' : 'months'}.`)
+      billing.reload()
+    } catch (err) {
+      setScreensError(errorText(err))
+    } finally {
+      setScreensBusy(false)
+    }
+  }
 
   async function buy(e: FormEvent) {
     e.preventDefault()
@@ -49,6 +73,45 @@ export default function BillingPage() {
         {!b && <LoadMessage state={billing} failText="Could not load your billing." />}
         {b && !b.billed && (
           <p className="muted">Billing is off for your account, so your screens stay on. Ask your provider if you have questions.</p>
+        )}
+        {b && (
+          <Card title="Screens">
+            <dl className="detail-grid">
+              <dt>Screens you can have</dt>
+              <dd>{b.screen_cap}</dd>
+              <dt>Extra screens bought</dt>
+              <dd>
+                {b.extra_screens}
+                {b.extra_until ? ` until ${dateTime(b.extra_until)}` : ''}
+              </dd>
+            </dl>
+            <form onSubmit={buyScreens} noValidate>
+              <Field label="More screens">
+                <select className="ctl" value={slots} onChange={(e) => setSlots(Number(e.target.value))}>
+                  {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="For months">
+                <select className="ctl" value={screenMonths} onChange={(e) => setScreenMonths(Number(e.target.value))}>
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <p className="muted">The price is taken from the wallet. It renews each month while the wallet has credit.</p>
+              {screensError && <p className="error" role="alert">{screensError}</p>}
+              {screensBought && <p role="status">{screensBought}</p>}
+              <button type="submit" className="btn-primary" disabled={screensBusy}>
+                Buy screens
+              </button>
+            </form>
+          </Card>
         )}
         {b && b.billed && (
           <>

@@ -95,6 +95,68 @@ func (s *Server) setClientBilling(w http.ResponseWriter, r *http.Request) {
 	s.replyBilling(w, r, id)
 }
 
+// buyScreenQuota: the client buys extra screens for some months, paid from its wallet.
+func (s *Server) buyScreenQuota(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Slots  int `json:"slots"`
+		Months int `json:"months"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if in.Slots < 1 || in.Slots > 100 {
+		writeError(w, http.StatusUnprocessableEntity, "Choose from 1 to 100 more screens.")
+		return
+	}
+	if in.Months < 1 || in.Months > 12 {
+		writeError(w, http.StatusUnprocessableEntity, "Choose from 1 to 12 months.")
+		return
+	}
+	_, err := s.store.BuyScreenQuota(r.Context(), clientID(r), in.Slots, in.Months)
+	switch {
+	case errors.Is(err, store.ErrNoPricing):
+		writeError(w, http.StatusUnprocessableEntity, "Prices are not set yet. Ask your provider.")
+	case errors.Is(err, store.ErrNotEnoughCredit):
+		writeError(w, http.StatusPaymentRequired, "Not enough credit. Ask your provider to add credit first.")
+	case err != nil:
+		s.fail(w, err)
+	default:
+		s.replyBilling(w, r, clientID(r))
+	}
+}
+
+// setScreenQuota: the developer sets a client's extra screens by hand, for some months, with no charge.
+func (s *Server) setScreenQuota(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	_, err := s.store.GetClient(r.Context(), id)
+	if s.lookupFailed(w, err, "Client not found.") {
+		return
+	}
+	var in struct {
+		Extra  int `json:"extra"`
+		Months int `json:"months"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if in.Extra < 0 || in.Extra > 1000 {
+		writeError(w, http.StatusUnprocessableEntity, "Enter from 0 to 1000 extra screens.")
+		return
+	}
+	if in.Extra > 0 && (in.Months < 1 || in.Months > 12) {
+		writeError(w, http.StatusUnprocessableEntity, "Choose from 1 to 12 months.")
+		return
+	}
+	if err := s.store.SetScreenQuota(r.Context(), id, in.Extra, in.Months); err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.replyBilling(w, r, id)
+}
+
 func (s *Server) addCredit(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
