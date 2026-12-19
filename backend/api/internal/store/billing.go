@@ -33,6 +33,12 @@ type Billing struct {
 	ScreenCap     int        `json:"screen_cap"`      // most screens the client may have now: free screens plus extra
 	ExtraScreens  int        `json:"extra_screens"`   // bought extra screens while their month lasts; 0 when none
 	ExtraUntil    *time.Time `json:"extra_until"`     // when the extra screens run out; nil when none
+	// storage: what the client keeps now, and the most it may keep (free storage plus packs for this month), in bytes
+	StorageUsedBytes  int64         `json:"storage_used_bytes"`
+	StorageLimitBytes int64         `json:"storage_limit_bytes"`
+	StorageExtraMB    int           `json:"storage_extra_mb"` // packs bought for this month, in MB
+	StorageUntil      *time.Time    `json:"storage_until"`    // when the packs run out; nil when none
+	StoragePacks      []StoragePack `json:"storage_packs"`    // packs the client may buy, set by the developer
 }
 
 // rowQuerier is a database or a transaction.
@@ -158,6 +164,15 @@ func (s *Store) BillingFor(ctx context.Context, clientID int64) (Billing, error)
 	if until.Valid {
 		b.ExtraUntil = &until.Time
 	}
+	storage, err := s.StorageQuotaOf(ctx, clientID)
+	if err != nil {
+		return b, err
+	}
+	b.StorageUsedBytes, b.StorageLimitBytes, b.StorageExtraMB, b.StorageUntil = storage.UsedBytes, storage.LimitBytes, storage.ExtraMB, storage.Until
+	b.StoragePacks, err = s.ListStoragePacks(ctx)
+	if err != nil {
+		return b, err
+	}
 	return b, nil
 }
 
@@ -232,7 +247,11 @@ func (s *Store) RenewDue(ctx context.Context) (int, error) {
 	if err != nil {
 		return renewed, err
 	}
-	return renewed + quotas, nil
+	packs, err := s.renewStorageQuotas(ctx)
+	if err != nil {
+		return renewed + quotas, err
+	}
+	return renewed + quotas + packs, nil
 }
 
 func (s *Store) renewClient(ctx context.Context, clientID int64) (bool, error) {

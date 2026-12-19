@@ -85,6 +85,9 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	// storage: pictures uploaded before storage limits get their size recorded, once, at start-up
+	go srv.CountOldPictures(context.Background())
+
 	// prepaid: once a minute, renew from the wallet the screens whose paid month has run out
 	go func() {
 		for range time.Tick(time.Minute) {

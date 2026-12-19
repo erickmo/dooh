@@ -20,15 +20,20 @@ import (
 type fakeObjects struct {
 	mu       sync.Mutex
 	objects  map[string]string // key -> content type
+	sizes    map[string]int64  // key -> size in bytes
 	calls    []string          // "put <key>" or "delete <key>"
 	checkErr error             // what Check returns
 	settings storage.Settings  // the settings the server last built its client from
 }
 
-func (f *fakeObjects) Put(_ context.Context, key, contentType string, _ []byte) error {
+func (f *fakeObjects) Put(_ context.Context, key, contentType string, data []byte) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.objects[key] = contentType
+	if f.sizes == nil {
+		f.sizes = map[string]int64{}
+	}
+	f.sizes[key] = int64(len(data))
 	f.calls = append(f.calls, "put "+key)
 	return nil
 }
@@ -37,8 +42,19 @@ func (f *fakeObjects) Delete(_ context.Context, key string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	delete(f.objects, key)
+	delete(f.sizes, key)
 	f.calls = append(f.calls, "delete "+key)
 	return nil
+}
+
+func (f *fakeObjects) Size(_ context.Context, key string) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n, ok := f.sizes[key]
+	if !ok {
+		return 0, storage.ErrMissing
+	}
+	return n, nil
 }
 
 func (f *fakeObjects) SignedURL(_ context.Context, key string) (string, error) {
@@ -325,9 +341,10 @@ func (f *fakeObjects) has(key string) bool {
 
 func TestFailedSaveRemovesItsUpload(t *testing.T) {
 	env := newTestServer(t, true)
+	_, clientID := clientToken(t, env, "Ghost client", uniqEmail("ghost")) // a picture needs a real client: its storage is counted there
 	// a group that does not exist: the upload happens, then the database refuses the row
 	c := store.Content{GroupID: 999999999, Name: "Ghost", Currency: "IDR", Price: 1}
-	if _, err := env.srv.saveContent(context.Background(), &c, 1, "image/png", testPNG); err == nil {
+	if _, err := env.srv.saveContent(context.Background(), &c, clientID, "image/png", testPNG); err == nil {
 		t.Fatal("a row for a screen that does not exist was saved")
 	}
 	if len(env.objs.objects) != 0 || len(env.objs.calls) != 2 {

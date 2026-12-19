@@ -16,12 +16,17 @@ import (
 // ErrNotSet means no storage settings are saved yet.
 var ErrNotSet = errors.New("picture storage is not set up")
 
+// ErrMissing means the object is not in the Space.
+var ErrMissing = errors.New("picture object not found")
+
 // Objects is the part of the Space that the server uses.
 type Objects interface {
 	Put(ctx context.Context, key, contentType string, data []byte) error
 	Delete(ctx context.Context, key string) error
 	SignedURL(ctx context.Context, key string) (string, error)
 	Check(ctx context.Context) error
+	// Size returns the size of an object in bytes. It returns ErrMissing when the object is not there.
+	Size(ctx context.Context, key string) (int64, error)
 }
 
 // Settings are the saved Space details. SecretKey is the plain secret, kept in memory only.
@@ -65,6 +70,17 @@ func (s *space) Put(ctx context.Context, key, contentType string, data []byte) e
 
 func (s *space) Delete(ctx context.Context, key string) error {
 	return s.c.RemoveObject(ctx, s.bucket, key, minio.RemoveObjectOptions{})
+}
+
+func (s *space) Size(ctx context.Context, key string) (int64, error) {
+	info, err := s.c.StatObject(ctx, s.bucket, key, minio.StatObjectOptions{})
+	if minio.ToErrorResponse(err).Code == "NoSuchKey" {
+		return 0, ErrMissing
+	}
+	if err != nil {
+		return 0, err
+	}
+	return info.Size, nil
 }
 
 func (s *space) SignedURL(ctx context.Context, key string) (string, error) {

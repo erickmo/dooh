@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from 'react-router'
 import { ChevronDown, KeyRound, LayoutDashboard, LogOut, Menu, Search, User, X } from 'lucide-react'
 import { clearToken } from '../auth'
 import Logo from './Logo'
+import QuotaBar from './QuotaBar'
 import SidebarGroup from './SidebarGroup'
 import { NAV_GROUPS } from './navGroups'
 
@@ -119,6 +120,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             )}
           </div>
           <div className="top-actions">
+            <QuotaBar />
             <div className="user-menu" ref={menuRef}>
               <button
                 type="button"

@@ -314,6 +314,23 @@ var schema = []string{
 	// screen quota: extra screens bought on top of the free number, while screen_quota_until is in the future
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS screen_quota INT NOT NULL DEFAULT 0`,
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS screen_quota_until DATETIME(3) NULL`,
+	// storage: every picture uploaded is one row here with its size; a client's use is the sum of its rows. The limit is the
+	// free storage plus the packs bought for the current month (storage_quota_mb, storage_quota_until, storage_quota_cost).
+	`CREATE TABLE IF NOT EXISTS storage_objects (
+		object_key VARCHAR(255) PRIMARY KEY,
+		client_id BIGINT NOT NULL,
+		size_bytes BIGINT NOT NULL,
+		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+		KEY ix_storage_client (client_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	`CREATE TABLE IF NOT EXISTS storage_packs (
+		id INT AUTO_INCREMENT PRIMARY KEY,
+		size_mb INT UNSIGNED NOT NULL,
+		price_per_month BIGINT NOT NULL
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS storage_quota_mb INT NOT NULL DEFAULT 0`,
+	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS storage_quota_cost BIGINT NOT NULL DEFAULT 0`,
+	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS storage_quota_until DATETIME(3) NULL`,
 	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS paid_until DATETIME(3) NULL`,
 	`CREATE TABLE IF NOT EXISTS price_tiers (
 		from_screens INT NOT NULL PRIMARY KEY,
@@ -389,6 +406,9 @@ var schema = []string{
 		free_screens INT UNSIGNED NOT NULL,
 		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	// storage settings live on the same one row: free storage per client and the largest video allowed, both in MB
+	`ALTER TABLE signup_settings ADD COLUMN IF NOT EXISTS free_storage_mb INT UNSIGNED NOT NULL DEFAULT 1`,
+	`ALTER TABLE signup_settings ADD COLUMN IF NOT EXISTS video_cap_mb INT UNSIGNED NOT NULL DEFAULT 500`,
 	`CREATE TABLE IF NOT EXISTS mail_settings (
 		id TINYINT UNSIGNED PRIMARY KEY,
 		host VARCHAR(255) NOT NULL,

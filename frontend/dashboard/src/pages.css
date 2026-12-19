@@ -1208,6 +1208,68 @@ textarea.ctl {
   cursor: default;
 }
 
+/* Storage and screen quota in the top bar: one chip per quota, each with a + that buys more. */
+.quota-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quota-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 2px 3px 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: calc(13px * var(--text-scale));
+  white-space: nowrap;
+}
+
+.quota-chip > svg {
+  color: var(--ink-2);
+}
+
+.quota-chip-value {
+  font-weight: 600;
+}
+
+.quota-add {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: var(--brand);
+  color: var(--on-brand);
+  cursor: pointer;
+}
+
+.quota-add:hover {
+  background: var(--brand-dark);
+}
+
+.quota-add:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--brand);
+}
+
+@media (max-width: 640px) {
+  .quota-label {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .quota-chip-value {
+    display: none;
+  }
+}
+
 /* Account button: round avatar, label on wide screens, chevron. */
 .user-trigger {
   display: flex;

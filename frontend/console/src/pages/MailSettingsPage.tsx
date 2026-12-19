@@ -8,6 +8,7 @@ import { useLoad } from '../data/useLoad'
 import { dash } from '../format'
 import type { MailSettings } from '../types'
 import FreeScreensCard from './FreeScreensCard'
+import StorageCard from './StorageCard'
 import MailSettingsDialog from './MailSettingsDialog'
 
 type TestResult = { ok: boolean; message: string }
@@ -82,6 +83,7 @@ export default function MailSettingsPage() {
           </Card>
         )}
         <FreeScreensCard />
+        <StorageCard />
         {test && (
           <p className={test.ok ? 'test-ok' : 'error'} role={test.ok ? 'status' : 'alert'}>
             {test.message}

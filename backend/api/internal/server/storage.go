@@ -225,20 +225,41 @@ func (s *Server) putPicture(ctx context.Context, clientID, groupID int64, ctype 
 	if err != nil {
 		return store.Picture{}, err
 	}
+	// the size is reserved first: a full storage refuses the picture before anything is uploaded
+	if err := s.store.ReservePicture(ctx, clientID, key, int64(len(data))); err != nil {
+		return store.Picture{}, err
+	}
 	if err := obj.Put(ctx, key, ctype, data); err != nil {
 		s.log.Error("picture upload failed", "key", key, "error", err)
+		s.forgetPicture(ctx, key) // the object is not there, so its record goes
 		return store.Picture{}, errUpload
 	}
 	return store.Picture{Type: ctype, Key: key}, nil
 }
 
+// forgetPicture drops the storage record of a picture whose object is gone. The log has the key only.
+func (s *Server) forgetPicture(ctx context.Context, key string) {
+	if err := s.store.ForgetPicture(context.WithoutCancel(ctx), key); err != nil {
+		s.log.Error("picture record delete failed", "key", key, "error", err)
+	}
+}
+
+// storageFullMessage is what a client sees when a picture does not fit in its storage.
+func storageFullMessage(full store.StorageFullError) string {
+	return fmt.Sprintf("Storage full: %.2f of %d MB used. Buy more storage to add this picture.",
+		float64(full.UsedBytes)/store.BytesPerMB, full.LimitBytes/store.BytesPerMB)
+}
+
 // pictureError answers a picture save that failed: storage not set, the upload refused, or anything else.
 func (s *Server) pictureError(w http.ResponseWriter, err error) {
+	var full store.StorageFullError
 	switch {
 	case errors.Is(err, storage.ErrNotSet):
 		writeError(w, http.StatusServiceUnavailable, storageNotSet)
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "Not found.")
+	case errors.As(err, &full):
+		writeError(w, http.StatusRequestEntityTooLarge, storageFullMessage(full))
 	case errors.Is(err, errUpload):
 		writeError(w, http.StatusBadGateway, "The picture could not be saved. Try again.")
 	default:
@@ -274,5 +295,45 @@ func (s *Server) removeObject(ctx context.Context, key string) {
 	}
 	if err := obj.Delete(ctx, key); err != nil {
 		s.log.Error("picture delete failed", "key", key, "error", err)
+		return // the object is still there, so its record stays
 	}
+	s.forgetPicture(ctx, key)
+}
+
+// CountOldPictures records the size of pictures uploaded before storage limits, so the storage of old clients counts.
+// It runs once at start-up. With no Space set yet it does nothing; the next start tries again.
+func (s *Server) CountOldPictures(ctx context.Context) {
+	list, err := s.store.UnrecordedPictures(ctx)
+	if err != nil {
+		s.log.Error("picture count failed", "error", err)
+		return
+	}
+	if len(list) == 0 {
+		return
+	}
+	obj, err := s.objects(ctx)
+	if errors.Is(err, storage.ErrNotSet) {
+		return
+	}
+	if err != nil {
+		s.log.Error("picture count skipped", "error", err)
+		return
+	}
+	recorded := 0
+	for _, p := range list {
+		size, err := obj.Size(ctx, p.Key)
+		if errors.Is(err, storage.ErrMissing) {
+			size, err = 0, nil // the object is gone: record zero so it is not looked at again
+		}
+		if err != nil {
+			s.log.Error("picture size failed", "key", p.Key, "error", err)
+			continue
+		}
+		if err := s.store.RecordPicture(ctx, p.Key, p.ClientID, size); err != nil {
+			s.log.Error("picture record failed", "key", p.Key, "error", err)
+			continue
+		}
+		recorded++
+	}
+	s.log.Info("old pictures counted", "found", len(list), "recorded", recorded)
 }
