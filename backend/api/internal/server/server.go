@@ -52,14 +52,17 @@ type Server struct {
 	player      []byte
 	box         *secret.Box
 	// newStorage builds the Space client from saved settings. The tests replace it with a fake.
-	newStorage    func(storage.Settings) (storage.Objects, error)
-	storageMu     sync.Mutex
-	storageAt     time.Time       // the saved settings time that storageObj was built from
-	storageObj    storage.Objects // cached client, rebuilt when the settings are saved again
-	screens       screenHub       // the open screens, woken after each save
-	mailer        mail.Sender     // nil when no mail server is set up, so sign-up is closed
-	dashboardURL  string          // no trailing slash
-	signUpLimiter *auth.Limiter   // counts sign-up and resend attempts per visitor address
+	newStorage       func(storage.Settings) (storage.Objects, error)
+	storageMu        sync.Mutex
+	storageAt        time.Time       // the saved settings time that storageObj was built from
+	storageObj       storage.Objects // cached client, rebuilt when the settings are saved again
+	screens          screenHub       // the open screens, woken after each save
+	mailer           mail.Sender     // nil when no mail server is set up, so sign-up is closed
+	dashboardURL     string          // no trailing slash
+	signUpLimiter    *auth.Limiter   // counts sign-up and resend attempts per visitor address
+	recipientLimiter *auth.Limiter   // counts confirm emails per address, from any path
+	verifyLimiter    *auth.Limiter   // counts confirm attempts per visitor address
+	mailWG           sync.WaitGroup  // background emails still sending; tests wait on it
 }
 
 func New(o Options) (*Server, error) {
@@ -72,19 +75,21 @@ func New(o Options) (*Server, error) {
 		return nil, err
 	}
 	return &Server{
-		store:         o.Store,
-		tokens:        o.Tokens,
-		limiter:       auth.NewLimiter(10, 10*time.Minute),
-		consoleHost:   strings.ToLower(o.ConsoleHost),
-		trustProxy:    o.TrustProxy,
-		dummyHash:     dummy,
-		log:           o.Log,
-		player:        page,
-		box:           o.Secrets,
-		newStorage:    storage.New,
-		mailer:        o.Mail,
-		dashboardURL:  strings.TrimRight(o.DashboardURL, "/"),
-		signUpLimiter: auth.NewLimiter(signUpAttemptsPerHour, time.Hour),
+		store:            o.Store,
+		tokens:           o.Tokens,
+		limiter:          auth.NewLimiter(10, 10*time.Minute),
+		consoleHost:      strings.ToLower(o.ConsoleHost),
+		trustProxy:       o.TrustProxy,
+		dummyHash:        dummy,
+		log:              o.Log,
+		player:           page,
+		box:              o.Secrets,
+		newStorage:       storage.New,
+		mailer:           o.Mail,
+		dashboardURL:     strings.TrimRight(o.DashboardURL, "/"),
+		signUpLimiter:    auth.NewLimiter(signUpAttemptsPerHour, time.Hour),
+		recipientLimiter: auth.NewLimiter(mailsPerRecipientPerHour, time.Hour),
+		verifyLimiter:    auth.NewLimiter(verifyTriesPerHour, time.Hour),
 	}, nil
 }
 
@@ -315,6 +320,11 @@ func (s *Server) signedIn(role string, next http.HandlerFunc) http.HandlerFunc {
 		}
 		if u.Role != role {
 			writeError(w, http.StatusForbidden, "This page is not for your sign-in.")
+			return
+		}
+		// A token issued before the last password change stops working, so a changed password signs out old sessions.
+		if issued, ok := s.tokens.IssuedAt(token); !ok || (u.PasswordChangedAt != nil && issued.Before(*u.PasswordChangedAt)) {
+			writeError(w, http.StatusUnauthorized, "Please sign in again.")
 			return
 		}
 		if !u.ClientActive {

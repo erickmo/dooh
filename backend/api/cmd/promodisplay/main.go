@@ -76,6 +76,7 @@ func run(log *slog.Logger) error {
 		mailer = mail.SMTP{Host: cfg.SMTPHost, Port: cfg.SMTPPort, User: cfg.SMTPUser, Password: cfg.SMTPPassword, From: cfg.SMTPFrom}
 	case cfg.RegisterLogLinks:
 		mailer = mail.Logger{Log: log} // development only
+		log.Warn("REGISTER_LOG_LINKS is on: sign-up confirm links are written to the log. Never use this on live.")
 	}
 	srv, err := server.New(server.Options{
 		Store:        st,

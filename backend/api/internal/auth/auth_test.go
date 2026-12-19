@@ -2,6 +2,7 @@ package auth
 
 import (
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -34,7 +35,7 @@ func TestTokenTamperedOrForeignFails(t *testing.T) {
 		t.Fatal("changed signature must fail")
 	}
 	// Changing the user id in the payload must break the signature.
-	forged := strings.Replace(token, ":7.", ":8.", 1)
+	forged := strings.Replace(token, ":7:", ":8:", 1)
 	if _, ok := tk.Check(forged); ok {
 		t.Fatal("changed user id must fail")
 	}
@@ -84,5 +85,41 @@ func TestLimiterBlocksAfterFailures(t *testing.T) {
 	l.now = func() time.Time { return now.Add(11 * time.Minute) }
 	if l.Blocked("1.2.3.4") {
 		t.Fatal("block should end after the window")
+	}
+}
+
+// Parallel attempts cannot get past the cap: exactly max are allowed.
+func TestLimiterAllowCapsParallelAttempts(t *testing.T) {
+	lim := NewLimiter(5, time.Hour)
+	var mu sync.Mutex
+	allowed := 0
+	var wg sync.WaitGroup
+	for i := 0; i < 50; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if lim.Allow("1.2.3.4") {
+				mu.Lock()
+				allowed++
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	if allowed != 5 {
+		t.Fatalf("allowed %d attempts, want exactly 5", allowed)
+	}
+}
+
+// A token records its issue time, and a token in the old two-part form is refused.
+func TestTokenRecordsIssueTime(t *testing.T) {
+	tk := NewTokens("test-secret-that-is-long-enough-123456", time.Hour)
+	token, _ := tk.Issue(9)
+	issued, ok := tk.IssuedAt(token)
+	if !ok || time.Since(issued) > time.Minute {
+		t.Fatalf("issued at %v, ok %v", issued, ok)
+	}
+	if _, ok := tk.Check("1900000000:9.bogus"); ok {
+		t.Fatal("token without a signature was accepted")
 	}
 }

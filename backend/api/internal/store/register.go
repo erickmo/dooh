@@ -3,34 +3,96 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 )
 
-// RegisterClient makes a new client and its sign-in. The sign-in cannot be used until the
-// confirm link is opened. Only the link's hash is kept, and the link lasts 24 hours.
-func (s *Store) RegisterClient(ctx context.Context, name, email, passwordHash, zone, linkHash string) error {
+// SignUpOutcome says what a sign-up request did to the database.
+type SignUpOutcome int
+
+const (
+	SignUpNew      SignUpOutcome = iota + 1 // a new client was made; its confirm link must be mailed
+	SignUpReplaced                          // an unconfirmed sign-up took the newest details; its confirm link must be mailed
+	SignUpTaken                             // a confirmed account already has this email; nothing changed
+)
+
+// SignUpInput is one sign-up request. The password is already hashed. Only the hash of the link is kept.
+type SignUpInput struct {
+	Name         string
+	Email        string
+	PasswordHash string
+	TimeZone     string
+	LinkHash     string
+}
+
+// ErrWrongPassword means the password given at confirm time is not the account's password.
+var ErrWrongPassword = errors.New("wrong password")
+
+// ErrLinkUsed means the confirm link was already opened, or was replaced by a newer one.
+var ErrLinkUsed = errors.New("link already used")
+
+// SignUp makes a new client that cannot sign in until its confirm link is opened with the
+// password the account has. When the email already has an unconfirmed sign-up, the newest request
+// replaces its name, time zone and password, and cancels its older links. A confirmed account is
+// never changed.
+func (s *Store) SignUp(ctx context.Context, in SignUpInput) (SignUpOutcome, error) {
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `INSERT INTO clients (name, active, time_zone) VALUES (?, 1, ?)`, name, zone)
-		if err != nil {
-			return err
-		}
-		clientID, err := res.LastInsertId()
-		if err != nil {
-			return err
-		}
-		res, err = tx.ExecContext(ctx, `INSERT INTO users (email, password_hash, role, client_id, email_verified) VALUES (?, ?, 'client', ?, 0)`, email, passwordHash, clientID)
-		if err != nil {
-			return err
-		}
-		userID, err := res.LastInsertId()
-		if err != nil {
-			return err
-		}
-		return addEmailCheck(ctx, tx, userID, linkHash)
+		return insertSignUp(ctx, tx, in)
 	})
-	if hasMySQLError(err, 1062) {
-		return ErrEmailTaken
+	if err == nil {
+		return SignUpNew, nil
 	}
-	return err
+	if !hasMySQLError(err, 1062) {
+		return 0, err
+	}
+	// The email already has an account. Two first sign-ups for one email can land here together;
+	// the row lock below makes the second one wait for the first.
+	outcome := SignUpTaken
+	err = s.inTx(ctx, func(tx *sql.Tx) error {
+		var userID, clientID, verified int64
+		err := tx.QueryRowContext(ctx, `SELECT id, COALESCE(client_id, 0), email_verified FROM users WHERE email = ? FOR UPDATE`, in.Email).
+			Scan(&userID, &clientID, &verified)
+		if err != nil {
+			return notFound(err)
+		}
+		if verified == 1 {
+			return nil
+		}
+		outcome = SignUpReplaced
+		if _, err := tx.ExecContext(ctx, `UPDATE clients SET name = ?, time_zone = ? WHERE id = ?`, in.Name, in.TimeZone, clientID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, in.PasswordHash, userID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE email_checks SET used_at = NOW(3) WHERE user_id = ? AND used_at IS NULL`, userID); err != nil {
+			return err
+		}
+		return addEmailCheck(ctx, tx, userID, in.LinkHash)
+	})
+	if err != nil {
+		return 0, err
+	}
+	return outcome, nil
+}
+
+func insertSignUp(ctx context.Context, tx *sql.Tx, in SignUpInput) error {
+	res, err := tx.ExecContext(ctx, `INSERT INTO clients (name, active, time_zone) VALUES (?, 1, ?)`, in.Name, in.TimeZone)
+	if err != nil {
+		return err
+	}
+	clientID, err := res.LastInsertId()
+	if err != nil {
+		return err
+	}
+	res, err = tx.ExecContext(ctx, `INSERT INTO users (email, password_hash, role, client_id, email_verified) VALUES (?, ?, 'client', ?, 0)`, in.Email, in.PasswordHash, clientID)
+	if err != nil {
+		return err
+	}
+	userID, err := res.LastInsertId()
+	if err != nil {
+		return err
+	}
+	return addEmailCheck(ctx, tx, userID, in.LinkHash)
 }
 
 // UnverifiedClientByEmail returns the sign-in of a sign-up that has not confirmed its email yet.
@@ -64,18 +126,36 @@ func (s *Store) ResendEmailCheck(ctx context.Context, userID int64, linkHash str
 	})
 }
 
-// VerifyEmail opens a confirm link. It works once, inside its 24 hours, and then the sign-in can be used.
-func (s *Store) VerifyEmail(ctx context.Context, linkHash string) error {
+// VerifyEmail opens a confirm link. The link must be live, and passwordOK must accept the account's
+// password. The password check runs outside the database lock, because it is slow. The link is then
+// used only if it is still live, so a newer sign-up that replaced it in between makes this fail.
+func (s *Store) VerifyEmail(ctx context.Context, linkHash string, passwordOK func(passwordHash string) bool) error {
+	var checkID, userID, used, live int64
+	var passwordHash string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT c.id, c.user_id, c.used_at IS NOT NULL, c.expires_at > NOW(3), u.password_hash
+		FROM email_checks c JOIN users u ON u.id = c.user_id WHERE c.token_hash = ?`, linkHash).
+		Scan(&checkID, &userID, &used, &live, &passwordHash)
+	if err != nil {
+		return notFound(err)
+	}
+	if used == 1 {
+		return ErrLinkUsed
+	}
+	if live == 0 {
+		return ErrNotFound
+	}
+	if !passwordOK(passwordHash) {
+		return ErrWrongPassword
+	}
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		var checkID, userID int64
-		err := tx.QueryRowContext(ctx,
-			`SELECT id, user_id FROM email_checks WHERE token_hash = ? AND used_at IS NULL AND expires_at > NOW(3) FOR UPDATE`,
-			linkHash).Scan(&checkID, &userID)
+		res, err := tx.ExecContext(ctx,
+			`UPDATE email_checks SET used_at = NOW(3) WHERE id = ? AND used_at IS NULL AND expires_at > NOW(3)`, checkID)
 		if err != nil {
-			return notFound(err)
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE email_checks SET used_at = NOW(3) WHERE id = ?`, checkID); err != nil {
 			return err
+		}
+		if err := oneRow(res); err != nil {
+			return ErrNotFound
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE users SET email_verified = 1 WHERE id = ?`, userID)
 		return err

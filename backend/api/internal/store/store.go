@@ -40,13 +40,14 @@ type Client struct {
 
 // User is a sign-in account. A developer has no client. A client user belongs to one client.
 type User struct {
-	ID           int64
-	Email        string
-	PasswordHash string
-	Role         string // "developer" or "client"
-	ClientID     int64  // 0 for a developer
-	ClientActive bool   // false when the client is turned off
-	Verified     bool   // false until a new sign-up opens its confirm link
+	ID                int64
+	Email             string
+	PasswordHash      string
+	Role              string     // "developer" or "client"
+	ClientID          int64      // 0 for a developer
+	ClientActive      bool       // false when the client is turned off
+	Verified          bool       // false until a new sign-up opens its confirm link
+	PasswordChangedAt *time.Time // nil until the password is changed; older sign-in tokens are refused
 }
 
 // Group is a set of screens inside one client. It has a name only.
@@ -230,6 +231,8 @@ var schema = []string{
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 	// accounts that existed before sign-up was added stay verified; new sign-ups start at 0 until the link is opened
 	`ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified TINYINT(1) NOT NULL DEFAULT 1`,
+	// when the password was last changed; sign-in tokens issued before this are refused
+	`ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at DATETIME(3) NULL`,
 	`CREATE TABLE IF NOT EXISTS email_checks (
 		id BIGINT AUTO_INCREMENT PRIMARY KEY,
 		user_id BIGINT NOT NULL,
@@ -619,12 +622,23 @@ func oneRow(res sql.Result) error {
 
 // ---- users and clients ----
 
-const userSelect = `SELECT u.id, u.email, u.password_hash, u.role, COALESCE(u.client_id, 0), COALESCE(c.active, 1), u.email_verified FROM users u LEFT JOIN clients c ON c.id = u.client_id`
+const userSelect = `SELECT u.id, u.email, u.password_hash, u.role, COALESCE(u.client_id, 0), COALESCE(c.active, 1), u.email_verified, u.password_changed_at FROM users u LEFT JOIN clients c ON c.id = u.client_id`
 
 func scanUser(row scanner) (User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.Role, &u.ClientID, &u.ClientActive, &u.Verified)
+	var changed sql.NullTime
+	err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.Role, &u.ClientID, &u.ClientActive, &u.Verified, &changed)
+	if changed.Valid {
+		at := changed.Time
+		u.PasswordChangedAt = &at
+	}
 	return u, notFound(err)
+}
+
+// passwordChangeTime is the moment a password change is recorded. It uses the app clock, the same
+// clock the sign-in tokens use, and drops sub-millisecond digits so the two compare exactly.
+func passwordChangeTime() time.Time {
+	return time.Now().Truncate(time.Millisecond)
 }
 
 func (s *Store) UserByEmail(ctx context.Context, email string) (User, error) {
@@ -644,7 +658,7 @@ func (s *Store) HasDeveloper(ctx context.Context) (bool, error) {
 
 // SetPassword replaces the password hash of one user.
 func (s *Store) SetPassword(ctx context.Context, userID int64, passwordHash string) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, passwordHash, userID)
+	_, err := s.db.ExecContext(ctx, `UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ?`, passwordHash, passwordChangeTime(), userID)
 	return err
 }
 
@@ -727,7 +741,7 @@ func (s *Store) SetClientLogin(ctx context.Context, clientID int64, email, passw
 		if err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE users SET email = ?, password_hash = ? WHERE id = ?`, email, passwordHash, id)
+		_, err = tx.ExecContext(ctx, `UPDATE users SET email = ?, password_hash = ?, password_changed_at = ? WHERE id = ?`, email, passwordHash, passwordChangeTime(), id)
 		return err
 	})
 	if hasMySQLError(err, 1062) {

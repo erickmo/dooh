@@ -58,7 +58,7 @@ export default function Register() {
         {sentTo ? (
           <>
             <p>Check your email for a link to finish sign-up.</p>
-            <p className="muted">The link works once and for 24 hours. Open it, then sign in.</p>
+            <p className="muted">The link works once and for 24 hours. Open it and type the password you chose here.</p>
             {note && <p className="muted" role="status">{note}</p>}
             {error && <p className="error" role="alert">{error}</p>}
             <button type="button" className="btn-outline" disabled={busy} onClick={sendAgain}>

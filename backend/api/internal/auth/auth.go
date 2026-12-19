@@ -25,29 +25,44 @@ func NewTokens(secret string, ttl time.Duration) *Tokens {
 	return &Tokens{key: []byte(secret), ttl: ttl, now: time.Now}
 }
 
-// Issue makes a signed token for one user.
+// Issue makes a signed token for one user. The token records when it was issued, so a password
+// change can refuse every token issued before it.
 func (t *Tokens) Issue(userID int64) (string, time.Time) {
-	exp := t.now().Add(t.ttl)
-	payload := strconv.FormatInt(exp.Unix(), 10) + ":" + strconv.FormatInt(userID, 10)
+	now := t.now()
+	exp := now.Add(t.ttl)
+	payload := strconv.FormatInt(exp.Unix(), 10) + ":" + strconv.FormatInt(userID, 10) + ":" + strconv.FormatInt(now.UnixMilli(), 10)
 	return payload + "." + t.sign(payload), exp
+}
+
+// parse checks the signature and expiry of a token. It returns the user id and the issue time.
+func (t *Tokens) parse(token string) (int64, time.Time, bool) {
+	payload, sig, ok := strings.Cut(token, ".")
+	if !ok || !hmac.Equal([]byte(sig), []byte(t.sign(payload))) {
+		return 0, time.Time{}, false
+	}
+	parts := strings.Split(payload, ":")
+	if len(parts) != 3 {
+		return 0, time.Time{}, false
+	}
+	exp, err1 := strconv.ParseInt(parts[0], 10, 64)
+	userID, err2 := strconv.ParseInt(parts[1], 10, 64)
+	issuedMs, err3 := strconv.ParseInt(parts[2], 10, 64)
+	if err1 != nil || err2 != nil || err3 != nil || t.now().Unix() >= exp {
+		return 0, time.Time{}, false
+	}
+	return userID, time.UnixMilli(issuedMs), true
 }
 
 // Check returns the user id from a valid, unexpired token.
 func (t *Tokens) Check(token string) (int64, bool) {
-	payload, sig, ok := strings.Cut(token, ".")
-	if !ok || !hmac.Equal([]byte(sig), []byte(t.sign(payload))) {
-		return 0, false
-	}
-	expText, userText, ok := strings.Cut(payload, ":")
-	if !ok {
-		return 0, false
-	}
-	exp, err1 := strconv.ParseInt(expText, 10, 64)
-	userID, err2 := strconv.ParseInt(userText, 10, 64)
-	if err1 != nil || err2 != nil || t.now().Unix() >= exp {
-		return 0, false
-	}
-	return userID, true
+	userID, _, ok := t.parse(token)
+	return userID, ok
+}
+
+// IssuedAt returns when a valid, unexpired token was issued.
+func (t *Tokens) IssuedAt(token string) (time.Time, bool) {
+	_, issued, ok := t.parse(token)
+	return issued, ok
 }
 
 func (t *Tokens) sign(payload string) string {
@@ -114,6 +129,19 @@ func (l *Limiter) Failed(ip string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.fails[ip] = append(l.recent(ip), l.now())
+}
+
+// Allow counts one attempt under key and reports whether it may go ahead. The check and the count
+// happen under one lock, so parallel attempts cannot all get through.
+func (l *Limiter) Allow(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	recent := l.recent(key)
+	if len(recent) >= l.max {
+		return false
+	}
+	l.fails[key] = append(recent, l.now())
+	return true
 }
 
 func (l *Limiter) Reset(ip string) {

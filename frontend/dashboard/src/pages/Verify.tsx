@@ -1,47 +1,65 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, errorText } from '../api'
 import Logo from '../components/Logo'
+import { Field } from '../components/ui'
 
-// The page the confirm email links to. It confirms the email once, then offers the sign-in page.
+// The page the confirm email links to. The person types the password they chose at sign-up.
+// The email is confirmed only when that password is right, so a link sent by someone else cannot confirm an account.
 export default function Verify() {
   const [params] = useSearchParams()
   const token = params.get('token') ?? ''
-  const [result, setResult] = useState<{ ok: boolean; message: string }>()
-  // Strict mode runs effects twice, and a confirm link works only once. The ref stops the second call.
-  const sent = useRef(false)
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  const [done, setDone] = useState(false)
 
-  useEffect(() => {
-    if (sent.current || !token) return
-    sent.current = true
-    api('POST', '/register/verify', { token })
-      .then(() => setResult({ ok: true, message: 'Your email is confirmed. You can sign in now.' }))
-      .catch((err) => setResult({ ok: false, message: errorText(err) }))
-  }, [token])
-
-  // A link with no code is refused here, without a call to the server.
-  const shown = token ? result : { ok: false, message: 'This link is missing its code. Open the newest email again.' }
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (!password) {
+      setError('Enter the password you chose at sign-up.')
+      return
+    }
+    setBusy(true)
+    setError(undefined)
+    try {
+      await api('POST', '/register/verify', { token, password })
+      setDone(true)
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <div className="login">
       <section className="login-card">
         <Logo height={36} />
         <h1>Confirm your email</h1>
-        {!shown && <p className="muted">Checking your link…</p>}
-        {shown && (
-          <p className={shown.ok ? '' : 'error'} role={shown.ok ? 'status' : 'alert'}>
-            {shown.message}
-          </p>
-        )}
-        {shown?.ok && (
-          <p>
-            <Link to="/login">Sign in</Link>
-          </p>
-        )}
-        {shown && !shown.ok && (
-          <p className="muted small">
-            <Link to="/register">Go to the sign-up page</Link> to send a new link.
-          </p>
+        {!token ? (
+          <p className="error" role="alert">This link is missing its code. Open the newest email again.</p>
+        ) : done ? (
+          <>
+            <p role="status">Your email is confirmed. You can sign in now.</p>
+            <p>
+              <Link to="/login">Sign in</Link>
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="muted">Type the password you chose on the sign-up page.</p>
+            <form onSubmit={onSubmit} noValidate>
+              <Field label="Password" required>
+                <input className="ctl" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              </Field>
+              {error && <p className="error" role="alert">{error}</p>}
+              <button type="submit" className="btn-primary" disabled={busy}>Confirm</button>
+            </form>
+            <p className="muted small">
+              Did not sign up? Ignore this email. To sign up yourself, use the <Link to="/register">sign-up page</Link>.
+            </p>
+          </>
         )}
       </section>
       <aside className="login-hero">
