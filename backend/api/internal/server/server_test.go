@@ -566,7 +566,7 @@ func TestEachAddressLetsInOnlyItsOwnUsers(t *testing.T) {
 func TestUnknownEmailAnswersLikeWrongPassword(t *testing.T) {
 	ts, _, _ := setup(t)
 	code, out := call(t, ts, "POST", "/api/login", "", map[string]string{"email": uniqEmail("nobody"), "password": "whatever-1"})
-	if code != 401 || out["error"] != "Wrong email or password." {
+	if code != 401 || out["error"] != wrongLoginMessage {
 		t.Fatalf("unknown email: status %d, body %v; want 401 with the same message as a wrong password", code, out)
 	}
 }

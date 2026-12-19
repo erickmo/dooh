@@ -398,6 +398,9 @@ func (s *Server) wrongAddress(r *http.Request, role string) string {
 	return ""
 }
 
+// wrongLoginMessage is the reply for every failed sign-in, so the reply does not show which accounts exist or are confirmed.
+const wrongLoginMessage = "Wrong email or password. If you just signed up, open the link in your email first."
+
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	ip := s.clientIP(r)
 	if s.limiter.Blocked(ip) {
@@ -421,16 +424,14 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		hash = u.PasswordHash
 	}
-	if !auth.CheckPassword(in.Password, hash) || err != nil {
+	// An account that has not confirmed its email gets the same reply as a wrong password. Otherwise the
+	// reply would show who has a confirmed account. The text also helps someone who just signed up.
+	if !auth.CheckPassword(in.Password, hash) || err != nil || !u.Verified {
 		s.limiter.Failed(ip)
-		writeError(w, http.StatusUnauthorized, "Wrong email or password.")
+		writeError(w, http.StatusUnauthorized, wrongLoginMessage)
 		return
 	}
 	s.limiter.Reset(ip)
-	if !u.Verified {
-		writeError(w, http.StatusForbidden, "Open the link in your email to finish sign-up. Send a new link from the sign-up page if it has expired.")
-		return
-	}
 	if u.Role == "client" && !u.ClientActive {
 		writeError(w, http.StatusForbidden, "This client is turned off. Ask your developer.")
 		return

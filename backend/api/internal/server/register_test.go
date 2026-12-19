@@ -127,8 +127,11 @@ func TestSignUpConfirmThenSignIn(t *testing.T) {
 	if code != http.StatusAccepted {
 		t.Fatalf("register: status %d, body %v", code, body)
 	}
-	if code, _ := call(t, env.ts, "POST", "/api/login", "", map[string]string{"email": "owner@bali.test", "password": "long-enough-1"}); code != http.StatusForbidden {
-		t.Fatalf("sign-in before confirm: status %d, want 403", code)
+	// Before confirming, the right password gets the same reply as a wrong one.
+	codeRight, bodyRight := call(t, env.ts, "POST", "/api/login", "", map[string]string{"email": "owner@bali.test", "password": "long-enough-1"})
+	codeWrong, bodyWrong := call(t, env.ts, "POST", "/api/login", "", map[string]string{"email": "owner@bali.test", "password": "wrong-pass-99"})
+	if codeRight != http.StatusUnauthorized || codeWrong != http.StatusUnauthorized || bodyRight["error"] != bodyWrong["error"] {
+		t.Fatalf("sign-in before confirm: right password %d %v, wrong password %d %v; want the same 401", codeRight, bodyRight, codeWrong, bodyWrong)
 	}
 	if code := confirm(t, env.ts, mailer.lastToken(t), "long-enough-1"); code != http.StatusOK {
 		t.Fatalf("verify: status %d", code)
