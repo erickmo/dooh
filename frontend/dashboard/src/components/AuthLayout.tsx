@@ -9,7 +9,7 @@ export default function AuthLayout({ title, subtitle, children }: { title: strin
     <main className="ui3-login">
       <div className="ui3-login__card">
         <div className="ui3-login__brand">
-          <Logo height={44} />
+          <Logo height={48} />
           <span className="ui3-login__tag">{t('Client area')}</span>
           <span className="ui3-muted text-sm">{t('Choose what each screen shows and add its promos.')}</span>
           <span className="ui3-muted text-xs">{t('Sign in to see your screen groups, screens and templates.')}</span>

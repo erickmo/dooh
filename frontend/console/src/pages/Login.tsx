@@ -50,7 +50,7 @@ export default function Login() {
     <main className="ui3-login">
       <div className="ui3-login__card">
         <div className="ui3-login__brand">
-          <Logo height={44} />
+          <Logo height={48} />
           <span className="ui3-login__tag">Developer console</span>
           <span className="ui3-muted text-sm">Add clients, set their sign-in, and see how many screens each one runs.</span>
         </div>

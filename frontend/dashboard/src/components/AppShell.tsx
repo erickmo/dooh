@@ -74,7 +74,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const sidebar = (onNavigate?: () => void) => (
     <>
       <div className="ui3-brand">
-        <Logo height={28} />
+        <Logo height={30} />
         <span className="ui3-brand__text">
           <small>{t('Client area')}</small>
         </span>
