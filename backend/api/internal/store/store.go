@@ -150,6 +150,9 @@ type Content struct {
 	DiscountPercent float64
 	BannerFormat    string // banner only: full, half or strip
 	BannerPosition  string // banner only: top, bottom, left, right or center
+	ShowDays        uint8  // days it shows, as a bit mask (see ShowsAt); AllDays for every day
+	ShowFrom        int    // minutes after midnight it starts to show, in the client's zone
+	ShowUntil       int    // minutes after midnight it stops showing; DayMinutes for the end of the day
 	PictureKey      string
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
@@ -412,6 +415,10 @@ var schema = []string{
 	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS section_id BIGINT NOT NULL DEFAULT 0`,
 	// 0 shows every section of the screen's group
 	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS shown_section_id BIGINT NOT NULL DEFAULT 0`,
+	// when a content shows, in the client's zone: days as a bit mask (bit 0 Monday), minutes after midnight (1440 = end of day)
+	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS show_days TINYINT UNSIGNED NOT NULL DEFAULT 127`,
+	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS show_from SMALLINT UNSIGNED NOT NULL DEFAULT 0`,
+	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS show_until SMALLINT UNSIGNED NOT NULL DEFAULT 1440`,
 	`CREATE TABLE IF NOT EXISTS storage_settings (
 		id TINYINT UNSIGNED PRIMARY KEY,
 		endpoint VARCHAR(255) NOT NULL,
@@ -1057,11 +1064,11 @@ func (s *Store) CountScreensByTemplate(ctx context.Context, clientID int64) (map
 // ---- contents (a screen group's promo slides, shown on every screen in the group) ----
 
 // contentSelect leaves out the picture itself, which is in storage. The picture key is included.
-const contentSelect = `SELECT k.id, k.group_id, k.section_id, k.kind, k.name, k.promo_title, k.caption, k.price, k.old_price, k.currency, k.promo_start, k.promo_end, k.show_time, k.time_zone, k.discount_percent, k.banner_format, k.banner_position, COALESCE(k.picture_key, ''), k.created_at, k.updated_at FROM contents k`
+const contentSelect = `SELECT k.id, k.group_id, k.section_id, k.kind, k.name, k.promo_title, k.caption, k.price, k.old_price, k.currency, k.promo_start, k.promo_end, k.show_time, k.time_zone, k.discount_percent, k.banner_format, k.banner_position, k.show_days, k.show_from, k.show_until, COALESCE(k.picture_key, ''), k.created_at, k.updated_at FROM contents k`
 
 func scanContent(row scanner) (Content, error) {
 	var c Content
-	err := row.Scan(&c.ID, &c.GroupID, &c.SectionID, &c.Kind, &c.Name, &c.PromoTitle, &c.Caption, &c.Price, &c.OldPrice, &c.Currency, &c.PromoStart, &c.PromoEnd, &c.ShowTime, &c.TimeZone, &c.DiscountPercent, &c.BannerFormat, &c.BannerPosition, &c.PictureKey, &c.CreatedAt, &c.UpdatedAt)
+	err := row.Scan(&c.ID, &c.GroupID, &c.SectionID, &c.Kind, &c.Name, &c.PromoTitle, &c.Caption, &c.Price, &c.OldPrice, &c.Currency, &c.PromoStart, &c.PromoEnd, &c.ShowTime, &c.TimeZone, &c.DiscountPercent, &c.BannerFormat, &c.BannerPosition, &c.ShowDays, &c.ShowFrom, &c.ShowUntil, &c.PictureKey, &c.CreatedAt, &c.UpdatedAt)
 	return c, err
 }
 
@@ -1099,8 +1106,8 @@ func (s *Store) SaveContent(ctx context.Context, c *Content, pic *Picture) (stri
 	}
 	if c.ID == 0 {
 		res, err := s.db.ExecContext(ctx,
-			`INSERT INTO contents (group_id, section_id, kind, name, promo_title, caption, price, old_price, currency, promo_start, promo_end, show_time, time_zone, discount_percent, banner_format, banner_position, picture_type, picture_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, ''), ?)`,
-			c.GroupID, c.SectionID, c.Kind, c.Name, c.PromoTitle, c.Caption, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.ShowTime, c.TimeZone, c.DiscountPercent, c.BannerFormat, c.BannerPosition, picType, picKey)
+			`INSERT INTO contents (group_id, section_id, kind, name, promo_title, caption, price, old_price, currency, promo_start, promo_end, show_time, time_zone, discount_percent, banner_format, banner_position, show_days, show_from, show_until, picture_type, picture_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, ''), ?)`,
+			c.GroupID, c.SectionID, c.Kind, c.Name, c.PromoTitle, c.Caption, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.ShowTime, c.TimeZone, c.DiscountPercent, c.BannerFormat, c.BannerPosition, c.ShowDays, c.ShowFrom, c.ShowUntil, picType, picKey)
 		if err != nil {
 			return "", err
 		}
@@ -1114,8 +1121,8 @@ func (s *Store) SaveContent(ctx context.Context, c *Content, pic *Picture) (stri
 			return notFound(err)
 		}
 		_, err = tx.ExecContext(ctx,
-			`UPDATE contents SET section_id = ?, name = ?, promo_title = ?, caption = ?, price = ?, old_price = ?, currency = ?, promo_start = ?, promo_end = ?, show_time = ?, time_zone = ?, discount_percent = ?, banner_format = ?, banner_position = ?, picture_type = COALESCE(?, picture_type), picture_key = COALESCE(?, picture_key) WHERE id = ? AND group_id = ?`,
-			c.SectionID, c.Name, c.PromoTitle, c.Caption, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.ShowTime, c.TimeZone, c.DiscountPercent, c.BannerFormat, c.BannerPosition, picType, picKey, c.ID, c.GroupID)
+			`UPDATE contents SET section_id = ?, name = ?, promo_title = ?, caption = ?, price = ?, old_price = ?, currency = ?, promo_start = ?, promo_end = ?, show_time = ?, time_zone = ?, discount_percent = ?, banner_format = ?, banner_position = ?, show_days = ?, show_from = ?, show_until = ?, picture_type = COALESCE(?, picture_type), picture_key = COALESCE(?, picture_key) WHERE id = ? AND group_id = ?`,
+			c.SectionID, c.Name, c.PromoTitle, c.Caption, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.ShowTime, c.TimeZone, c.DiscountPercent, c.BannerFormat, c.BannerPosition, c.ShowDays, c.ShowFrom, c.ShowUntil, picType, picKey, c.ID, c.GroupID)
 		return err
 	})
 	return old, err

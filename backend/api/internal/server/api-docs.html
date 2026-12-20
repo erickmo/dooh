@@ -101,6 +101,9 @@ th { background: #f6f7fb; }
 <tr><td><code>promo_end</code></td><td>No</td><td>Same format as <code>promo_start</code>. Not before <code>promo_start</code>.</td></tr>
 <tr><td><code>discount_percent</code></td><td>No</td><td>A number from 0 to 100. Use 0 or leave out when there is no discount.</td></tr>
 <tr><td><code>show_time</code></td><td>No</td><td><code>true</code> or <code>false</code>. Default: <code>false</code>. When <code>true</code>, the screen shows the time after the day, for example <code>20 Dec 2026, 10:00</code>.</td></tr>
+<tr><td><code>show_days</code></td><td>No</td><td><code>all</code> (default), or a list of days such as <code>mon,tue,wed,thu,fri</code>. Days are <code>mon</code>, <code>tue</code>, <code>wed</code>, <code>thu</code>, <code>fri</code>, <code>sat</code>, <code>sun</code>. The content shows only on these days, in the client's time zone.</td></tr>
+<tr><td><code>show_from</code></td><td>No</td><td>Clock time <code>HH:MM</code>, for example <code>09:00</code>. Default: <code>00:00</code>. The content shows from this time.</td></tr>
+<tr><td><code>show_until</code></td><td>No</td><td>Clock time <code>HH:MM</code>, or <code>24:00</code> for the end of the day. Default: <code>24:00</code>. The content stops showing at this time (this minute is not included). Must be after <code>show_from</code>. A window that crosses midnight is not allowed.</td></tr>
 <tr><td><code>time_zone</code></td><td>No</td><td><code>Asia/Jakarta</code> (WIB, the default), <code>Asia/Makassar</code> (WITA) or <code>Asia/Jayapura</code> (WIT). The screen never shows the time zone. The times you send are kept as typed; they are not changed to another zone.</td></tr>
 <tr><td><code>banner_format</code></td><td>Banner only</td><td><code>full</code> (the whole screen), <code>half</code> (half the screen) or <code>strip</code> (a third of the screen). Default: <code>half</code>.</td></tr>
 <tr><td><code>banner_position</code></td><td>Banner only</td><td><code>top</code>, <code>bottom</code>, <code>left</code>, <code>right</code> or <code>center</code>. Default: <code>top</code>. Not used with <code>full</code>.</td></tr>
@@ -125,6 +128,9 @@ th { background: #f6f7fb; }
   "promo_end": "2026-12-27T18:00",
   "discount_percent": 25,
   "show_time": false,
+  "show_days": "all",
+  "show_from": "00:00",
+  "show_until": "24:00",
   "time_zone": "Asia/Jakarta",
   "banner_format": "",
   "banner_position": "",

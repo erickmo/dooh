@@ -170,6 +170,20 @@ const dict: Record<string, string> = {
   '{min} to {max}': '{min} sampai {max}',
   'item': 'data',
   'items': 'data',
+  'Days': 'Hari',
+  'Mon': 'Sen',
+  'Tue': 'Sel',
+  'Wed': 'Rab',
+  'Thu': 'Kam',
+  'Fri': 'Jum',
+  'Sat': 'Sab',
+  'Sun': 'Min',
+  'Pick the days it shows. All days are picked by default.': 'Pilih hari slide ini tampil. Semua hari dipilih secara bawaan.',
+  'Show from': 'Tampil mulai',
+  'Clock time, for example 09:00. Leave empty for the start of the day.': 'Jam, misalnya 09:00. Kosongkan untuk mulai dari awal hari.',
+  'Show until': 'Tampil sampai',
+  'Clock time, for example 17:00. Leave empty to show until midnight. The slide stops at this time, not after it.': 'Jam, misalnya 17:00. Kosongkan untuk tampil sampai tengah malam. Slide berhenti tepat pada jam ini.',
+  'The end time must be after the start time.': 'Jam selesai harus setelah jam mulai.',
 }
 
 export default dict

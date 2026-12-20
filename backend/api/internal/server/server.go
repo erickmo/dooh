@@ -1292,6 +1292,9 @@ type contentDTO struct {
 	DiscountPercent float64   `json:"discount_percent"`
 	BannerFormat    string    `json:"banner_format"`     // banner only: full, half or strip
 	BannerPosition  string    `json:"banner_position"`   // banner only: top, bottom, left, right or center
+	ShowDays        string    `json:"show_days"`         // "all", or days from mon, tue, wed, thu, fri, sat, sun
+	ShowFrom        string    `json:"show_from"`         // HH:MM in the client's zone
+	ShowUntil       string    `json:"show_until"`        // HH:MM in the client's zone; 24:00 is the end of the day
 	Picture         string    `json:"picture,omitempty"` // only in a screen's promo list: the picture path on that screen's address
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
@@ -1303,6 +1306,7 @@ func toContentDTO(c store.Content) contentDTO {
 		Price: c.Price, OldPrice: c.OldPrice, Currency: c.Currency,
 		PromoStart: dateTimeText(c.PromoStart), PromoEnd: dateTimeText(c.PromoEnd), ShowTime: c.ShowTime, TimeZone: c.TimeZone,
 		DiscountPercent: c.DiscountPercent, BannerFormat: c.BannerFormat, BannerPosition: c.BannerPosition,
+		ShowDays: daysText(c.ShowDays), ShowFrom: clockText(c.ShowFrom), ShowUntil: clockText(c.ShowUntil),
 		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
 }
@@ -1638,6 +1642,34 @@ func readContentForm(c *store.Content, form url.Values, create bool) string {
 		}
 		c.TimeZone = v
 	}
+	// the schedule: the content shows on these days and between these times, in the client's zone (see store.ShowsAt)
+	if create {
+		c.ShowDays, c.ShowUntil = store.AllDays, store.DayMinutes
+	}
+	if v, ok := sent("show_days"); ok {
+		mask, good := daysFrom(v)
+		if !good {
+			return "show_days must be all, or days from mon, tue, wed, thu, fri, sat and sun."
+		}
+		c.ShowDays = mask
+	}
+	if v, ok := sent("show_from"); ok {
+		m, good := clockMinutes(v, false)
+		if !good {
+			return "show_from must be a time like 09:00."
+		}
+		c.ShowFrom = m
+	}
+	if v, ok := sent("show_until"); ok {
+		m, good := clockMinutes(v, true)
+		if !good {
+			return "show_until must be a time like 17:00 or 24:00."
+		}
+		c.ShowUntil = m
+	}
+	if c.ShowFrom >= c.ShowUntil {
+		return "show_until must be after show_from."
+	}
 	return ""
 }
 
@@ -1786,12 +1818,14 @@ func (s *Server) screenPromos(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	day := todayIn(zone, time.Now())
+	now := time.Now()
+	day := todayIn(zone, now)
 	// a look with sections shows its picked sections; other looks show the screen's one section, or all
 	var kept []store.Content
 	picks := sectionPicks(st.Template, st.SplitLeft, st.SplitRight, st.SplitThird)
 	for _, c := range list {
-		if !store.RunningOn(c, day) {
+		// the day and the time of day in the client's zone: a content shows only on its days and between its times
+		if !store.RunningOn(c, day) || !store.ShowsAt(c, zone, now) {
 			continue
 		}
 		switch {

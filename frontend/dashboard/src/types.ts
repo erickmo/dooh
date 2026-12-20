@@ -92,6 +92,10 @@ export type Content = {
   show_time: boolean
   // the zone of promo_start and promo_end; shown in the admin only, never on the screen
   time_zone: TimeZone
+  // when it shows, in the client's zone: "all" or the days picked (mon,tue,...); HH:MM from and until, 24:00 is midnight
+  show_days: string
+  show_from: string
+  show_until: string
   // banner only: the text under the label (the label is name)
   caption: string
   banner_format: BannerFormat | ''

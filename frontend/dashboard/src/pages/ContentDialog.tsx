@@ -30,9 +30,34 @@ type Draft = {
   discount_percent: string
   show_time: boolean
   time_zone: TimeZone
+  show_days: string // "all", or the days picked: mon,tue,...
+  show_from: string // HH:MM; "" means the start of the day
+  show_until: string // HH:MM; "" means until midnight
   caption: string
   banner_format: BannerFormat
   banner_position: BannerPosition
+}
+
+// The days of the week, in the order the server reads them (Monday first).
+const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
+const DAY_LABELS: Record<(typeof DAY_KEYS)[number], string> = {
+  mon: t('Mon'),
+  tue: t('Tue'),
+  wed: t('Wed'),
+  thu: t('Thu'),
+  fri: t('Fri'),
+  sat: t('Sat'),
+  sun: t('Sun'),
+}
+
+// The days picked from the "all" or "mon,tue,..." text the server sends.
+function daysPicked(text: string): Set<string> {
+  return text === '' || text === 'all' ? new Set<string>(DAY_KEYS) : new Set(text.split(','))
+}
+
+// The text the server reads: "all" when every day is picked, otherwise the picked days in order.
+function daysText(picked: Set<string>): string {
+  return DAY_KEYS.every((d) => picked.has(d)) ? 'all' : DAY_KEYS.filter((d) => picked.has(d)).join(',')
 }
 
 // A new slide starts as an empty promo, in IDR, WIB and in no section; a banner starts as a strip at the bottom.
@@ -52,6 +77,9 @@ function startDraft(c: Content | undefined): Draft {
       discount_percent: '',
       show_time: false,
       time_zone: 'Asia/Jakarta',
+      show_days: 'all',
+      show_from: '',
+      show_until: '',
       caption: '',
       banner_format: 'strip',
       banner_position: 'bottom',
@@ -70,6 +98,9 @@ function startDraft(c: Content | undefined): Draft {
     discount_percent: Number(c.discount_percent) > 0 ? String(c.discount_percent) : '',
     show_time: Boolean(c.show_time),
     time_zone: c.time_zone || 'Asia/Jakarta',
+    show_days: c.show_days || 'all',
+    show_from: c.show_from === '00:00' ? '' : c.show_from,
+    show_until: c.show_until === '24:00' ? '' : c.show_until,
     caption: c.caption ?? '',
     banner_format: c.banner_format || 'full',
     banner_position: c.banner_position || 'bottom',
@@ -141,6 +172,10 @@ export default function ContentDialog({
       setFormError(t('Pick a picture for this promo slide.'))
       return
     }
+    if (!banner && draft.show_until && draft.show_until <= (draft.show_from || '00:00')) {
+      setFormError(t('The end time must be after the start time.'))
+      return
+    }
     setBusy(true)
     setFormError(undefined)
     const form = new FormData()
@@ -160,6 +195,9 @@ export default function ContentDialog({
       form.set('promo_end', draft.promo_end)
       form.set('show_time', String(draft.show_time))
       form.set('time_zone', draft.time_zone)
+      form.set('show_days', draft.show_days || 'all')
+      form.set('show_from', draft.show_from || '00:00')
+      form.set('show_until', draft.show_until || '24:00')
       form.set('discount_percent', draft.discount_percent.trim())
       if (picture) form.set('picture', picture)
     }
@@ -320,6 +358,41 @@ export default function ContentDialog({
                 />
                 <FormField id="ct-zone" label={t('Time zone')} help={t('The zone of the days and times above. Screens do not show it.')}>
                   <Pick id="ct-zone" label={t('Time zone')} options={BN_ZONES} value={draft.time_zone} onChange={(v) => set('time_zone', v as TimeZone)} />
+                </FormField>
+                <div className="grid gap-2 md:col-span-2">
+                  <span className="text-xs font-medium text-body">{t('Days')}</span>
+                  <div className="flex flex-wrap gap-2" role="group" aria-label={t('Days')}>
+                    {DAY_KEYS.map((key) => {
+                      const on = daysPicked(draft.show_days).has(key)
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => {
+                            const picked = daysPicked(draft.show_days)
+                            if (on) {
+                              if (picked.size === 1) return // at least one day stays picked
+                              picked.delete(key)
+                            } else {
+                              picked.add(key)
+                            }
+                            set('show_days', daysText(picked))
+                          }}
+                          className={`rounded-md border px-3 py-1.5 text-sm ${on ? 'border-brand bg-brand text-white' : 'border-line bg-white text-body'}`}
+                        >
+                          {DAY_LABELS[key]}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <span className="ui3-muted text-xs">{t('Pick the days it shows. All days are picked by default.')}</span>
+                </div>
+                <FormField id="ct-from" label={t('Show from')} help={t('Clock time, for example 09:00. Leave empty for the start of the day.')}>
+                  <TextInput id="ct-from" type="time" value={draft.show_from} onChange={(e) => set('show_from', e.target.value)} />
+                </FormField>
+                <FormField id="ct-until" label={t('Show until')} help={t('Clock time, for example 17:00. Leave empty to show until midnight. The slide stops at this time, not after it.')}>
+                  <TextInput id="ct-until" type="time" value={draft.show_until} onChange={(e) => set('show_until', e.target.value)} />
                 </FormField>
                 <div className="grid gap-2">
                   <span className="text-xs font-medium text-body">{t('On the screen')}</span>
