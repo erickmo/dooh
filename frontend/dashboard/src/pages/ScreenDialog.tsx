@@ -234,10 +234,10 @@ function ScreenForm({
             </FormField>
             {draft.size === 'custom' && (
               <>
-                <FormField id="sc-width" label={t('Width (pixels)')} help="320 to 7680" error={errors.width}>
+                <FormField id="sc-width" label={t('Width (pixels)')} help={t('{min} to {max}', { min: 320, max: 7680 })} error={errors.width}>
                   <TextInput id="sc-width" type="number" inputMode="numeric" invalid={!!errors.width} value={draft.width} onChange={(e) => set('width', e.target.value)} />
                 </FormField>
-                <FormField id="sc-height" label={t('Height (pixels)')} help="320 to 4320" error={errors.height}>
+                <FormField id="sc-height" label={t('Height (pixels)')} help={t('{min} to {max}', { min: 320, max: 4320 })} error={errors.height}>
                   <TextInput id="sc-height" type="number" inputMode="numeric" invalid={!!errors.height} value={draft.height} onChange={(e) => set('height', e.target.value)} />
                 </FormField>
               </>

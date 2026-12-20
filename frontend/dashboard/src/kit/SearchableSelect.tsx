@@ -32,7 +32,7 @@ export function SearchableSelect({ id, options, value, onChange, multi, clearabl
       isClearable={clearable}
       isDisabled={disabled}
       placeholder={placeholder}
-      noOptionsMessage={() => 'No match'}
+      noOptionsMessage={() => t('No matches')}
       menuPortalTarget={document.body}
       menuPosition="fixed"
       onChange={(v) => {

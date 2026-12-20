@@ -61,7 +61,7 @@ export function Pager({ pages, total, pageSize, onPage, onPageSize, ...rest }: P
           p === 0 ? (
             <span key={`gap-${i}`} className="ui3-pager__gap">…</span>
           ) : (
-            <button key={p} type="button" className="ui3-pager__btn" aria-current={p === page ? 'page' : undefined} aria-label={`Page ${p}`} onClick={() => onPage(p)}>
+            <button key={p} type="button" className="ui3-pager__btn" aria-current={p === page ? 'page' : undefined} aria-label={t('Page {n}', { n: p })} onClick={() => onPage(p)}>
               {p}
             </button>
           ),

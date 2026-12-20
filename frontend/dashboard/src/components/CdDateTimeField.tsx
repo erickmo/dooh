@@ -24,7 +24,7 @@ export default function CdDateTimeField({ label, hint, value, min, onChange }: {
           }}
         />
         {value && (
-          <button type="button" className="ui3-input-icon__toggle" aria-label={t('Clear {label}', { label: label.toLowerCase() })} onClick={() => onChange('')}>
+          <button type="button" className="ui3-input-icon__toggle" aria-label={t('Clear {label}', { label: label.toLowerCase() })} data-dirty onClick={() => onChange('')}>
             <X size={14} />
           </button>
         )}

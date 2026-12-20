@@ -28,6 +28,7 @@ export default function TplPreviewDialog({ template, description, onClose }: { t
     <Dialog
       open={template !== null}
       wide
+      closeLabel={t('Close preview')}
       onClose={onClose}
       title={template ? template.name : ''}
       footer={

@@ -65,7 +65,18 @@ export function DataTable<T>({ columns, rows, rowKey, sort, onSort, onRowClick, 
             <tr
               key={rowKey(row)}
               className={onRowClick ? 'ui3-table__row-link' : undefined}
+              tabIndex={onRowClick ? 0 : undefined}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
+              onKeyDown={
+                onRowClick
+                  ? (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onRowClick(row);
+                      }
+                    }
+                  : undefined
+              }
             >
               {columns.map((c) => (
                 <td key={c.key} data-label={c.label} data-primary={c.primary || undefined} data-kind={c.kind}>

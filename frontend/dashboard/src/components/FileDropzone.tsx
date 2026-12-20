@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
+import { useDialogGuard } from '../kit'
 import { Film, ImageIcon, UploadCloud, X } from 'lucide-react'
 import { t } from '../i18n'
 
@@ -50,6 +51,7 @@ function Thumb({ src, video }: { src?: string; video: boolean }) {
 // Drag and drop for one file. Drop a file on the box, or click the box (or press Enter) to browse.
 // Shows a thumbnail of the chosen file (or of the saved one), with a remove button for a chosen file.
 export default function FileDropzone({ label, file, onFile, onReject, accept, acceptLabel, maxBytes, maxLabel, hint, currentUrl, currentLabel }: FileDropzoneProps) {
+  const { markChanged } = useDialogGuard()
   const [over, setOver] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const preview = useMemo(() => (file ? URL.createObjectURL(file) : undefined), [file])
@@ -59,6 +61,7 @@ export default function FileDropzone({ label, file, onFile, onReject, accept, ac
   }, [preview])
 
   function pick(list: FileList | null | undefined) {
+    markChanged()
     const next = list?.[0]
     if (!next) return
     if (!accept.includes(next.type)) onReject(t('The file must be {type}.', { type: acceptLabel }))
@@ -67,6 +70,7 @@ export default function FileDropzone({ label, file, onFile, onReject, accept, ac
   }
 
   function onDrop(e: DragEvent<HTMLDivElement>) {
+    markChanged()
     e.preventDefault()
     setOver(false)
     pick(e.dataTransfer.files)
@@ -127,7 +131,7 @@ export default function FileDropzone({ label, file, onFile, onReject, accept, ac
         )}
       </div>
       {file && (
-        <button type="button" className="absolute right-2 top-2 grid size-7 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink" aria-label={t('Remove {name}', { name: file.name })} onClick={() => onFile(undefined)}>
+        <button type="button" className="absolute right-2 top-2 grid size-7 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink" aria-label={t('Remove {name}', { name: file.name })} data-dirty onClick={() => onFile(undefined)}>
           <X size={14} />
         </button>
       )}

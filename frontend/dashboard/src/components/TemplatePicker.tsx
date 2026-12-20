@@ -24,6 +24,7 @@ export default function TemplatePicker({ templates, value, onChange, error }: { 
               role="radio"
               aria-checked={selected}
               className={`grid gap-1.5 rounded-lg border bg-surface p-2 text-left text-xs transition-colors ${selected ? 'border-brand ring-2 ring-brand/30' : 'border-line hover:border-slate-300'}`}
+              data-dirty
               onClick={() => onChange(tpl.id)}
             >
               <TplThumb t={tpl} />

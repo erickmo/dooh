@@ -165,6 +165,11 @@ const dict: Record<string, string> = {
   'Top': 'Atas',
   'Video': 'Video',
   'of': 'dari',
+  'Please wait…': 'Mohon tunggu…',
+  'Page {n}': 'Halaman {n}',
+  '{min} to {max}': '{min} sampai {max}',
+  'item': 'data',
+  'items': 'data',
 }
 
 export default dict

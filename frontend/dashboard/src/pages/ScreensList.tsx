@@ -1,3 +1,4 @@
+import Breadcrumbs from '../components/Breadcrumbs'
 import { useNavigate } from 'react-router'
 import { Card, Button, Icon, PageHeader } from '../kit'
 import { ListCard } from '../components/ListCard'
@@ -31,6 +32,7 @@ export default function ScreensList() {
 
   return (
     <div className="ui3-page">
+      <Breadcrumbs items={[{ label: t('Screens') }]} />
       <PageHeader
         title={t('Screens')}
         subtitle={screens.data ? count(screens.data.length, 'screen', 'screens') : undefined}

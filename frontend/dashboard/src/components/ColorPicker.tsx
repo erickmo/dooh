@@ -33,6 +33,7 @@ export default function ColorPicker({ label, value, options, onChange, hint, err
               title={o.label}
               className={`size-7 rounded-full border ${selected ? 'ring-2 ring-brand ring-offset-2' : 'border-line'} ${o.value ? '' : 'bg-[linear-gradient(135deg,#fff_49%,#cbd5e1_50%)]'}`}
               style={o.value ? { background: o.value } : undefined}
+              data-dirty
               onClick={() => onChange(o.value)}
             />
           )

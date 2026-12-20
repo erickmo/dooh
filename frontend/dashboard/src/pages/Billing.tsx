@@ -1,3 +1,4 @@
+import Breadcrumbs from '../components/Breadcrumbs'
 import { useState, type FormEvent } from 'react'
 import { api, errorText } from '../api'
 import { LoadMessage } from '../components/LoadMessage'
@@ -69,6 +70,7 @@ export default function BillingPage() {
 
   return (
     <div className="ui3-page">
+      <Breadcrumbs items={[{ label: t('Billing') }]} />
       <PageHeader title={t('Billing')} subtitle={t('Your wallet, and the months your screens are paid for')} />
       {!b && (
         <Panel>

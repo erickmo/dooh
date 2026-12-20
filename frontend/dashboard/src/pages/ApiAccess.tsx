@@ -153,7 +153,7 @@ export default function ApiAccess() {
           paging={list.paging}
         />
       )}
-      {tokens.error && <LoadMessage state={tokens} failText={t('Could not load your keys.')} />}
+      {tokens.error && tokens.data !== undefined && <LoadMessage state={tokens} failText={t('Could not load your keys.')} />}
 
       <Panel title={t('Group numbers')} subtitle={t('Each group has its own number. Use it in place of GROUP_ID.')}>
         {(groups.error || groups.data === undefined) && <LoadMessage state={groups} failText={t('Could not load your groups.')} />}

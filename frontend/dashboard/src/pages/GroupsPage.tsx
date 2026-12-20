@@ -66,7 +66,12 @@ export default function GroupsPage() {
   )
 
   const detailPane = selected ? (
-    <Outlet context={{ reloadGroups: groups.reload } satisfies GroupsContext} />
+    <>
+      <Link to="/groups" className="ui3-link mb-3 inline-block text-sm">
+        {t('← All groups')}
+      </Link>
+      <Outlet context={{ reloadGroups: groups.reload } satisfies GroupsContext} />
+    </>
   ) : (
     <div className="ui3-split__empty">
       <p>{t('Pick a screen group on the left to see and edit it.')}</p>

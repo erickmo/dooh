@@ -9,7 +9,7 @@ import { BN_ZONES } from '../components/BnBanner'
 import { api, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
 import type { BannerFormat, BannerPosition, Content, ContentKind, Section, Screen, TimeZone } from '../types'
-import { Button, Dialog, FormField, TextInput } from '../kit'
+import { Button, Dialog, FormField, GuardedButton, TextInput } from '../kit'
 import '../styles/bn-banner.css'
 import { t } from '../i18n'
 
@@ -197,9 +197,9 @@ export default function ContentDialog({
       footer={
         <>
           {content && onDelete && (
-            <Button variant="danger" onClick={onDelete}>
+            <GuardedButton variant="danger" onAction={onDelete}>
               {t('Delete')}
-            </Button>
+            </GuardedButton>
           )}
           <Button data-cancel variant="secondary" onClick={onClose}>
             {t('Cancel')}

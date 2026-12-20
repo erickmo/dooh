@@ -5,14 +5,14 @@ import type { Content } from '../types'
 import { BnScreenPreview } from './BnBannerFields'
 import { bnPlaceText, bnZoneShort } from './BnBanner'
 import '../styles/grp-detail.css'
-import { t } from '../i18n'
+import { lang, t } from '../i18n'
 
 // "1 Dec 2026 WIB" from "2026-12-01T10:00", or "1 Dec 2026, 10:00 WIB" when the screen shows the time too.
 function grpDay(iso: string, withTime: boolean, zone: string): string {
   const [date, time] = iso.split('T')
   const d = new Date(`${date}T00:00:00`)
   if (Number.isNaN(d.getTime())) return iso
-  const day = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  const day = d.toLocaleDateString(lang() === 'id' ? 'id-ID' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
   return `${withTime && time ? `${day}, ${time.slice(0, 5)}` : day} ${zone}`
 }
 

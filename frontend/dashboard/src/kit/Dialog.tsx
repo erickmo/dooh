@@ -1,79 +1,140 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Button } from './Button';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Button, type ButtonProps } from './Button';
 import { Icon } from './Icon';
 import { Overlay } from './Overlay';
 import { t } from '../i18n';
 
 // Centre pop-up with a title, body and optional footer buttons.
-// Once a field has been typed or changed, Escape, the X, a click outside and a Cancel button ask first: "Discard what you typed?"
+// Once a value has changed, Escape, the X, a click outside, a Cancel button (data-cancel) and a guarded action ask first:
+// "Discard what you typed?". A text field counts as a change by itself. A custom control marks it with data-dirty on the button,
+// or with useDialogGuard().markChanged() when it is not inside the dialog's own markup.
 export interface DialogProps {
   open: boolean;
   onClose: () => void;
   title: string;
   wide?: boolean;
+  /** Accessible name of the X button. Default "Close". */
+  closeLabel?: string;
   footer?: ReactNode;
   children: ReactNode;
 }
 
-export function Dialog({ open, onClose, title, wide, footer, children }: DialogProps) {
+type DialogGuard = { markChanged: () => void; guard: (action: () => void) => void };
+const DialogContext = createContext<DialogGuard>({ markChanged: () => {}, guard: (action) => action() });
+
+// For controls inside a Dialog. guard(action) runs action now, or after the discard question when something has changed.
+export function useDialogGuard(): DialogGuard {
+  return useContext(DialogContext);
+}
+
+// A footer button whose action leaves the form (for example Delete): it goes through the discard question first.
+export function GuardedButton({ onAction, ...props }: Omit<ButtonProps, 'onClick'> & { onAction: () => void }) {
+  const { guard } = useDialogGuard();
+  return <Button {...props} onClick={() => guard(onAction)} />;
+}
+
+export function Dialog({ open, onClose, title, wide, closeLabel, footer, children }: DialogProps) {
   const id = `dlg-${title.replace(/\W+/g, '-').toLowerCase()}`;
-  // True once the user has typed or changed a field.
+  // True once a value has changed.
   const typed = useRef(false);
+  // The action to run when the user chooses Discard (a guarded action). null means a plain close.
+  const pending = useRef<(() => void) | null>(null);
+  const askRef = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState(false);
 
   useEffect(() => {
     if (open) {
       typed.current = false;
+      pending.current = null;
       setAsking(false);
     }
   }, [open]);
 
+  // The question takes the keyboard: focus goes to "Keep editing".
+  useEffect(() => {
+    if (asking) askRef.current?.querySelector('button')?.focus();
+  }, [asking]);
+
   function requestClose() {
+    pending.current = null;
     if (typed.current) setAsking(true);
     else onClose();
   }
 
+  function guard(action: () => void) {
+    if (typed.current) {
+      pending.current = action;
+      setAsking(true);
+    } else {
+      action();
+    }
+  }
+
   function discard() {
+    const action = pending.current;
+    pending.current = null;
     typed.current = false;
     setAsking(false);
-    onClose();
+    if (action) action();
+    else onClose();
   }
 
   return (
-    <Overlay open={open} onClose={requestClose} labelId={`${id}-title`} wide={wide}>
-      <div
-        className="contents"
-        onInput={() => {
-          typed.current = true;
-        }}
-        onChange={() => {
-          typed.current = true;
-        }}
-        onClickCapture={(e) => {
-          // A Cancel button (data-cancel) while text is typed: ask first and stop the click here.
-          if (typed.current && (e.target as HTMLElement).closest('[data-cancel]')) {
-            e.preventDefault();
-            e.stopPropagation();
-            setAsking(true);
-          }
-        }}
-      >
-        <div className="ui3-overlay__head">
-          <h2 id={`${id}-title`}>{title}</h2>
-          <button type="button" className="ui3-btn ui3-btn--ghost ui3-btn--icon" data-ui3-close aria-label={t('Close')} onClick={requestClose}><Icon name="x" size={16} /></button>
-        </div>
-        {asking && (
-          <div role="alertdialog" aria-label={t('Discard what you typed?')} className="mx-5 mt-4 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-            <p className="mb-3">{t('Discard what you typed?')}</p>
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" size="small" onClick={() => setAsking(false)}>{t('Keep editing')}</Button>
-              <Button variant="danger" size="small" onClick={discard}>{t('Discard')}</Button>
-            </div>
+    <DialogContext.Provider value={{ markChanged: () => { typed.current = true; }, guard }}>
+      <Overlay open={open} onClose={requestClose} labelId={`${id}-title`} wide={wide}>
+        <div
+          className="contents"
+          onInput={() => {
+            typed.current = true;
+          }}
+          onChange={() => {
+            typed.current = true;
+          }}
+          onClickCapture={(e) => {
+            const el = e.target as HTMLElement;
+            if (el.closest('[data-cancel]')) {
+              // A Cancel button while something has changed: ask first, and stop this click here.
+              if (typed.current) {
+                e.preventDefault();
+                e.stopPropagation();
+                pending.current = null;
+                setAsking(true);
+              }
+            } else if (el.closest('[data-dirty]')) {
+              typed.current = true;
+            }
+          }}
+        >
+          <div className="ui3-overlay__head">
+            <h2 id={`${id}-title`}>{title}</h2>
+            <button type="button" className="ui3-btn ui3-btn--ghost ui3-btn--icon" data-ui3-close aria-label={closeLabel ?? t('Close')} onClick={requestClose}>
+              <Icon name="x" size={16} />
+            </button>
           </div>
-        )}
-        <div className="ui3-overlay__body">{children}</div>
-        {footer && <div className="ui3-overlay__foot">{footer}</div>}
-      </div>
-    </Overlay>
+          {asking && (
+            <div ref={askRef} role="alertdialog" aria-label={t('Discard what you typed?')} className="mx-5 mt-4 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              <p className="mb-3">{t('Discard what you typed?')}</p>
+              <div className="flex justify-end gap-2">
+                <Button
+                  variant="secondary"
+                  size="small"
+                  onClick={() => {
+                    pending.current = null;
+                    setAsking(false);
+                  }}
+                >
+                  {t('Keep editing')}
+                </Button>
+                <Button variant="danger" size="small" onClick={discard}>
+                  {t('Discard')}
+                </Button>
+              </div>
+            </div>
+          )}
+          <div className="ui3-overlay__body">{children}</div>
+          {footer && <div className="ui3-overlay__foot">{footer}</div>}
+        </div>
+      </Overlay>
+    </DialogContext.Provider>
   );
 }

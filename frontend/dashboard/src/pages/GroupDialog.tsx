@@ -448,7 +448,7 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
             {saved?.logo && !removeLogo && !logo && (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="ui3-muted text-xs">{t('A logo is saved for this group.')}</span>
-                <Button variant="secondary" size="small" onClick={() => setRemoveLogo(true)}>
+                <Button variant="secondary" size="small" data-dirty onClick={() => setRemoveLogo(true)}>
                   {t('Remove the saved logo')}
                 </Button>
               </div>
@@ -529,7 +529,7 @@ function NewsList({ items, onChange, error }: { items: NewsItem[]; onChange: (it
                 onChange={(e) => onChange(items.map((x) => (x.id === item.id ? { ...x, text: e.target.value } : x)))}
                 onKeyDown={(e) => onKey(e, i)}
               />
-              <Button variant="ghost" size="icon" aria-label={t('Remove news item {n}', { n: i + 1 })} onClick={() => onChange(items.filter((x) => x.id !== item.id))}>
+              <Button variant="ghost" size="icon" aria-label={t('Remove news item {n}', { n: i + 1 })} data-dirty onClick={() => onChange(items.filter((x) => x.id !== item.id))}>
                 <X size={14} />
               </Button>
             </li>
@@ -537,7 +537,7 @@ function NewsList({ items, onChange, error }: { items: NewsItem[]; onChange: (it
         </ul>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button variant="secondary" size="small" onClick={() => addAfter(items.length - 1)}>
+        <Button variant="secondary" size="small" data-dirty onClick={() => addAfter(items.length - 1)}>
           <Plus size={14} /> {t('Add news item')}
         </Button>
         <span className={`text-xs ${used > NEWS_LIMIT ? 'text-red-600' : 'ui3-muted'}`}>{t('{used} of {limit} characters', { used, limit: NEWS_LIMIT })}</span>

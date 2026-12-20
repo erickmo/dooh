@@ -12,7 +12,7 @@ export function useListPage<T>(rows: T[] | undefined, sortBy: Record<string, (ro
   return {
     sort: { field: sortKey, dir: sortOrder },
     onSort: (field: string) => list.toggleSort(field),
-    rows: sorted.slice(list.start, list.start + list.pageLength),
+    rows: sorted.slice((page - 1) * list.pageLength, page * list.pageLength),
     total,
     paging: {
       page,

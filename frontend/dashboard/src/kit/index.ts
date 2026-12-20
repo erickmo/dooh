@@ -7,7 +7,7 @@ export { FormField } from './FormField';
 export { TextInput, TextArea } from './TextInput';
 export { SearchableSelect } from './SearchableSelect';
 export { Overlay } from './Overlay';
-export { Dialog } from './Dialog';
+export { Dialog, GuardedButton, useDialogGuard } from './Dialog';
 export { Drawer } from './Drawer';
 export { StatusBadge } from './StatusBadge';
 export { DataTable, type Column } from './DataTable';
