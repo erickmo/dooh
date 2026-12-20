@@ -86,7 +86,12 @@ export default function GrpSlideCard({
     <button type="button" {...drag} aria-label={t('Edit promo slide {name}', { name: c.name })}>
       <span className="grp-slide-thumb">
         {picture && !broken ? (
-          <img src={picture} alt="" loading="lazy" onError={() => setBroken(true)} />
+          c.video ? (
+            // a video shows its first frame here; it does not play in the list
+            <video src={`${picture}#t=0.1`} muted playsInline preload="metadata" onError={() => setBroken(true)} />
+          ) : (
+            <img src={picture} alt="" loading="lazy" onError={() => setBroken(true)} />
+          )
         ) : (
           <span className="grp-slide-nopic">
             <ImageOff size={22} aria-hidden="true" />

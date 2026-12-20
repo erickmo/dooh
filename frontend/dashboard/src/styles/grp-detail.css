@@ -330,7 +330,8 @@
   background: var(--brand-soft);
 }
 
-.grp-slide-thumb img {
+.grp-slide-thumb img,
+.grp-slide-thumb video {
   display: block;
   width: 100%;
   height: 100%;

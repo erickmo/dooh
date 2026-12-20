@@ -16,6 +16,9 @@ import { t } from '../i18n'
 // The picture limit and types match the server: JPEG, PNG or WebP, 5 MB or less. The server checks the file again.
 const MAX_PICTURE = 5 * 1024 * 1024
 const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+// A promo slide may also hold a video: MP4 or WebM, 90 MB or less. A banner never does. The server checks it again.
+const MAX_VIDEO = 90 * 1024 * 1024
+const VIDEO_TYPES = ['video/mp4', 'video/webm']
 
 type Draft = {
   kind: ContentKind
@@ -149,12 +152,16 @@ export default function ContentDialog({
 
   function pickPicture(file: File | undefined) {
     setFormError(undefined)
+    const isVideo = VIDEO_TYPES.includes(file?.type ?? '')
     if (!file) {
       setPicture(undefined)
-    } else if (!PICTURE_TYPES.includes(file.type)) {
-      setFormError(t('The picture must be a JPEG, PNG or WebP image.'))
+    } else if (!PICTURE_TYPES.includes(file.type) && !(isVideo && !banner)) {
+      setFormError(banner ? t('The picture must be a JPEG, PNG or WebP image.') : t('The picture must be a JPEG, PNG or WebP image, or an MP4 or WebM video.'))
       setPicture(undefined)
-    } else if (file.size > MAX_PICTURE) {
+    } else if (isVideo && file.size > MAX_VIDEO) {
+      setFormError(t('The video must be {size} or less.', { size: '90 MB' }))
+      setPicture(undefined)
+    } else if (!isVideo && file.size > MAX_PICTURE) {
       setFormError(t('The picture must be 5 MB or less.'))
       setPicture(undefined)
     } else {
@@ -412,12 +419,17 @@ export default function ContentDialog({
                   file={picture}
                   onFile={pickPicture}
                   onReject={setFormError}
-                  accept={PICTURE_TYPES}
-                  acceptLabel={t('a JPEG, PNG or WebP image')}
+                  accept={banner ? PICTURE_TYPES : [...PICTURE_TYPES, ...VIDEO_TYPES]}
+                  acceptLabel={banner ? t('a JPEG, PNG or WebP image') : t('a JPEG, PNG or WebP image, or an MP4 or WebM video')}
                   maxBytes={MAX_PICTURE}
                   maxLabel="5 MB"
-                  hint={content ? t('JPEG, PNG or WebP, 5 MB or less. Leave it as it is to keep this picture.') : t('JPEG, PNG or WebP, 5 MB or less.')}
+                  maxVideoBytes={banner ? undefined : MAX_VIDEO}
+                  maxVideoLabel="90 MB"
+                  hint={banner
+                    ? (content ? t('JPEG, PNG or WebP, 5 MB or less. Leave it as it is to keep this picture.') : t('JPEG, PNG or WebP, 5 MB or less.'))
+                    : (content ? t('JPEG, PNG or WebP, 5 MB or less. Or MP4 or WebM video, 90 MB or less. Leave it as it is to keep this picture.') : t('JPEG, PNG or WebP, 5 MB or less. Or MP4 or WebM video, 90 MB or less.'))}
                   currentUrl={savedPicture}
+                  currentIsVideo={content?.video}
                   currentLabel={content ? t('Picture in use now') : undefined}
                 />
               </>,

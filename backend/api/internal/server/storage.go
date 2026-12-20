@@ -192,7 +192,11 @@ func pictureKey(clientID, groupID int64, ctype string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("dooh/%d/%d/%s.%s", clientID, groupID, name, pictureTypes[ctype]), nil
+	ext := pictureTypes[ctype]
+	if ext == "" {
+		ext = videoTypes[ctype]
+	}
+	return fmt.Sprintf("dooh/%d/%d/%s.%s", clientID, groupID, name, ext), nil
 }
 
 // saveContent saves a content row. With a picture (data not nil) the picture goes to the Space first, under a new

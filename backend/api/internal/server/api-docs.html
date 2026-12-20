@@ -107,7 +107,7 @@ th { background: #f6f7fb; }
 <tr><td><code>time_zone</code></td><td>No</td><td><code>Asia/Jakarta</code> (WIB, the default), <code>Asia/Makassar</code> (WITA) or <code>Asia/Jayapura</code> (WIT). The screen never shows the time zone. The times you send are kept as typed; they are not changed to another zone.</td></tr>
 <tr><td><code>banner_format</code></td><td>Banner only</td><td><code>full</code> (the whole screen), <code>half</code> (half the screen) or <code>strip</code> (a third of the screen). Default: <code>half</code>.</td></tr>
 <tr><td><code>banner_position</code></td><td>Banner only</td><td><code>top</code>, <code>bottom</code>, <code>left</code>, <code>right</code> or <code>center</code>. Default: <code>top</code>. Not used with <code>full</code>.</td></tr>
-<tr><td><code>picture</code></td><td>Yes on create for a promo. Leave it out for a banner. Optional on change.</td><td>A file of type JPEG, PNG or WebP. At most 5 MB. The type is checked from the file itself, not from the name or the sent type.</td></tr>
+<tr><td><code>picture</code></td><td>Yes on create for a promo. Leave it out for a banner. Optional on change.</td><td>A file of type JPEG, PNG or WebP. At most 5 MB. For a promo, an MP4 or WebM video is also allowed, at most 90 MB; it loops muted on the screen while its slide shows. The type is checked from the file itself, not from the name or the sent type.</td></tr>
 </table>
 
 <p>For a banner, leave out <code>price</code>, <code>old_price</code>, <code>discount_percent</code>, <code>section_id</code>, the dates and the picture. The screen does not use them for a banner.</p>

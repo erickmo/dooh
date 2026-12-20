@@ -192,6 +192,11 @@ const dict: Record<string, string> = {
   'Last seen': 'Terakhir terhubung',
   'See screens': 'Lihat layar',
   'Offline now: {count}. Check that each TV is on and connected to the internet.': 'Offline sekarang: {count}. Pastikan setiap TV menyala dan terhubung ke internet.',
+  'The picture must be a JPEG, PNG or WebP image, or an MP4 or WebM video.': 'Gambar harus berupa JPEG, PNG, atau WebP, atau video MP4 atau WebM.',
+  'The video must be {size} or less.': 'Video harus {size} atau lebih kecil.',
+  'a JPEG, PNG or WebP image, or an MP4 or WebM video': 'gambar JPEG, PNG, atau WebP, atau video MP4 atau WebM',
+  'JPEG, PNG or WebP, 5 MB or less. Or MP4 or WebM video, 90 MB or less.': 'JPEG, PNG, atau WebP, 5 MB atau kurang. Atau video MP4 atau WebM, 90 MB atau kurang.',
+  'JPEG, PNG or WebP, 5 MB or less. Or MP4 or WebM video, 90 MB or less. Leave it as it is to keep this picture.': 'JPEG, PNG, atau WebP, 5 MB atau kurang. Atau video MP4 atau WebM, 90 MB atau kurang. Biarkan apa adanya untuk memakai gambar ini terus.',
 }
 
 export default dict

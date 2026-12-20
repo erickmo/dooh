@@ -100,6 +100,8 @@ export type Content = {
   show_days: string
   show_from: string
   show_until: string
+  // promo only: the picture is a video (MP4 or WebM), not an image
+  video: boolean
   // banner only: the text under the label (the label is name)
   caption: string
   banner_format: BannerFormat | ''

@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -173,8 +174,16 @@ func sectionPicks(id string, left, right, third int64) []int64 {
 // Picture limits for content uploads. The real type is sniffed from the bytes; the sent type is not trusted.
 const maxPicture = 5 << 20
 
+// maxVideo is the largest video a promo may hold. Cloudflare refuses request bodies over 100 MB on its Free and Pro
+// plans, and uploads come through Cloudflare, so a video stays under that with room for the form. The whole file is held
+// in memory while it is saved (ponytail: streaming straight to the Space would need a presigned upload).
+const maxVideo = 90 << 20
+
 // pictureTypes maps each accepted picture type to its file extension in storage.
 var pictureTypes = map[string]string{"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+
+// videoTypes maps each accepted promo video type to its file extension in storage. Only a promo may hold a video.
+var videoTypes = map[string]string{"video/mp4": "mp4", "video/webm": "webm"}
 
 var currencyCode = regexp.MustCompile(`^[A-Z]{3}$`)
 
@@ -786,7 +795,7 @@ func (s *Server) saveGroupLogo(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !readUpload(w, r) {
+	if !readUpload(w, r, maxPicture) {
 		return
 	}
 	data, ctype, msg := readPicture(r)
@@ -1308,6 +1317,7 @@ type contentDTO struct {
 	ShowFrom        string    `json:"show_from"`         // HH:MM in the client's zone
 	ShowUntil       string    `json:"show_until"`        // HH:MM in the client's zone; 24:00 is the end of the day
 	Picture         string    `json:"picture,omitempty"` // only in a screen's promo list: the picture path on that screen's address
+	Video           bool      `json:"video"`             // the picture is a video (MP4 or WebM), not an image
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
 }
@@ -1319,6 +1329,7 @@ func toContentDTO(c store.Content) contentDTO {
 		PromoStart: dateTimeText(c.PromoStart), PromoEnd: dateTimeText(c.PromoEnd), ShowTime: c.ShowTime, TimeZone: c.TimeZone,
 		DiscountPercent: c.DiscountPercent, BannerFormat: c.BannerFormat, BannerPosition: c.BannerPosition,
 		ShowDays: daysText(c.ShowDays), ShowFrom: clockText(c.ShowFrom), ShowUntil: clockText(c.ShowUntil),
+		Video:     c.PictureIsVideo,
 		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
 }
@@ -1395,7 +1406,7 @@ func (s *Server) createContent(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !readUpload(w, r) {
+	if !readUpload(w, r, maxVideo) {
 		return
 	}
 	c := store.Content{GroupID: g.ID, Currency: "IDR"}
@@ -1406,7 +1417,12 @@ func (s *Server) createContent(w http.ResponseWriter, r *http.Request) {
 	if !s.sectionFits(w, r, g.ID, c.SectionID) {
 		return
 	}
-	data, ctype, msg := readPicture(r)
+	videoLimit, err := s.contentVideoLimit(r.Context(), c.Kind)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	data, ctype, msg := readMedia(r, videoLimit)
 	if msg == "" && data == nil && c.Kind == "promo" {
 		msg = "picture is required. Send the file in the picture field."
 	}
@@ -1435,7 +1451,7 @@ func (s *Server) updateContent(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	if !readUpload(w, r) {
+	if !readUpload(w, r, maxVideo) {
 		return
 	}
 	if msg := readContentForm(&c, r.MultipartForm.Value, false); msg != "" {
@@ -1445,7 +1461,12 @@ func (s *Server) updateContent(w http.ResponseWriter, r *http.Request) {
 	if !s.sectionFits(w, r, c.GroupID, c.SectionID) {
 		return
 	}
-	data, ctype, msg := readPicture(r)
+	videoLimit, err := s.contentVideoLimit(r.Context(), c.Kind)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	data, ctype, msg := readMedia(r, videoLimit)
 	if msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
@@ -1488,8 +1509,9 @@ func (s *Server) reloadContent(w http.ResponseWriter, r *http.Request, id int64,
 }
 
 // readUpload reads a multipart form. The body limit leaves room for the text fields around a picture of 5 MB.
-func readUpload(w http.ResponseWriter, r *http.Request) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, maxPicture+1<<20)
+// readUpload reads a multipart form whose body may be up to limit bytes (plus the form's own fields).
+func readUpload(w http.ResponseWriter, r *http.Request, limit int64) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, limit+1<<20)
 	if err := r.ParseMultipartForm(1 << 20); err != nil {
 		writeError(w, http.StatusBadRequest, "The form could not be read. Send multipart form data with a picture of 5 MB or less.")
 		return false
@@ -1497,9 +1519,15 @@ func readUpload(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// readPicture reads the picture file of an upload. Its data is nil when no file was sent. It returns the real type,
-// sniffed from the bytes (the sent type is not trusted), and a message for the first problem, or "".
+// readPicture reads the picture of a group logo: a JPEG, PNG or WebP image of 5 MB or less.
 func readPicture(r *http.Request) ([]byte, string, string) {
+	return readMedia(r, 0)
+}
+
+// readMedia reads the picture file of an upload. Its data is nil when no file was sent. It returns the real type,
+// sniffed from the bytes (the sent type is not trusted), and a message for the first problem, or "".
+// An image is JPEG, PNG or WebP, 5 MB or less. With videoLimit above 0 a video is accepted too: MP4 or WebM, up to videoLimit bytes.
+func readMedia(r *http.Request, videoLimit int64) ([]byte, string, string) {
 	f, _, err := r.FormFile("picture")
 	if errors.Is(err, http.ErrMissingFile) {
 		return nil, "", ""
@@ -1508,18 +1536,48 @@ func readPicture(r *http.Request) ([]byte, string, string) {
 		return nil, "", "picture could not be read."
 	}
 	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, maxPicture+1))
+	limit := int64(maxPicture)
+	if videoLimit > limit {
+		limit = videoLimit
+	}
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
 	if err != nil {
 		return nil, "", "picture could not be read."
+	}
+	ctype := http.DetectContentType(data)
+	if videoLimit > 0 && videoTypes[ctype] != "" {
+		if int64(len(data)) > videoLimit {
+			return nil, "", fmt.Sprintf("video must be %d MB or less.", videoLimit>>20)
+		}
+		return data, ctype, ""
 	}
 	if len(data) > maxPicture {
 		return nil, "", "picture must be 5 MB or less."
 	}
-	ctype := http.DetectContentType(data)
 	if pictureTypes[ctype] == "" {
+		if videoLimit > 0 {
+			return nil, "", "picture must be a JPEG, PNG or WebP image, or an MP4 or WebM video."
+		}
 		return nil, "", "picture must be a JPEG, PNG or WebP image."
 	}
 	return data, ctype, ""
+}
+
+// contentVideoLimit is the largest video a content of this kind may hold, in bytes: 0 for a banner (no picture),
+// else the video cap the developer set, never more than maxVideo.
+func (s *Server) contentVideoLimit(ctx context.Context, kind string) (int64, error) {
+	if kind != "promo" {
+		return 0, nil
+	}
+	_, videoMB, err := s.store.GetStorageAllowance(ctx)
+	if err != nil {
+		return 0, err
+	}
+	limit := int64(videoMB) << 20
+	if limit > maxVideo {
+		limit = maxVideo
+	}
+	return limit, nil
 }
 
 // readContentForm applies the text fields of a content form to c. On create every field is read, and a missing

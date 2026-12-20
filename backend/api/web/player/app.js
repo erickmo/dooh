@@ -37,9 +37,16 @@
     return '';
   };
 
+  // The picture of a promo: an image, or a video (MP4 or WebM) that plays muted in a loop. A video loads when its slide
+  // shows (see showItem). If it fails, it asks for a fresh link once; if that fails too, it hides itself.
+  const media = (p) => p.video
+    ? '<video src="' + esc(p.picture) + '" muted loop playsinline preload="none" style="display:block;width:100%;height:100%;object-fit:cover" ' +
+      'onerror="if(!this.dataset.retry){this.dataset.retry=1;this.src=this.src+(this.src.includes(\'?\')?\'&amp;\':\'?\')+\'retry=1\'}else{this.style.display=\'none\'}"></video>'
+    : '<img src="' + esc(p.picture) + '" alt="" onerror="this.style.display=\'none\'">';
+
   const picBlock = (p) => {
     // a picture that fails to load hides itself, so the colored background shows instead
-    const inner = p.picture ? '<img src="' + esc(p.picture) + '" alt="" onerror="this.style.display=\'none\'">' : '<span>No picture</span>';
+    const inner = p.picture ? media(p) : '<span>No picture</span>';
     return '<div class="pic" style="--hue:' + hueOf(p.id) + '">' + inner + '</div>';
   };
   const infoBlock = (p) => {
@@ -92,7 +99,7 @@
   // Helpers for the ten new one-promo templates (prefix nt). Paste inside the player closure, after offOf.
   // A picture panel: the image, or a striped panel in the promo's hue when there is no picture or it fails to load.
   const ntPic = (p, cls) => '<div class="nt-pic ' + cls + '" style="--hue:' + hueOf(p.id) + '">' +
-    (p.picture ? '<img src="' + esc(p.picture) + '" alt="" onerror="this.style.display=\'none\'">' : '') + '</div>';
+    (p.picture ? media(p) : '') + '</div>';
   const ntNow = (p) => esc(money(p.price, p.currency));
   // the old price, struck through, only when it is higher than the price
   const ntWas = (p, cls) => (p.old_price > p.price ? '<s class="' + cls + '">' + esc(money(p.old_price, p.currency)) + '</s>' : '');
@@ -486,7 +493,11 @@
   const showItem = (n) => {
     index = n;
     track.style.setProperty('--i', n);
-    items.forEach((el, k) => el.classList.toggle('on', k === n));
+    items.forEach((el, k) => {
+      el.classList.toggle('on', k === n);
+      // a video plays only while its slide shows; the others pause, so no hidden video uses the screen's power or bandwidth
+      el.querySelectorAll('video').forEach((v) => (k === n ? v.play().catch(() => {}) : v.pause()));
+    });
     // restart the progress bar
     bar.style.animation = 'none';
     void bar.offsetWidth;

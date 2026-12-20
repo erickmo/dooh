@@ -17,9 +17,15 @@ export type FileDropzoneProps = {
   maxBytes: number
   /** Said in the rejection message, for example "5 MB". */
   maxLabel: string
+  /** Largest allowed video, when videos are allowed. A video is checked against this instead of maxBytes. */
+  maxVideoBytes?: number
+  /** Said in the rejection message for a video, for example "90 MB". */
+  maxVideoLabel?: string
   hint?: string
   /** Address of the file that is already saved. Shown as a thumbnail while no new file is chosen. */
   currentUrl?: string
+  /** True when the saved file is a video. Its address has no file ending, so it cannot be told from the address. */
+  currentIsVideo?: boolean
   /** Name shown next to the saved file, for example "Saved picture". Shown with an icon when there is no address. */
   currentLabel?: string
 }
@@ -50,7 +56,7 @@ function Thumb({ src, video }: { src?: string; video: boolean }) {
 
 // Drag and drop for one file. Drop a file on the box, or click the box (or press Enter) to browse.
 // Shows a thumbnail of the chosen file (or of the saved one), with a remove button for a chosen file.
-export default function FileDropzone({ label, file, onFile, onReject, accept, acceptLabel, maxBytes, maxLabel, hint, currentUrl, currentLabel }: FileDropzoneProps) {
+export default function FileDropzone({ label, file, onFile, onReject, accept, acceptLabel, maxBytes, maxLabel, maxVideoBytes, maxVideoLabel, hint, currentUrl, currentIsVideo, currentLabel }: FileDropzoneProps) {
   const { markChanged } = useDialogGuard()
   const [over, setOver] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -64,8 +70,10 @@ export default function FileDropzone({ label, file, onFile, onReject, accept, ac
     markChanged()
     const next = list?.[0]
     if (!next) return
+    const isVideo = next.type.startsWith('video/')
     if (!accept.includes(next.type)) onReject(t('The file must be {type}.', { type: acceptLabel }))
-    else if (next.size > maxBytes) onReject(t('The file must be {size} or less.', { size: maxLabel }))
+    else if (isVideo && maxVideoBytes !== undefined && next.size > maxVideoBytes) onReject(t('The file must be {size} or less.', { size: maxVideoLabel ?? maxLabel }))
+    else if (!isVideo && next.size > maxBytes) onReject(t('The file must be {size} or less.', { size: maxLabel }))
     else onFile(next)
   }
 
@@ -86,7 +94,7 @@ export default function FileDropzone({ label, file, onFile, onReject, accept, ac
   const saved = !file && (currentUrl || currentLabel)
   const shown = file || saved
   const name = file ? file.name : (currentLabel ?? t('Saved file'))
-  const video = file ? file.type.startsWith('video/') : !!currentUrl && VIDEO_ADDRESS.test(currentUrl)
+  const video = file ? file.type.startsWith('video/') : !!currentUrl && (currentIsVideo ?? VIDEO_ADDRESS.test(currentUrl))
 
   return (
     <div
