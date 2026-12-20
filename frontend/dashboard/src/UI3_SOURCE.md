@@ -1,6 +1,6 @@
 UI3 source copied into this app.
 Source: https://github.com/erickmo/Vernon-ui-dashboard-1, path ui3/src
-Commit: ace38f57fb6c228cb1f142eef93708de5c732e61
+Commit: f4b979ad (synced 2026-12-20 from ace38f57; only kit/styles.css changed upstream: reports table rules. ReportsScreen.tsx not copied, this app has no reports page.)
 
 Copied and kept: kit/ (Button, Card, Dialog, Drawer, FormField, TextInput, SearchableSelect, DataTable, Pager, PageHeader, SplitPanes, StatusBadge, Icon, Overlay, theme, hooks, styles.css), config/types.ts (trimmed to Tone, Option and AppConfig), config/app.config.ts (this app's colours).
 

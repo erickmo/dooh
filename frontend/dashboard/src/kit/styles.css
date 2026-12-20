@@ -974,7 +974,7 @@
 .ui3-docs__group { @apply px-5 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted; }
 .ui3-report__filter { @apply flex flex-wrap items-center justify-between gap-3; }
 .ui3-report__filter > div { @apply min-w-[220px]; }
-.ui3-report__total { @apply w-full px-0 pt-0 pb-3 text-left text-[13px] text-body; }
+.ui3-report__total { @apply w-full px-5 pt-4 pb-3 text-left text-[13px] text-body; }
 
 /* Two panes. Computer: side by side. Phone: two full pages, swipe or tap a tab. */
 .ui3-split__tabs { display: none; }
@@ -1085,3 +1085,17 @@
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-sidebar__user { @apply justify-center border-0 bg-transparent p-0 shadow-none; }
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-sidebar__foot { @apply bg-transparent border-0 p-0; }
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav { @apply gap-3; }
+/* Reports table: stays a real table on phones (three short columns fit). */
+@media (max-width: 1023px) {
+  .ui3-table.ui3-report__table { display: table; width: 100%; }
+  .ui3-table.ui3-report__table thead { display: table-header-group; }
+  .ui3-table.ui3-report__table tbody { display: table-row-group; }
+  .ui3-table.ui3-report__table tr { display: table-row; margin: 0; border: 0; border-radius: 0; padding: 0; background: transparent; box-shadow: none; }
+  .ui3-card .ui3-table.ui3-report__table td { display: table-cell; width: auto; height: 44px; padding: 8px 12px !important; border-bottom: 1px solid var(--ui3-line, #e2e8f0); }
+  .ui3-card .ui3-table.ui3-report__table th { padding: 8px 12px !important; }
+  .ui3-card .ui3-table.ui3-report__table td { font-size: 12.5px; }
+  .ui3-card .ui3-table.ui3-report__table td:first-child { white-space: nowrap; }
+  .ui3-table.ui3-report__table td::before { content: none; }
+  .ui3-card .ui3-table.ui3-report__table th:first-child, .ui3-card .ui3-table.ui3-report__table td:first-child { padding-left: 20px !important; }
+  .ui3-card .ui3-table.ui3-report__table th:last-child, .ui3-card .ui3-table.ui3-report__table td:last-child { padding-right: 20px !important; }
+}
