@@ -1,6 +1,6 @@
 UI3 source copied into this app.
 Source: https://github.com/erickmo/Vernon-ui-dashboard-1, path ui3/src
-Commit: f4b979ad (synced 2026-12-20 from ace38f57; only kit/styles.css changed upstream: reports table rules. ReportsScreen.tsx not copied, this app has no reports page.)
+Commit: cba5f9b8 (synced 2026-12-20 from ace38f57 in steps; upstream changed kit/styles.css for reports table rules and login card rules. ReportsScreen.tsx and LoginScreen.tsx are not copied; components/AuthLayout.tsx follows the new login card layout with this app's own text.)
 
 Copied and kept: kit/ (Button, Card, Dialog, Drawer, FormField, TextInput, SearchableSelect, DataTable, Pager, PageHeader, SplitPanes, StatusBadge, Icon, Overlay, theme, hooks, styles.css), config/types.ts (trimmed to Tone, Option and AppConfig), config/app.config.ts (this app's colours).
 
@@ -9,6 +9,7 @@ Local changes (do not overwrite them on sync):
 - kit/Pager.tsx, kit/DataTable.tsx, kit/SearchableSelect.tsx use t() for their words (Indonesian default). Pager uses t('item'/'items').
 - kit/styles.css no longer imports react-datepicker.
 - Not copied: AppShell, ConfirmDialog, Toast, SortableGrid, Charts, FieldInput, DateTimeField, RangeSlider, RobotMark, lib/, test/, the demo data and the mock auth. The demo credentials were removed.
+- components/AuthLayout.tsx uses the UI3 login card (ui3-login classes), with this app's text. No demo hint, no robot mark.
 - Router: react-router (BrowserRouter basename from BASE_URL).
 
 To sync later: diff the same paths against a newer ui3 commit, copy the changed kit files, then re-apply the local changes above.
