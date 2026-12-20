@@ -191,6 +191,50 @@ func (s *Server) getPayment(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, viewOf(p))
 }
 
+// midtransNotify takes Midtrans' payment notification, sent to the address set in the Midtrans dashboard. It is not
+// signed in: the signature is the check. A notification with a wrong signature gets 403. Its status is not trusted:
+// the order is asked about at Midtrans and the answer is applied as a status check does. An order this server does not
+// know gets 200, so Midtrans stops sending it. A failed check gets 502, so Midtrans sends it again.
+func (s *Server) midtransNotify(w http.ResponseWriter, r *http.Request) {
+	if s.pay == nil {
+		writeError(w, http.StatusServiceUnavailable, "Online payment is off.")
+		return
+	}
+	var in struct {
+		OrderID      string `json:"order_id"`
+		StatusCode   string `json:"status_code"`
+		GrossAmount  string `json:"gross_amount"`
+		SignatureKey string `json:"signature_key"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if !s.pay.NotificationValid(in.OrderID, in.StatusCode, in.GrossAmount, in.SignatureKey) {
+		s.log.Warn("midtrans notification refused: bad signature", "order", in.OrderID)
+		writeError(w, http.StatusForbidden, "The signature does not match.")
+		return
+	}
+	// the check and any purchase must finish even if Midtrans closes its connection early
+	ctx := context.WithoutCancel(r.Context())
+	p, err := s.store.PaymentByOrder(ctx, in.OrderID)
+	if errors.Is(err, store.ErrNotFound) {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	if p.Status == store.PaymentPending {
+		if _, err := s.askMidtrans(ctx, p); err != nil {
+			s.log.Error("midtrans notification: status check failed", "order", p.OrderID, "error", err)
+			writeError(w, http.StatusBadGateway, "The status check failed. Midtrans will send it again.")
+			return
+		}
+	}
+	w.WriteHeader(http.StatusOK)
+}
+
 // askMidtrans asks Midtrans about one pending order and applies the answer. A paid amount that does not match the order
 // is never credited: the order is set aside for a person to check.
 func (s *Server) askMidtrans(ctx context.Context, p store.Payment) (store.Payment, error) {

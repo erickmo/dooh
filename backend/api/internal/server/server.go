@@ -225,6 +225,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/admin/payments/quote", s.client(s.quotePayment))
 	mux.HandleFunc("POST /api/admin/payments", s.client(s.createPayment))
 	mux.HandleFunc("GET /api/admin/payments/{id}", s.client(s.getPayment))
+	// Midtrans' payment notification. Not signed in: the signature in the body is the check (see midtransNotify).
+	mux.HandleFunc("POST /api/payments/midtrans", s.midtransNotify)
 	mux.HandleFunc("POST /api/admin/storage-quota/buy", s.client(s.buyStorageQuota))
 
 	// content API: a client's own system adds and changes promo slides, with a client API token
