@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router'
 import { HardDrive, Monitor, Plus } from 'lucide-react'
 import { api, errorText } from '../api'
@@ -50,6 +51,7 @@ function megabytes(bytes: number): string {
 
 // QuotaBar: storage and screens in the top bar. Each + opens the same purchase dialog, with that choice ticked.
 // The dialog has its own address (?dialog=buy-storage or buy-screens), so browser Back closes it.
+// The purchase dialog is drawn on the page body (a portal), not inside the top bar. The bar's background filter would hold its overlay to the bar.
 // The numbers reload when the page changes.
 export default function QuotaBar() {
   const billing = useLoad<QuotaBilling>('/admin/billing')
@@ -83,17 +85,20 @@ export default function QuotaBar() {
         addLabel={t('Buy more screens')}
         onAdd={() => openDialog('buy-screens')}
       />
-      {b && start && (
-        <BuyDialog
-          packs={b.storage_packs}
-          start={start}
-          onClose={close}
-          onDone={() => {
-            close()
-            announceBillingChanged()
-          }}
-        />
-      )}
+      {b &&
+        start &&
+        createPortal(
+          <BuyDialog
+            packs={b.storage_packs}
+            start={start}
+            onClose={close}
+            onDone={() => {
+              close()
+              announceBillingChanged()
+            }}
+          />,
+          document.body,
+        )}
     </div>
   )
 }
