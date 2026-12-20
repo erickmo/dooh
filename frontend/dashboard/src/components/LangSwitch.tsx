@@ -6,7 +6,7 @@ export default function LangSwitch() {
   const option = (value: Lang, label: string) => (
     <button
       type="button"
-      className={`lang-option${current === value ? ' on' : ''}`}
+      className={`px-2.5 py-1 text-xs font-medium rounded ${current === value ? 'bg-brand text-white' : 'text-body hover:bg-sunken'}`}
       aria-pressed={current === value}
       onClick={() => {
         if (current !== value) setLang(value)
@@ -16,7 +16,7 @@ export default function LangSwitch() {
     </button>
   )
   return (
-    <div className="lang-switch" role="group" aria-label={t('Language')}>
+    <div className="inline-flex gap-0.5 rounded-md border border-line bg-surface p-0.5" role="group" aria-label={t('Language')}>
       {option('id', 'Bahasa Indonesia')}
       {option('en', 'English')}
     </div>

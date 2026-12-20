@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, Outlet, useMatch, useNavigate } from 'react-router'
-import { Plus, Search } from 'lucide-react'
-import { LoadMessage } from '../components/AsyncCard'
+import { Button, Card, Icon, PageHeader, SplitPanes, TextInput } from '../kit'
+import { LoadMessage } from '../components/LoadMessage'
 import { useDialogUrl } from '../data/dialogUrl'
 import type { GroupsContext } from '../data/groupsContext'
 import { useLoad } from '../data/useLoad'
@@ -11,7 +11,7 @@ import GroupDialog from './GroupDialog'
 import { t } from '../i18n'
 
 // Screen groups in two panes: the list of groups on the left, and the chosen group's detail on the right (its own address: /groups/<id>).
-// On a narrow screen the panes show one at a time. New group opens a dialog (?dialog=new-group) over this page.
+// On a phone the two panes are two pages (SplitPanes shows tabs). New group opens a dialog (?dialog=new-group) over this page.
 export default function GroupsPage() {
   const navigate = useNavigate()
   const groups = useLoad<Group[]>('/admin/groups')
@@ -25,55 +25,60 @@ export default function GroupsPage() {
     .filter((g) => !q || g.name.toLowerCase().includes(q))
     .sort((a, b) => a.name.localeCompare(b.name))
 
-  return (
-    <div className={`groups-split${selected ? ' has-detail' : ''}`}>
-      <section className="card groups-list-pane" aria-label={t('Screen groups')}>
-        <div className="groups-list-head">
-          <div>
-            <h2 className="groups-title">{t('Screen groups')}</h2>
-            {groups.data && <p className="muted small">{count(groups.data.length, 'group', 'groups')}</p>}
+  const listPane = (
+    <div className="ui3-page">
+      <PageHeader
+        title={t('Screen groups')}
+        subtitle={groups.data ? count(groups.data.length, 'group', 'groups') : undefined}
+        actions={
+          <Button onClick={() => open('new-group')}>
+            <Icon name="plus" size={14} /> {t('New group')}
+          </Button>
+        }
+      />
+      <Card className="ui3-card--flush">
+        <div className="ui3-divlist__bar">
+          <div className="ui3-input-icon">
+            <Icon name="search" size={16} />
+            <TextInput type="search" aria-label={t('Find a group')} placeholder={t('Find a group')} value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
-          <button type="button" className="btn-primary" onClick={() => open('new-group')}>
-            <Plus size={16} aria-hidden="true" /> {t('New group')}
-          </button>
         </div>
-        <label className="groups-search">
-          <Search size={16} aria-hidden="true" />
-          <input className="ctl" type="search" placeholder={t('Find a group')} value={query} onChange={(e) => setQuery(e.target.value)} />
-        </label>
-        {groups.error && <LoadMessage state={groups} failText={t('Could not load screen groups.')} />}
-        {groups.loading && groups.data === undefined && <p className="muted">{t('Loading…')}</p>}
-        {groups.data && list.length === 0 && (
-          <p className="muted">{q ? t('No group matches.') : t('No screen groups yet. Add one with New group.')}</p>
-        )}
-        <ul className="groups-list">
-          {list.map((g) => (
-            <li key={g.id}>
-              <Link to={`/groups/${g.id}`} aria-current={g.id === selected ? 'page' : undefined}>
-                <span className="groups-name">{g.name}</span>
-                <span className="groups-count">{g.screen_count}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <div className="groups-detail">
-        {selected ? (
-          <>
-            <Link to="/groups" className="groups-back">
-              {t('← All groups')}
-            </Link>
-            <Outlet context={{ reloadGroups: groups.reload } satisfies GroupsContext} />
-          </>
+        {groups.data === undefined ? (
+          <LoadMessage state={groups} failText={t('Could not load screen groups.')} />
+        ) : list.length === 0 ? (
+          <p className="ui3-divlist__empty ui3-muted">{q ? t('No group matches.') : t('No screen groups yet. Add one with New group.')}</p>
         ) : (
-          <div className="card groups-empty">
-            <p>{t('Pick a screen group on the left to see and edit it.')}</p>
-            <button type="button" className="btn-outline" onClick={() => open('new-group')}>
-              {t('New group')}
-            </button>
-          </div>
+          <ul className="ui3-divlist">
+            {list.map((g) => (
+              <li key={g.id}>
+                <Link to={`/groups/${g.id}`} className="ui3-divlist__item" aria-current={g.id === selected ? 'true' : undefined}>
+                  <span className="ui3-divlist__main">
+                    <strong>{g.name}</strong>
+                  </span>
+                  <span className="ui3-muted text-sm">{g.screen_count}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         )}
-      </div>
+      </Card>
+    </div>
+  )
+
+  const detailPane = selected ? (
+    <Outlet context={{ reloadGroups: groups.reload } satisfies GroupsContext} />
+  ) : (
+    <div className="ui3-split__empty">
+      <p>{t('Pick a screen group on the left to see and edit it.')}</p>
+      <Button variant="secondary" onClick={() => open('new-group')}>
+        {t('New group')}
+      </Button>
+    </div>
+  )
+
+  return (
+    <>
+      <SplitPanes list={listPane} detail={detailPane} listLabel={t('Screen groups')} detailLabel={t('Group')} fill />
       {dialog === 'new-group' && (
         <GroupDialog
           onSaved={(g) => {
@@ -83,6 +88,6 @@ export default function GroupsPage() {
           onClose={close}
         />
       )}
-    </div>
+    </>
   )
 }

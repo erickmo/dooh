@@ -1,17 +1,26 @@
 // One list screen: sort and paging live in the URL. The promo lists are small and fully loaded,
-// so the sort and the page slice run here in the browser (column sortBy).
-import type { Column } from '../components/DataTable'
-import { sortRows, useListUrl } from './listUrl'
+// so the sort and the page slice run here in the browser. sortBy gives the value each sortable column sorts by.
+import { sortRows, useListUrl, type SortRule } from './listUrl'
 
-export function useListPage<T>(rows: T[] | undefined, columns: Column<T>[]) {
-  const list = useListUrl({ sort: [['name', 'asc']], page_length: 10 })
+export function useListPage<T>(rows: T[] | undefined, sortBy: Record<string, (row: T) => string | number>, defaultSort: SortRule[]) {
+  const list = useListUrl({ sort: defaultSort, page_length: 10 })
   const [sortKey, sortOrder] = list.sort[0]
-  const sorted = sortRows(rows ?? [], columns.find((c) => c.key === sortKey)?.sortBy, sortOrder)
+  const sorted = sortRows(rows ?? [], sortBy[sortKey], sortOrder)
+  const total = sorted.length
+  const pages = Math.max(1, Math.ceil(total / list.pageLength))
+  const page = Math.min(Math.floor(list.start / list.pageLength) + 1, pages)
   return {
-    list,
-    sortKey,
-    sortOrder,
-    page: sorted.slice(list.start, list.start + list.pageLength),
-    total: sorted.length,
+    sort: { field: sortKey, dir: sortOrder },
+    onSort: (field: string) => list.toggleSort(field),
+    rows: sorted.slice(list.start, list.start + list.pageLength),
+    total,
+    paging: {
+      page,
+      pages,
+      total,
+      pageSize: list.pageLength,
+      onPage: (n: number) => list.setStart((n - 1) * list.pageLength),
+      onPageSize: list.setPageLength,
+    },
   }
 }

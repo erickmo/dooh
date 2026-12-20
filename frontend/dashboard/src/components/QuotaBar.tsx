@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { HardDrive, Monitor, Plus } from 'lucide-react'
-import Dialog from './Dialog'
-import { Field } from './ui'
 import { api, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
 import { announceBillingChanged, useBillingChanged } from '../data/billingChanged'
 import { money } from '../format'
+import { Button, Dialog, FormField } from '../kit'
 import { t } from '../i18n'
 
 // What the top bar needs from GET /admin/billing.
@@ -66,7 +65,7 @@ export default function QuotaBar() {
   }, [pathname, reload])
 
   return (
-    <div className="quota-bar">
+    <div className="flex flex-wrap items-center gap-2">
       <QuotaChip
         icon={<HardDrive size={16} aria-hidden="true" />}
         label={t('Storage')}
@@ -98,12 +97,12 @@ export default function QuotaBar() {
 
 function QuotaChip({ icon, label, value, addLabel, onAdd }: { icon: ReactNode; label: string; value: string; addLabel: string; onAdd: () => void }) {
   return (
-    <span className="quota-chip" title={`${label}: ${value}`}>
+    <span className="ui3-chip cursor-default gap-2 pr-1" title={`${label}: ${value}`}>
       {icon}
-      <span className="quota-label">{label}</span>
-      <span className="quota-chip-value">{value}</span>
-      <button type="button" className="quota-add" aria-label={addLabel} title={addLabel} onClick={onAdd}>
-        <Plus size={16} aria-hidden="true" />
+      <span className="text-muted">{label}</span>
+      <span className="font-semibold text-ink">{value}</span>
+      <button type="button" className="ml-1 grid size-5 place-items-center rounded-full bg-brand text-white hover:opacity-90" aria-label={addLabel} title={addLabel} onClick={onAdd}>
+        <Plus size={12} aria-hidden="true" />
       </button>
     </span>
   )
@@ -190,52 +189,48 @@ function BuyDialog({ packs, start, onClose, onDone }: { packs: StoragePack[]; st
     }
   }
 
+  const fieldSelect = 'ui3-input'
+  const count20 = Array.from({ length: 20 }, (_, i) => i + 1)
+
   if (order) {
     return (
       <Dialog
         key="order"
         open
-        size="sm"
         title={order.status === 'done' || order.status === 'paid' ? t('Payment received') : t('Pay with QR code')}
-        onDismiss={onClose}
+        onClose={onClose}
         footer={
           order.status === 'pending' ? (
-            <button type="button" className="btn-outline" onClick={onClose}>
+            <Button variant="secondary" onClick={onClose}>
               {t('Close')}
-            </button>
+            </Button>
           ) : order.status === 'failed' ? (
             <>
-              <button type="button" className="btn-outline" onClick={onClose}>
+              <Button variant="secondary" onClick={onClose}>
                 {t('Close')}
-              </button>
-              <button type="button" className="btn-primary" onClick={() => setOrder(undefined)}>
-                {t('Start again')}
-              </button>
+              </Button>
+              <Button onClick={() => setOrder(undefined)}>{t('Start again')}</Button>
             </>
           ) : (
-            <button type="button" className="btn-primary" onClick={onDone}>
-              {t('Done')}
-            </button>
+            <Button onClick={onDone}>{t('Done')}</Button>
           )
         }
       >
-        <div className="buy-qr">
+        <div className="grid justify-items-center gap-3 text-center">
           {order.status === 'pending' && (
             <>
               <img src={order.qr_image} alt={t('QR code to pay')} width={240} height={240} />
               <p>
                 <strong>{money(order.amount, 'IDR')}</strong>
               </p>
-              <p className="muted small">
-                {t('Scan this code with any app that supports QRIS. The storage and screens are added when the payment comes through.')}
-              </p>
-              <p role="status" className="muted small">
+              <p className="ui3-muted text-xs">{t('Scan this code with any app that supports QRIS. The storage and screens are added when the payment comes through.')}</p>
+              <p role="status" className="ui3-muted text-xs">
                 {t('Waiting for payment…')}
               </p>
             </>
           )}
           {order.status === 'done' && (
-            <p role="status" className="saved-note">
+            <p role="status" className="text-emerald-700">
               {t('Paid. Your storage and screens are updated.')}
             </p>
           )}
@@ -245,7 +240,7 @@ function BuyDialog({ packs, start, onClose, onDone }: { packs: StoragePack[]; st
             </p>
           )}
           {order.status === 'failed' && (
-            <p className="error" role="alert">
+            <p className="ui3-error-box" role="alert">
               {t('The payment did not go through. The code may have run out or been cancelled.')}
             </p>
           )}
@@ -258,91 +253,98 @@ function BuyDialog({ packs, start, onClose, onDone }: { packs: StoragePack[]; st
     <Dialog
       key="choose"
       open
-      size="sm"
       title={t('Buy more storage or screens')}
-      description={t('Pick one or both. Then pay with a QR code.')}
-      onDismiss={onClose}
+      onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn-outline" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             {t('Cancel')}
-          </button>
-          <button type="button" className="btn-primary" disabled={busy || !canBuy || !shown?.quote} onClick={pay}>
+          </Button>
+          <Button disabled={busy || !canBuy || !shown?.quote} onClick={pay}>
             {t('Pay with QR code')}
-          </button>
+          </Button>
         </>
       }
     >
-      <div className="buy-choices">
-        <label className="buy-choice">
-          <input type="checkbox" checked={storage} onChange={(e) => setStorage(e.target.checked)} />
-          <HardDrive size={16} aria-hidden="true" /> {t('More storage')}
-        </label>
-        {storage && (
-          <div className="buy-fields">
-            {pack ? (
-              <>
-                <Field label={t('Pack')}>
-                  <select className="ctl" value={pack.id} onChange={(e) => setPackID(Number(e.target.value))}>
-                    {packs.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {t('{size} MB, {price} a month', { size: p.size_mb, price: money(p.price_per_month, 'IDR') })}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label={t('How many packs')}>
-                  <select className="ctl" value={packQty} onChange={(e) => setPackQty(Number(e.target.value))}>
-                    {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
-                      <option key={n} value={n}>
-                        {n}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              </>
-            ) : (
-              <p className="muted">{t('No storage packs are for sale yet. Ask your provider.')}</p>
-            )}
-          </div>
-        )}
-        <label className="buy-choice">
-          <input type="checkbox" checked={screens} onChange={(e) => setScreens(e.target.checked)} />
-          <Monitor size={16} aria-hidden="true" /> {t('More screens')}
-        </label>
-        {screens && (
-          <div className="buy-fields">
-            <Field label={t('How many screens')} hint={t('Extra screens last one month.')}>
-              <select className="ctl" value={slots} onChange={(e) => setSlots(Number(e.target.value))}>
-                {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </div>
-        )}
+      <p className="ui3-muted mb-4">{t('Pick one or both. Then pay with a QR code.')}</p>
+      <div className="grid gap-4">
+        <div className="grid gap-3">
+          <label className="ui3-check">
+            <input type="checkbox" checked={storage} onChange={(e) => setStorage(e.target.checked)} />
+            <HardDrive size={16} aria-hidden="true" /> {t('More storage')}
+          </label>
+          {storage && (
+            <div className="grid gap-3 pl-6">
+              {pack ? (
+                <>
+                  <FormField id="qb-pack" label={t('Pack')}>
+                    <select id="qb-pack" className={fieldSelect} value={pack.id} onChange={(e) => setPackID(Number(e.target.value))}>
+                      {packs.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {t('{size} MB, {price} a month', { size: p.size_mb, price: money(p.price_per_month, 'IDR') })}
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+                  <FormField id="qb-packs" label={t('How many packs')}>
+                    <select id="qb-packs" className={fieldSelect} value={packQty} onChange={(e) => setPackQty(Number(e.target.value))}>
+                      {count20.map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+                </>
+              ) : (
+                <p className="ui3-muted">{t('No storage packs are for sale yet. Ask your provider.')}</p>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="grid gap-3">
+          <label className="ui3-check">
+            <input type="checkbox" checked={screens} onChange={(e) => setScreens(e.target.checked)} />
+            <Monitor size={16} aria-hidden="true" /> {t('More screens')}
+          </label>
+          {screens && (
+            <div className="pl-6">
+              <FormField id="qb-screens" label={t('How many screens')} help={t('Extra screens last one month.')}>
+                <select id="qb-screens" className={fieldSelect} value={slots} onChange={(e) => setSlots(Number(e.target.value))}>
+                  {count20.map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            </div>
+          )}
+        </div>
       </div>
-      <div className="buy-total" aria-live="polite">
+      <div className="mt-5 flex items-center justify-between gap-3 border-t border-line pt-4 text-sm" aria-live="polite">
         {!canBuy ? (
-          <span className="muted">{t('Pick storage, screens, or both.')}</span>
+          <span className="ui3-muted">{t('Pick storage, screens, or both.')}</span>
         ) : shown?.error ? (
-          <span className="error">{shown.error}</span>
+          <span className="text-red-600">{shown.error}</span>
         ) : shown?.quote ? (
           <>
-            <span className="muted small">
+            <span className="ui3-muted text-xs">
               {shown.quote.storage_cost > 0 && t('Storage {price}', { price: money(shown.quote.storage_cost, 'IDR') })}
               {shown.quote.storage_cost > 0 && shown.quote.screen_cost > 0 && ' · '}
               {shown.quote.screen_cost > 0 && t('Screens {price}', { price: money(shown.quote.screen_cost, 'IDR') })}
             </span>
-            <strong>{money(shown.quote.total, 'IDR')}</strong>
+            <strong className="text-ink">{money(shown.quote.total, 'IDR')}</strong>
           </>
         ) : (
-          <span className="muted">{t('Working out the price…')}</span>
+          <span className="ui3-muted">{t('Working out the price…')}</span>
         )}
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && (
+        <p className="ui3-error-box mt-3" role="alert">
+          {error}
+        </p>
+      )}
     </Dialog>
   )
 }

@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react'
-import Breadcrumbs from '../components/Breadcrumbs'
-import { LoadMessage } from '../components/AsyncCard'
-import { Card, Field, PageHeader } from '../components/ui'
 import { api, errorText } from '../api'
-import { useLoad } from '../data/useLoad'
+import { LoadMessage } from '../components/LoadMessage'
+import { Panel } from '../components/Panel'
 import { announceBillingChanged, useBillingChanged } from '../data/billingChanged'
+import { useLoad } from '../data/useLoad'
 import { dateTime, money } from '../format'
+import { Button, FormField, PageHeader } from '../kit'
 import { t } from '../i18n'
 
 type Billing = {
@@ -68,17 +68,18 @@ export default function BillingPage() {
   }
 
   return (
-    <>
-      <Breadcrumbs items={[{ label: t('Billing') }]} />
+    <div className="ui3-page">
       <PageHeader title={t('Billing')} subtitle={t('Your wallet, and the months your screens are paid for')} />
-      <div className="row">
-        {!b && <LoadMessage state={billing} failText={t('Could not load your billing.')} />}
-        {b && !b.billed && (
-          <p className="muted">{t('Billing is off for your account, so your screens stay on. Ask your provider if you have questions.')}</p>
-        )}
-        {b && (
-          <Card title={t('Screens')}>
-            <dl className="detail-grid">
+      {!b && (
+        <Panel>
+          <LoadMessage state={billing} failText={t('Could not load your billing.')} />
+        </Panel>
+      )}
+      {b && !b.billed && <p className="ui3-muted">{t('Billing is off for your account, so your screens stay on. Ask your provider if you have questions.')}</p>}
+      {b && (
+        <div className="grid items-start gap-5 xl:grid-cols-2">
+          <Panel title={t('Screens')}>
+            <dl className="ui3-dl">
               <dt>{t('Screens you can have')}</dt>
               <dd>{b.screen_cap}</dd>
               <dt>{t('Extra screens bought')}</dt>
@@ -87,69 +88,71 @@ export default function BillingPage() {
                 {b.extra_until ? ` ${t('until {date}', { date: dateTime(b.extra_until) })}` : ''}
               </dd>
             </dl>
-            <form onSubmit={buyScreens} noValidate>
-              <Field label={t('More screens')}>
-                <select className="ctl" value={slots} onChange={(e) => setSlots(Number(e.target.value))}>
+            <form onSubmit={buyScreens} noValidate className="ui3-stack mt-5">
+              <FormField id="more-screens" label={t('More screens')}>
+                <select id="more-screens" className="ui3-input" value={slots} onChange={(e) => setSlots(Number(e.target.value))}>
                   {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
                     <option key={n} value={n}>
                       {n}
                     </option>
                   ))}
                 </select>
-              </Field>
-              <p className="muted">{t('The price is taken from the wallet. It renews each month while the wallet has credit.')}</p>
-              {screensError && <p className="error" role="alert">{screensError}</p>}
+              </FormField>
+              <p className="ui3-muted">{t('The price is taken from the wallet. It renews each month while the wallet has credit.')}</p>
+              {screensError && <div className="ui3-error-box" role="alert">{screensError}</div>}
               {screensBought && <p role="status">{screensBought}</p>}
-              <button type="submit" className="btn-primary" disabled={screensBusy}>
-                {t('Buy screens')}
-              </button>
+              <div>
+                <Button type="submit" busy={screensBusy}>
+                  {t('Buy screens')}
+                </Button>
+              </div>
             </form>
-          </Card>
-        )}
-        {b && b.billed && (
-          <>
-            <Card title={t('Wallet')}>
-              <dl className="detail-grid">
-                <dt>{t('Balance')}</dt>
-                <dd>{money(b.balance, 'IDR')}</dd>
-                <dt>{t('Price per screen a month')}</dt>
-                <dd>{b.price_per_month ? money(b.price_per_month, 'IDR') : t('Not set yet')}</dd>
-                <dt>{t('Screens')}</dt>
-                <dd>{b.screens}</dd>
-                <dt>{t('Screens with no paid month')}</dt>
-                <dd>{b.off}</dd>
-                <dt>{t('Next paid month ends')}</dt>
-                <dd>{dateTime(b.next_end)}</dd>
-              </dl>
-              <p className="muted">
-                {t('A screen turns off when its paid month ends. If the wallet has enough credit, the month renews by itself.')}
-              </p>
-            </Card>
-            <Card title={t('Buy months')}>
-              <form onSubmit={buy} noValidate>
-                <Field label={t('Months')}>
-                  <select className="ctl" value={months} onChange={(e) => setMonths(Number(e.target.value))}>
-                    {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <p>
-                  {b.screens === 1 ? t('Total for all {n} screen:', { n: b.screens }) : t('Total for all {n} screens:', { n: b.screens })}{' '}
-                  {b.price_per_month ? money(b.price_per_month * b.screens * months, 'IDR') : t('prices are not set yet')}
-                </p>
-                {error && <p className="error" role="alert">{error}</p>}
-                {bought && <p role="status">{bought}</p>}
-                <button type="submit" className="btn-primary" disabled={busy || b.screens === 0 || !b.price_per_month}>
-                  {t('Buy')}
-                </button>
-              </form>
-            </Card>
-          </>
-        )}
-      </div>
-    </>
+          </Panel>
+          {b.billed && (
+            <>
+              <Panel title={t('Wallet')}>
+                <dl className="ui3-dl">
+                  <dt>{t('Balance')}</dt>
+                  <dd>{money(b.balance, 'IDR')}</dd>
+                  <dt>{t('Price per screen a month')}</dt>
+                  <dd>{b.price_per_month ? money(b.price_per_month, 'IDR') : t('Not set yet')}</dd>
+                  <dt>{t('Screens')}</dt>
+                  <dd>{b.screens}</dd>
+                  <dt>{t('Screens with no paid month')}</dt>
+                  <dd>{b.off}</dd>
+                  <dt>{t('Next paid month ends')}</dt>
+                  <dd>{dateTime(b.next_end)}</dd>
+                </dl>
+                <p className="ui3-muted mt-4">{t('A screen turns off when its paid month ends. If the wallet has enough credit, the month renews by itself.')}</p>
+              </Panel>
+              <Panel title={t('Buy months')}>
+                <form onSubmit={buy} noValidate className="ui3-stack">
+                  <FormField id="billing-months" label={t('Months')}>
+                    <select id="billing-months" className="ui3-input" value={months} onChange={(e) => setMonths(Number(e.target.value))}>
+                      {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+                  <p>
+                    {b.screens === 1 ? t('Total for all {n} screen:', { n: b.screens }) : t('Total for all {n} screens:', { n: b.screens })}{' '}
+                    {b.price_per_month ? money(b.price_per_month * b.screens * months, 'IDR') : t('prices are not set yet')}
+                  </p>
+                  {error && <div className="ui3-error-box" role="alert">{error}</div>}
+                  {bought && <p role="status">{bought}</p>}
+                  <div>
+                    <Button type="submit" busy={busy} disabled={b.screens === 0 || !b.price_per_month}>
+                      {t('Buy')}
+                    </Button>
+                  </div>
+                </form>
+              </Panel>
+            </>
+          )}
+        </div>
+      )}
+    </div>
   )
 }

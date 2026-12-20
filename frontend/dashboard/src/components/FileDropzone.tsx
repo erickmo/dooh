@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import { Film, ImageIcon, UploadCloud, X } from 'lucide-react'
-import '../styles/cd-content.css'
 import { t } from '../i18n'
 
 export type FileDropzoneProps = {
@@ -30,20 +29,20 @@ const VIDEO_ADDRESS = /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i
 function Thumb({ src, video }: { src?: string; video: boolean }) {
   const [broken, setBroken] = useState(false)
   if (!src || broken) {
-    return <span className="cd-thumb cd-thumb-icon" aria-hidden="true">{video ? <Film size={26} /> : <ImageIcon size={26} />}</span>
+    return <span className="grid size-16 shrink-0 place-items-center rounded-md bg-sunken text-muted" aria-hidden="true">{video ? <Film size={26} /> : <ImageIcon size={26} />}</span>
   }
   if (video) {
     return (
-      <span className="cd-thumb">
+      <span className="relative block h-16 w-24 shrink-0 overflow-hidden rounded-md bg-sunken">
         {/* the first frame is the preview; #t= makes some browsers draw it */}
-        <video src={`${src}#t=0.1`} muted playsInline preload="metadata" onError={() => setBroken(true)} />
-        <span className="cd-thumb-badge"><Film size={12} /> {t('Video')}</span>
+        <video src={`${src}#t=0.1`} muted playsInline preload="metadata" className="size-full object-cover" onError={() => setBroken(true)} />
+        <span className="absolute bottom-1 left-1 inline-flex items-center gap-1 rounded bg-ink/70 px-1.5 py-0.5 text-[11px] text-white"><Film size={12} /> {t('Video')}</span>
       </span>
     )
   }
   return (
-    <span className="cd-thumb">
-      <img src={src} alt="" onError={() => setBroken(true)} />
+    <span className="block size-16 shrink-0 overflow-hidden rounded-md bg-sunken">
+      <img src={src} alt="" className="size-full object-cover" onError={() => setBroken(true)} />
     </span>
   )
 }
@@ -87,7 +86,7 @@ export default function FileDropzone({ label, file, onFile, onReject, accept, ac
 
   return (
     <div
-      className={`cd-drop ${over ? 'is-over' : ''} ${shown ? 'has-file' : ''}`}
+      className={`relative rounded-lg border border-dashed bg-surface p-3 transition-colors ${over ? 'border-brand bg-brand-soft' : 'border-slate-300'}`}
       onDragEnter={(e) => {
         e.preventDefault()
         setOver(true)
@@ -101,7 +100,7 @@ export default function FileDropzone({ label, file, onFile, onReject, accept, ac
       <div
         role="button"
         tabIndex={0}
-        className="cd-drop-area"
+        className="flex cursor-pointer items-center gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
         aria-label={t('{label}: drop a file here, or press Enter to browse', { label })}
         onClick={() => inputRef.current?.click()}
         onKeyDown={onKey}
@@ -109,26 +108,26 @@ export default function FileDropzone({ label, file, onFile, onReject, accept, ac
         {shown ? (
           <>
             <Thumb key={file ? preview : currentUrl} src={file ? preview : currentUrl} video={video} />
-            <span className="cd-drop-text">
-              <span className="cd-drop-name">{name}</span>
-              <span className="cd-drop-sub">
+            <span className="grid min-w-0 gap-0.5 text-sm">
+              <span className="truncate font-medium text-ink">{name}</span>
+              <span className="text-xs text-muted">
                 {file ? t('Saved when you press Save.') + ' ' : ''}{t('Drop another file here, or click to change it.')}
               </span>
-              {hint && <span className="cd-drop-hint">{hint}</span>}
+              {hint && <span className="text-xs text-muted">{hint}</span>}
             </span>
           </>
         ) : (
           <>
-            <span className="cd-drop-icon" aria-hidden="true"><UploadCloud size={22} /></span>
-            <span className="cd-drop-text cd-drop-center">
-              <span className="cd-drop-name"><strong>{t('Click to choose a file')}</strong> {t('or drag it here')}</span>
-              {hint && <span className="cd-drop-hint">{hint}</span>}
+            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-sunken text-muted" aria-hidden="true"><UploadCloud size={22} /></span>
+            <span className="grid min-w-0 gap-0.5 text-sm">
+              <span className="text-body"><strong className="text-ink">{t('Click to choose a file')}</strong> {t('or drag it here')}</span>
+              {hint && <span className="text-xs text-muted">{hint}</span>}
             </span>
           </>
         )}
       </div>
       {file && (
-        <button type="button" className="icon-btn small cd-drop-remove" aria-label={t('Remove {name}', { name: file.name })} onClick={() => onFile(undefined)}>
+        <button type="button" className="absolute right-2 top-2 grid size-7 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink" aria-label={t('Remove {name}', { name: file.name })} onClick={() => onFile(undefined)}>
           <X size={14} />
         </button>
       )}

@@ -1,52 +1,65 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { NavLink, useNavigate } from 'react-router'
-import { ChevronDown, KeyRound, LayoutDashboard, LogOut, Menu, Search, User, X } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { ChevronDown, KeyRound, LayoutDashboard, LogOut, Search, User } from 'lucide-react'
 import { clearToken } from '../auth'
+import { useDialogUrl } from '../data/dialogUrl'
+import { Drawer, Icon, useMediaQuery } from '../kit'
 import { t } from '../i18n'
 import Logo from './Logo'
 import LangSwitch from './LangSwitch'
 import QuotaBar from './QuotaBar'
-import SidebarGroup from './SidebarGroup'
-import { NAV_GROUPS } from './navGroups'
 import PasswordDialog from './PasswordDialog'
-import { useDialogUrl } from '../data/dialogUrl'
+import { NAV_GROUPS } from './navGroups'
 
-// Sidebar and top bar from the ui1 template (ui1/desktop components/AppShell.tsx), trimmed to this client area.
-// Top bar: "Jump to page" search, and the account menu (language, Password, Log out).
-// Messages and notifications are not in this app yet, so they are not shown.
+// Page frame from the UI3 standard (ui3 kit AppShell), with this client area's extras in the top bar:
+// "Jump to page" search, the storage and screens chips, and the account menu (language, Change password, Log out).
+// The sidebar folds to icons on wide screens. The choice is kept in this browser.
+const SIDEBAR_KEY = 'promo.sidebar'
+
+// Labels here are already translated (navGroups.ts translates when it loads), so they are not translated again.
+const DASHBOARD = { to: '/dashboard', label: t('Dashboard') }
 const PAGES = [
-  { to: '/dashboard', label: t('Dashboard') },
+  DASHBOARD,
   ...NAV_GROUPS.flatMap((group) => group.items.map((item) => ({ to: item.to, label: item.label }))),
   { to: '/password', label: t('Password') },
 ]
 
+function navActive(to: string, pathname: string) {
+  return pathname === to || pathname.startsWith(`${to}/`)
+}
+
+function readCollapsed() {
+  try {
+    return localStorage.getItem(SIDEBAR_KEY) === 'collapsed'
+  } catch {
+    return false
+  }
+}
+
 export default function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
-  const { dialog, open: openDialog, close: closeDialog } = useDialogUrl()
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
+  const { pathname } = useLocation()
+  const { dialog, close: closeDialog, open: openDialog } = useDialogUrl()
   const [menuOpen, setMenuOpen] = useState(false)
-  const menuRef = useRef<HTMLDivElement>(null)
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+  const [query, setQuery] = useState('')
+  const small = useMediaQuery('(max-width: 899px)')
+  const folded = collapsed && !small
 
   const q = query.trim().toLowerCase()
   const matches = q ? PAGES.filter((p) => p.label.toLowerCase().includes(q)) : []
+  const current = PAGES.find((p) => navActive(p.to, pathname)) ?? DASHBOARD
 
-  // The account menu closes on a click outside it, or on Escape.
-  useEffect(() => {
-    if (!menuOpen) return
-    function onDown(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false)
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setMenuOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [menuOpen])
+  function toggleSidebar() {
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem(SIDEBAR_KEY, c ? 'open' : 'collapsed')
+      } catch {
+        // storage blocked: the choice lasts for this page view only
+      }
+      return !c
+    })
+  }
 
   function jump(to: string) {
     setQuery('')
@@ -58,118 +71,167 @@ export default function AppShell({ children }: { children: ReactNode }) {
     navigate('/login', { replace: true })
   }
 
-  return (
-    <div className="frame">
-      <aside className={`sidebar ${open ? 'open' : ''}`}>
-        <div className="sidebar-head">
-          <div>
-            <Logo />
-            <p className="muted small">Promo Display</p>
-          </div>
-          <button type="button" className="icon-btn mobile-only" onClick={() => setOpen(false)} aria-label={t('Close menu')}>
-            <X size={18} />
-          </button>
+  const sidebar = (onNavigate?: () => void) => (
+    <>
+      <div className="ui3-brand">
+        <span className="ui3-brand__mark" aria-hidden="true">
+          <Logo height={22} />
+        </span>
+        <span className="ui3-brand__text">
+          <span>{t('Promo Display')}</span>
+          <small>{t('Client area')}</small>
+        </span>
+      </div>
+      <nav className="ui3-nav" aria-label={t('Main menu')}>
+        <div className="ui3-nav__group">
+          <Link to={DASHBOARD.to} title={DASHBOARD.label} aria-label={DASHBOARD.label} onClick={onNavigate} aria-current={navActive(DASHBOARD.to, pathname) ? 'page' : undefined}>
+            <span className="ui3-nav__icon">
+              <LayoutDashboard size={16} />
+            </span>
+            <span>{DASHBOARD.label}</span>
+          </Link>
         </div>
-
-        <p className="nav-label">{t('Menu')}</p>
-        <nav>
-          <NavLink to="/dashboard" title={t('Dashboard')} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} onClick={() => setOpen(false)}>
-            <LayoutDashboard size={18} />
-            <span>{t('Dashboard')}</span>
-          </NavLink>
-        </nav>
-
         {NAV_GROUPS.map((group) => (
-          <SidebarGroup key={group.title} group={group} onNavigate={() => setOpen(false)} />
-        ))}
-
-        <p className="nav-label">{t('General')}</p>
-        <nav>
-          <button type="button" className="nav-item" onClick={onLogout} title={t('Log out')}>
-            <LogOut size={18} />
-            <span>{t('Log out')}</span>
-          </button>
-        </nav>
-      </aside>
-      {open && <button type="button" className="scrim" aria-label={t('Close menu')} onClick={() => setOpen(false)} />}
-
-      <main className="main">
-        <header className="topbar">
-          <button type="button" className="icon-btn mobile-only" onClick={() => setOpen(true)} aria-label={t('Open menu')}>
-            <Menu size={18} />
-          </button>
-          <div className="jump">
-            <label className="search">
-              <Search size={16} />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && matches[0]) jump(matches[0].to)
-                  if (e.key === 'Escape') setQuery('')
-                }}
-                placeholder={t('Jump to page')}
-                aria-label={t('Jump to page')}
-              />
-            </label>
-            {matches.length > 0 && (
-              <ul className="jump-list">
-                {matches.map((p) => (
-                  <li key={p.to}>
-                    <button type="button" onClick={() => jump(p.to)}>
-                      {p.label}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+          <div key={group.title} className="ui3-nav__group">
+            <div className="ui3-nav__label">{group.title}</div>
+            {group.items.map((item) => (
+              <Link key={item.to} to={item.to} title={item.label} aria-label={item.label} onClick={onNavigate} aria-current={navActive(item.to, pathname) ? 'page' : undefined}>
+                <span className="ui3-nav__icon">
+                  <item.icon size={16} />
+                </span>
+                <span>{item.label}</span>
+              </Link>
+            ))}
           </div>
-          <div className="top-actions">
-            <QuotaBar />
-            <div className="user-menu" ref={menuRef}>
+        ))}
+      </nav>
+    </>
+  )
+
+  return (
+    <div className={folded ? 'ui3-shell ui3-shell--collapsed' : 'ui3-shell'}>
+      {!small && <aside className="ui3-sidebar" aria-label={t('Sidebar')}>{sidebar()}</aside>}
+      <Drawer open={small && menuOpen} onClose={() => setMenuOpen(false)} title={t('Promo Display')} side="left">
+        <div className="ui3-sidebar ui3-sidebar--drawer">{sidebar(() => setMenuOpen(false))}</div>
+      </Drawer>
+      <div className="ui3-main">
+        <header className="ui3-topbar">
+          <div className="ui3-topbar__left">
+            <button type="button" className="ui3-btn ui3-btn--secondary ui3-btn--icon ui3-menu-btn" aria-label={t('Open menu')} onClick={() => setMenuOpen(true)}>
+              <Icon name="menu" size={16} />
+            </button>
+            {!small && (
               <button
                 type="button"
-                className="user-trigger"
-                aria-label={t('Account menu')}
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-                onClick={() => setMenuOpen((o) => !o)}
+                className="ui3-btn ui3-btn--secondary ui3-btn--icon"
+                aria-label={collapsed ? t('Expand sidebar') : t('Collapse sidebar')}
+                aria-expanded={!collapsed}
+                title={collapsed ? t('Expand sidebar') : t('Collapse sidebar')}
+                onClick={toggleSidebar}
               >
-                <span className="avatar" aria-hidden="true">
-                  <User size={18} />
-                </span>
-                <span className="user-trigger-label">{t('Your account')}</span>
-                <ChevronDown size={16} className="user-trigger-chev" aria-hidden="true" />
+                <Icon name={collapsed ? 'right' : 'left'} size={16} />
               </button>
-              {menuOpen && (
-                <div className="user-dropdown" role="menu">
-                  <p className="dropdown-head">{t('Your account')}</p>
-                  <div className="dropdown-lang" role="none">
-                    <LangSwitch />
-                  </div>
-                  <button
-                    role="menuitem"
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false)
-                      openDialog('change-password')
-                    }}
-                  >
-                    <KeyRound size={16} aria-hidden="true" />
-                    {t('Change password')}
-                  </button>
-                  <button role="menuitem" type="button" className="danger" onClick={onLogout}>
-                    <LogOut size={16} aria-hidden="true" />
-                    {t('Log out')}
-                  </button>
-                </div>
+            )}
+            <span className="ui3-topbar__title" aria-current="page">
+              {current.label}
+            </span>
+          </div>
+          <div className="ui3-topbar__right">
+            <div className="jump">
+              <label className="ui3-topsearch">
+                <Search size={14} aria-hidden="true" />
+                <span className="ui3-sr-only">{t('Jump to page')}</span>
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && matches[0]) jump(matches[0].to)
+                    if (e.key === 'Escape') setQuery('')
+                  }}
+                  placeholder={t('Jump to page')}
+                />
+              </label>
+              {matches.length > 0 && (
+                <ul className="ui3-user__menu jump-list" role="menu">
+                  {matches.map((p) => (
+                    <li key={p.to}>
+                      <button type="button" role="menuitem" onClick={() => jump(p.to)}>
+                        {p.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
+            <QuotaBar />
+            <AccountMenu onChangePassword={() => openDialog('change-password')} onLogout={onLogout} />
           </div>
         </header>
         {children}
-      </main>
+      </div>
       {dialog === 'change-password' && <PasswordDialog onClose={closeDialog} />}
+    </div>
+  )
+}
+
+function AccountMenu({ onChangePassword, onLogout }: { onChangePassword: () => void; onLogout: () => void }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  // Closes on a click outside the menu, or on Escape.
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  return (
+    <div className="ui3-user" ref={ref}>
+      <button type="button" className="ui3-user__btn" aria-label={t('Account menu')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span className="ui3-avatar" aria-hidden="true">
+          <User size={16} />
+        </span>
+        <span className="ui3-user__meta">
+          <strong>{t('Your account')}</strong>
+        </span>
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="ui3-user__menu" role="menu">
+          <div className="ui3-user__menu-head">
+            <strong>{t('Your account')}</strong>
+          </div>
+          <div className="dropdown-lang" role="none">
+            <LangSwitch />
+          </div>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              onChangePassword()
+            }}
+          >
+            <KeyRound size={16} aria-hidden="true" />
+            {t('Change password')}
+          </button>
+          <button role="menuitem" type="button" className="danger" onClick={onLogout}>
+            <LogOut size={16} aria-hidden="true" />
+            {t('Log out')}
+          </button>
+        </div>
+      )}
     </div>
   )
 }

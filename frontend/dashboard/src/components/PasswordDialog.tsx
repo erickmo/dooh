@@ -1,15 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { Check, CircleCheck, Eye, EyeOff, KeyRound } from 'lucide-react'
-import Dialog from './Dialog'
-import { Field } from './ui'
 import { api, errorText } from '../api'
+import { Button, Dialog, FormField, Icon, TextInput } from '../kit'
 import { t } from '../i18n'
 
 // One message per field: each one sits under the field it is about. The last one is for the whole form (for example a wrong current password from the server).
 type Errors = { current?: string; password?: string; again?: string; form?: string }
 
-// Change this client's own password. It opens over any page (?dialog=change-password), from the account menu or the Password page.
-// The current password must be right first. The new password needs 8 characters or more, and must be typed twice the same.
 export default function PasswordDialog({ onClose }: { onClose: () => void }) {
   const [current, setCurrent] = useState('')
   const [password, setPassword] = useState('')
@@ -51,90 +48,75 @@ export default function PasswordDialog({ onClose }: { onClose: () => void }) {
 
   if (done) {
     return (
-      <Dialog
-        key="done"
-        open
-        size="sm"
-        title={t('Password changed')}
-        onDismiss={onClose}
-        footer={
-          <button type="button" className="btn-primary" onClick={onClose}>
-            {t('Done')}
-          </button>
-        }
-      >
-        <div className="pw-done">
-          <CircleCheck size={40} aria-hidden="true" />
+      <Dialog key="done" open title={t('Password changed')} onClose={onClose} footer={<Button onClick={onClose}>{t('Done')}</Button>}>
+        <div className="grid justify-items-center gap-3 py-4 text-center">
+          <CircleCheck size={40} aria-hidden="true" className="text-emerald-600" />
           <p>{t('Use the new password the next time you sign in.')}</p>
         </div>
       </Dialog>
     )
   }
 
+  const type = show ? 'text' : 'password'
   const toggle = (
-    <button
-      type="button"
-      className="pw-toggle"
-      onClick={() => setShow((s) => !s)}
-      aria-label={show ? t('Hide passwords') : t('Show passwords')}
-      aria-pressed={show}
-    >
-      {show ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+    <button type="button" className="ui3-input-icon__toggle" onClick={() => setShow((s) => !s)} aria-label={show ? t('Hide passwords') : t('Show passwords')} aria-pressed={show}>
+      {show ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
     </button>
   )
-  const type = show ? 'text' : 'password'
 
   return (
     <Dialog
       open
-      size="sm"
       title={t('Change password')}
-      description={t('Enter your current password, then choose a new one.')}
-      onDismiss={onClose}
+      onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn-outline" data-cancel onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             {t('Cancel')}
-          </button>
-          <button type="submit" form="password-form" className="btn-primary" disabled={busy}>
+          </Button>
+          <Button type="submit" form="password-form" busy={busy}>
             {t('Save password')}
-          </button>
+          </Button>
         </>
       }
     >
-      <form id="password-form" onSubmit={onSubmit} noValidate className="pw-form">
-        <div className="pw-head" aria-hidden="true">
-          <span className="pw-icon">
-            <KeyRound size={18} />
-          </span>
+      <p className="ui3-muted mb-4">{t('Enter your current password, then choose a new one.')}</p>
+      <form id="password-form" onSubmit={onSubmit} noValidate className="grid gap-4">
+        <div className="grid size-10 place-items-center rounded-full bg-brand-soft text-brand" aria-hidden="true">
+          <KeyRound size={18} />
         </div>
-        <Field label={t('Current password')} error={errors.current}>
-          <span className="pw-input">
-            <input className="ctl" type={type} autoComplete="current-password" value={current} onChange={(e) => { setCurrent(e.target.value); clear('current') }} />
+        <FormField id="pw-current" label={t('Current password')} error={errors.current}>
+          <div className="ui3-input-icon">
+            <TextInput id="pw-current" type={type} autoComplete="current-password" invalid={!!errors.current} value={current} onChange={(e) => { setCurrent(e.target.value); clear('current') }} />
             {toggle}
-          </span>
-        </Field>
-        <Field label={t('New password')} error={errors.password} hint={errors.password ? undefined : t('At least 8 characters.')}>
-          <span className="pw-input">
-            <input className="ctl" type={type} autoComplete="new-password" value={password} onChange={(e) => { setPassword(e.target.value); clear('password') }} />
+          </div>
+        </FormField>
+        <FormField id="pw-new" label={t('New password')} error={errors.password} help={errors.password ? undefined : t('At least 8 characters.')}>
+          <div className="ui3-input-icon">
+            <TextInput id="pw-new" type={type} autoComplete="new-password" invalid={!!errors.password} value={password} onChange={(e) => { setPassword(e.target.value); clear('password') }} />
             {toggle}
-          </span>
-        </Field>
-        <Field label={t('Type the new password again')} error={errors.again}>
-          <span className="pw-input">
-            <input className="ctl" type={type} autoComplete="new-password" value={again} onChange={(e) => { setAgain(e.target.value); clear('again') }} />
+          </div>
+        </FormField>
+        <FormField id="pw-again" label={t('Type the new password again')} error={errors.again}>
+          <div className="ui3-input-icon">
+            <TextInput id="pw-again" type={type} autoComplete="new-password" invalid={!!errors.again} value={again} onChange={(e) => { setAgain(e.target.value); clear('again') }} />
             {toggle}
-          </span>
-        </Field>
-        <ul className="pw-rules" aria-live="polite">
-          <li className={longEnough ? 'ok' : ''}>
+          </div>
+        </FormField>
+        <ul className="grid gap-1 text-xs text-muted" aria-live="polite">
+          <li className={`flex items-center gap-1.5 ${longEnough ? 'text-emerald-700' : ''}`}>
             <Check size={14} aria-hidden="true" /> {t('At least 8 characters')}
           </li>
-          <li className={matches ? 'ok' : ''}>
+          <li className={`flex items-center gap-1.5 ${matches ? 'text-emerald-700' : ''}`}>
             <Check size={14} aria-hidden="true" /> {t('Both new passwords match')}
           </li>
         </ul>
-        {errors.form && <p className="error" role="alert">{errors.form}</p>}
+        {errors.form && (
+          <p className="ui3-error-box" role="alert">
+            <Icon name="alert" size={15} />
+            {errors.form}
+          </p>
+        )}
       </form>
     </Dialog>
   )

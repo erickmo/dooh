@@ -1,0 +1,18 @@
+import type { ButtonHTMLAttributes } from 'react';
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  size?: 'default' | 'small' | 'icon';
+  busy?: boolean;
+}
+
+export function Button({ variant = 'primary', size = 'default', busy, className = '', children, disabled, ...rest }: ButtonProps) {
+  const cls = ['ui3-btn', variant !== 'primary' && `ui3-btn--${variant}`, size !== 'default' && `ui3-btn--${size}`, className]
+    .filter(Boolean)
+    .join(' ');
+  return (
+    <button className={cls} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
+      {busy ? 'Please wait…' : children}
+    </button>
+  );
+}

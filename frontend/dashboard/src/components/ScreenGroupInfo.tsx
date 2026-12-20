@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowDown, Info, Layers, Monitor } from 'lucide-react'
-import Dialog from './Dialog'
+import { Button, Dialog } from '../kit'
 import '../styles/screen-group-info.css'
 import { t } from '../i18n'
 
@@ -20,14 +20,10 @@ export default function ScreenGroupInfo() {
       </button>
       <Dialog
         open={open}
-        size="lg"
+        wide
         title={t('How a screen group and its screens connect')}
-        onDismiss={() => setOpen(false)}
-        footer={
-          <button type="button" className="btn-primary" onClick={() => setOpen(false)}>
-            {t('Got it')}
-          </button>
-        }
+        onClose={() => setOpen(false)}
+        footer={<Button onClick={() => setOpen(false)}>{t('Got it')}</Button>}
       >
         <div className="sgi">
           <div className="sgi-group">

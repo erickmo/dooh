@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Layers, Monitor, Palette } from 'lucide-react'
-import Dialog from './Dialog'
+import { Button, Dialog } from '../kit'
 import { sectionTag } from '../data/sections'
 import { styleLabel, styleOf } from '../data/styles'
 import { count } from '../format'
@@ -27,19 +27,18 @@ export default function TplPreviewDialog({ template, description, onClose }: { t
   return (
     <Dialog
       open={template !== null}
-      size="lg"
+      wide
+      onClose={onClose}
       title={template ? template.name : ''}
-      description={t('How this look shows on a screen, with sample promos.')}
-      closeLabel={t('Close preview')}
-      onDismiss={onClose}
       footer={
-        <button type="button" className="btn-outline" onClick={onClose}>
+        <Button variant="secondary" onClick={onClose}>
           {t('Close')}
-        </button>
+        </Button>
       }
     >
       {template && (
-        <div className="tpl-preview">
+        <div className="grid gap-4">
+          <p className="ui3-muted">{t('How this look shows on a screen, with sample promos.')}</p>
           <div className="tpl-preview-screen">
             {/* key: a fresh picture per look, so a missing one for the last look does not stick */}
             <TplThumb key={template.id} t={template} large />
@@ -58,7 +57,7 @@ export default function TplPreviewDialog({ template, description, onClose }: { t
               <Monitor size={14} aria-hidden /> {template.screen_count === 0 ? t('Not on any screen yet') : t('Used on {count}', { count: count(template.screen_count, 'screen', 'screens') })}
             </li>
           </ul>
-          <p className="muted small">{t('The pictures and prices here are samples. Your screens show your own promos.')}</p>
+          <p className="ui3-muted text-xs">{t('The pictures and prices here are samples. Your screens show your own promos.')}</p>
         </div>
       )}
     </Dialog>

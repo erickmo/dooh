@@ -18,9 +18,9 @@ export default function ColorPicker({ label, value, options, onChange, hint, err
   const current = options.find((o) => o.value === value)
   const custom = value !== '' && !current
   return (
-    <fieldset className="group-field">
-      <legend>{label}</legend>
-      <div className="color-picker" role="radiogroup" aria-label={label}>
+    <fieldset className="grid gap-2">
+      <legend className="text-xs font-medium text-body">{label}</legend>
+      <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={label}>
         {options.map((o) => {
           const selected = o.value === value
           return (
@@ -31,21 +31,28 @@ export default function ColorPicker({ label, value, options, onChange, hint, err
               aria-checked={selected}
               aria-label={o.label}
               title={o.label}
-              className={`swatch${o.value ? '' : ' swatch-default'}${selected ? ' selected' : ''}`}
+              className={`size-7 rounded-full border ${selected ? 'ring-2 ring-brand ring-offset-2' : 'border-line'} ${o.value ? '' : 'bg-[linear-gradient(135deg,#fff_49%,#cbd5e1_50%)]'}`}
               style={o.value ? { background: o.value } : undefined}
               onClick={() => onChange(o.value)}
             />
           )
         })}
-        <label className={`swatch swatch-custom${custom ? ' selected' : ''}`} title={t('Any color')} style={custom ? { background: value } : undefined}>
-          <input type="color" value={value || '#ffffff'} aria-label={t('{label}: any color', { label })} onChange={(e) => onChange(e.target.value)} />
+        <label
+          className={`relative grid size-7 cursor-pointer place-items-center overflow-hidden rounded-full border border-dashed border-slate-400 text-[10px] text-muted ${custom ? 'ring-2 ring-brand ring-offset-2' : ''}`}
+          title={t('Any color')}
+          style={custom ? { background: value } : undefined}
+        >
+          +
+          <input type="color" className="absolute inset-0 size-full cursor-pointer opacity-0" value={value || '#ffffff'} aria-label={t('{label}: any color', { label })} onChange={(e) => onChange(e.target.value)} />
         </label>
       </div>
-      <span className="color-code small">{current ? (current.value ? `${current.label} ${current.value}` : current.label) : value}</span>
+      <span className="ui3-muted text-xs">{current ? (current.value ? `${current.label} ${current.value}` : current.label) : value}</span>
       {error ? (
-        <span className="err" role="alert">{error}</span>
+        <span className="text-xs text-red-600" role="alert">
+          {error}
+        </span>
       ) : (
-        hint && <span className="hint muted small">{hint}</span>
+        hint && <span className="ui3-muted text-xs">{hint}</span>
       )}
     </fieldset>
   )

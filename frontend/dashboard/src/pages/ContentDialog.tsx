@@ -1,18 +1,16 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { CalendarDays, ImageIcon, LayoutGrid, Megaphone, Monitor, ShoppingBag, Tag, Type } from 'lucide-react'
-import Dialog from '../components/Dialog'
-import Select from '../components/Select'
 import FileDropzone from '../components/FileDropzone'
 import CdDateTimeField from '../components/CdDateTimeField'
 import Switch from '../components/Switch'
+import Pick from '../components/Pick'
 import BnBannerFields from '../components/BnBannerFields'
 import { BN_ZONES } from '../components/BnBanner'
-import { Field } from '../components/ui'
 import { api, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
 import type { BannerFormat, BannerPosition, Content, ContentKind, Section, Screen, TimeZone } from '../types'
+import { Button, Dialog, FormField, TextInput } from '../kit'
 import '../styles/bn-banner.css'
-import '../styles/cd-content.css'
 import { t } from '../i18n'
 
 // The picture limit and types match the server: JPEG, PNG or WebP, 5 MB or less. The server checks the file again.
@@ -176,25 +174,56 @@ export default function ContentDialog({
     }
   }
 
+  // One labelled section of the form: a legend with its icon, then the fields in two columns.
+  const section = (icon: ReactNode, title: string, body: ReactNode) => (
+    <fieldset className="grid gap-4 rounded-lg border border-line p-4">
+      <legend className="flex items-center gap-2 px-1 text-sm font-semibold text-ink">
+        <span className="text-brand" aria-hidden="true">
+          {icon}
+        </span>
+        {title}
+      </legend>
+      {body}
+    </fieldset>
+  )
+  const grid = 'grid gap-4 md:grid-cols-2'
+
   return (
     <Dialog
       open
+      wide
       title={content ? (banner ? t('Edit banner') : t('Edit promo slide')) : t('New slide')}
-      description={t('Fill in what the slide shows. Fields marked * are needed.')}
-      onDismiss={onClose}
-      size="lg"
+      onClose={onClose}
+      footer={
+        <>
+          {content && onDelete && (
+            <Button variant="danger" onClick={onDelete}>
+              {t('Delete')}
+            </Button>
+          )}
+          <Button variant="secondary" onClick={onClose}>
+            {t('Cancel')}
+          </Button>
+          <Button type="submit" form="content-form" busy={busy}>
+            {t('Save')}
+          </Button>
+        </>
+      }
     >
-      <form id="content-form" className="cd-form" onSubmit={onSubmit} noValidate>
+      <p className="ui3-muted mb-5">{t('Fill in what the slide shows. Fields marked * are needed.')}</p>
+      <form id="content-form" className="grid gap-5" onSubmit={onSubmit} noValidate>
         {content ? (
-          <p className="bn-kind-fixed">
-            <span className="cd-legend-icon" aria-hidden="true">{banner ? <Megaphone size={16} /> : <ShoppingBag size={16} />}</span>
+          <p className="flex items-center gap-2 text-sm text-body">
+            <span className="text-brand" aria-hidden="true">
+              {banner ? <Megaphone size={16} /> : <ShoppingBag size={16} />}
+            </span>
             <span>
               {t('Kind of content:')} <strong>{banner ? t('Banner') : t('Product promo')}</strong>
             </span>
           </p>
         ) : (
-          <fieldset className="cd-section">
-            <legend className="cd-legend">{t('What kind of content is this?')}</legend>
+          <fieldset className="grid gap-3 rounded-lg border border-line p-4">
+            <legend className="px-1 text-sm font-semibold text-ink">{t('What kind of content is this?')}</legend>
             <div className="bn-kinds">
               {KINDS.map((k) => (
                 <label key={k.value} className={`bn-kind${draft.kind === k.value ? ' is-on' : ''}`}>
@@ -213,20 +242,18 @@ export default function ContentDialog({
 
         {banner ? (
           <>
-            <fieldset className="cd-section">
-              <legend className="cd-legend"><span className="cd-legend-icon" aria-hidden="true"><Type size={16} /></span>{t('What the banner says')}</legend>
-              <div className="cd-grid">
-                <Field label={t('Label')} required hint={t('The big text of the banner. 1 to 100 characters.')}>
-                  <input className="ctl" value={draft.name} maxLength={100} placeholder={t('For example Free parking for members')} onChange={(e) => set('name', e.target.value)} />
-                </Field>
-                <Field label={t('Caption')} hint={t('Smaller text under the label. Up to 200 characters. Leave empty if there is none.')}>
-                  <input className="ctl" value={draft.caption} maxLength={200} placeholder={t('For example Show your card at the gate')} onChange={(e) => set('caption', e.target.value)} />
-                </Field>
-              </div>
-            </fieldset>
+            {section(<Type size={16} />, t('What the banner says'),
+              <div className={grid}>
+                <FormField id="ct-label" label={t('Label')} required help={t('The big text of the banner. 1 to 100 characters.')}>
+                  <TextInput id="ct-label" value={draft.name} maxLength={100} placeholder={t('For example Free parking for members')} onChange={(e) => set('name', e.target.value)} />
+                </FormField>
+                <FormField id="ct-caption" label={t('Caption')} help={t('Smaller text under the label. Up to 200 characters. Leave empty if there is none.')}>
+                  <TextInput id="ct-caption" value={draft.caption} maxLength={200} placeholder={t('For example Show your card at the gate')} onChange={(e) => set('caption', e.target.value)} />
+                </FormField>
+              </div>,
+            )}
 
-            <fieldset className="cd-section">
-              <legend className="cd-legend"><span className="cd-legend-icon" aria-hidden="true"><Monitor size={16} /></span>{t('Size and place on the screen')}</legend>
+            {section(<Monitor size={16} />, t('Size and place on the screen'),
               <BnBannerFields
                 label={draft.name.trim()}
                 caption={draft.caption.trim()}
@@ -234,59 +261,55 @@ export default function ContentDialog({
                 position={draft.banner_position}
                 onFormat={(v) => set('banner_format', v)}
                 onPosition={(v) => set('banner_position', v)}
-              />
-            </fieldset>
+              />,
+            )}
           </>
         ) : (
           <>
-            <fieldset className="cd-section">
-              <legend className="cd-legend"><span className="cd-legend-icon" aria-hidden="true"><LayoutGrid size={16} /></span>{t('Where it shows')}</legend>
-              <div className="cd-grid">
-                <Field label={t('Section of the group')} full hint={t('Every screen in this group can show the slide. A screen set to one section, or a two-grid screen, shows only the slides of its chosen sections.')}>
-                  <Select
+            {section(<LayoutGrid size={16} />, t('Where it shows'),
+              <div className={grid}>
+                <FormField id="ct-section" label={t('Section of the group')} span={2} help={t('Every screen in this group can show the slide. A screen set to one section, or a two-grid screen, shows only the slides of its chosen sections.')}>
+                  <Pick
+                    id="ct-section"
+                    label={t('Section of the group')}
                     options={[{ value: '0', label: t('No section') }, ...sections.map((s) => ({ value: String(s.id), label: s.name }))]}
                     value={draft.section_id}
                     onChange={(v) => set('section_id', v)}
-                    searchable={false}
-                    ariaLabel={t('Section of the group')}
                   />
-                </Field>
-              </div>
-            </fieldset>
+                </FormField>
+              </div>,
+            )}
 
-            <fieldset className="cd-section">
-              <legend className="cd-legend"><span className="cd-legend-icon" aria-hidden="true"><Type size={16} /></span>{t('What the slide says')}</legend>
-              <div className="cd-grid">
-                <Field label={t('Product name')} required hint={t('Shown under the headline. 1 to 100 characters.')}>
-                  <input className="ctl" value={draft.name} placeholder={t('For example Iced latte')} onChange={(e) => set('name', e.target.value)} />
-                </Field>
-                <Field label={t('Headline')} hint={t('Big text on top, for example Weekend sale. Up to 200 characters.')}>
-                  <input className="ctl" value={draft.promo_title} placeholder={t('For example Weekend sale')} onChange={(e) => set('promo_title', e.target.value)} />
-                </Field>
-              </div>
-            </fieldset>
+            {section(<Type size={16} />, t('What the slide says'),
+              <div className={grid}>
+                <FormField id="ct-name" label={t('Product name')} required help={t('Shown under the headline. 1 to 100 characters.')}>
+                  <TextInput id="ct-name" value={draft.name} placeholder={t('For example Iced latte')} onChange={(e) => set('name', e.target.value)} />
+                </FormField>
+                <FormField id="ct-title" label={t('Headline')} help={t('Big text on top, for example Weekend sale. Up to 200 characters.')}>
+                  <TextInput id="ct-title" value={draft.promo_title} placeholder={t('For example Weekend sale')} onChange={(e) => set('promo_title', e.target.value)} />
+                </FormField>
+              </div>,
+            )}
 
-            <fieldset className="cd-section">
-              <legend className="cd-legend"><span className="cd-legend-icon" aria-hidden="true"><Tag size={16} /></span>{t('Price')}</legend>
-              <div className="cd-grid">
-                <Field label={t('Price now')} required hint={t('What the customer pays. Numbers only, for example 65000.')}>
-                  <input className="ctl" inputMode="decimal" value={draft.price} onChange={(e) => set('price', e.target.value)} />
-                </Field>
-                <Field label={t('Price before the sale')} hint={t('Shown crossed out. Leave empty if there is none.')}>
-                  <input className="ctl" inputMode="decimal" value={draft.old_price} onChange={(e) => set('old_price', e.target.value)} />
-                </Field>
-                <Field label={t('Currency')} hint={t('Three capital letters, for example IDR for rupiah.')}>
-                  <input className="ctl" maxLength={3} value={draft.currency} onChange={(e) => set('currency', e.target.value)} />
-                </Field>
-                <Field label={t('Discount in percent')} hint={t('0 to 100. The Sale look shows it as the big number. Leave empty if there is none.')}>
-                  <input className="ctl" inputMode="decimal" value={draft.discount_percent} onChange={(e) => set('discount_percent', e.target.value)} />
-                </Field>
-              </div>
-            </fieldset>
+            {section(<Tag size={16} />, t('Price'),
+              <div className={grid}>
+                <FormField id="ct-price" label={t('Price now')} required help={t('What the customer pays. Numbers only, for example 65000.')}>
+                  <TextInput id="ct-price" inputMode="decimal" value={draft.price} onChange={(e) => set('price', e.target.value)} />
+                </FormField>
+                <FormField id="ct-old-price" label={t('Price before the sale')} help={t('Shown crossed out. Leave empty if there is none.')}>
+                  <TextInput id="ct-old-price" inputMode="decimal" value={draft.old_price} onChange={(e) => set('old_price', e.target.value)} />
+                </FormField>
+                <FormField id="ct-currency" label={t('Currency')} help={t('Three capital letters, for example IDR for rupiah.')}>
+                  <TextInput id="ct-currency" maxLength={3} value={draft.currency} onChange={(e) => set('currency', e.target.value)} />
+                </FormField>
+                <FormField id="ct-discount" label={t('Discount in percent')} help={t('0 to 100. The Sale look shows it as the big number. Leave empty if there is none.')}>
+                  <TextInput id="ct-discount" inputMode="decimal" value={draft.discount_percent} onChange={(e) => set('discount_percent', e.target.value)} />
+                </FormField>
+              </div>,
+            )}
 
-            <fieldset className="cd-section">
-              <legend className="cd-legend"><span className="cd-legend-icon" aria-hidden="true"><CalendarDays size={16} /></span>{t('When it shows')}</legend>
-              <div className="cd-grid">
+            {section(<CalendarDays size={16} />, t('When it shows'),
+              <div className={grid}>
                 <CdDateTimeField label={t('First day and time to show')} hint={t('Leave empty to show it right away.')} value={draft.promo_start} onChange={(v) => set('promo_start', v)} />
                 <CdDateTimeField
                   label={t('Last day and time to show')}
@@ -295,49 +318,46 @@ export default function ContentDialog({
                   min={draft.promo_start || undefined}
                   onChange={(v) => set('promo_end', v)}
                 />
-                <Field label={t('Time zone')} hint={t('The zone of the days and times above. Screens do not show it.')}>
-                  <Select options={BN_ZONES} value={draft.time_zone} onChange={(v) => set('time_zone', v as TimeZone)} searchable={false} ariaLabel={t('Time zone')} />
-                </Field>
-                <div className="field bn-show-time">
-                  <span>{t('On the screen')}</span>
+                <FormField id="ct-zone" label={t('Time zone')} help={t('The zone of the days and times above. Screens do not show it.')}>
+                  <Pick id="ct-zone" label={t('Time zone')} options={BN_ZONES} value={draft.time_zone} onChange={(v) => set('time_zone', v as TimeZone)} />
+                </FormField>
+                <div className="grid gap-2">
+                  <span className="text-xs font-medium text-body">{t('On the screen')}</span>
                   <Switch checked={draft.show_time} onChange={(v) => set('show_time', v)} label={t('Show the time on the screen')} />
-                  <span className="hint muted small">{t('Off shows the day only, for example 1 Dec. On adds the time, for example 1 Dec, 09:30.')}</span>
+                  <span className="ui3-muted text-xs">{t('Off shows the day only, for example 1 Dec. On adds the time, for example 1 Dec, 09:30.')}</span>
                 </div>
-              </div>
-            </fieldset>
+              </div>,
+            )}
 
-            <fieldset className="cd-section">
-              <legend className="cd-legend">
-                <span className="cd-legend-icon" aria-hidden="true"><ImageIcon size={16} /></span>
-                {t('Slide picture')}
-                {!content && <span className="req" aria-hidden="true"> *</span>}
-              </legend>
-              <FileDropzone
-                label={t('Slide picture')}
-                file={picture}
-                onFile={pickPicture}
-                onReject={setFormError}
-                accept={PICTURE_TYPES}
-                acceptLabel={t('a JPEG, PNG or WebP image')}
-                maxBytes={MAX_PICTURE}
-                maxLabel="5 MB"
-                hint={content ? t('JPEG, PNG or WebP, 5 MB or less. Leave it as it is to keep this picture.') : t('JPEG, PNG or WebP, 5 MB or less.')}
-                currentUrl={savedPicture}
-                currentLabel={content ? t('Picture in use now') : undefined}
-              />
-            </fieldset>
+            {section(
+              <ImageIcon size={16} />,
+              t('Slide picture'),
+              <>
+                {!content && <span className="text-xs text-red-600" aria-hidden="true">*</span>}
+                <FileDropzone
+                  label={t('Slide picture')}
+                  file={picture}
+                  onFile={pickPicture}
+                  onReject={setFormError}
+                  accept={PICTURE_TYPES}
+                  acceptLabel={t('a JPEG, PNG or WebP image')}
+                  maxBytes={MAX_PICTURE}
+                  maxLabel="5 MB"
+                  hint={content ? t('JPEG, PNG or WebP, 5 MB or less. Leave it as it is to keep this picture.') : t('JPEG, PNG or WebP, 5 MB or less.')}
+                  currentUrl={savedPicture}
+                  currentLabel={content ? t('Picture in use now') : undefined}
+                />
+              </>,
+            )}
           </>
         )}
 
-        {formError && <p className="error cd-error" role="alert">{formError}</p>}
-      </form>
-      <div className="dialog-actions">
-        {content && onDelete && (
-          <button type="button" className="btn-danger" onClick={onDelete}>{t('Delete')}</button>
+        {formError && (
+          <p className="ui3-error-box" role="alert">
+            {formError}
+          </p>
         )}
-        <button type="button" className="btn-outline" data-cancel onClick={onClose}>{t('Cancel')}</button>
-        <button type="submit" form="content-form" className="btn-primary" disabled={busy}>{t('Save')}</button>
-      </div>
+      </form>
     </Dialog>
   )
 }

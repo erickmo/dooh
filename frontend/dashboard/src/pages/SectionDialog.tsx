@@ -1,10 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Layers } from 'lucide-react'
-import Dialog from '../components/Dialog'
-import { Field } from '../components/ui'
 import { api, errorText } from '../api'
+import { Button, Dialog, FormField, TextInput } from '../kit'
 import type { Section } from '../types'
-import '../styles/cd-content.css'
 import { t } from '../i18n'
 
 // New or renamed section of a screen group. Its promos stay in the group when it is renamed.
@@ -45,34 +42,32 @@ export default function SectionDialog({
     <Dialog
       open
       title={section ? t('Rename section') : t('New section')}
-      description={section ? t('Sections group promo slides. A screen shows every section, or just one.') : t('After you save, drag promo slides onto this section.')}
-      onDismiss={onClose}
+      onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn-outline" data-cancel onClick={onClose}>{t('Cancel')}</button>
-          <button type="submit" form="section-form" className="btn-primary" disabled={busy}>{t('Save')}</button>
+          <Button variant="secondary" onClick={onClose}>
+            {t('Cancel')}
+          </Button>
+          <Button type="submit" form="section-form" busy={busy}>
+            {t('Save')}
+          </Button>
         </>
       }
     >
-      <form id="section-form" className="cd-form" onSubmit={onSubmit} noValidate>
-        <fieldset className="cd-section">
-          <legend className="cd-legend">
-            <span className="cd-legend-icon" aria-hidden="true"><Layers size={16} /></span>
-            {t('Section')}
-          </legend>
-          <Field label={t('Name')} required full hint={t('For example Product promo or Membership invitation. 1 to 100 characters.')}>
-            <input
-              className="ctl"
-              value={name}
-              autoFocus
-              onChange={(e) => {
-                setName(e.target.value)
-                setFormError(undefined) // typing clears the old error
-              }}
-            />
-          </Field>
-        </fieldset>
-        {formError && <p className="error" role="alert">{formError}</p>}
+      <p className="ui3-muted mb-4">{section ? t('Sections group promo slides. A screen shows every section, or just one.') : t('After you save, drag promo slides onto this section.')}</p>
+      <form id="section-form" className="grid gap-4" onSubmit={onSubmit} noValidate>
+        <FormField id="section-name" label={t('Name')} required help={t('For example Product promo or Membership invitation. 1 to 100 characters.')} error={formError}>
+          <TextInput
+            id="section-name"
+            value={name}
+            autoFocus
+            invalid={!!formError}
+            onChange={(e) => {
+              setName(e.target.value)
+              setFormError(undefined) // typing clears the old error
+            }}
+          />
+        </FormField>
       </form>
     </Dialog>
   )

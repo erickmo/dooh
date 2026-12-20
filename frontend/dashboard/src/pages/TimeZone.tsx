@@ -1,15 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import Breadcrumbs from '../components/Breadcrumbs'
-import { LoadMessage } from '../components/AsyncCard'
-import { Card, Field, PageHeader } from '../components/ui'
 import { api, errorText } from '../api'
+import { Panel } from '../components/Panel'
+import { LoadMessage } from '../components/LoadMessage'
 import { setDisplayZone } from '../format'
 import { useLoad } from '../data/useLoad'
 import { zoneNames } from '../data/zones'
+import { Button, FormField, PageHeader } from '../kit'
 import { t } from '../i18n'
 
 export type TimeZoneSettings = { time_zone: string }
-
 
 // The client's own time zone. Once saved, every time on this dashboard shows in it.
 export default function TimeZone() {
@@ -43,33 +42,39 @@ export default function TimeZone() {
   }
 
   return (
-    <>
-      <Breadcrumbs items={[{ label: t('Time zone') }]} />
+    <div className="ui3-page">
       <PageHeader title={t('Time zone')} subtitle={t('Every time on this dashboard shows in this zone.')} />
-      <Card>
+      <Panel className="max-w-xl">
         {!current.data ? (
           <LoadMessage state={current} failText={t('Could not load your time zone.')} />
         ) : (
-          <form onSubmit={onSubmit} noValidate>
-            <Field label={t('Your time zone')} hint={t('Pick the city nearest to you. Indonesia: Asia/Jakarta (WIB), Asia/Makassar (WITA), Asia/Jayapura (WIT).')}>
-              <select className="ctl" value={zone} onChange={(e) => { setZone(e.target.value); setSaved(false) }}>
+          <form onSubmit={onSubmit} noValidate className="ui3-stack">
+            <FormField id="tz-zone" label={t('Your time zone')} help={t('Pick the city nearest to you. Indonesia: Asia/Jakarta (WIB), Asia/Makassar (WITA), Asia/Jayapura (WIT).')} error={error}>
+              <select
+                id="tz-zone"
+                className="ui3-input"
+                value={zone}
+                onChange={(e) => {
+                  setZone(e.target.value)
+                  setSaved(false)
+                }}
+              >
                 {options.map((z) => (
                   <option key={z} value={z}>
                     {z}
                   </option>
                 ))}
               </select>
-            </Field>
-            {error && <p className="error" role="alert">{error}</p>}
-            {saved && <p className="saved-note" role="status">{t('Saved. Times now show in this zone.')}</p>}
-            <div className="dialog-actions">
-              <button type="submit" className="btn-primary" disabled={busy}>
+            </FormField>
+            {saved && <p role="status" className="text-sm text-emerald-700">{t('Saved. Times now show in this zone.')}</p>}
+            <div>
+              <Button type="submit" busy={busy}>
                 {t('Save time zone')}
-              </button>
+              </Button>
             </div>
           </form>
         )}
-      </Card>
-    </>
+      </Panel>
+    </div>
   )
 }

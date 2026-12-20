@@ -2,13 +2,12 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, errorText } from '../api'
 import { setToken } from '../auth'
-import Logo from '../components/Logo'
-import { Field } from '../components/ui'
-import { t } from '../i18n'
+import AuthLayout from '../components/AuthLayout'
 import LangSwitch from '../components/LangSwitch'
+import { Button, FormField, Icon, TextInput } from '../kit'
+import { t } from '../i18n'
 
 // Clients sign in here with their email and password. Developers use the developer console instead.
-// Layout from the ui1 template's login: form card on the left, gradient panel on the right.
 export default function Login() {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
@@ -43,29 +42,34 @@ export default function Login() {
   }
 
   return (
-    <div className="login">
-      <section className="login-card">
+    <AuthLayout title={t('Sign in')} subtitle={t('Sign in to see your screen groups, screens and templates.')}>
+      <div className="flex justify-end">
         <LangSwitch />
-        <Logo height={36} />
-        <h1>{t('Sign in')}</h1>
-        <p className="muted">{t('Sign in to see your screen groups, screens and templates.')}</p>
-        <form onSubmit={onSubmit} noValidate>
-          <Field label={t('Email')}>
-            <input className="ctl" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
-          </Field>
-          <Field label={t('Password')}>
-            <input className="ctl" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          </Field>
-          {error && <p className="error" role="alert">{error}</p>}
-          <button type="submit" className="btn-primary" disabled={busy}>{t('Sign in')}</button>
-        </form>
-        <p className="muted small">{t('Forgot your password? Ask the person who set up your account to reset it.')}</p>
-        <p className="muted small">{t('New here?')} <Link to="/register">{t('Create a client account')}</Link></p>
-      </section>
-      <aside className="login-hero">
-        <h2>Promo Display</h2>
-        <p>{t('Choose what each screen shows and add its promos.')}</p>
-      </aside>
-    </div>
+      </div>
+      {error && (
+        <div className="ui3-error-box" role="alert">
+          <Icon name="alert" size={15} />
+          {error}
+        </div>
+      )}
+      <form onSubmit={onSubmit} noValidate className="ui3-stack">
+        <FormField id="login-email" label={t('Email')} required>
+          <div className="ui3-input-icon">
+            <Icon name="mail" size={16} />
+            <TextInput id="login-email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+        </FormField>
+        <FormField id="login-password" label={t('Password')} required>
+          <TextInput id="login-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </FormField>
+        <Button type="submit" busy={busy} className="ui3-btn--block">
+          {t('Sign in')}
+        </Button>
+      </form>
+      <p className="ui3-muted text-xs">{t('Forgot your password? Ask the person who set up your account to reset it.')}</p>
+      <p className="ui3-muted text-xs">
+        {t('New here?')} <Link to="/register" className="ui3-link">{t('Create a client account')}</Link>
+      </p>
+    </AuthLayout>
   )
 }

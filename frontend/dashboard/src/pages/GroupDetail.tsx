@@ -1,14 +1,14 @@
 import { useState, type DragEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { useGroupsContext } from '../data/groupsContext'
-import { ChevronRight, Clock, Images, LayoutTemplate, Monitor, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
-import Breadcrumbs from '../components/Breadcrumbs'
+import { Clock, Images, LayoutTemplate, Monitor, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import ConfirmDialog from '../components/ConfirmDialog'
 import GrpPaged from '../components/GrpPaged'
 import GrpSlideCard from '../components/GrpSlideCard'
 import ScreenGroupInfo from '../components/ScreenGroupInfo'
-import { LoadMessage } from '../components/AsyncCard'
-import { Card, EmptyState } from '../components/ui'
+import { LoadMessage } from '../components/LoadMessage'
+import { Panel } from '../components/Panel'
+import { ListCard, type ListPaging } from '../components/ListCard'
 import { api, errorText } from '../api'
 import { useDialogUrl } from '../data/dialogUrl'
 import { useLoad } from '../data/useLoad'
@@ -16,12 +16,25 @@ import { sectionsOf } from '../data/sections'
 import { EVENTS } from '../data/events'
 import { count, dash } from '../format'
 import type { Content, Group, Section, Screen, Template } from '../types'
+import { Button, Card, type Column } from '../kit'
 import ContentDialog from './ContentDialog'
 import GroupDialog from './GroupDialog'
 import SectionDialog from './SectionDialog'
 import ScreenDialog from './ScreenDialog'
 import '../styles/grp-detail.css'
 import { t } from '../i18n'
+
+// Paging for one list card: the pager under the card, and the page the rows start on.
+function pagingOf(total: number, start: number, pageLength: number, setStart: (n: number) => void, setPageLength: (n: number) => void): ListPaging {
+  return {
+    page: Math.floor(Math.min(start, Math.max(0, total - 1)) / pageLength) + 1,
+    pages: Math.max(1, Math.ceil(total / pageLength)),
+    total,
+    pageSize: pageLength,
+    onPage: (n) => setStart((n - 1) * pageLength),
+    onPageSize: (n) => setPageLength(n),
+  }
+}
 
 // One screen group: its layout and timing, its sections and promo slides (add, edit, delete), its screens, and delete.
 // Each dialog has its own address, for example ?dialog=edit-content&item=5 (see data/dialogUrl.ts).
@@ -45,6 +58,8 @@ export default function GroupDetail() {
   const [dragId, setDragId] = useState<number>()
   const [dropId, setDropId] = useState<number>()
   const [moveError, setMoveError] = useState<string>()
+  const [screenStart, setScreenStart] = useState(0)
+  const [screenPageLength, setScreenPageLength] = useState(10)
 
   const g = group.data
   const groupScreens = (screens.data ?? []).filter((s) => s.group_id === Number(id))
@@ -155,6 +170,14 @@ export default function GroupDetail() {
       setDropId(undefined)
     },
   })
+  const colours = g
+    ? [
+        { label: t('Accent'), value: g.color, text: dash(g.color) },
+        { label: t('Background'), value: g.background_color, text: dash(g.background_color) },
+        { label: t('Footer text'), value: g.footer_text_color || '#ffffff', text: g.footer_text_color || t('White (default)') },
+      ]
+    : []
+
   const slideGrid = (list: Content[]) => (
     <GrpPaged rows={list}>
       {(page) => (
@@ -175,164 +198,153 @@ export default function GroupDetail() {
       )}
     </GrpPaged>
   )
-  const colours = g
-    ? [
-        { label: t('Accent'), value: g.color, text: dash(g.color) },
-        { label: t('Background'), value: g.background_color, text: dash(g.background_color) },
-        { label: t('Footer text'), value: g.footer_text_color || '#ffffff', text: g.footer_text_color || t('White (default)') },
-      ]
-    : []
+  const screenFirst = Math.min(screenStart, Math.max(0, Math.floor((groupScreens.length - 1) / screenPageLength) * screenPageLength))
+  const pagedScreens = groupScreens.slice(screenFirst, screenFirst + screenPageLength)
+  const screenColumns: Column<Screen>[] = [
+    { key: 'name', label: t('Name'), primary: true, render: (s) => s.name },
+    { key: 'template', label: t('Template'), render: (s) => templateName(s.template) },
+    { key: 'size', label: t('Screen size'), render: (s) => `${s.width} × ${s.height}` },
+    { key: 'settings', label: t('Settings'), render: (s) => (s.use_group_settings ? t('Uses group settings') : t('Uses its own settings')) },
+  ]
 
   return (
-    <div className="grp-page">
-      <Breadcrumbs items={[{ label: t('Screen groups'), to: '/groups' }, { label: g?.name ?? t('Screen group') }]} />
-      <header className="grp-hero" style={g?.color ? { ['--grp-accent' as string]: g.color } : undefined}>
-        <div className="grp-hero-main">
-          <span className="grp-hero-icon" aria-hidden="true">
-            <Monitor size={24} />
-          </span>
-          <div className="grp-hero-text">
-            <p className="grp-eyebrow">{t('Screen group')}</p>
-            <div className="sgi-title">
-              <h1>{g?.name ?? t('Screen group')}</h1>
-              <ScreenGroupInfo />
-            </div>
-            {g && (
-              <ul className="grp-chips" aria-label={t('About this group')}>
-                {screens.data && (
-                  <li>
-                    <Monitor size={14} aria-hidden="true" /> {count(groupScreens.length, 'screen', 'screens')}
-                  </li>
-                )}
-                {contents.data && (
-                  <li>
-                    <Images size={14} aria-hidden="true" /> {count(allContents.length, 'promo slide', 'promo slides')}
-                  </li>
-                )}
-                <li>
-                  <LayoutTemplate size={14} aria-hidden="true" /> {templateName(g.template)}
+    <div className="ui3-page">
+      <div className="ui3-page-head">
+        <div>
+          <p className="ui3-muted text-xs">{t('Screen group')}</p>
+          <h1 className="flex items-center gap-2">
+            {g?.name ?? t('Screen group')}
+            <ScreenGroupInfo />
+          </h1>
+          {g && (
+            <ul className="mt-2 flex flex-wrap gap-2" aria-label={t('About this group')}>
+              {screens.data && (
+                <li className="ui3-chip">
+                  <Monitor size={14} aria-hidden="true" /> {count(groupScreens.length, 'screen', 'screens')}
                 </li>
-              </ul>
-            )}
-          </div>
+              )}
+              {contents.data && (
+                <li className="ui3-chip">
+                  <Images size={14} aria-hidden="true" /> {count(allContents.length, 'promo slide', 'promo slides')}
+                </li>
+              )}
+              <li className="ui3-chip">
+                <LayoutTemplate size={14} aria-hidden="true" /> {templateName(g.template)}
+              </li>
+            </ul>
+          )}
         </div>
         {g && (
-          <div className="head-actions">
-            <button type="button" className="btn-primary" onClick={() => open('edit-group')}>
-              <Pencil size={16} aria-hidden="true" /> {t('Edit group')}
-            </button>
+          <div className="ui3-page-head__actions">
+            <Button onClick={() => open('edit-group')}>
+              <Pencil size={14} aria-hidden="true" /> {t('Edit group')}
+            </Button>
           </div>
         )}
-      </header>
-      {!g && <LoadMessage state={group} failText={t('Could not load this screen group.')} />}
+      </div>
+      {!g && (
+        <Card>
+          <LoadMessage state={group} failText={t('Could not load this screen group.')} />
+        </Card>
+      )}
       {g && (
         <>
-          <div className="grp-summary">
-            <Card title={t('Layout and timing')} subtitle={t('Screens that use group settings show these.')}>
-              <dl className="grp-stats">
-                <div>
-                  <dt>{t('Template')}</dt>
-                  <dd>{templateName(g.template)}</dd>
-                </div>
-                <div>
-                  <dt>
-                    <Clock size={14} aria-hidden="true" /> {t('Each slide shows for')}
-                  </dt>
-                  <dd>{t('{n} seconds', { n: g.slide_seconds })}</dd>
-                </div>
-                <div>
-                  <dt>
-                    <RefreshCw size={14} aria-hidden="true" /> {t('Screens check for changes every')}
-                  </dt>
-                  <dd>{t('{n} seconds', { n: g.refresh_seconds })}</dd>
-                </div>
+          <div className="grid items-start gap-5 xl:grid-cols-2">
+            <Panel title={t('Layout and timing')} subtitle={t('Screens that use group settings show these.')}>
+              <dl className="ui3-dl">
+                <dt>{t('Template')}</dt>
+                <dd>{templateName(g.template)}</dd>
+                <dt>
+                  <Clock size={14} aria-hidden="true" /> {t('Each slide shows for')}
+                </dt>
+                <dd>{t('{n} seconds', { n: g.slide_seconds })}</dd>
+                <dt>
+                  <RefreshCw size={14} aria-hidden="true" /> {t('Screens check for changes every')}
+                </dt>
+                <dd>{t('{n} seconds', { n: g.refresh_seconds })}</dd>
                 {g.template === 'grid' && (
-                  <div>
+                  <>
                     <dt>{t('Slides on each page')}</dt>
                     <dd>{g.items_per_page}</dd>
-                  </div>
+                  </>
                 )}
               </dl>
-            </Card>
-            <Card title={t('Branding')} subtitle={t('The logo and news show on every screen in this group, whatever the screen’s settings. The background colour shows on Classic, Grid and Two grids only.')}>
+            </Panel>
+            <Panel title={t('Branding')} subtitle={t('The logo and news show on every screen in this group, whatever the screen’s settings. The background colour shows on Classic, Grid and Two grids only.')}>
               <div className="grp-swatches">
                 {colours.map((c) => (
                   <div className="grp-swatch" key={c.label}>
                     <span className="grp-swatch-chip" style={{ background: c.value }} aria-hidden="true" />
                     <span className="grp-swatch-text">
-                      <span className="muted small">{c.label}</span>
+                      <span className="ui3-muted text-xs">{c.label}</span>
                       <span className="grp-mono">{c.text}</span>
                     </span>
                   </div>
                 ))}
               </div>
-              <dl className="grp-rows">
-                <div>
-                  <dt>{t('Logo')}</dt>
-                  <dd>{g.logo ? (g.logo_side === 'right' ? t('On, at the right of the footer') : t('On, at the left of the footer')) : t('Off')}</dd>
-                </div>
-                <div>
-                  <dt>{t('QR code')}</dt>
-                  <dd>{g.qr_enabled ? t('On. It opens {url}', { url: g.qr_url }) : t('Off')}</dd>
-                </div>
-                <div>
-                  <dt>{t('Special event')}</dt>
-                  <dd>{EVENTS.find((e) => e.value === g.event)?.label ?? t('None')}</dd>
-                </div>
-                <div>
-                  <dt>{t('News')}</dt>
-                  <dd>
-                    {news.length === 0 ? (
-                      '—'
-                    ) : (
-                      <ul className="grp-news">
-                        {news.map((t, i) => (
-                          <li key={i}>{t}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </dd>
-                </div>
+              <dl className="ui3-dl mt-4">
+                <dt>{t('Logo')}</dt>
+                <dd>{g.logo ? (g.logo_side === 'right' ? t('On, at the right of the footer') : t('On, at the left of the footer')) : t('Off')}</dd>
+                <dt>{t('QR code')}</dt>
+                <dd>{g.qr_enabled ? t('On. It opens {url}', { url: g.qr_url }) : t('Off')}</dd>
+                <dt>{t('Special event')}</dt>
+                <dd>{EVENTS.find((e) => e.value === g.event)?.label ?? t('None')}</dd>
+                <dt>{t('News')}</dt>
+                <dd>
+                  {news.length === 0 ? (
+                    '—'
+                  ) : (
+                    <ul className="grid gap-1">
+                      {news.map((line, i) => (
+                        <li key={i}>{line}</li>
+                      ))}
+                    </ul>
+                  )}
+                </dd>
                 {gridSections > 1 && (
-                  <div>
+                  <>
                     <dt>{t('Grid sections')}</dt>
-                    <dd>{[g.split_left, g.split_right, g.split_third].slice(0, gridSections).map((id) => sectionName(id)).join(', ')}</dd>
-                  </div>
+                    <dd>{[g.split_left, g.split_right, g.split_third].slice(0, gridSections).map((sid) => sectionName(sid)).join(', ')}</dd>
+                  </>
                 )}
               </dl>
-            </Card>
+            </Panel>
           </div>
 
-          <Card
-            className="grp-block"
+          <Panel
             title={t('Promo slides')}
             subtitle={t('Every screen in this group can show these slides. Sections group them, for example Product promo or Membership invitation. Drag a slide onto a section to move it there.')}
-            action={
-              <div className="grp-actions">
-                <button type="button" className="btn-outline" onClick={() => open('new-section')}>
-                  <Plus size={16} aria-hidden="true" /> {t('New section')}
-                </button>
-                <button type="button" className="btn-primary" onClick={() => open('new-content')}>
-                  <Plus size={16} aria-hidden="true" /> {t('New slide')}
-                </button>
+            extra={
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" size="small" onClick={() => open('new-section')}>
+                  <Plus size={14} aria-hidden="true" /> {t('New section')}
+                </Button>
+                <Button size="small" onClick={() => open('new-content')}>
+                  <Plus size={14} aria-hidden="true" /> {t('New slide')}
+                </Button>
               </div>
             }
           >
             {contents.data === undefined && <LoadMessage state={contents} failText={t('Could not load the promo slides.')} />}
             {sections.error && <LoadMessage state={sections} failText={t('Could not load the sections.')} />}
-            {moveError && <p className="error" role="alert">{moveError}</p>}
+            {moveError && (
+              <p className="ui3-error-box mb-3" role="alert">
+                {moveError}
+              </p>
+            )}
             {contents.data?.length === 0 && (
-              <EmptyState
-                size="sm"
-                icon={<Images size={28} />}
-                title={t('No promo slides yet')}
-                description={<p className="muted">{t('Until you add one, screens in this group show “No promos right now.”')}</p>}
-                action={
-                  <button type="button" className="btn-primary" onClick={() => open('new-content')}>
-                    <Plus size={16} aria-hidden="true" /> {t('New slide')}
-                  </button>
-                }
-              />
+              <div className="ui3-empty">
+                <span className="ui3-empty__icon">
+                  <Images size={22} />
+                </span>
+                <strong>{t('No promo slides yet')}</strong>
+                <span>{t('Until you add one, screens in this group show “No promos right now.”')}</span>
+                <div>
+                  <Button size="small" onClick={() => open('new-content')}>
+                    <Plus size={14} aria-hidden="true" /> {t('New slide')}
+                  </Button>
+                </div>
+              </div>
             )}
             {contents.data && (
               <>
@@ -342,12 +354,12 @@ export default function GroupDetail() {
                       <h3>{sec.name}</h3>
                       <span className="grp-count">{count(inSection(sec.id).length, 'slide', 'slides')}</span>
                       <div className="grp-section-actions">
-                        <button type="button" className="btn-small" onClick={() => open('rename-section', sec.id)}>
+                        <Button variant="secondary" size="small" onClick={() => open('rename-section', sec.id)}>
                           <Pencil size={14} aria-hidden="true" /> {t('Rename')}
-                        </button>
-                        <button type="button" className="btn-small" onClick={() => open('delete-section', sec.id)}>
+                        </Button>
+                        <Button variant="secondary" size="small" onClick={() => open('delete-section', sec.id)}>
                           <Trash2 size={14} aria-hidden="true" /> {t('Delete')}
-                        </button>
+                        </Button>
                       </div>
                     </div>
                     {inSection(sec.id).length > 0 ? slideGrid(inSection(sec.id)) : <p className="grp-section-empty">{t('No promo slides in this section yet.')}</p>}
@@ -366,65 +378,45 @@ export default function GroupDetail() {
                 )}
               </>
             )}
-          </Card>
+          </Panel>
 
-          <Card
-            className="grp-block"
-            title={t('Screens in this group')}
-            action={
-              <button type="button" className="btn-primary" onClick={() => open('new-screen')}>
-                <Plus size={16} aria-hidden="true" /> {t('New screen')}
-              </button>
-            }
-          >
-            {screens.data === undefined && <LoadMessage state={screens} failText={t('Could not load the screens.')} />}
-            {screens.data && !hasScreens && (
-              <EmptyState
-                size="sm"
-                icon={<Monitor size={28} />}
-                title={t('No screens yet')}
-                description={<p className="muted">{t('Add one with New screen. It then shows this group’s promo slides.')}</p>}
-              />
-            )}
-            {hasScreens && (
-              <GrpPaged rows={groupScreens}>
-                {(page) => (
-                  <ul className="grp-screens">
-                    {page.map((s) => (
-                      <li key={s.id}>
-                        <Link className="grp-screen" to={`/screens/${s.id}`}>
-                          <span className="grp-screen-icon" aria-hidden="true">
-                            <Monitor size={20} />
-                          </span>
-                          <span className="grp-screen-text">
-                            <span className="grp-screen-name">{s.name}</span>
-                            <span className="muted small">
-                              {templateName(s.template)} · {s.width} × {s.height}
-                            </span>
-                            <span className={s.use_group_settings ? 'grp-tag grp-tag-on' : 'grp-tag'}>{s.use_group_settings ? t('Uses group settings') : t('Uses its own settings')}</span>
-                          </span>
-                          <ChevronRight size={18} className="grp-screen-go" aria-hidden="true" />
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </GrpPaged>
-            )}
-          </Card>
+          {screens.data === undefined ? (
+            <Card>
+              <LoadMessage state={screens} failText={t('Could not load the screens.')} />
+            </Card>
+          ) : (
+            <ListCard
+              title={t('Screens in this group')}
+              extra={
+                <Button size="small" onClick={() => open('new-screen')}>
+                  <Plus size={14} aria-hidden="true" /> {t('New screen')}
+                </Button>
+              }
+              columns={screenColumns}
+              rows={pagedScreens}
+              rowKey={(s) => String(s.id)}
+              onRowClick={(s) => navigate(`/screens/${s.id}`)}
+              emptyText={t('No screens yet')}
+              emptyHint={t('Add one with New screen. It then shows this group’s promo slides.')}
+              paging={pagingOf(groupScreens.length, screenStart, screenPageLength, setScreenStart, (n) => {
+                setScreenPageLength(n)
+                setScreenStart(0)
+              })}
+            />
+          )}
 
-          <section className="grp-danger" aria-label={t('Delete this screen group')}>
-            <div>
-              <h2>{t('Delete this screen group')}</h2>
-              <p className="muted small">
+          <section className="ui3-card flex flex-wrap items-center justify-between gap-4 p-5" aria-label={t('Delete this screen group')}>
+            <div className="grid gap-1">
+              <h2 className="text-sm font-semibold text-ink">{t('Delete this screen group')}</h2>
+              <p className="ui3-muted text-xs">
                 {hasScreens
                   ? t('This group has {screens}. Move or delete them before you delete the group.', { screens: count(groupScreens.length, 'screen', 'screens') })
                   : t('The group, its promo slides and their pictures are removed. This cannot be undone.')}
               </p>
             </div>
-            <button type="button" className="btn-danger" disabled={hasScreens} onClick={() => open('delete-group')}>
-              <Trash2 size={16} aria-hidden="true" /> {t('Delete group')}
-            </button>
+            <Button variant="danger" disabled={hasScreens} onClick={() => open('delete-group')}>
+              <Trash2 size={14} aria-hidden="true" /> {t('Delete group')}
+            </Button>
           </section>
         </>
       )}

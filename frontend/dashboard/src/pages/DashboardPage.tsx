@@ -1,10 +1,12 @@
 import { Link, useNavigate } from 'react-router'
-import DataTable, { type Column } from '../components/DataTable'
 import FlowDiagram from '../components/FlowDiagram'
-import { Card, PageHeader } from '../components/ui'
+import { ListCard } from '../components/ListCard'
+import { LoadMessage } from '../components/LoadMessage'
+import { Panel } from '../components/Panel'
 import { useLoad } from '../data/useLoad'
 import { dash, dateTime, money } from '../format'
 import type { Group, Screen, Template } from '../types'
+import { Button, Card, PageHeader, StatusBadge, type Column } from '../kit'
 import { t } from '../i18n'
 
 // What the overview needs from GET /admin/billing: the wallet, and what the renewals due in the next 30 days will cost.
@@ -25,19 +27,21 @@ function upcomingHint(b?: BillingSummary): string {
     : t('{when} The wallet is {amount} short.', { when, amount: money(b.upcoming_total - b.balance, 'IDR') })
 }
 
-// One number card, same look as the ui2 dashboards: label, big number, a hint, and a link to the list.
+// One number card: label, big number, a hint, and a link to the list. A failed load shows Try again.
 function KpiCard({ label, hint, to, value, error, onRetry }: { label: string; hint: string; to: string; value?: number | string; error?: string; onRetry: () => void }) {
   return (
-    <Card className="dash-kpi-card">
-      <Link to={to} className="dash-kpi">
-        <span className="dash-kpi-label">{label}</span>
-        <span className="dash-kpi-value">{value ?? (error ? '—' : '…')}</span>
-        <span className="dash-kpi-hint">{error ? t('Could not load.') : hint}</span>
+    <Card className="grid content-between gap-3 p-5">
+      <Link to={to} className="grid gap-1 text-ink no-underline">
+        <span className="text-xs font-medium text-muted">{label}</span>
+        <strong className="text-[22px] leading-7 font-semibold">{value ?? (error ? '—' : '…')}</strong>
+        <span className="text-xs text-muted">{error ? t('Could not load.') : hint}</span>
       </Link>
       {error && (
-        <button type="button" className="btn-outline dash-retry" onClick={onRetry}>
-          {t('Try again')}
-        </button>
+        <div>
+          <Button variant="secondary" size="small" onClick={onRetry}>
+            {t('Try again')}
+          </Button>
+        </div>
       )}
     </Card>
   )
@@ -52,13 +56,13 @@ export default function DashboardPage() {
   const templates = useLoad<Template[]>('/admin/templates')
   const billing = useLoad<BillingSummary>('/admin/billing')
 
-  const templateName = (s: Screen) => dash(templates.data?.find((t) => t.id === s.template)?.name ?? s.template)
+  const templateName = (s: Screen) => dash(templates.data?.find((tp) => tp.id === s.template)?.name ?? s.template)
   const newest = [...(screens.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5)
   const columns: Column<Screen>[] = [
-    { key: 'name', header: t('Name'), render: (s) => s.name },
-    { key: 'template', header: t('Template'), render: templateName },
-    { key: 'size', header: t('Screen size'), nowrap: true, render: (s) => `${s.width} × ${s.height}` },
-    { key: 'slides', header: t('Group promo slides'), nowrap: true, render: (s) => s.content_count },
+    { key: 'name', label: t('Name'), primary: true, render: (s) => s.name },
+    { key: 'template', label: t('Template'), render: templateName },
+    { key: 'size', label: t('Screen size'), render: (s) => `${s.width} × ${s.height}` },
+    { key: 'slides', label: t('Group promo slides'), kind: 'number', render: (s) => s.content_count },
   ]
 
   // Start steps for a new client, in order. A step is done when its data exists.
@@ -77,11 +81,18 @@ export default function DashboardPage() {
         ? { label: t('New screen'), to: '/screens?dialog=new-screen' }
         : undefined
 
+  const steps = [
+    { text: t('Make a screen group. It holds the look, timing, logo, colours, news and promo slides.'), done: hasGroup },
+    { text: t('Add promo slides to the group, on its page.'), done: hasSlides },
+    { text: t('Add a screen and pick its group.'), done: hasScreen },
+    { text: t('Open the screen’s link in the web browser of the TV. This page cannot see the TV, so this step has no tick.'), done: undefined },
+  ]
+
   return (
-    <>
+    <div className="ui3-page">
       <section className="dash-hero">
         <PageHeader title={t('Dashboard')} subtitle={t('Your screen groups, screens and templates at a glance.')} />
-        <div className="dash-kpis">
+        <div className="dash-kpis mt-4">
           <KpiCard label={t('Screen groups')} hint={t('Groups that hold your screens.')} to="/groups" value={groups.data?.length} error={groups.error} onRetry={groups.reload} />
           <KpiCard label={t('Screens')} hint={t('Screens that show promos.')} to="/screens" value={screens.data?.length} error={screens.error} onRetry={screens.reload} />
           <KpiCard label={t('Looks to pick from')} hint={t('Choose one for each screen that does not use group settings.')} to="/templates" value={templates.data?.length} error={templates.error} onRetry={templates.reload} />
@@ -104,38 +115,44 @@ export default function DashboardPage() {
         </div>
       </section>
       {ready && next && (
-        <Card className="dashboard-card" title={t('Start here')} footer={<Link to={next.to} className="btn-primary">{next.label}</Link>}>
-          <ol className="start-steps">
-            <li>
-              {t('Make a screen group. It holds the look, timing, logo, colours, news and promo slides.')}
-              {hasGroup && <span className="start-done">{t('Done')}</span>}
-            </li>
-            <li>
-              {t('Add promo slides to the group, on its page.')}
-              {hasSlides && <span className="start-done">{t('Done')}</span>}
-            </li>
-            <li>
-              {t('Add a screen and pick its group.')}
-              {hasScreen && <span className="start-done">{t('Done')}</span>}
-            </li>
-            <li>
-              {t('Open the screen’s link in the web browser of the TV. This page cannot see the TV, so this step has no tick.')}
-            </li>
+        <Panel
+          title={t('Start here')}
+          extra={
+            <Button onClick={() => navigate(next.to)}>{next.label}</Button>
+          }
+        >
+          <ol className="grid list-decimal gap-2 pl-5 text-sm">
+            {steps.map((s) => (
+              <li key={s.text} className="flex flex-wrap items-center gap-2">
+                <span>{s.text}</span>
+                {s.done && <StatusBadge label={t('Done')} tone="success" />}
+              </li>
+            ))}
           </ol>
-        </Card>
+        </Panel>
       )}
-      <Card className="dashboard-card" title={t('How it fits together')}>
+      <Panel title={t('How it fits together')}>
         <FlowDiagram />
-      </Card>
-      <Card className="dashboard-card" title={t('Newest screens')} action={<Link to="/screens" className="btn-outline">{t('All screens')}</Link>}>
-        <DataTable
-          rows={newest}
+      </Panel>
+      {screens.data === undefined ? (
+        <Card>
+          <LoadMessage state={screens} failText={t('Could not load the screens. Reload the page to try again.')} />
+        </Card>
+      ) : (
+        <ListCard
+          title={t('Newest screens')}
+          extra={
+            <Link to="/screens" className="ui3-link">
+              {t('All screens')}
+            </Link>
+          }
           columns={columns}
+          rows={newest}
+          rowKey={(s) => String(s.id)}
           onRowClick={(s) => navigate(`/screens/${s.id}`)}
-          loading={screens.loading && screens.data === undefined}
-          empty={screens.error ? t('Could not load the screens. Reload the page to try again.') : t('No screens yet. Open a screen group and use New screen to add one.')}
+          emptyText={t('No screens yet. Open a screen group and use New screen to add one.')}
         />
-      </Card>
-    </>
+      )}
+    </div>
   )
 }

@@ -1,4 +1,4 @@
-import { Tabs } from './ui'
+import { FilterChips } from './FilterChips'
 import { sectionTag } from '../data/sections'
 import type { Template } from '../types'
 import { t } from '../i18n'
@@ -8,7 +8,7 @@ export default function SectionFilter({ templates, value, onChange }: { template
   const tabs = [0, 1, 2, 3].map((n) => ({
     id: String(n),
     label: n === 0 ? t('All') : sectionTag(n),
-    count: templates.filter((t) => n === 0 || t.sections === n).length,
+    count: templates.filter((tp) => n === 0 || tp.sections === n).length,
   }))
-  return <Tabs size="sm" ariaLabel={t('Filter templates by sections')} tabs={tabs} value={String(value)} onChange={(id) => onChange(Number(id))} />
+  return <FilterChips label={t('Filter templates by sections')} tabs={tabs} value={String(value)} onChange={(id) => onChange(Number(id))} />
 }

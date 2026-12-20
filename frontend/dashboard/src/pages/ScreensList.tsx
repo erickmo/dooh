@@ -1,9 +1,8 @@
 import { useNavigate } from 'react-router'
-import { Plus } from 'lucide-react'
-import DataTable, { Pager, type Column } from '../components/DataTable'
-import Breadcrumbs from '../components/Breadcrumbs'
-import { LoadMessage } from '../components/AsyncCard'
-import { PageHeader } from '../components/ui'
+import { Card, Button, Icon, PageHeader } from '../kit'
+import { ListCard } from '../components/ListCard'
+import { LoadMessage } from '../components/LoadMessage'
+import type { Column } from '../kit'
 import { useDialogUrl } from '../data/dialogUrl'
 import { useListPage } from '../data/useListPage'
 import { useLoad } from '../data/useLoad'
@@ -21,48 +20,44 @@ export default function ScreensList() {
 
   const templateName = (s: Screen) => dash(templates.data?.find((tp) => tp.id === s.template)?.name ?? s.template)
   const columns: Column<Screen>[] = [
-    { key: 'name', header: t('Name'), sortBy: (s) => s.name, render: (s) => s.name },
-    { key: 'group', header: t('Group'), sortBy: (s) => s.group_name, render: (s) => dash(s.group_name) },
-    { key: 'template', header: t('Template'), sortBy: templateName, render: templateName },
-    { key: 'size', header: t('Screen size'), nowrap: true, render: (s) => `${s.width} × ${s.height}` },
-    { key: 'slides', header: t('Group promo slides'), nowrap: true, sortBy: (s) => s.content_count, render: (s) => s.content_count },
-    { key: 'settings', header: t('Settings'), nowrap: true, render: (s) => (s.use_group_settings ? t('Group') : t('Own')) },
+    { key: 'name', label: t('Name'), primary: true, sortable: true, render: (s) => s.name },
+    { key: 'group', label: t('Group'), sortable: true, render: (s) => dash(s.group_name) },
+    { key: 'template', label: t('Template'), sortable: true, render: templateName },
+    { key: 'size', label: t('Screen size'), render: (s) => `${s.width} × ${s.height}` },
+    { key: 'slides', label: t('Group promo slides'), kind: 'number', sortable: true, render: (s) => s.content_count },
+    { key: 'settings', label: t('Settings'), render: (s) => (s.use_group_settings ? t('Group') : t('Own')) },
   ]
-  const { list, sortKey, sortOrder, page, total } = useListPage(screens.data, columns)
+  const list = useListPage(screens.data, { name: (s) => s.name, group: (s) => s.group_name ?? '', template: templateName, slides: (s) => s.content_count }, [['name', 'asc']])
 
   return (
-    <>
-      <Breadcrumbs items={[{ label: t('Screens') }]} />
+    <div className="ui3-page">
       <PageHeader
         title={t('Screens')}
-        subtitle={screens.data && count(screens.data.length, 'screen', 'screens')}
+        subtitle={screens.data ? count(screens.data.length, 'screen', 'screens') : undefined}
         actions={
-          <button type="button" className="btn-primary" onClick={() => open('new-screen')}>
-            <Plus size={16} aria-hidden="true" /> {t('New screen')}
-          </button>
+          <Button onClick={() => open('new-screen')}>
+            <Icon name="plus" size={14} /> {t('New screen')}
+          </Button>
         }
       />
-      <p className="muted">{t('A screen is one TV. It belongs to one screen group and shows that group’s promo slides.')}</p>
-      {screens.error && <LoadMessage state={screens} failText={t('Could not load screens.')} />}
-      <section className="card">
-        <DataTable
-          rows={page}
+      <p className="ui3-muted">{t('A screen is one TV. It belongs to one screen group and shows that group’s promo slides.')}</p>
+      {screens.data === undefined ? (
+        <Card>
+          <LoadMessage state={screens} failText={t('Could not load screens.')} />
+        </Card>
+      ) : (
+        <ListCard
           columns={columns}
-          sortBy={sortKey}
-          sortOrder={sortOrder}
-          onSort={list.toggleSort}
+          rows={list.rows}
+          rowKey={(s) => String(s.id)}
+          sort={list.sort}
+          onSort={list.onSort}
           onRowClick={(s) => navigate(`/screens/${s.id}`)}
-          loading={screens.loading && screens.data === undefined}
-          empty={screens.error ? null : t('No screens yet. Add one with New screen.')}
-        />
-        <Pager start={list.start} pageLength={list.pageLength} total={total} onStart={list.setStart} onPageLength={list.setPageLength} />
-      </section>
-      {dialog === 'new-screen' && (
-        <ScreenDialog
-          onSaved={(s) => navigate(`/screens/${s.id}`, { replace: true })}
-          onClose={close}
+          emptyText={t('No screens yet. Add one with New screen.')}
+          paging={list.paging}
         />
       )}
-    </>
+      {dialog === 'new-screen' && <ScreenDialog onSaved={(s) => navigate(`/screens/${s.id}`, { replace: true })} onClose={close} />}
+    </div>
   )
 }

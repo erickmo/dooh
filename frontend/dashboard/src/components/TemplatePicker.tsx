@@ -11,10 +11,10 @@ export default function TemplatePicker({ templates, value, onChange, error }: { 
   const [sections, setSections] = useState(0)
   const shown = templates.filter((tpl) => sections === 0 || tpl.sections === sections)
   return (
-    <fieldset className="group-field">
-      <legend>{t('Template')}</legend>
+    <fieldset className="grid gap-3">
+      <legend className="mb-1 text-xs font-medium text-body">{t('Template')}</legend>
       <SectionFilter templates={templates} value={sections} onChange={setSections} />
-      <div className="template-grid" role="radiogroup" aria-label={t('Template')}>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4" role="radiogroup" aria-label={t('Template')}>
         {shown.map((tpl) => {
           const selected = tpl.id === value
           return (
@@ -23,17 +23,21 @@ export default function TemplatePicker({ templates, value, onChange, error }: { 
               type="button"
               role="radio"
               aria-checked={selected}
-              className={`template-option${selected ? ' selected' : ''}`}
+              className={`grid gap-1.5 rounded-lg border bg-surface p-2 text-left text-xs transition-colors ${selected ? 'border-brand ring-2 ring-brand/30' : 'border-line hover:border-slate-300'}`}
               onClick={() => onChange(tpl.id)}
             >
               <TplThumb t={tpl} />
-              <span>{tpl.name}</span>
-              <small className="template-tag">{sectionTag(tpl.sections)}</small>
+              <span className="font-medium text-ink">{tpl.name}</span>
+              <small className="text-muted">{sectionTag(tpl.sections)}</small>
             </button>
           )
         })}
       </div>
-      {error && <span className="err" role="alert">{error}</span>}
+      {error && (
+        <span className="text-xs text-red-600" role="alert">
+          {error}
+        </span>
+      )}
     </fieldset>
   )
 }

@@ -36,6 +36,11 @@ export function setLang(next: Lang) {
   window.location.reload()
 }
 
+// True when the text has an Indonesian entry. The coverage test uses it to find missing translations.
+export function hasTranslation(text: string): boolean {
+  return text in dict
+}
+
 // t('Save') gives the Indonesian word when the language is id. Values go in {name} places:
 // t('Showing {n} of {total}', { n, total }). A text with no translation stays English.
 export function t(text: string, values?: Record<string, string | number>): string {

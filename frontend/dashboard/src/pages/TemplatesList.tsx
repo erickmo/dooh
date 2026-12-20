@@ -1,16 +1,15 @@
 import { useState } from 'react'
 import { Eye, Layers, Monitor, Palette } from 'lucide-react'
-import Breadcrumbs from '../components/Breadcrumbs'
 import SectionFilter from '../components/SectionFilter'
 import StyleFilter from '../components/StyleFilter'
 import { sectionTag } from '../data/sections'
 import { styleLabel, styleOf, type Style } from '../data/styles'
-import { LoadMessage } from '../components/AsyncCard'
-import { Badge, PageHeader } from '../components/ui'
+import { LoadMessage } from '../components/LoadMessage'
 import TplPreviewDialog, { TplThumb } from '../components/TplPreviewDialog'
 import { useLoad } from '../data/useLoad'
 import { count } from '../format'
 import type { Template } from '../types'
+import { Button, Card, Icon, PageHeader } from '../kit'
 import { t } from '../i18n'
 
 // Read only: templates are fixed looks, each tagged with its style and with how many sections of its group it shows. One card per template; its only action opens a bigger, read-only preview.
@@ -75,74 +74,82 @@ export default function TemplatesList() {
   const shown = templates.data?.filter((tpl) => (sections === 0 || tpl.sections === sections) && (style === '' || styleOf(tpl.id) === style))
 
   return (
-    <div className="tpl-page">
-      <Breadcrumbs items={[{ label: t('Templates') }]} />
+    <div className="ui3-page">
       <PageHeader
         title={t('Templates')}
-        badge={templates.data && <Badge>{count(templates.data.length, 'look', 'looks')}</Badge>}
+        count={templates.data?.length}
         subtitle={t('A template is a look a screen can use. Pick one on a screen group, or on a screen that does not use group settings.')}
       />
-      <LoadMessage state={templates} failText={t('Could not load templates.')} />
-      {templates.data?.length === 0 && <p className="muted">{t('No templates found.')}</p>}
+      {templates.data === undefined && (
+        <Card>
+          <LoadMessage state={templates} failText={t('Could not load templates.')} />
+        </Card>
+      )}
+      {templates.data?.length === 0 && <p className="ui3-muted">{t('No templates found.')}</p>}
       {templates.data && templates.data.length > 0 && (
-        <div className="tpl-toolbar">
-          <div className="tpl-filter">
-            <span className="tpl-filter-label">{t('Sections')}</span>
+        <div className="grid gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-20 text-xs font-medium text-muted">{t('Sections')}</span>
             <SectionFilter templates={templates.data} value={sections} onChange={setSections} />
           </div>
-          <div className="tpl-filter">
-            <span className="tpl-filter-label">{t('Style')}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-20 text-xs font-medium text-muted">{t('Style')}</span>
             <StyleFilter templates={templates.data} value={style} onChange={setStyle} />
           </div>
         </div>
       )}
-      <div className="tpl-grid">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {shown?.map((tpl) => {
           const s = styleOf(tpl.id)
           return (
-          <article key={tpl.id} className="tpl-card">
-            {/* shortcut: thumbnails are PNGs of the real player with sample promos, remake them when a template changes */}
-            <button type="button" className="tpl-card-media" onClick={() => setPreview(tpl)} aria-label={t('Preview the {name} template', { name: tpl.name })}>
-              <TplThumb t={tpl} />
-              <span className="tpl-card-hover" aria-hidden>
-                <Eye size={16} /> {t('Preview')}
-              </span>
-            </button>
-            <div className="tpl-card-body">
-              <div className="tpl-card-title">
-                <h2>{tpl.name}</h2>
-              </div>
-              <div className="tpl-tags">
-                {s && (
-                  <span className={`tpl-chip tpl-style-${s}`}>
-                    <Palette size={12} aria-hidden /> {styleLabel(s)}
-                  </span>
-                )}
-                <span className="tpl-chip">
-                  <Layers size={12} aria-hidden /> {sectionTag(tpl.sections)}
+            <Card key={tpl.id} className="grid overflow-hidden">
+              {/* thumbnails are PNGs of the real player with sample promos, remake them when a template changes */}
+              <button type="button" className="group relative block bg-sunken" onClick={() => setPreview(tpl)} aria-label={t('Preview the {name} template', { name: tpl.name })}>
+                <TplThumb t={tpl} />
+                <span className="absolute inset-0 hidden items-center justify-center gap-1.5 bg-ink/40 text-sm font-medium text-white group-hover:flex group-focus-visible:flex" aria-hidden>
+                  <Eye size={16} /> {t('Preview')}
                 </span>
-              </div>
-              <p className="tpl-card-desc">{DESCRIPTIONS[tpl.id] ?? ''}</p>
-            </div>
-            <footer className="tpl-card-foot">
-              <span className={tpl.screen_count === 0 ? 'tpl-usage tpl-usage-none' : 'tpl-usage'}>
-                <Monitor size={14} aria-hidden />
-                {tpl.screen_count === 0 ? t('Not on any screen yet') : t('Used on {count}', { count: count(tpl.screen_count, 'screen', 'screens') })}
-              </span>
-              <button type="button" className="btn-outline btn-small" onClick={() => setPreview(tpl)}>
-                <Eye size={14} aria-hidden /> {t('Preview')}
               </button>
-            </footer>
-          </article>
+              <div className="grid gap-2 p-4">
+                <h2 className="text-sm font-semibold text-ink">{tpl.name}</h2>
+                <div className="flex flex-wrap gap-1.5">
+                  {s && (
+                    <span className="ui3-chip">
+                      <Palette size={12} aria-hidden /> {styleLabel(s)}
+                    </span>
+                  )}
+                  <span className="ui3-chip">
+                    <Layers size={12} aria-hidden /> {sectionTag(tpl.sections)}
+                  </span>
+                </div>
+                <p className="text-xs text-muted">{DESCRIPTIONS[tpl.id] ?? ''}</p>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-3">
+                <span className={`inline-flex items-center gap-1.5 text-xs ${tpl.screen_count === 0 ? 'text-muted' : 'text-body'}`}>
+                  <Monitor size={14} aria-hidden />
+                  {tpl.screen_count === 0 ? t('Not on any screen yet') : t('Used on {count}', { count: count(tpl.screen_count, 'screen', 'screens') })}
+                </span>
+                <Button variant="secondary" size="small" onClick={() => setPreview(tpl)}>
+                  <Icon name="eye" size={14} /> {t('Preview')}
+                </Button>
+              </div>
+            </Card>
           )
         })}
       </div>
       {templates.data && templates.data.length > 0 && shown?.length === 0 && (
-        <div className="tpl-empty">
-          <p className="muted">{t('No looks match these filters.')}</p>
-          <button type="button" className="btn-outline btn-small" onClick={() => { setSections(0); setStyle('') }}>
+        <div className="grid justify-items-start gap-2">
+          <p className="ui3-muted">{t('No looks match these filters.')}</p>
+          <Button
+            variant="secondary"
+            size="small"
+            onClick={() => {
+              setSections(0)
+              setStyle('')
+            }}
+          >
             {t('Show all looks')}
-          </button>
+          </Button>
         </div>
       )}
       <TplPreviewDialog template={preview} description={preview ? (DESCRIPTIONS[preview.id] ?? '') : ''} onClose={() => setPreview(null)} />

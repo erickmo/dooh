@@ -1,0 +1,19 @@
+import type { AppConfig } from './types'
+
+// Colours for the Promo Display client area (UI3 standard). The purple matches the dashboard gradient (dooh.css).
+export const appConfig: AppConfig = {
+  theme: {
+    primary: '#6b4580',
+    primaryText: '#ffffff',
+    accent: '#6b4580',
+    background: '#f4f6f9',
+    surface: '#ffffff',
+    text: '#0f172a',
+    muted: '#64748b',
+    border: '#e3e8ef',
+    radius: '8px',
+    sidebar: '#ffffff',
+    sidebarText: '#475569',
+    sidebarActive: '#6b4580',
+  },
+}

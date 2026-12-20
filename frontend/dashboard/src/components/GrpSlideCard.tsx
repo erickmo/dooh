@@ -1,6 +1,5 @@
 import { useState, type DragEvent } from 'react'
 import { CalendarDays, Clock, ImageOff, Monitor } from 'lucide-react'
-import { Badge, type BadgeTone } from './ui'
 import { money } from '../format'
 import type { Content } from '../types'
 import { BnScreenPreview } from './BnBannerFields'
@@ -28,10 +27,10 @@ function dateLine(c: Content): string {
 
 // Where today falls in the offer dates. Screens show the slide whatever the dates, so this is only a reminder.
 // Only the day part is compared (the "YYYY-MM-DD" before any time), so an offer is on until its last day is over.
-function grpOfferStatus(c: Content, today: string): { tone: BadgeTone; label: string } {
+function grpOfferStatus(c: Content, today: string): { tone: 'danger' | 'warning' | 'success' | 'neutral'; label: string } {
   if (c.promo_end && c.promo_end.slice(0, 10) < today) return { tone: 'danger', label: t('Offer ended') }
-  if (c.promo_start && c.promo_start.slice(0, 10) > today) return { tone: 'warn', label: t('Starts soon') }
-  if (c.promo_start || c.promo_end) return { tone: 'ok', label: t('Offer on now') }
+  if (c.promo_start && c.promo_start.slice(0, 10) > today) return { tone: 'warning', label: t('Starts soon') }
+  if (c.promo_start || c.promo_end) return { tone: 'success', label: t('Offer on now') }
   return { tone: 'neutral', label: t('No end date') }
 }
 
@@ -66,7 +65,7 @@ export default function GrpSlideCard({
           <BnScreenPreview label={c.name} caption={c.caption} format={c.banner_format} position={c.banner_position} compact />
         </span>
         <span className="grp-slide-body">
-          <span className="status-badge grp-slide-kind">{t('Banner')}</span>
+          <span className="ui3-badge ui3-badge--neutral grp-slide-kind">{t('Banner')}</span>
           <span className="grp-slide-name">{c.name}</span>
           <span className={`grp-slide-title${c.caption ? '' : ' grp-slide-empty'}`}>{c.caption || t('No caption')}</span>
           <span className="grp-slide-meta">
@@ -96,7 +95,7 @@ export default function GrpSlideCard({
         )}
         {Number(c.discount_percent) > 0 && <span className="grp-slide-off">−{c.discount_percent}%</span>}
         <span className="grp-slide-status" title={t('The dates show on the slide. Screens keep showing it until you delete it.')}>
-          <Badge tone={status.tone}>{status.label}</Badge>
+          <span className={`ui3-badge ui3-badge--${status.tone}`}>{status.label}</span>
         </span>
       </span>
       <span className="grp-slide-body">

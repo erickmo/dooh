@@ -1,5 +1,4 @@
-import Breadcrumbs from '../components/Breadcrumbs'
-import { PageHeader } from '../components/ui'
+import { Button, PageHeader } from '../kit'
 import { useDialogUrl } from '../data/dialogUrl'
 import { t } from '../i18n'
 
@@ -8,17 +7,8 @@ export default function Password() {
   const { open } = useDialogUrl()
 
   return (
-    <>
-      <Breadcrumbs items={[{ label: t('Password') }]} />
-      <PageHeader
-        title={t('Change password')}
-        subtitle={t('Type your current password first, then the new one.')}
-        actions={
-          <button type="button" className="btn-primary" onClick={() => open('change-password')}>
-            {t('Change password')}
-          </button>
-        }
-      />
-    </>
+    <div className="ui3-page">
+      <PageHeader title={t('Change password')} subtitle={t('Type your current password first, then the new one.')} actions={<Button onClick={() => open('change-password')}>{t('Change password')}</Button>} />
+    </div>
   )
 }
