@@ -42,7 +42,7 @@ export default function Login() {
   }
 
   return (
-    <AuthLayout title={t('Sign in')} subtitle={t('Sign in to see your screen groups, screens and templates.')}>
+    <AuthLayout title={t('Sign in')}>
       <div className="flex justify-end">
         <LangSwitch />
       </div>

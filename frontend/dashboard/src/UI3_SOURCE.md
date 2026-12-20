@@ -9,7 +9,7 @@ Local changes (do not overwrite them on sync):
 - kit/Pager.tsx, kit/DataTable.tsx, kit/SearchableSelect.tsx use t() for their words (Indonesian default). Pager uses t('item'/'items').
 - kit/styles.css no longer imports react-datepicker.
 - kit/Button.tsx: type="button" by default (a button in a form does not submit unless type="submit"). Busy text uses t().
-- kit/Dialog.tsx: closeLabel prop; discard question (typed flag, data-dirty and data-cancel buttons, useDialogGuard and GuardedButton context, focus on Keep editing).
+- kit/Dialog.tsx: closeLabel prop; discard question (typed flag, data-dirty and data-cancel buttons, useDialogGuard and GuardedButton context). While the question is up, close attempts do nothing; focus goes to Keep editing and Keep editing returns it.
 - kit/DataTable.tsx: clickable rows take Tab focus; Enter and Space open the row.
 - kit/SearchableSelect.tsx: no-match text uses t(). kit/Pager.tsx: page button labels use t().
 - kit/Dialog.tsx: asks "Discard what you typed?" before closing once a field changed (Escape, X, outside click, data-cancel buttons). Port of the old dooh Dialog.

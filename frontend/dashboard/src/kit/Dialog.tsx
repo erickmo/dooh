@@ -40,6 +40,8 @@ export function Dialog({ open, onClose, title, wide, closeLabel, footer, childre
   // The action to run when the user chooses Discard (a guarded action). null means a plain close.
   const pending = useRef<(() => void) | null>(null);
   const askRef = useRef<HTMLDivElement>(null);
+  // The element that had focus before the question opened. Keep editing gives focus back to it.
+  const returnFocus = useRef<HTMLElement | null>(null);
   const [asking, setAsking] = useState(false);
 
   useEffect(() => {
@@ -52,11 +54,13 @@ export function Dialog({ open, onClose, title, wide, closeLabel, footer, childre
 
   // The question takes the keyboard: focus goes to "Keep editing".
   useEffect(() => {
-    if (asking) askRef.current?.querySelector('button')?.focus();
+    if (!asking) return;
+    returnFocus.current = document.activeElement as HTMLElement | null;
+    askRef.current?.querySelector('button')?.focus();
   }, [asking]);
 
+  // While the question is up, Escape, X, a click outside and Cancel do nothing: the question stays until Keep editing or Discard.
   function requestClose() {
-    pending.current = null;
     if (typed.current) setAsking(true);
     else onClose();
   }
@@ -97,7 +101,6 @@ export function Dialog({ open, onClose, title, wide, closeLabel, footer, childre
               if (typed.current) {
                 e.preventDefault();
                 e.stopPropagation();
-                pending.current = null;
                 setAsking(true);
               }
             } else if (el.closest('[data-dirty]')) {
@@ -121,6 +124,7 @@ export function Dialog({ open, onClose, title, wide, closeLabel, footer, childre
                   onClick={() => {
                     pending.current = null;
                     setAsking(false);
+                    returnFocus.current?.focus();
                   }}
                 >
                   {t('Keep editing')}
