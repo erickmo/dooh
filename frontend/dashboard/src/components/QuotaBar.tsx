@@ -257,7 +257,7 @@ function BuyDialog({ packs, start, onClose, onDone }: { packs: StoragePack[]; st
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button data-cancel variant="secondary" onClick={onClose}>
             {t('Cancel')}
           </Button>
           <Button disabled={busy || !canBuy || !shown?.quote} onClick={pay}>

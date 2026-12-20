@@ -10,8 +10,9 @@ export function Button({ variant = 'primary', size = 'default', busy, className 
   const cls = ['ui3-btn', variant !== 'primary' && `ui3-btn--${variant}`, size !== 'default' && `ui3-btn--${size}`, className]
     .filter(Boolean)
     .join(' ');
+  // type="button" by default: a button inside a form does not submit unless the caller passes type="submit".
   return (
-    <button className={cls} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
+    <button type="button" className={cls} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
       {busy ? 'Please wait…' : children}
     </button>
   );

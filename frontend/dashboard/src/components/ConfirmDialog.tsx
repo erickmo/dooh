@@ -41,7 +41,7 @@ export default function ConfirmDialog({
         </div>
       </div>
       <div className="ui3-overlay__foot">
-        <Button variant="secondary" onClick={onCancel} disabled={busy}>
+        <Button data-cancel variant="secondary" onClick={onCancel} disabled={busy}>
           {t('Cancel')}
         </Button>
         <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} busy={busy}>

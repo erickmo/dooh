@@ -8,6 +8,8 @@ Local changes (do not overwrite them on sync):
 - kit/index.ts exports only the parts this app uses.
 - kit/Pager.tsx, kit/DataTable.tsx, kit/SearchableSelect.tsx use t() for their words (Indonesian default). Pager uses t('item'/'items').
 - kit/styles.css no longer imports react-datepicker.
+- kit/Button.tsx: type="button" by default (a button in a form does not submit unless type="submit").
+- kit/Dialog.tsx: asks "Discard what you typed?" before closing once a field changed (Escape, X, outside click, data-cancel buttons). Port of the old dooh Dialog.
 - Not copied: AppShell, ConfirmDialog, Toast, SortableGrid, Charts, FieldInput, DateTimeField, RangeSlider, RobotMark, lib/, test/, the demo data and the mock auth. The demo credentials were removed.
 - components/AuthLayout.tsx uses the UI3 login card (ui3-login classes), with this app's text. No demo hint, no robot mark.
 - Router: react-router (BrowserRouter basename from BASE_URL).

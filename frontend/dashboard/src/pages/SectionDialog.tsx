@@ -45,7 +45,7 @@ export default function SectionDialog({
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button data-cancel variant="secondary" onClick={onClose}>
             {t('Cancel')}
           </Button>
           <Button type="submit" form="section-form" busy={busy}>

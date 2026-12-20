@@ -249,7 +249,7 @@ function NewTokenDialog({ onCreated, onClose }: { onCreated: (t: CreatedApiToken
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button data-cancel variant="secondary" onClick={onClose}>
             {t('Cancel')}
           </Button>
           <Button type="submit" form="token-form" busy={busy}>

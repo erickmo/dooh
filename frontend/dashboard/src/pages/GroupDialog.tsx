@@ -146,7 +146,7 @@ export default function GroupDialog({ group, onSaved, onClose }: { group?: Group
         title={dialogTitle(group)}
         onClose={onClose}
         footer={
-          <Button variant="secondary" onClick={onClose}>
+          <Button data-cancel variant="secondary" onClick={onClose}>
             {t('Cancel')}
           </Button>
         }
@@ -327,7 +327,7 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
             </>
           ) : (
             <>
-              <Button variant="secondary" onClick={onClose}>
+              <Button data-cancel variant="secondary" onClick={onClose}>
                 {t('Cancel')}
               </Button>
               <Button type="submit" form="group-form" busy={busy}>

@@ -75,7 +75,7 @@ export default function ScreenDialog({ screen, groupId, onSaved, onClose }: { sc
   const groups = useLoad<Group[]>('/admin/groups')
   if (!templates.data || !groups.data) {
     return (
-      <Dialog open wide title={screen ? t('Edit screen') : t('New screen')} onClose={onClose} footer={<Button variant="secondary" onClick={onClose}>{t('Cancel')}</Button>}>
+      <Dialog open wide title={screen ? t('Edit screen') : t('New screen')} onClose={onClose} footer={<Button data-cancel variant="secondary" onClick={onClose}>{t('Cancel')}</Button>}>
         <LoadMessage state={!templates.data ? templates : groups} failText={!templates.data ? t('Could not load the templates.') : t('Could not load the groups.')} />
       </Dialog>
     )
@@ -186,7 +186,7 @@ function ScreenForm({
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button data-cancel variant="secondary" onClick={onClose}>
             {t('Cancel')}
           </Button>
           <Button type="submit" form="screen-form" busy={busy} disabled={groups.length === 0}>

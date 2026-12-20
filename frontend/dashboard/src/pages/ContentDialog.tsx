@@ -201,7 +201,7 @@ export default function ContentDialog({
               {t('Delete')}
             </Button>
           )}
-          <Button variant="secondary" onClick={onClose}>
+          <Button data-cancel variant="secondary" onClick={onClose}>
             {t('Cancel')}
           </Button>
           <Button type="submit" form="content-form" busy={busy}>
