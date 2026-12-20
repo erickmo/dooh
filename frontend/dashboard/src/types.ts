@@ -56,6 +56,10 @@ export type Screen = {
   screen_key: string
   screen_path: string
   content_count: number
+  // how the screen connects: online, offline, never (no connection yet) or off (turned off)
+  connection: 'online' | 'offline' | 'never' | 'off'
+  // the last time the screen connected; null before its first connection
+  last_seen_at: string | null
   created_at: string
   updated_at: string
 }

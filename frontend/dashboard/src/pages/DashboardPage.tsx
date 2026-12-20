@@ -3,6 +3,7 @@ import FlowDiagram from '../components/FlowDiagram'
 import { ListCard } from '../components/ListCard'
 import { LoadMessage } from '../components/LoadMessage'
 import { Panel } from '../components/Panel'
+import ConnectionBadge from '../components/ConnectionBadge'
 import { useLoad } from '../data/useLoad'
 import { dash, dateTime, money } from '../format'
 import type { Group, Screen, Template } from '../types'
@@ -63,7 +64,9 @@ export default function DashboardPage() {
     { key: 'template', label: t('Template'), render: templateName },
     { key: 'size', label: t('Screen size'), render: (s) => `${s.width} × ${s.height}` },
     { key: 'slides', label: t('Group promo slides'), kind: 'number', render: (s) => s.content_count },
+    { key: 'connection', label: t('Connection'), render: (s) => <ConnectionBadge connection={s.connection} /> },
   ]
+  const offline = (screens.data ?? []).filter((s) => s.connection === 'offline').length
 
   // Start steps for a new client, in order. A step is done when its data exists.
   // The card waits until all three lists have loaded, so it does not flash on the way in.
@@ -114,6 +117,12 @@ export default function DashboardPage() {
           />
         </div>
       </section>
+      {offline > 0 && (
+        <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <span>{t('Offline now: {count}. Check that each TV is on and connected to the internet.', { count: offline })}</span>
+          <Button onClick={() => navigate('/screens')}>{t('See screens')}</Button>
+        </div>
+      )}
       {ready && next && (
         <Panel
           title={t('Start here')}

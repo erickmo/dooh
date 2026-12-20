@@ -184,6 +184,14 @@ const dict: Record<string, string> = {
   'Show until': 'Tampil sampai',
   'Clock time, for example 17:00. Leave empty to show until midnight. The slide stops at this time, not after it.': 'Jam, misalnya 17:00. Kosongkan untuk tampil sampai tengah malam. Slide berhenti tepat pada jam ini.',
   'The end time must be after the start time.': 'Jam selesai harus setelah jam mulai.',
+  'Connection': 'Koneksi',
+  'Online': 'Online',
+  'Offline': 'Offline',
+  'Not connected yet': 'Belum pernah terhubung',
+  'Turned off': 'Dimatikan',
+  'Last seen': 'Terakhir terhubung',
+  'See screens': 'Lihat layar',
+  'Offline now: {count}. Check that each TV is on and connected to the internet.': 'Offline sekarang: {count}. Pastikan setiap TV menyala dan terhubung ke internet.',
 }
 
 export default dict

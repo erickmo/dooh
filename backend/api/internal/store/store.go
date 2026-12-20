@@ -92,8 +92,9 @@ type Screen struct {
 	ID               int64
 	ClientID         int64
 	ClientActive     bool
-	Paid             bool   // false when the client is billed and this screen's paid month has run out
-	ClientTimeZone   string // the client's zone: the day that decides which slides show on this screen
+	Paid             bool         // false when the client is billed and this screen's paid month has run out
+	LastSeenAt       sql.NullTime // when the screen last connected (TouchScreen); NULL before its first connection
+	ClientTimeZone   string       // the client's zone: the day that decides which slides show on this screen
 	Name             string
 	Template         string
 	Width            int
@@ -419,6 +420,8 @@ var schema = []string{
 	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS show_days TINYINT UNSIGNED NOT NULL DEFAULT 127`,
 	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS show_from SMALLINT UNSIGNED NOT NULL DEFAULT 0`,
 	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS show_until SMALLINT UNSIGNED NOT NULL DEFAULT 1440`,
+	// the last time a screen connected (see TouchScreen); NULL until its first connection
+	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS last_seen_at DATETIME(3) NULL`,
 	`CREATE TABLE IF NOT EXISTS storage_settings (
 		id TINYINT UNSIGNED PRIMARY KEY,
 		endpoint VARCHAR(255) NOT NULL,
@@ -978,7 +981,7 @@ IF(s.use_group_settings, g.template, s.template), IF(s.use_group_settings, g.sli
 IF(s.use_group_settings, g.refresh_seconds, s.refresh_seconds), IF(s.use_group_settings, g.items_per_page, s.items_per_page),
 s.screen_key, (SELECT COUNT(*) FROM contents k WHERE k.group_id = s.group_id), s.created_at, s.updated_at, s.shown_section_id,
 g.news, g.color, g.background_color, g.footer_text_color, g.logo_side, g.logo_key, g.split_left, g.split_right, g.split_third, g.qr_enabled, g.qr_url, g.event,
-(cl.billed = 0 OR COALESCE(s.paid_until > NOW(3), FALSE))
+(cl.billed = 0 OR COALESCE(s.paid_until > NOW(3), FALSE)), s.last_seen_at
 FROM screens s JOIN screen_groups g ON g.id = s.group_id JOIN clients cl ON cl.id = s.client_id`
 
 func scanScreen(row scanner) (Screen, error) {
@@ -986,7 +989,7 @@ func scanScreen(row scanner) (Screen, error) {
 	err := row.Scan(&st.ID, &st.ClientID, &st.ClientActive, &st.ClientTimeZone, &st.Name, &st.Width, &st.Height, &st.GroupID, &st.GroupName, &st.UseGroupSettings,
 		&st.OwnTemplate, &st.OwnSlideSeconds, &st.OwnRefreshSeconds, &st.OwnItemsPerPage,
 		&st.Template, &st.SlideSeconds, &st.RefreshSeconds, &st.ItemsPerPage, &st.Key, &st.ContentCount, &st.CreatedAt, &st.UpdatedAt, &st.ShownSectionID,
-		&st.News, &st.Color, &st.BackgroundColor, &st.FooterTextColor, &st.LogoSide, &st.LogoKey, &st.SplitLeft, &st.SplitRight, &st.SplitThird, &st.QREnabled, &st.QRURL, &st.Event, &st.Paid)
+		&st.News, &st.Color, &st.BackgroundColor, &st.FooterTextColor, &st.LogoSide, &st.LogoKey, &st.SplitLeft, &st.SplitRight, &st.SplitThird, &st.QREnabled, &st.QRURL, &st.Event, &st.Paid, &st.LastSeenAt)
 	return st, err
 }
 

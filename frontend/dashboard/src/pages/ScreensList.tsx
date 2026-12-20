@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { Card, Button, Icon, PageHeader } from '../kit'
 import { ListCard } from '../components/ListCard'
 import { LoadMessage } from '../components/LoadMessage'
+import ConnectionBadge from '../components/ConnectionBadge'
 import type { Column } from '../kit'
 import { useDialogUrl } from '../data/dialogUrl'
 import { useListPage } from '../data/useListPage'
@@ -27,6 +28,7 @@ export default function ScreensList() {
     { key: 'size', label: t('Screen size'), render: (s) => `${s.width} × ${s.height}` },
     { key: 'slides', label: t('Group promo slides'), kind: 'number', sortable: true, render: (s) => s.content_count },
     { key: 'settings', label: t('Settings'), render: (s) => (s.use_group_settings ? t('Group') : t('Own')) },
+    { key: 'connection', label: t('Connection'), render: (s) => <ConnectionBadge connection={s.connection} /> },
   ]
   const list = useListPage(screens.data, { name: (s) => s.name, group: (s) => s.group_name ?? '', template: templateName, slides: (s) => s.content_count }, [['name', 'asc']])
 

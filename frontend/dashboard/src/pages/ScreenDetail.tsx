@@ -5,12 +5,13 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import { LoadMessage } from '../components/LoadMessage'
 import { Panel } from '../components/Panel'
 import Pick from '../components/Pick'
+import ConnectionBadge from '../components/ConnectionBadge'
 import { Button, Card } from '../kit'
 import { api, errorText } from '../api'
 import { useDialogUrl } from '../data/dialogUrl'
 import { useLoad } from '../data/useLoad'
 import { sectionsOf } from '../data/sections'
-import { dash } from '../format'
+import { dash, dateTime } from '../format'
 import type { Section, Screen, Template } from '../types'
 import ScreenDialog from './ScreenDialog'
 import '../styles/screen-detail.css'
@@ -154,6 +155,12 @@ export default function ScreenDetail() {
               <dl className="ui3-dl mt-4">
                 <dt>{t('Screen key')}</dt>
                 <dd>{dash(s.screen_key)}</dd>
+                <dt>{t('Connection')}</dt>
+                <dd>
+                  <ConnectionBadge connection={s.connection} />
+                </dd>
+                <dt>{t('Last seen')}</dt>
+                <dd>{dateTime(s.last_seen_at)}</dd>
               </dl>
             </Panel>
             <Panel title={t('Show on this screen')} subtitle={t('A screen shows every section of its group, or just one of them.')}>

@@ -73,7 +73,8 @@ func (r *statusRecorder) WriteHeader(code int) {
 // screenEvents keeps one screen's connection open. After each save the server writes "changed", and the screen then
 // reads its settings and promos again. A comment line every 25 seconds keeps proxies from closing the idle connection.
 func (s *Server) screenEvents(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.screenByKey(w, r); !ok {
+	st, ok := s.screenByKey(w, r)
+	if !ok {
 		return
 	}
 	noStore(w)
@@ -84,6 +85,8 @@ func (s *Server) screenEvents(w http.ResponseWriter, r *http.Request) {
 	defer s.screens.unsubscribe(ch)
 	ping := time.NewTicker(25 * time.Second)
 	defer ping.Stop()
+	// the open stream is the screen's connection: it is recorded now and at each ping, so the dashboard shows it online
+	s.markSeen(r.Context(), st)
 	if err := rc.Flush(); err != nil {
 		return
 	}
@@ -94,6 +97,7 @@ func (s *Server) screenEvents(w http.ResponseWriter, r *http.Request) {
 		case <-ch:
 			fmt.Fprint(w, "event: changed\ndata: 1\n\n")
 		case <-ping.C:
+			s.markSeen(r.Context(), st)
 			fmt.Fprint(w, ": ping\n\n")
 		}
 		if err := rc.Flush(); err != nil {

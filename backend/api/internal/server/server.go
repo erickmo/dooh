@@ -1005,24 +1005,34 @@ type screenDTO struct {
 	UseGroupSettings bool           `json:"use_group_settings"`
 	OwnSettings      ownSettingsDTO `json:"own_settings"`
 	// the template and timing the screen shows: the group's when it uses group settings, else its own
-	Template       string    `json:"template"`
-	Width          int       `json:"width"`
-	Height         int       `json:"height"`
-	GroupID        int64     `json:"group_id"`
-	GroupName      string    `json:"group_name"`
-	ShownSectionID int64     `json:"shown_section_id"` // 0 when the screen shows every section
-	SlideSeconds   int       `json:"slide_seconds"`
-	RefreshSeconds int       `json:"refresh_seconds"`
-	ItemsPerPage   int       `json:"items_per_page"`
-	ScreenKey      string    `json:"screen_key"`
-	ScreenPath     string    `json:"screen_path"`
-	ContentCount   int       `json:"content_count"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	Template       string `json:"template"`
+	Width          int    `json:"width"`
+	Height         int    `json:"height"`
+	GroupID        int64  `json:"group_id"`
+	GroupName      string `json:"group_name"`
+	ShownSectionID int64  `json:"shown_section_id"` // 0 when the screen shows every section
+	SlideSeconds   int    `json:"slide_seconds"`
+	RefreshSeconds int    `json:"refresh_seconds"`
+	ItemsPerPage   int    `json:"items_per_page"`
+	ScreenKey      string `json:"screen_key"`
+	ScreenPath     string `json:"screen_path"`
+	ContentCount   int    `json:"content_count"`
+	// "online", "offline", "never" (no connection yet) or "off" (turned off); last_seen_at is null before the first connection
+	Connection string     `json:"connection"`
+	LastSeenAt *time.Time `json:"last_seen_at"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
 func toScreenDTO(st store.Screen) screenDTO {
+	now := time.Now()
+	var seen *time.Time
+	if st.LastSeenAt.Valid {
+		t := st.LastSeenAt.Time
+		seen = &t
+	}
 	return screenDTO{
+		Connection: screenConnection(st, now), LastSeenAt: seen,
 		ID: st.ID, Name: st.Name, UseGroupSettings: st.UseGroupSettings,
 		OwnSettings: ownSettingsDTO{Template: st.OwnTemplate, SlideSeconds: st.OwnSlideSeconds, RefreshSeconds: st.OwnRefreshSeconds, ItemsPerPage: st.OwnItemsPerPage},
 		Template:    st.Template, Width: st.Width, Height: st.Height,
@@ -1751,6 +1761,7 @@ func (s *Server) screenConfig(w http.ResponseWriter, r *http.Request) {
 		turnedOff(w, st)
 		return
 	}
+	s.markSeen(r.Context(), st)
 	logo := ""
 	if st.LogoKey != "" {
 		// the key in the address changes when the logo does, so the screen sees a new logo and shows it
@@ -1807,6 +1818,7 @@ func (s *Server) screenPromos(w http.ResponseWriter, r *http.Request) {
 		turnedOff(w, st)
 		return
 	}
+	s.markSeen(r.Context(), st)
 	list, err := s.store.ListContents(r.Context(), st.GroupID)
 	if err != nil {
 		s.fail(w, err)
