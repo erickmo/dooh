@@ -5,7 +5,8 @@
 .logo {
   display: block;
   width: auto;
-  max-width: none;
+  max-width: 100%;
+  object-fit: contain;
 }
 
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-brand .logo {
