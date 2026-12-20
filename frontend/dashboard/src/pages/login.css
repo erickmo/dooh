@@ -37,6 +37,12 @@
   color: rgb(255 255 255 / 0.85);
 }
 
+/* The logo keeps its own width; the flex column would stretch it. */
+.login-side .logo {
+  align-self: flex-start;
+  width: auto;
+}
+
 .login-foot {
   display: flex;
   align-items: center;
