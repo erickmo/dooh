@@ -1,0 +1,103 @@
+/* Client sign-in page: split layout. Brand panel on the left, sign-in card on the right. Stacks on small screens. */
+.login-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.login-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 40px;
+  padding: 48px;
+  color: #fff;
+  background: linear-gradient(160deg, #3f2a52 0%, #654077 35%, #9060a8 70%, #a881bb 100%);
+}
+
+/* The logo is dark text, so it sits on a white chip. */
+.login-chip {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 10px 30px -12px rgb(30 20 50 / 0.5);
+}
+
+.login-kicker {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.75);
+}
+
+.login-lead h2 {
+  margin: 8px 0 12px;
+  max-width: 22ch;
+  font-size: 32px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.login-lead p:last-child {
+  max-width: 40ch;
+  font-size: 15px;
+  color: rgb(255 255 255 / 0.85);
+}
+
+.login-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: rgb(255 255 255 / 0.75);
+}
+
+.login-main {
+  display: grid;
+  place-items: center;
+  padding: 40px 24px;
+  background: #f4f6f9;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 36px 32px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 20px 40px -20px rgb(15 23 42 / 0.25);
+}
+
+.login-card h1 {
+  margin: 0 0 20px;
+  font-size: 24px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.login-help {
+  margin-top: 16px;
+  font-size: 13px;
+  color: #64748b;
+}
+
+@media (max-width: 899px) {
+  .login-split {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .login-side {
+    gap: 24px;
+    padding: 28px 24px;
+  }
+  .login-lead h2 {
+    font-size: 24px;
+  }
+  .login-main {
+    padding: 28px 16px 40px;
+  }
+}
