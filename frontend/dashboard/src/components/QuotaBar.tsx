@@ -4,6 +4,7 @@ import { HardDrive, Monitor, Plus } from 'lucide-react'
 import { api, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
 import { announceBillingChanged, useBillingChanged } from '../data/billingChanged'
+import { useDialogUrl } from '../data/dialogUrl'
 import { money } from '../format'
 import { Button, Dialog, FormField } from '../kit'
 import { t } from '../i18n'
@@ -48,6 +49,7 @@ function megabytes(bytes: number): string {
 }
 
 // QuotaBar: storage and screens in the top bar. Each + opens the same purchase dialog, with that choice ticked.
+// The dialog has its own address (?dialog=buy-storage or buy-screens), so browser Back closes it.
 // The numbers reload when the page changes.
 export default function QuotaBar() {
   const billing = useLoad<QuotaBilling>('/admin/billing')
@@ -55,7 +57,8 @@ export default function QuotaBar() {
   useBillingChanged(reload)
   const { pathname } = useLocation()
   const seen = useRef(pathname)
-  const [open, setOpen] = useState<Which>()
+  const { dialog, open: openDialog, close } = useDialogUrl()
+  const start: Which | undefined = dialog === 'buy-storage' ? 'storage' : dialog === 'buy-screens' ? 'screens' : undefined
   const b = billing.data
 
   useEffect(() => {
@@ -71,22 +74,22 @@ export default function QuotaBar() {
         label={t('Storage')}
         value={b ? t('{used} of {limit} MB', { used: megabytes(b.storage_used_bytes), limit: megabytes(b.storage_limit_bytes) }) : '—'}
         addLabel={t('Buy more storage')}
-        onAdd={() => setOpen('storage')}
+        onAdd={() => openDialog('buy-storage')}
       />
       <QuotaChip
         icon={<Monitor size={16} aria-hidden="true" />}
         label={t('Screens')}
         value={b ? t('{used} of {limit}', { used: b.screens, limit: b.screen_cap }) : '—'}
         addLabel={t('Buy more screens')}
-        onAdd={() => setOpen('screens')}
+        onAdd={() => openDialog('buy-screens')}
       />
-      {b && open && (
+      {b && start && (
         <BuyDialog
           packs={b.storage_packs}
-          start={open}
-          onClose={() => setOpen(undefined)}
+          start={start}
+          onClose={close}
           onDone={() => {
-            setOpen(undefined)
+            close()
             announceBillingChanged()
           }}
         />
