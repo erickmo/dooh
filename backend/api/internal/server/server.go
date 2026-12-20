@@ -239,7 +239,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/admin/screen-quota/buy", s.clientOwner(s.buyScreenQuota))
 	mux.HandleFunc("POST /api/admin/payments/quote", s.clientOwner(s.quotePayment))
 	mux.HandleFunc("POST /api/admin/payments", s.clientOwner(s.createPayment))
-	mux.HandleFunc("GET /api/admin/payments/{id}", s.client(s.getPayment))
+	// owner only: this check can settle the payment (see getPayment), and the reply carries the QR to pay
+	mux.HandleFunc("GET /api/admin/payments/{id}", s.clientOwner(s.getPayment))
 	// Midtrans' payment notification. Not signed in: the signature in the body is the check (see midtransNotify).
 	mux.HandleFunc("POST /api/payments/midtrans", s.midtransNotify)
 	mux.HandleFunc("POST /api/admin/storage-quota/buy", s.clientOwner(s.buyStorageQuota))

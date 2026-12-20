@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"promodisplay/internal/auth"
+	"promodisplay/internal/store"
 )
 
 // TestTeamRolesAndGuards: the owner adds an editor and a viewer. The editor changes groups but not the team, billing or
@@ -150,5 +151,112 @@ func TestTeamRolesAndGuards(t *testing.T) {
 	}
 	if rows != 1 {
 		t.Fatalf("client listed %d times in the developer console, want 1", rows)
+	}
+}
+
+// TestTeamOwnerOnlyRoutes: an editor and a viewer get 403 on every owner-only route; the owner is let through on the
+// same routes. The owner cannot reset their own password here.
+func TestTeamOwnerOnlyRoutes(t *testing.T) {
+	ts, st, tk := setup(t)
+	ctx := context.Background()
+	hash, err := auth.HashPassword("correct-horse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownerEmail := uniqEmail("owner-only-owner")
+	if _, err := st.CreateClient(ctx, "Owner only client", ownerEmail, hash); err != nil {
+		t.Fatal(err)
+	}
+	owner := tokenFor(t, st, tk, ownerEmail)
+	ownerUser, err := st.UserByEmail(ctx, ownerEmail)
+	if err != nil {
+		t.Fatal(err)
+	}
+	editorEmail := uniqEmail("owner-only-editor")
+	viewerEmail := uniqEmail("owner-only-viewer")
+	if code, out := call(t, ts, "POST", "/api/admin/team", owner, map[string]string{"email": editorEmail, "password": "editor-pass-1", "role": "editor"}); code != 201 {
+		t.Fatalf("add editor: status %d, body %v", code, out)
+	}
+	if code, out := call(t, ts, "POST", "/api/admin/team", owner, map[string]string{"email": viewerEmail, "password": "viewer-pass-1", "role": "viewer"}); code != 201 {
+		t.Fatalf("add viewer: status %d, body %v", code, out)
+	}
+	editor := tokenFor(t, st, tk, editorEmail)
+	viewer := tokenFor(t, st, tk, viewerEmail)
+
+	routes := []struct{ method, path string }{
+		{"PUT", "/api/admin/time-zone"},
+		{"POST", "/api/admin/api-tokens"},
+		{"DELETE", "/api/admin/api-tokens/1"},
+		{"POST", "/api/admin/billing/buy"},
+		{"POST", "/api/admin/screen-quota/buy"},
+		{"POST", "/api/admin/payments/quote"},
+		{"POST", "/api/admin/payments"},
+		{"GET", "/api/admin/payments/1"},
+		{"POST", "/api/admin/storage-quota/buy"},
+		{"POST", "/api/admin/team"},
+		{"PUT", "/api/admin/team/1"},
+		{"DELETE", "/api/admin/team/1"},
+		{"POST", "/api/admin/team/1/password"},
+	}
+	for _, r := range routes {
+		for name, tok := range map[string]string{"editor": editor, "viewer": viewer} {
+			if code, _ := call(t, ts, r.method, r.path, tok, nil); code != 403 {
+				t.Errorf("%s %s as %s: status %d, want 403", r.method, r.path, name, code)
+			}
+		}
+		// the owner is let through: the request may then fail on its own body or id, but never on the role
+		if code, _ := call(t, ts, r.method, r.path, owner, nil); code == 403 {
+			t.Errorf("%s %s as owner: status 403, want the owner let through", r.method, r.path)
+		}
+	}
+
+	if code, _ := call(t, ts, "POST", fmt.Sprintf("/api/admin/team/%d/password", ownerUser.ID), owner, map[string]string{"password": "owner-new-pass"}); code != 422 {
+		t.Fatalf("owner resets own password here: status %d, want 422", code)
+	}
+}
+
+// TestTeamCannotTouchAnotherClient: the owner of one client cannot change, remove or reset a sign-in of another
+// client. The other client's sign-in keeps its role and its password.
+func TestTeamCannotTouchAnotherClient(t *testing.T) {
+	ts, st, tk := setup(t)
+	ctx := context.Background()
+	hash, err := auth.HashPassword("correct-horse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownerAEmail := uniqEmail("cross-owner-a")
+	if _, err := st.CreateClient(ctx, "Client A", ownerAEmail, hash); err != nil {
+		t.Fatal(err)
+	}
+	ownerA := tokenFor(t, st, tk, ownerAEmail)
+
+	ownerBEmail := uniqEmail("cross-owner-b")
+	clientB, err := st.CreateClient(ctx, "Client B", ownerBEmail, hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	memberEmail := uniqEmail("cross-member-b")
+	memberHash, err := auth.HashPassword("member-pass-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	memberID, err := st.AddMember(ctx, clientB, memberEmail, memberHash, store.RoleViewer)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if code, _ := call(t, ts, "PUT", fmt.Sprintf("/api/admin/team/%d", memberID), ownerA, map[string]string{"role": "editor"}); code != 404 {
+		t.Fatalf("client A changes client B's sign-in: status %d, want 404", code)
+	}
+	if code, _ := call(t, ts, "DELETE", fmt.Sprintf("/api/admin/team/%d", memberID), ownerA, nil); code != 404 {
+		t.Fatalf("client A removes client B's sign-in: status %d, want 404", code)
+	}
+	if code, _ := call(t, ts, "POST", fmt.Sprintf("/api/admin/team/%d/password", memberID), ownerA, map[string]string{"password": "stolen-pass-1"}); code != 404 {
+		t.Fatalf("client A resets client B's password: status %d, want 404", code)
+	}
+
+	code, out := call(t, ts, "POST", "/api/login", "", map[string]string{"email": memberEmail, "password": "member-pass-1"})
+	if code != 200 || out["client_role"] != "viewer" {
+		t.Fatalf("client B's sign-in after the attempts: status %d, body %v; want 200 with client_role viewer", code, out)
 	}
 }
