@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router'
+import { RouterProvider, createBrowserRouter } from 'react-router'
 import '@fontsource-variable/geist'
 import './kit/styles.css'
 import './tokens.css'
@@ -11,10 +11,13 @@ import App from './App.tsx'
 
 applyTheme(appConfig.theme)
 
+// A data router, so an open dialog can hold browser Back (see kit/Dialog.tsx). Addresses are unchanged.
+const router = createBrowserRouter([{ path: '*', element: <App /> }], {
+  basename: import.meta.env.BASE_URL.replace(/\/$/, '') || '/',
+})
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-      <App />
-    </BrowserRouter>
+    <RouterProvider router={router} />
   </StrictMode>,
 )
