@@ -1513,7 +1513,11 @@ func (s *Server) reloadContent(w http.ResponseWriter, r *http.Request, id int64,
 func readUpload(w http.ResponseWriter, r *http.Request, limit int64) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, limit+1<<20)
 	if err := r.ParseMultipartForm(1 << 20); err != nil {
-		writeError(w, http.StatusBadRequest, "The form could not be read. Send multipart form data with a picture of 5 MB or less.")
+		msg := "The form could not be read. Send multipart form data with a picture of 5 MB or less."
+		if limit > maxPicture {
+			msg = fmt.Sprintf("The form could not be read. Send multipart form data with a picture of 5 MB or less, or a promo video of %d MB or less.", maxVideo>>20)
+		}
+		writeError(w, http.StatusBadRequest, msg)
 		return false
 	}
 	return true

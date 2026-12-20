@@ -38,10 +38,12 @@
   };
 
   // The picture of a promo: an image, or a video (MP4 or WebM) that plays muted in a loop. A video loads when its slide
-  // shows (see showItem). If it fails, it asks for a fresh link once; if that fails too, it hides itself.
+  // shows (see showItem). A video link lasts 5 minutes, so on a failure load() asks the server for a fresh link and the
+  // video plays again. Playing again re-arms the retry. A second failure with no playing in between hides the video.
   const media = (p) => p.video
     ? '<video src="' + esc(p.picture) + '" muted loop playsinline preload="none" style="display:block;width:100%;height:100%;object-fit:cover" ' +
-      'onerror="if(!this.dataset.retry){this.dataset.retry=1;this.src=this.src+(this.src.includes(\'?\')?\'&amp;\':\'?\')+\'retry=1\'}else{this.style.display=\'none\'}"></video>'
+      'onplaying="delete this.dataset.retry" ' +
+      'onerror="if(!this.dataset.retry){this.dataset.retry=1;this.load();this.play().catch(function(){})}else{this.style.display=\'none\'}"></video>'
     : '<img src="' + esc(p.picture) + '" alt="" onerror="this.style.display=\'none\'">';
 
   const picBlock = (p) => {
