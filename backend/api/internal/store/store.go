@@ -48,6 +48,7 @@ type User struct {
 	ClientActive      bool       // false when the client is turned off
 	Verified          bool       // false until a new sign-up opens its confirm link
 	PasswordChangedAt *time.Time // nil until the password is changed; older sign-in tokens are refused
+	ClientRole        string     // "owner", "editor" or "viewer" for a client sign-in; see the Role constants
 }
 
 // Group is a set of screens inside one client. It has a name only.
@@ -250,6 +251,11 @@ var schema = []string{
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 	// accounts that existed before sign-up was added stay verified; new sign-ups start at 0 until the link is opened
 	`ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified TINYINT(1) NOT NULL DEFAULT 1`,
+	// team sign-ins: a client can have several client users. Every old client sign-in is its owner.
+	// The index on client_id is added before the unique one goes, so lookups by client keep an index.
+	`ALTER TABLE users ADD COLUMN IF NOT EXISTS client_role VARCHAR(10) NOT NULL DEFAULT 'owner'`,
+	`ALTER TABLE users ADD INDEX IF NOT EXISTS ix_user_client (client_id)`,
+	`ALTER TABLE users DROP INDEX IF EXISTS uq_user_client`,
 	// when the password was last changed; sign-in tokens issued before this are refused
 	`ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at DATETIME(3) NULL`,
 	`CREATE TABLE IF NOT EXISTS email_checks (
@@ -723,12 +729,12 @@ func oneRow(res sql.Result) error {
 
 // ---- users and clients ----
 
-const userSelect = `SELECT u.id, u.email, u.password_hash, u.role, COALESCE(u.client_id, 0), COALESCE(c.active, 1), u.email_verified, u.password_changed_at FROM users u LEFT JOIN clients c ON c.id = u.client_id`
+const userSelect = `SELECT u.id, u.email, u.password_hash, u.role, COALESCE(u.client_id, 0), COALESCE(c.active, 1), u.email_verified, u.password_changed_at, u.client_role FROM users u LEFT JOIN clients c ON c.id = u.client_id`
 
 func scanUser(row scanner) (User, error) {
 	var u User
 	var changed sql.NullTime
-	err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.Role, &u.ClientID, &u.ClientActive, &u.Verified, &changed)
+	err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.Role, &u.ClientID, &u.ClientActive, &u.Verified, &changed, &u.ClientRole)
 	if changed.Valid {
 		at := changed.Time
 		u.PasswordChangedAt = &at
@@ -775,7 +781,7 @@ const clientSelect = `SELECT c.id, c.name, c.active, COALESCE(u.email, ''),
 	(SELECT COUNT(*) FROM screen_groups g WHERE g.client_id = c.id),
 	(SELECT COUNT(*) FROM screens y WHERE y.client_id = c.id),
 	c.created_at, c.updated_at, c.time_zone
-	FROM clients c LEFT JOIN users u ON u.client_id = c.id`
+	FROM clients c LEFT JOIN users u ON u.id = (SELECT MIN(o.id) FROM users o WHERE o.client_id = c.id AND o.client_role = 'owner')`
 
 func scanClient(row scanner) (Client, error) {
 	var c Client
@@ -834,7 +840,8 @@ func (s *Store) UpdateClient(ctx context.Context, id int64, name string, active 
 func (s *Store) SetClientLogin(ctx context.Context, clientID int64, email, passwordHash string) error {
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		var id int64
-		err := tx.QueryRowContext(ctx, `SELECT id FROM users WHERE client_id = ? FOR UPDATE`, clientID).Scan(&id)
+		// the developer sets the owner's sign-in only; team sign-ins are changed by the owner in the dashboard
+		err := tx.QueryRowContext(ctx, `SELECT id FROM users WHERE client_id = ? AND client_role = 'owner' ORDER BY id LIMIT 1 FOR UPDATE`, clientID).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) {
 			_, err = tx.ExecContext(ctx, `INSERT INTO users (email, password_hash, role, client_id) VALUES (?, ?, 'client', ?)`, email, passwordHash, clientID)
 			return err

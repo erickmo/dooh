@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, errorText } from '../api'
-import { setToken } from '../auth'
+import { setRole, setToken } from '../auth'
 import Logo from '../components/Logo'
 import { Button, FormField, Icon, TextInput } from '../kit'
 import { t } from '../i18n'
@@ -30,13 +30,14 @@ export default function Login() {
     setBusy(true)
     setError(undefined)
     try {
-      const reply = await api<{ token: string; role: string }>('POST', '/login', { email: email.trim(), password })
+      const reply = await api<{ token: string; role: string; client_role: string }>('POST', '/login', { email: email.trim(), password })
       if (reply.role !== 'client') {
         setError(t('This sign-in is for the developer console. Use the console address instead.'))
         setBusy(false)
         return
       }
       setToken(reply.token)
+      setRole(reply.client_role)
       navigate('/dashboard', { replace: true })
     } catch (err) {
       setError(errorText(err))

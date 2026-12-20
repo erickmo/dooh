@@ -117,6 +117,18 @@ export type ApiToken = {
   last_used_at: string | null
 }
 
+// A team role: owner does everything, editor changes groups, screens and promos, viewer only looks.
+export type TeamRole = 'owner' | 'editor' | 'viewer'
+
+// One sign-in of the client's team. you is true for the sign-in that is looking at the list.
+export type TeamMember = {
+  id: number
+  email: string
+  role: TeamRole
+  you: boolean
+  created_at: string
+}
+
 // The reply to creating a token. token is shown once and never again.
 export type CreatedApiToken = {
   id: number

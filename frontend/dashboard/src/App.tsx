@@ -17,6 +17,7 @@ import ScreenDetail from './pages/ScreenDetail'
 import TemplatesList from './pages/TemplatesList'
 import ApiAccess from './pages/ApiAccess'
 import Password from './pages/Password'
+import TeamPage from './pages/TeamPage'
 import { t } from './i18n'
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -77,6 +78,7 @@ export default function App() {
         <Route path="/password" element={<Password />} />
         <Route path="/time-zone" element={<TimeZone />} />
         <Route path="/billing" element={<BillingPage />} />
+        <Route path="/team" element={<TeamPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>

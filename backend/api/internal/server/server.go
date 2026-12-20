@@ -201,42 +201,48 @@ func (s *Server) Routes() http.Handler {
 
 	// client dashboard API: each client sees only its own groups, screens and API tokens
 	mux.HandleFunc("GET /api/admin/time-zone", s.client(s.getTimeZone))
-	mux.HandleFunc("PUT /api/admin/time-zone", s.client(s.saveTimeZone))
+	mux.HandleFunc("PUT /api/admin/time-zone", s.clientOwner(s.saveTimeZone))
 	mux.HandleFunc("GET /api/admin/templates", s.client(s.listTemplates))
 	mux.HandleFunc("GET /api/admin/groups", s.client(s.listGroups))
-	mux.HandleFunc("POST /api/admin/groups", s.client(s.createGroup))
+	mux.HandleFunc("POST /api/admin/groups", s.clientEditor(s.createGroup))
 	mux.HandleFunc("GET /api/admin/groups/{id}", s.client(s.getGroup))
-	mux.HandleFunc("PUT /api/admin/groups/{id}", s.client(s.updateGroup))
-	mux.HandleFunc("DELETE /api/admin/groups/{id}", s.client(s.deleteGroup))
-	mux.HandleFunc("PUT /api/admin/groups/{id}/logo", s.client(s.saveGroupLogo))
-	mux.HandleFunc("DELETE /api/admin/groups/{id}/logo", s.client(s.deleteGroupLogo))
+	mux.HandleFunc("PUT /api/admin/groups/{id}", s.clientEditor(s.updateGroup))
+	mux.HandleFunc("DELETE /api/admin/groups/{id}", s.clientEditor(s.deleteGroup))
+	mux.HandleFunc("PUT /api/admin/groups/{id}/logo", s.clientEditor(s.saveGroupLogo))
+	mux.HandleFunc("DELETE /api/admin/groups/{id}/logo", s.clientEditor(s.deleteGroupLogo))
 	mux.HandleFunc("GET /api/admin/screens", s.client(s.listScreens))
-	mux.HandleFunc("POST /api/admin/screens", s.client(s.createScreen))
+	mux.HandleFunc("POST /api/admin/screens", s.clientEditor(s.createScreen))
 	mux.HandleFunc("GET /api/admin/screens/{id}", s.client(s.getScreen))
-	mux.HandleFunc("PUT /api/admin/screens/{id}", s.client(s.updateScreen))
-	mux.HandleFunc("DELETE /api/admin/screens/{id}", s.client(s.deleteScreen))
-	mux.HandleFunc("POST /api/admin/screens/{id}/new-key", s.client(s.newScreenKey))
+	mux.HandleFunc("PUT /api/admin/screens/{id}", s.clientEditor(s.updateScreen))
+	mux.HandleFunc("DELETE /api/admin/screens/{id}", s.clientEditor(s.deleteScreen))
+	mux.HandleFunc("POST /api/admin/screens/{id}/new-key", s.clientEditor(s.newScreenKey))
 	mux.HandleFunc("GET /api/admin/groups/{id}/sections", s.client(s.listSections))
-	mux.HandleFunc("POST /api/admin/groups/{id}/sections", s.client(s.createSection))
-	mux.HandleFunc("PUT /api/admin/sections/{id}", s.client(s.updateSection))
-	mux.HandleFunc("DELETE /api/admin/sections/{id}", s.client(s.deleteSection))
-	mux.HandleFunc("PUT /api/admin/screens/{id}/shown-section", s.client(s.setShownSection))
+	mux.HandleFunc("POST /api/admin/groups/{id}/sections", s.clientEditor(s.createSection))
+	mux.HandleFunc("PUT /api/admin/sections/{id}", s.clientEditor(s.updateSection))
+	mux.HandleFunc("DELETE /api/admin/sections/{id}", s.clientEditor(s.deleteSection))
+	mux.HandleFunc("PUT /api/admin/screens/{id}/shown-section", s.clientEditor(s.setShownSection))
 	mux.HandleFunc("GET /api/admin/groups/{id}/contents", s.client(s.listGroupContents))
-	mux.HandleFunc("POST /api/admin/groups/{id}/contents", s.client(s.createContent))
-	mux.HandleFunc("PUT /api/admin/contents/{id}", s.client(s.updateContent))
-	mux.HandleFunc("DELETE /api/admin/contents/{id}", s.client(s.deleteContent))
+	mux.HandleFunc("POST /api/admin/groups/{id}/contents", s.clientEditor(s.createContent))
+	mux.HandleFunc("PUT /api/admin/contents/{id}", s.clientEditor(s.updateContent))
+	mux.HandleFunc("DELETE /api/admin/contents/{id}", s.clientEditor(s.deleteContent))
 	mux.HandleFunc("GET /api/admin/api-tokens", s.client(s.listAPITokens))
-	mux.HandleFunc("POST /api/admin/api-tokens", s.client(s.createAPIToken))
-	mux.HandleFunc("DELETE /api/admin/api-tokens/{id}", s.client(s.deleteAPIToken))
+	mux.HandleFunc("POST /api/admin/api-tokens", s.clientOwner(s.createAPIToken))
+	mux.HandleFunc("DELETE /api/admin/api-tokens/{id}", s.clientOwner(s.deleteAPIToken))
+	// the team: every role may see the list; only an owner changes it
+	mux.HandleFunc("GET /api/admin/team", s.client(s.listTeam))
+	mux.HandleFunc("POST /api/admin/team", s.clientOwner(s.addMember))
+	mux.HandleFunc("PUT /api/admin/team/{id}", s.clientOwner(s.changeMemberRole))
+	mux.HandleFunc("DELETE /api/admin/team/{id}", s.clientOwner(s.removeMember))
+	mux.HandleFunc("POST /api/admin/team/{id}/password", s.clientOwner(s.resetMemberPassword))
 	mux.HandleFunc("GET /api/admin/billing", s.client(s.clientBilling))
-	mux.HandleFunc("POST /api/admin/billing/buy", s.client(s.buyMonths))
-	mux.HandleFunc("POST /api/admin/screen-quota/buy", s.client(s.buyScreenQuota))
-	mux.HandleFunc("POST /api/admin/payments/quote", s.client(s.quotePayment))
-	mux.HandleFunc("POST /api/admin/payments", s.client(s.createPayment))
+	mux.HandleFunc("POST /api/admin/billing/buy", s.clientOwner(s.buyMonths))
+	mux.HandleFunc("POST /api/admin/screen-quota/buy", s.clientOwner(s.buyScreenQuota))
+	mux.HandleFunc("POST /api/admin/payments/quote", s.clientOwner(s.quotePayment))
+	mux.HandleFunc("POST /api/admin/payments", s.clientOwner(s.createPayment))
 	mux.HandleFunc("GET /api/admin/payments/{id}", s.client(s.getPayment))
 	// Midtrans' payment notification. Not signed in: the signature in the body is the check (see midtransNotify).
 	mux.HandleFunc("POST /api/payments/midtrans", s.midtransNotify)
-	mux.HandleFunc("POST /api/admin/storage-quota/buy", s.client(s.buyStorageQuota))
+	mux.HandleFunc("POST /api/admin/storage-quota/buy", s.clientOwner(s.buyStorageQuota))
 
 	// content API: a client's own system adds and changes promo slides, with a client API token
 	mux.HandleFunc("GET /api/v1/groups/{id}/sections", s.apiClient(s.listSections))
@@ -334,8 +340,9 @@ func hostName(host string) string {
 
 // principal is the signed-in user, or the client of an API token, for one request.
 type principal struct {
-	userID   int64
-	clientID int64
+	userID     int64
+	clientID   int64
+	clientRole string // the role of a client sign-in (store.RoleOwner and the rest); an API token acts as an owner
 }
 
 type ctxKey struct{}
@@ -372,13 +379,34 @@ func (s *Server) signedIn(role string, next http.HandlerFunc) http.HandlerFunc {
 			writeError(w, http.StatusForbidden, "This client is turned off. Ask your developer.")
 			return
 		}
-		p := principal{userID: u.ID, clientID: u.ClientID}
+		p := principal{userID: u.ID, clientID: u.ClientID, clientRole: u.ClientRole}
 		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, p)))
 	}
 }
 
-// client lets through a signed-in client user.
+// client lets through a signed-in client user, whatever the role. Use it for reads and for the own-password change.
 func (s *Server) client(next http.HandlerFunc) http.HandlerFunc { return s.signedIn("client", next) }
+
+// clientEditor lets through a client user who may change groups, screens and promos: an owner or an editor.
+func (s *Server) clientEditor(next http.HandlerFunc) http.HandlerFunc {
+	return s.client(needRole(next, store.RoleOwner, store.RoleEditor))
+}
+
+// clientOwner lets through a client user who is an owner: the team, API tokens, billing and purchases.
+func (s *Server) clientOwner(next http.HandlerFunc) http.HandlerFunc {
+	return s.client(needRole(next, store.RoleOwner))
+}
+
+// needRole lets the request through only when the signed-in client role is one of roles. Otherwise it answers 403.
+func needRole(next http.HandlerFunc, roles ...string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !slices.Contains(roles, principalOf(r).clientRole) {
+			writeError(w, http.StatusForbidden, "Your sign-in is not allowed to change this. Ask the owner of this client.")
+			return
+		}
+		next(w, r)
+	}
+}
 
 // developer lets through a signed-in developer.
 func (s *Server) developer(next http.HandlerFunc) http.HandlerFunc {
@@ -407,7 +435,8 @@ func (s *Server) apiClient(next http.HandlerFunc) http.HandlerFunc {
 			s.fail(w, err)
 			return
 		}
-		p := principal{clientID: a.ClientID}
+		// only an owner can create an API token, so a token has owner rights in the client
+		p := principal{clientID: a.ClientID, clientRole: store.RoleOwner}
 		next(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, p)))
 	}
 }
@@ -482,7 +511,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token, exp := s.tokens.Issue(u.ID)
-	writeJSON(w, http.StatusOK, map[string]any{"token": token, "expires_at": exp, "role": u.Role})
+	writeJSON(w, http.StatusOK, map[string]any{"token": token, "expires_at": exp, "role": u.Role, "client_role": u.ClientRole})
 }
 
 // changePassword lets a signed-in client set a new password. The current password must be right first.

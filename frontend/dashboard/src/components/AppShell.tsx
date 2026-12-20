@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { ChevronDown, KeyRound, LayoutDashboard, LogOut, Search, User } from 'lucide-react'
-import { clearToken } from '../auth'
+import { clearToken, getRole } from '../auth'
 import { useDialogUrl } from '../data/dialogUrl'
 import { Drawer, Icon, useMediaQuery } from '../kit'
 import { t } from '../i18n'
@@ -91,7 +91,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         {NAV_GROUPS.map((group) => (
           <div key={group.title} className="ui3-nav__group">
             <div className="ui3-nav__label">{group.title}</div>
-            {group.items.map((item) => (
+            {group.items.filter((item) => !item.ownerOnly || getRole() === 'owner').map((item) => (
               <Link key={item.to} to={item.to} title={item.label} aria-label={item.label} onClick={onNavigate} aria-current={navActive(item.to, pathname) ? 'page' : undefined}>
                 <span className="ui3-nav__icon">
                   <item.icon size={16} />
