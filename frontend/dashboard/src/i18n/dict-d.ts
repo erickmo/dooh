@@ -157,7 +157,7 @@ const dict: Record<string, string> = {
   'Pack': 'Paket',
   'Pages': 'Halaman',
   'Position': 'Posisi',
-  'Promo Display': 'Promo Display',
+  'TAMPILNO': 'TAMPILNO',
   'Rows': 'Baris',
   'Secure sign-in': 'Masuk aman',
   'Sidebar': 'Menu samping',

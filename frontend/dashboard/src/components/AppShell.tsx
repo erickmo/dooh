@@ -74,11 +74,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const sidebar = (onNavigate?: () => void) => (
     <>
       <div className="ui3-brand">
-        <span className="ui3-brand__mark" aria-hidden="true">
-          <Logo height={22} />
-        </span>
+        <Logo height={28} />
         <span className="ui3-brand__text">
-          <span>{t('Promo Display')}</span>
           <small>{t('Client area')}</small>
         </span>
       </div>
@@ -119,7 +116,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className={folded ? 'ui3-shell ui3-shell--collapsed' : 'ui3-shell'}>
       {!small && <aside className="ui3-sidebar" aria-label={t('Sidebar')}>{sidebar()}</aside>}
-      <Drawer open={small && menuOpen} onClose={() => setMenuOpen(false)} title={t('Promo Display')} side="left">
+      <Drawer open={small && menuOpen} onClose={() => setMenuOpen(false)} title={t('TAMPILNO')} side="left">
         <div className="ui3-sidebar ui3-sidebar--drawer">{sidebar(() => setMenuOpen(false))}</div>
       </Drawer>
       <div className="ui3-main">

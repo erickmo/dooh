@@ -9,10 +9,7 @@ export default function AuthLayout({ title, subtitle, children }: { title: strin
     <main className="ui3-login">
       <div className="ui3-login__card">
         <div className="ui3-login__brand">
-          <span className="ui3-login__mark">
-            <Logo height={22} />
-          </span>
-          <span className="ui3-login__name">Promo Display</span>
+          <Logo height={44} />
           <span className="ui3-login__tag">{t('Client area')}</span>
           <span className="ui3-muted text-sm">{t('Choose what each screen shows and add its promos.')}</span>
           <span className="ui3-muted text-xs">{t('Sign in to see your screen groups, screens and templates.')}</span>
@@ -25,7 +22,7 @@ export default function AuthLayout({ title, subtitle, children }: { title: strin
       </div>
       <p className="ui3-login__foot">
         <Icon name="shield" size={13} />
-        {t('Secure sign-in')} · © {new Date().getFullYear()} Promo Display
+        {t('Secure sign-in')} · © {new Date().getFullYear()} TAMPILNO
       </p>
     </main>
   )

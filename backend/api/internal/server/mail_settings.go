@@ -17,8 +17,8 @@ import (
 var mailHost = regexp.MustCompile(`^[A-Za-z0-9.-]{1,255}$`)
 
 const (
-	mailTestSubject = "Promo Display mail test"
-	mailTestBody    = "This is a test email from Promo Display. Sign-up emails use this mail server."
+	mailTestSubject = "TAMPILNO mail test"
+	mailTestBody    = "This is a test email from TAMPILNO. Sign-up emails use this mail server."
 )
 
 type mailDTO struct {

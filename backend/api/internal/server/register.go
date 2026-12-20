@@ -30,7 +30,7 @@ const signUpSentMessage = "Check your email for a link to finish sign-up. If it 
 // signUpClosedMessage is sent when no mail server or dashboard address is saved, so no one can sign up without a way to confirm.
 const signUpClosedMessage = "Sign-up is not open yet."
 
-const confirmSubject = "Confirm your Promo Display sign-up"
+const confirmSubject = "Confirm your TAMPILNO sign-up"
 
 // signUpHost refuses sign-up on the developer console address. Clients sign up on the dashboard address.
 func (s *Server) signUpHost(w http.ResponseWriter, r *http.Request) bool {

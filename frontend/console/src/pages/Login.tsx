@@ -50,10 +50,7 @@ export default function Login() {
     <main className="ui3-login">
       <div className="ui3-login__card">
         <div className="ui3-login__brand">
-          <span className="ui3-login__mark">
-            <Logo height={22} />
-          </span>
-          <span className="ui3-login__name">Promo Display</span>
+          <Logo height={44} />
           <span className="ui3-login__tag">Developer console</span>
           <span className="ui3-muted text-sm">Add clients, set their sign-in, and see how many screens each one runs.</span>
         </div>
@@ -85,7 +82,7 @@ export default function Login() {
       </div>
       <p className="ui3-login__foot">
         <Icon name="shield" size={13} />
-        Secure sign-in · © {YEAR} Promo Display
+        Secure sign-in · © {YEAR} TAMPILNO
       </p>
     </main>
   );
