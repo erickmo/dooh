@@ -1,18 +1,18 @@
-import type { ReactNode } from 'react'
-import { Navigate, Outlet, Route, Routes } from 'react-router'
-import AppShell from './components/AppShell'
-import { getToken } from './auth'
-import Login from './pages/Login'
-import ClientsList from './pages/ClientsList'
-import ClientDetail, { ClientAccess, ClientBilling, ClientOverview, ClientShare } from './pages/ClientDetail'
-import PricingPage from './pages/PricingPage'
-import DashboardPage from './pages/DashboardPage'
-import StoragePage from './pages/StoragePage'
-import MailSettingsPage from './pages/MailSettingsPage'
-import QuotasPage from './pages/QuotasPage'
+import type { ReactNode } from 'react';
+import { Navigate, Outlet, Route, Routes } from 'react-router';
+import AppShell from './components/AppShell';
+import { getToken } from './auth';
+import Login from './pages/Login';
+import ClientsList from './pages/ClientsList';
+import ClientDetail, { ClientAccess, ClientBilling, ClientOverview, ClientShare } from './pages/ClientDetail';
+import PricingPage from './pages/PricingPage';
+import DashboardPage from './pages/DashboardPage';
+import StoragePage from './pages/StoragePage';
+import MailSettingsPage from './pages/MailSettingsPage';
+import QuotasPage from './pages/QuotasPage';
 
 function RequireAuth({ children }: { children: ReactNode }) {
-  return getToken() ? children : <Navigate to="/login" replace />
+  return getToken() ? children : <Navigate to="/login" replace />;
 }
 
 function Layout() {
@@ -20,7 +20,7 @@ function Layout() {
     <AppShell>
       <Outlet />
     </AppShell>
-  )
+  );
 }
 
 export default function App() {
@@ -51,5 +51,5 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
-  )
+  );
 }

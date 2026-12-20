@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, errorText } from '../api'
-import type { LoadState } from '../components/AsyncCard'
+import type { LoadState } from '../components/LoadMessage'
 
 // Loads one GET path. reload() fetches it again. Old data stays on screen until the new data arrives.
 // Each answer is tagged with the request it came from, so loading and error are derived, not set in the effect.

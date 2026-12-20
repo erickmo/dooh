@@ -1,42 +1,47 @@
-import Dialog from './Dialog'
+import { Button, Dialog } from '../kit';
 
-// Reusable confirm. Use for destructive actions. error shows a failed call inside the dialog (for example a 409).
-export default function ConfirmDialog({
-  open,
+// Reusable confirm for destructive actions. error shows a failed call inside the dialog (for example a 409).
+export function ConfirmDialog({
   title,
   message,
-  confirmLabel = 'Confirm',
+  confirmLabel,
   danger = false,
   busy = false,
   error,
   onConfirm,
-  onCancel,
+  onClose,
 }: {
-  open: boolean
-  title: string
-  message: string
-  confirmLabel?: string
-  danger?: boolean
-  busy?: boolean
-  error?: string
-  onConfirm: () => void
-  onCancel: () => void
+  title: string;
+  message: string;
+  confirmLabel: string;
+  danger?: boolean;
+  busy?: boolean;
+  error?: string;
+  onConfirm: () => void;
+  onClose: () => void;
 }) {
   return (
     <Dialog
-      open={open}
+      open
       title={title}
-      size="sm"
-      onDismiss={onCancel}
+      onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn-outline" onClick={onCancel}>Cancel</button>
-          <button type="button" className={danger ? 'btn-danger' : 'btn-primary'} onClick={onConfirm} disabled={busy}>{confirmLabel}</button>
+          <Button variant="secondary" data-cancel onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant={danger ? 'danger' : 'primary'} busy={busy} onClick={onConfirm}>
+            {confirmLabel}
+          </Button>
         </>
       }
     >
-      <p className="muted">{message}</p>
-      {error && <p className="error" role="alert">{error}</p>}
+      <p className="ui3-muted">{message}</p>
+      {error && (
+        <p role="alert" className="ui3-error-box mt-3">
+          {error}
+        </p>
+      )}
     </Dialog>
-  )
+  );
 }
