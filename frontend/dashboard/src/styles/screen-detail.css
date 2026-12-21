@@ -24,3 +24,29 @@
   gap: 8px;
   margin: 14px 0;
 }
+
+/* TV code: the short way to open the screen with a TV remote (components/TvCode.tsx) */
+.st-tv {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.st-tv-title {
+  font-size: calc(14px * var(--text-scale));
+  font-weight: 700;
+}
+
+.st-tv-address {
+  overflow-wrap: anywhere;
+}
+
+.st-tv-code {
+  font-size: 40px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+}

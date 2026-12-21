@@ -1,0 +1,82 @@
+// The /tv page: a TV types the six-digit code from the dashboard and is sent to its screen.
+// Written in old-style JavaScript on purpose, so the browsers of older TVs can run it.
+(function () {
+  'use strict';
+  var form = document.getElementById('form');
+  var input = document.getElementById('code');
+  var button = document.getElementById('go');
+  var note = document.getElementById('note');
+  var busy = false;
+
+  var TEXT = {
+    short: 'Ketik 6 angka kode. / Type the 6 digits of the code.',
+    wrong: 'Kode salah, atau waktunya sudah habis. Minta kode baru di dasbor. / Wrong code, or it has run out. Get a new code on the dashboard.',
+    many: 'Terlalu banyak percobaan. Coba lagi dalam satu jam. / Too many tries. Try again in an hour.',
+    down: 'Tidak bisa terhubung. Periksa internet TV, lalu coba lagi. / Cannot connect. Check the internet of the TV and try again.',
+    wait: 'Sebentar… / One moment…'
+  };
+
+  function digits() {
+    return input.value.replace(/[^0-9]/g, '');
+  }
+
+  function say(text) {
+    note.textContent = text;
+  }
+
+  function done(text) {
+    busy = false;
+    button.disabled = false;
+    say(text);
+    input.focus();
+    input.select();
+  }
+
+  function send() {
+    var code = digits();
+    if (busy) return;
+    if (code.length !== 6) {
+      say(TEXT.short);
+      return;
+    }
+    busy = true;
+    button.disabled = true;
+    say(TEXT.wait);
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/tv-code');
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState !== 4) return;
+      if (xhr.status === 200) {
+        var path = '';
+        try {
+          path = JSON.parse(xhr.responseText).path || '';
+        } catch (e) {
+          path = '';
+        }
+        // only a screen address on this site is followed
+        if (/^\/screen\/[0-9a-f]+\/$/.test(path)) {
+          window.location.replace(path);
+          return;
+        }
+        done(TEXT.down);
+      } else if (xhr.status === 404 || xhr.status === 422) {
+        done(TEXT.wrong);
+      } else if (xhr.status === 429) {
+        done(TEXT.many);
+      } else {
+        done(TEXT.down);
+      }
+    };
+    xhr.send(JSON.stringify({ code: code }));
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    send();
+  });
+  // the code is sent as soon as the sixth digit is in, so a remote needs no extra press
+  input.addEventListener('input', function () {
+    if (digits().length === 6) send();
+  });
+})();

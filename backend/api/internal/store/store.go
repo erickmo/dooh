@@ -471,6 +471,15 @@ var schema = []string{
 		KEY ix_api_token_client (client_id),
 		CONSTRAINT fk_api_token_client FOREIGN KEY (client_id) REFERENCES clients (id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	// a short code that stands in for a screen's link while a TV is set up (see tv_code.go)
+	`CREATE TABLE IF NOT EXISTS tv_codes (
+		code CHAR(6) NOT NULL PRIMARY KEY,
+		screen_id BIGINT NOT NULL,
+		expires_at DATETIME(3) NOT NULL,
+		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+		KEY ix_tv_code_screen (screen_id),
+		CONSTRAINT fk_tv_code_screen FOREIGN KEY (screen_id) REFERENCES screens (id) ON DELETE CASCADE
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 }
 
 // renameOldNames moves a database made under the old "station" names to the "screen" names. It runs before the

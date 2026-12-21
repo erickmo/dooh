@@ -250,7 +250,7 @@ const dict: Record<string, string> = {
   'Get a new link': 'Minta tautan baru',
   'Confirm and open my dashboard': 'Konfirmasi dan buka dasbor saya',
   'Stuck?': 'Ada kendala?',
-  'Open the screen’s link in the web browser of the TV. This step ticks by itself when the TV connects.': 'Buka tautan layar di browser web pada TV. Langkah ini tercentang sendiri saat TV tersambung.',
+  'Open the screen’s link in the web browser of the TV, or type a TV code from the screen page. This step ticks by itself when the TV connects.': 'Buka tautan layar di browser web pada TV, atau ketik kode TV dari halaman layar. Langkah ini tercentang sendiri saat TV tersambung.',
   'Get the screen link': 'Ambil tautan layar',
   '{done} of {total} steps done. After the last one, your promos are on the TV.': '{done} dari {total} langkah selesai. Setelah langkah terakhir, promo Anda tampil di TV.',
   'Waiting for the TV. This page checks by itself every 15 seconds.': 'Menunggu TV. Halaman ini memeriksa sendiri setiap 15 detik.',
@@ -270,6 +270,12 @@ const dict: Record<string, string> = {
   'That is not the password you chose at sign-up.': 'Itu bukan kata sandi yang Anda pilih saat mendaftar.',
   'The form could not be read. Refresh the page and try again.': 'Formulir tidak bisa dibaca. Muat ulang halaman, lalu coba lagi.',
   'Something went wrong. Check the server log.': 'Terjadi kesalahan di server. Coba lagi nanti.',
+  'Easier with a TV remote: a 6-digit code': 'Lebih mudah dengan remote TV: kode 6 angka',
+  'On the TV, open this address and type the code:': 'Di TV, buka alamat ini lalu ketik kodenya:',
+  'TV code {code}': 'Kode TV {code}',
+  'The code works once, for {minutes} minutes. Then get a new one.': 'Kode berlaku satu kali, selama {minutes} menit. Setelah itu minta kode baru.',
+  'Get a new code': 'Minta kode baru',
+  'Get a TV code': 'Minta kode TV',
 }
 
 export default dict

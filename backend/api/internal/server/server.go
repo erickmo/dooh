@@ -69,6 +69,7 @@ type Server struct {
 	signUpLimiter    *auth.Limiter    // counts sign-up and resend attempts per visitor address
 	recipientLimiter *auth.Limiter    // counts confirm emails per address, from any path
 	verifyLimiter    *auth.Limiter    // counts confirm attempts per visitor address
+	tvCodeLimiter    *auth.Limiter    // counts TV code tries per visitor address
 	jobs             jobOrder         // sign-up jobs still running, in order per address
 	mailWG           sync.WaitGroup   // background sign-up jobs still running; tests wait on it
 }
@@ -101,6 +102,7 @@ func New(o Options) (*Server, error) {
 		signUpLimiter:    auth.NewLimiter(signUpAttemptsPerHour, time.Hour),
 		recipientLimiter: auth.NewLimiter(mailsPerRecipientPerHour, time.Hour),
 		verifyLimiter:    auth.NewLimiter(verifyTriesPerHour, time.Hour),
+		tvCodeLimiter:    auth.NewLimiter(tvCodeTriesPerHour, time.Hour),
 	}, nil
 }
 
@@ -217,6 +219,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/admin/screens/{id}", s.clientEditor(s.updateScreen))
 	mux.HandleFunc("DELETE /api/admin/screens/{id}", s.clientEditor(s.deleteScreen))
 	mux.HandleFunc("POST /api/admin/screens/{id}/new-key", s.clientEditor(s.newScreenKey))
+	mux.HandleFunc("POST /api/admin/screens/{id}/tv-code", s.clientEditor(s.newTVCode))
 	mux.HandleFunc("GET /api/admin/groups/{id}/sections", s.client(s.listSections))
 	mux.HandleFunc("POST /api/admin/groups/{id}/sections", s.clientEditor(s.createSection))
 	mux.HandleFunc("PUT /api/admin/sections/{id}", s.clientEditor(s.updateSection))
@@ -294,6 +297,10 @@ func (s *Server) Routes() http.Handler {
 		mux.HandleFunc("GET "+p+"{key}/logo", s.screenLogo)
 		mux.HandleFunc("GET "+p+"{key}/events", s.screenEvents)
 	}
+
+	// a TV types a short code here instead of the long screen link (see tv_code.go)
+	mux.HandleFunc("GET /tv", s.tvCodePage)
+	mux.HandleFunc("POST /api/tv-code", s.useTVCode)
 
 	mux.Handle("GET /player/", http.StripPrefix("/player/", http.FileServerFS(web.PlayerFS())))
 	// older links used /admin/; send them to the home page

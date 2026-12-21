@@ -6,8 +6,10 @@ import { LoadMessage } from '../components/LoadMessage'
 import { Panel } from '../components/Panel'
 import Pick from '../components/Pick'
 import ConnectionBadge from '../components/ConnectionBadge'
+import TvCode from '../components/TvCode'
 import { Button, Card } from '../kit'
 import { api, errorText } from '../api'
+import { getRole } from '../auth'
 import { useDialogUrl } from '../data/dialogUrl'
 import { useLoad } from '../data/useLoad'
 import { sectionsOf } from '../data/sections'
@@ -152,6 +154,8 @@ export default function ScreenDetail() {
               <p className="ui3-muted text-xs">
                 {t('On the TV, open this link in Chrome, Edge or Safari, then press F11 for full screen. Preview here opens the screen on this computer only. New key makes the old link stop working, so give the TV the new link.')}
               </p>
+              {/* a viewer cannot make a code (the server refuses), so the block is not shown to one */}
+              {getRole() !== 'viewer' && <TvCode key={s.id} screenId={s.id} />}
               <dl className="ui3-dl mt-4">
                 <dt>{t('Screen key')}</dt>
                 <dd>{dash(s.screen_key)}</dd>

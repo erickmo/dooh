@@ -96,7 +96,7 @@ export default function DashboardPage() {
       action: { label: t('New screen'), to: '/screens?dialog=new-screen' },
     },
     {
-      text: t('Open the screen’s link in the web browser of the TV. This step ticks by itself when the TV connects.'),
+      text: t('Open the screen’s link in the web browser of the TV, or type a TV code from the screen page. This step ticks by itself when the TV connects.'),
       done: hasTv,
       action: { label: t('Get the screen link'), to: waitingScreen ? `/screens/${waitingScreen.id}` : '/screens' },
     },

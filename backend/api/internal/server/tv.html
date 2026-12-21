@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>TAMPILNO TV</title>
+<style>
+  /* Made for a TV seen from across the room: dark, big text, one box to fill in, one button. */
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    padding: 4vh 6vw; background: #1c1226; color: #fff;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; text-align: center;
+  }
+  main { width: 100%; max-width: 900px; }
+  .brand { font-size: 3vw; font-weight: 800; letter-spacing: 0.12em; color: #c9a8dc; }
+  h1 { margin: 2vh 0 1vh; font-size: 4.4vw; line-height: 1.15; }
+  .sub { margin: 0 0 4vh; font-size: 2.2vw; color: #d8cfe0; }
+  input {
+    width: 100%; max-width: 640px; padding: 2vh 2vw;
+    border: 4px solid #6b4580; border-radius: 16px; background: #fff; color: #1c1226;
+    font: inherit; font-size: 9vw; font-weight: 700; letter-spacing: 0.3em; text-align: center;
+  }
+  input:focus { outline: 6px solid #c9a8dc; outline-offset: 4px; }
+  button {
+    display: block; width: 100%; max-width: 640px; margin: 3vh auto 0; padding: 2.4vh 2vw;
+    border: 0; border-radius: 16px; background: #8f5fb0; color: #fff;
+    font: inherit; font-size: 3vw; font-weight: 700; cursor: pointer;
+  }
+  button:focus { outline: 6px solid #fff; outline-offset: 4px; }
+  button[disabled] { opacity: 0.6; }
+  #note { min-height: 6vh; margin: 3vh 0 0; font-size: 2.2vw; color: #ffd9a8; }
+  .help { margin: 4vh 0 0; font-size: 1.8vw; color: #b9aec4; }
+  @media (max-width: 700px) {
+    .brand { font-size: 22px; } h1 { font-size: 26px; } .sub, #note { font-size: 16px; }
+    input { font-size: 40px; } button { font-size: 20px; } .help { font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">TAMPILNO</div>
+  <h1>Masukkan kode TV</h1>
+  <p class="sub">Enter the TV code</p>
+  <form id="form" novalidate>
+    <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="off" autofocus aria-label="Kode TV, 6 angka. TV code, 6 digits.">
+    <button id="go" type="submit">Lanjut / Continue</button>
+  </form>
+  <p id="note" role="status" aria-live="polite"></p>
+  <p class="help">Kode 6 angka ada di halaman layar pada dasbor. Berlaku 15 menit, satu kali pakai.<br>The 6-digit code is on the screen page of the dashboard. It lasts 15 minutes and works once.</p>
+</main>
+<script src="/player/tv.js"></script>
+</body>
+</html>
