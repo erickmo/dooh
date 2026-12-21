@@ -29,7 +29,7 @@ th { background: #f6f7fb; }
 <p>Use this API to add, change and remove promo slides on your screens from your own system. Your system sends HTTP requests. Nothing here runs in a web browser.</p>
 
 <div class="note">
-<strong>Test address.</strong> The base address is <code>https://dooh-dashboard.vernon.id</code>. It is a test address for now.
+<strong>Test address.</strong> The base address is <code>https://tampilno-dashboard.vernon.id</code>. It is a test address for now.
 </div>
 
 <h2>Contents</h2>
@@ -163,7 +163,7 @@ th { background: #f6f7fb; }
 
 <h3>List the promo slides of a group</h3>
 <pre>curl -H "Authorization: Bearer YOUR_API_TOKEN" \
-  https://dooh-dashboard.vernon.id/api/v1/groups/45/contents</pre>
+  https://tampilno-dashboard.vernon.id/api/v1/groups/45/contents</pre>
 
 <h3>Add a promo slide to a group</h3>
 <pre>curl -X POST -H "Authorization: Bearer YOUR_API_TOKEN" \
@@ -175,16 +175,16 @@ th { background: #f6f7fb; }
   -F "promo_end=2026-12-27T18:00" \
   -F "discount_percent=25" \
   -F "picture=@shoe.jpg;type=image/jpeg" \
-  https://dooh-dashboard.vernon.id/api/v1/groups/45/contents</pre>
+  https://tampilno-dashboard.vernon.id/api/v1/groups/45/contents</pre>
 
 <h3>Change the price of a promo slide (the picture stays)</h3>
 <pre>curl -X PUT -H "Authorization: Bearer YOUR_API_TOKEN" \
   -F "price=129000" \
-  https://dooh-dashboard.vernon.id/api/v1/contents/501</pre>
+  https://tampilno-dashboard.vernon.id/api/v1/contents/501</pre>
 
 <h3>Delete a promo slide</h3>
 <pre>curl -X DELETE -H "Authorization: Bearer YOUR_API_TOKEN" \
-  https://dooh-dashboard.vernon.id/api/v1/contents/501</pre>
+  https://tampilno-dashboard.vernon.id/api/v1/contents/501</pre>
 
 <h2 id="security">Security notes</h2>
 <ul>
