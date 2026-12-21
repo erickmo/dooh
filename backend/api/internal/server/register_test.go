@@ -426,3 +426,46 @@ func TestOldClientStillSignsIn(t *testing.T) {
 		t.Fatalf("developer-made client sign-in: status %d, body %v", code, body)
 	}
 }
+
+// getAt sends a GET with a chosen Host header and returns the status and the JSON body.
+func getAt(t *testing.T, ts *httptest.Server, path, host string) (int, map[string]any) {
+	t.Helper()
+	req, _ := http.NewRequest("GET", ts.URL+path, nil)
+	if host != "" {
+		req.Host = host
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	data, _ := io.ReadAll(res.Body)
+	var out map[string]any
+	_ = json.Unmarshal(data, &out)
+	return res.StatusCode, out
+}
+
+// The sign-up page asks this before it shows the form: is sign-up open here, and how many free screens come with a new account.
+func TestSignUpStatus(t *testing.T) {
+	closed := newTestServer(t, true)
+	code, out := getAt(t, closed.ts, "/api/register/status", "")
+	if code != http.StatusOK || out["open"] != false {
+		t.Fatalf("no mail server and no dashboard address: status %d, body %v; want 200 with open false", code, out)
+	}
+
+	env, _ := signUpEnv(t)
+	code, out = getAt(t, env.ts, "/api/register/status", "")
+	if code != http.StatusOK || out["open"] != true || out["free_screens"] != float64(1) {
+		t.Fatalf("sign-up set up: status %d, body %v; want 200 with open true and free_screens 1", code, out)
+	}
+	if err := env.st.SaveFreeScreens(context.Background(), 3); err != nil {
+		t.Fatal(err)
+	}
+	if _, out = getAt(t, env.ts, "/api/register/status", ""); out["free_screens"] != float64(3) {
+		t.Fatalf("after the developer saved 3 free screens: body %v; want free_screens 3", out)
+	}
+	// Clients do not sign up on the developer console address.
+	if _, out = getAt(t, env.ts, "/api/register/status", "console.test"); out["open"] != false {
+		t.Fatalf("console address: body %v; want open false", out)
+	}
+}

@@ -41,6 +41,23 @@ func (s *Server) signUpHost(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
+// signUpStatus tells the sign-up page, before it shows the form, whether sign-up is open at this address and how
+// many free screens a new account gets. It is public and changes nothing.
+func (s *Server) signUpStatus(w http.ResponseWriter, r *http.Request) {
+	sender, _, err := s.signUpSetup(r.Context())
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	free, err := s.store.GetFreeScreens(r.Context())
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	onConsole := s.consoleHost != "" && strings.EqualFold(hostName(r.Host), s.consoleHost)
+	writeJSON(w, http.StatusOK, map[string]any{"open": sender != nil && !onConsole, "free_screens": free})
+}
+
 // visitorAllowed counts one attempt from this visitor and refuses past the hourly cap.
 func (s *Server) visitorAllowed(w http.ResponseWriter, r *http.Request) bool {
 	if !s.signUpLimiter.Allow(s.clientIP(r)) {

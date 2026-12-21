@@ -4,6 +4,7 @@ import { api, errorText } from '../api'
 import { setRole, setToken } from '../auth'
 import LangSwitch from '../components/LangSwitch'
 import Logo from '../components/Logo'
+import PasswordInput from '../components/PasswordInput'
 import { Button, FormField, Icon, TextInput } from '../kit'
 import { t } from '../i18n'
 import './login.css'
@@ -98,7 +99,7 @@ export default function Login() {
               </div>
             </FormField>
             <FormField id="login-password" label={t('Password')} required>
-              <TextInput id="login-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <PasswordInput id="login-password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
             </FormField>
             <Button type="submit" busy={busy} className="ui3-btn--block">
               {t('Sign in')}

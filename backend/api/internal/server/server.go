@@ -191,6 +191,7 @@ func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("POST /api/login", s.login)
+	mux.HandleFunc("GET /api/register/status", s.signUpStatus)
 	mux.HandleFunc("POST /api/register", s.register)
 	mux.HandleFunc("POST /api/register/resend", s.resendSignUp)
 	mux.HandleFunc("POST /api/register/verify", s.verifySignUp)
