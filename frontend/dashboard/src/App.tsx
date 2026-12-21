@@ -8,6 +8,8 @@ import Login from './pages/Login'
 import Register from './pages/Register'
 import BillingPage from './pages/Billing'
 import Verify from './pages/Verify'
+import Forgot from './pages/Forgot'
+import Reset from './pages/Reset'
 import TimeZone, { type TimeZoneSettings } from './pages/TimeZone'
 import DashboardPage from './pages/DashboardPage'
 import GroupsPage from './pages/GroupsPage'
@@ -55,6 +57,8 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/verify" element={<Verify />} />
+      <Route path="/forgot" element={<Forgot />} />
+      <Route path="/reset" element={<Reset />} />
       <Route
         element={
           <RequireAuth>

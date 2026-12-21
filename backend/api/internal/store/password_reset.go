@@ -1,0 +1,81 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+)
+
+// Password reset by email. A client who forgot the password asks for a link; the link sets a new password.
+// A link lasts passwordResetMinutes, works once, and a newer link replaces the older ones of the same sign-in.
+// Only the SHA-256 of a link's token is stored (see LinkHash), like the confirm links of sign-up.
+
+const passwordResetMinutes = 60
+
+// AddPasswordReset stores a new reset link for one sign-in. The sign-in's older open links stop working.
+func (s *Store) AddPasswordReset(ctx context.Context, userID int64, linkHash string) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE password_resets SET used_at = NOW(3) WHERE user_id = ? AND used_at IS NULL`, userID); err != nil {
+			return err
+		}
+		// links that ran out more than a week ago are of no use to anyone
+		if _, err := tx.ExecContext(ctx, `DELETE FROM password_resets WHERE expires_at < NOW(3) - INTERVAL 7 DAY`); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx,
+			`INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, DATE_ADD(NOW(3), INTERVAL ? MINUTE))`,
+			userID, linkHash, passwordResetMinutes)
+		return err
+	})
+}
+
+// PasswordResetLive says whether a reset link can still be used: nil when it can, ErrLinkUsed when it was used or
+// replaced, ErrNotFound when it is unknown or has run out. It changes nothing; ResetPassword checks again.
+func (s *Store) PasswordResetLive(ctx context.Context, linkHash string) error {
+	var used, live int64
+	err := s.db.QueryRowContext(ctx, `SELECT used_at IS NOT NULL, expires_at > NOW(3) FROM password_resets WHERE token_hash = ?`, linkHash).Scan(&used, &live)
+	return resetLinkState(err, used, live)
+}
+
+// ResetPassword opens a reset link and sets the new password. It returns the id of the sign-in.
+// The link, and every other open link of the sign-in, is used up. The password change time moves, so sessions
+// made before the reset stop working. Only a client's password can be reset this way.
+func (s *Store) ResetPassword(ctx context.Context, linkHash, passwordHash string) (int64, error) {
+	var userID int64
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		var used, live int64
+		// the row lock makes two uses of one link take turns: the second finds it used
+		err := tx.QueryRowContext(ctx,
+			`SELECT user_id, used_at IS NOT NULL, expires_at > NOW(3) FROM password_resets WHERE token_hash = ? FOR UPDATE`, linkHash).
+			Scan(&userID, &used, &live)
+		if err := resetLinkState(err, used, live); err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ? AND role = 'client'`,
+			passwordHash, passwordChangeTime(), userID)
+		if err != nil {
+			return err
+		}
+		if err := oneRow(res); err != nil {
+			return ErrNotFound // not a client's sign-in: the link is left as it is and nothing changes
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE password_resets SET used_at = NOW(3) WHERE user_id = ? AND used_at IS NULL`, userID)
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	return userID, nil
+}
+
+// resetLinkState turns what was read about a link into nil, ErrLinkUsed or ErrNotFound.
+func resetLinkState(err error, used, live int64) error {
+	switch {
+	case err != nil:
+		return notFound(err)
+	case used == 1:
+		return ErrLinkUsed
+	case live == 0:
+		return ErrNotFound
+	}
+	return nil
+}

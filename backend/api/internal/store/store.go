@@ -471,6 +471,18 @@ var schema = []string{
 		KEY ix_api_token_client (client_id),
 		CONSTRAINT fk_api_token_client FOREIGN KEY (client_id) REFERENCES clients (id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	// links that set a new password, sent by email to a client who forgot it (see password_reset.go)
+	`CREATE TABLE IF NOT EXISTS password_resets (
+		id BIGINT AUTO_INCREMENT PRIMARY KEY,
+		user_id BIGINT NOT NULL,
+		token_hash CHAR(64) NOT NULL,
+		expires_at DATETIME(3) NOT NULL,
+		used_at DATETIME(3) NULL,
+		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+		UNIQUE KEY uq_password_reset_token (token_hash),
+		KEY ix_password_reset_user (user_id),
+		CONSTRAINT fk_password_reset_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 	// a short code that stands in for a screen's link while a TV is set up (see tv_code.go)
 	`CREATE TABLE IF NOT EXISTS tv_codes (
 		code CHAR(6) NOT NULL PRIMARY KEY,

@@ -105,7 +105,9 @@ export default function Login() {
               {t('Sign in')}
             </Button>
           </form>
-          <p className="login-help">{t('Forgot your password? Ask the person who set up your account to reset it.')}</p>
+          <p className="login-help">
+            <Link to="/forgot" className="ui3-link">{t('Forgot your password?')}</Link>
+          </p>
           <div className="login-new">
             <span>{t('New to TAMPILNO?')}</span>
             <Link to="/register" className="ui3-btn ui3-btn--secondary ui3-btn--block">

@@ -70,6 +70,8 @@ type Server struct {
 	recipientLimiter *auth.Limiter    // counts confirm emails per address, from any path
 	verifyLimiter    *auth.Limiter    // counts confirm attempts per visitor address
 	tvCodeLimiter    *auth.Limiter    // counts TV code tries per visitor address
+	resetLimiter     *auth.Limiter    // counts "forgot password" requests per visitor address
+	resetTryLimiter  *auth.Limiter    // counts new-password tries per visitor address
 	jobs             jobOrder         // sign-up jobs still running, in order per address
 	mailWG           sync.WaitGroup   // background sign-up jobs still running; tests wait on it
 }
@@ -103,6 +105,8 @@ func New(o Options) (*Server, error) {
 		recipientLimiter: auth.NewLimiter(mailsPerRecipientPerHour, time.Hour),
 		verifyLimiter:    auth.NewLimiter(verifyTriesPerHour, time.Hour),
 		tvCodeLimiter:    auth.NewLimiter(tvCodeTriesPerHour, time.Hour),
+		resetLimiter:     auth.NewLimiter(resetRequestsPerHour, time.Hour),
+		resetTryLimiter:  auth.NewLimiter(resetTriesPerHour, time.Hour),
 	}, nil
 }
 
@@ -197,6 +201,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/register", s.register)
 	mux.HandleFunc("POST /api/register/resend", s.resendSignUp)
 	mux.HandleFunc("POST /api/register/verify", s.verifySignUp)
+	mux.HandleFunc("POST /api/password/forgot", s.forgotPassword)
+	mux.HandleFunc("POST /api/password/reset", s.resetPassword)
 	mux.HandleFunc("POST /api/account/password", s.client(s.changePassword))
 
 	// public API guide: no data, no secrets

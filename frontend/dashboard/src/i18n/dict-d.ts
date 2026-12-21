@@ -52,7 +52,6 @@ const dict: Record<string, string> = {
   'Every time on this dashboard shows in this zone.': 'Semua waktu di dasbor ini tampil dalam zona ini.',
   'Extra screens bought': 'Layar tambahan yang dibeli',
   'Fit the whole picture': 'Sesuaikan seluruh gambar',
-  'Forgot your password? Ask the person who set up your account to reset it.': 'Lupa kata sandi? Minta orang yang menyiapkan akun Anda untuk mengatur ulang.',
   'Group promo slides': 'Slide promo grup',
   'Groups that hold your screens.': 'Grup yang berisi layar Anda.',
   'Hide passwords': 'Sembunyikan kata sandi',
@@ -276,6 +275,23 @@ const dict: Record<string, string> = {
   'The code works once, for {minutes} minutes. Then get a new one.': 'Kode berlaku satu kali, selama {minutes} menit. Setelah itu minta kode baru.',
   'Get a new code': 'Minta kode baru',
   'Get a TV code': 'Minta kode TV',
+  'Forgot your password?': 'Lupa kata sandi?',
+  'Set a new password with a link sent to your email.': 'Atur kata sandi baru lewat tautan yang dikirim ke email Anda.',
+  'Type the email you sign in with. We send a link to set a new password.': 'Ketik email yang Anda pakai untuk masuk. Kami kirim tautan untuk mengatur kata sandi baru.',
+  'Send the link': 'Kirim tautan',
+  'If this email has an account, a link to set a new password is on its way:': 'Jika email ini punya akun, tautan untuk mengatur kata sandi baru sedang dikirim:',
+  'The link works once and for 1 hour.': 'Tautan berlaku satu kali dan selama 1 jam.',
+  'No email after a few minutes? Look in the spam folder.': 'Belum ada email setelah beberapa menit? Lihat folder spam.',
+  'Still nothing? If someone else made your sign-in, ask the owner of your team to set a new password for you.': 'Masih belum ada? Jika akun masuk Anda dibuat orang lain, minta pemilik tim Anda mengatur kata sandi baru untuk Anda.',
+  'Set a new password': 'Atur kata sandi baru',
+  'Choose a new password and your dashboard opens.': 'Pilih kata sandi baru, lalu dasbor Anda terbuka.',
+  'Save and open my dashboard': 'Simpan dan buka dasbor saya',
+  'Your password is changed. Sign in with the new password.': 'Kata sandi Anda sudah diganti. Masuk dengan kata sandi baru.',
+  // server messages of the password reset pages (see serverTexts.test.ts)
+  'Password reset by email is not open yet. Ask the person who set up your account.': 'Atur ulang kata sandi lewat email belum dibuka. Tanyakan kepada orang yang menyiapkan akun Anda.',
+  'This link is wrong or has expired. Ask for a new link on the sign-in page.': 'Tautan ini salah atau sudah kedaluwarsa. Minta tautan baru di halaman masuk.',
+  'This link was already used, or a newer link replaced it. Ask for a new link on the sign-in page.': 'Tautan ini sudah dipakai, atau sudah diganti tautan yang lebih baru. Minta tautan baru di halaman masuk.',
+  'This sign-in is for clients. Use the client dashboard address instead.': 'Akun masuk ini untuk klien. Pakai alamat dasbor klien.',
 }
 
 export default dict

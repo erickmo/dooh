@@ -264,7 +264,7 @@ func (s *Server) verifySignUp(w http.ResponseWriter, r *http.Request) {
 	})
 	switch {
 	case err == nil:
-		writeJSON(w, http.StatusOK, s.verifiedReply(r, userID))
+		writeJSON(w, http.StatusOK, s.sessionReply(r, userID, "verified"))
 	case errors.Is(err, store.ErrLinkUsed):
 		writeError(w, http.StatusUnprocessableEntity, "This link was already used, or a newer link replaced it. Sign in instead, or send a new link.")
 	case errors.Is(err, store.ErrNotFound):
@@ -276,15 +276,16 @@ func (s *Server) verifySignUp(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// verifiedReply is the answer to a confirm that worked. The person has just shown the link from their inbox and
-// the account's password, which is more than sign-in asks, so the reply also signs them in. The gates of sign-in
-// still apply: a client that is turned off, or a confirm on the console address, gets no session. The email stays
-// confirmed either way, and the person can sign in the usual way.
-func (s *Server) verifiedReply(r *http.Request, userID int64) map[string]any {
-	reply := map[string]any{"status": "verified"}
+// sessionReply is the answer to an email link that worked: a confirm ("verified") or a password reset ("reset").
+// The person has just shown the link from their inbox and the account's password (or chosen a new one), which is
+// more than sign-in asks, so the reply also signs them in. The gates of sign-in still apply: a client that is
+// turned off, or a request on the console address, gets no session. What the link did stays done either way, and
+// the person can sign in the usual way.
+func (s *Server) sessionReply(r *http.Request, userID int64, status string) map[string]any {
+	reply := map[string]any{"status": status}
 	u, err := s.store.UserByID(r.Context(), userID)
 	if err != nil {
-		s.log.Error("confirm: could not load the sign-in for a session", "error", err)
+		s.log.Error("email link: could not load the sign-in for a session", "error", err)
 		return reply
 	}
 	if u.Role != "client" || !u.ClientActive || s.wrongAddress(r, u.Role) != "" {

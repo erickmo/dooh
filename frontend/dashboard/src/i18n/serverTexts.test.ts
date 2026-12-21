@@ -29,6 +29,10 @@ const FUNNEL = [
   'This sign-in is for the developer console. Use the console address instead.',
   'The form could not be read. Refresh the page and try again.',
   'Something went wrong. Check the server log.',
+  'Password reset by email is not open yet. Ask the person who set up your account.',
+  'This link is wrong or has expired. Ask for a new link on the sign-in page.',
+  'This link was already used, or a newer link replaced it. Ask for a new link on the sign-in page.',
+  'This sign-in is for clients. Use the client dashboard address instead.',
 ]
 
 describe('server texts of the sign-up funnel', () => {
