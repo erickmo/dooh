@@ -16,12 +16,12 @@ func TestDashboardAddressSaveAndCheck(t *testing.T) {
 	}
 
 	for _, addr := range []string{
-		"dooh-dashboard.vernon.id",
+		"tampilno-dashboard.vernon.id",
 		"javascript:alert(1)",
-		"ftp://dooh-dashboard.vernon.id",
+		"ftp://tampilno-dashboard.vernon.id",
 		"https://",
 		"https://:443",
-		"https://user:pass@dooh-dashboard.vernon.id",
+		"https://user:pass@tampilno-dashboard.vernon.id",
 		"https://dooh dashboard.vernon.id",
 		"https://" + strings.Repeat("a", 200) + ".example.com",
 	} {
@@ -35,12 +35,12 @@ func TestDashboardAddressSaveAndCheck(t *testing.T) {
 	}
 
 	// a valid address is trimmed, saved and read back
-	code, out = call(t, env.ts, "PUT", "/api/console/dashboard-address", dev, map[string]string{"address": "  https://dooh-dashboard.vernon.id  "})
-	if code != 200 || out["address"] != "https://dooh-dashboard.vernon.id" {
+	code, out = call(t, env.ts, "PUT", "/api/console/dashboard-address", dev, map[string]string{"address": "  https://tampilno-dashboard.vernon.id  "})
+	if code != 200 || out["address"] != "https://tampilno-dashboard.vernon.id" {
 		t.Fatalf("save: status %d, body %v", code, out)
 	}
 	code, out = call(t, env.ts, "GET", "/api/console/dashboard-address", dev, nil)
-	if code != 200 || out["address"] != "https://dooh-dashboard.vernon.id" {
+	if code != 200 || out["address"] != "https://tampilno-dashboard.vernon.id" {
 		t.Fatalf("GET after a save: status %d, body %v", code, out)
 	}
 

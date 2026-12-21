@@ -2,8 +2,8 @@
 
 Shows promo slides on screens. It serves many clients. One master server holds each client's data connections and screens, and the two web apps. Each screen only talks to the master, and never sees the data source.
 
-- **Developer console** (`frontend/console`, its own web address `dooh-console.vernon.id`): creates clients, sets their sign-in, turns them on or off.
-- **Client dashboard** (`frontend/dashboard`, its own web address `dooh-dashboard.vernon.id`): a client manages its own data connections and screens.
+- **Developer console** (`frontend/console`, its own web address `tampilno-console.vernon.id`): creates clients, sets their sign-in, turns them on or off.
+- **Client dashboard** (`frontend/dashboard`, its own web address `tampilno-dashboard.vernon.id`): a client manages its own data connections and screens.
 
 Both apps use the ui2 design. One server runs both apps and picks the app by the web address used.
 
@@ -51,12 +51,12 @@ Optional settings: `LISTEN_ADDR` (default `:8080`), `CACHE_TTL` (default `5m`). 
 
 ## Going live
 
-Addresses: `dooh-console.vernon.id` (developer console) and `dooh-dashboard.vernon.id` (client dashboard).
+Addresses: `tampilno-console.vernon.id` (developer console) and `tampilno-dashboard.vernon.id` (client dashboard).
 
 1. Add a DNS record for each address that points to the server.
 2. Get an https certificate for both addresses, and make sure the server answers on them.
 3. On the server, set the settings from "Run it on your computer", with these changes:
-   - `CONSOLE_HOST=dooh-console.vernon.id`
+   - `CONSOLE_HOST=tampilno-console.vernon.id`
    - `TRUST_PROXY=true` only if a gateway sits in front of the server
    - Use real values for `DATABASE_DSN`, `DEVELOPER_EMAIL`, `ADMIN_PASSWORD` and `APP_SECRET`. Keep them out of the code and out of chat.
 4. Start the server. Check that the console address shows the developer console, and the dashboard address shows the client dashboard.

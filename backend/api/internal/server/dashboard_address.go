@@ -60,7 +60,7 @@ func checkDashboardAddress(addr string) string {
 	u, err := url.Parse(addr)
 	switch {
 	case err != nil, u.Scheme != "http" && u.Scheme != "https", u.Hostname() == "":
-		return "The dashboard address must start with http:// or https:// and have a host name, for example https://dooh-dashboard.example.com."
+		return "The dashboard address must start with http:// or https:// and have a host name, for example https://tampilno-dashboard.example.com."
 	case u.User != nil:
 		return "The dashboard address must not have a user name or password in it."
 	}

@@ -41,7 +41,7 @@ export default function DashboardAddressDialog({ current, onSaved, onClose }: { 
     >
       <p className="ui3-muted">The web address clients sign in at. Give it to each client with its sign-in details.</p>
       <form id="dashboard-address-form" onSubmit={onSubmit} noValidate className="grid gap-4">
-        <FormField id="dashboard-address" label="Address" help="For example https://dooh-dashboard.example.com. Leave empty to clear it." error={formError}>
+        <FormField id="dashboard-address" label="Address" help="For example https://tampilno-dashboard.example.com. Leave empty to clear it." error={formError}>
           <TextInput
             id="dashboard-address"
             type="url"

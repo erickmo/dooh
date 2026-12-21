@@ -95,13 +95,13 @@ The master reads the database. There is no outside data source and no cache.
 
 ## Version 2: many clients (built)
 
-Status: built on 2026-12-12. Server tests and browser checks pass. Sign-in from the wrong address is refused (added 2026-12-12). Not yet live on the real server: DNS, certificates and the first start are still to be done (to-dos 8u69bcmivf, 8ugo9j2ck7, 8uqjfkcrgq). Addresses: `dooh-console.vernon.id` and `dooh-dashboard.vernon.id`. Steps are in README.md under "Going live".
+Status: built on 2026-12-12. Server tests and browser checks pass. Sign-in from the wrong address is refused (added 2026-12-12). Not yet live on the real server: DNS, certificates and the first start are still to be done (to-dos 8u69bcmivf, 8ugo9j2ck7, 8uqjfkcrgq). Addresses: `tampilno-console.vernon.id` and `tampilno-dashboard.vernon.id`. Steps are in README.md under "Going live".
 
 The app becomes a service for many clients. Each client manages its own screen groups, screens and API tokens. The developer manages all clients in a separate console.
 
 **Who uses what**
-- **Developer (`frontend/console`, own subdomain `dooh-console.vernon.id`):** creates clients, sees the list of clients, resets a client's password, and turns a client on or off.
-- **Client (`frontend/dashboard`, own subdomain `dooh-dashboard.vernon.id`):** signs in with email and password. Adds its own screen groups, screens and API tokens. Sees only its own.
+- **Developer (`frontend/console`, own subdomain `tampilno-console.vernon.id`):** creates clients, sees the list of clients, resets a client's password, and turns a client on or off.
+- **Client (`frontend/dashboard`, own subdomain `tampilno-dashboard.vernon.id`):** signs in with email and password. Adds its own screen groups, screens and API tokens. Sees only its own.
 - **Both apps use the ui1 design** (sidebar layout, ui1 shared components and CSS). Forms stay in dialogs. Each dialog has its own address, for example `/groups/1?dialog=edit-group`, so a link opens it. A dialog about one row adds `&item=<id>`. The client dashboard page keeps its purple gradient band.
 - **Screens:** no change. Each screen still opens with its own secret link on the dashboard subdomain, and the screen never knows which client owns it.
 
@@ -111,7 +111,7 @@ The app becomes a service for many clients. Each client manages its own screen g
 3. No billing and no limit on screens.
 4. The developer sets a client's password. Clients can also change their own password, after typing the current one.
 5. Existing test data moves to a first client named "Test client".
-6. The console and the client dashboard each get their own subdomain. Both use the ui1 design. Names: `dooh-console.vernon.id` and `dooh-dashboard.vernon.id`.
+6. The console and the client dashboard each get their own subdomain. Both use the ui1 design. Names: `tampilno-console.vernon.id` and `tampilno-dashboard.vernon.id`.
 
 **Rules**
 - Every screen group, screen and API token belongs to one client. Asking for another client's item returns "Not found", so nothing leaks.
