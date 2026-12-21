@@ -144,9 +144,12 @@ func (s *Store) ResetMemberPassword(ctx context.Context, clientID, actorID, user
 		if _, err := memberRole(ctx, tx, clientID, userID); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ? AND client_id = ?`,
-			passwordHash, passwordChangeTime(), userID, clientID)
-		return err
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ? AND client_id = ?`,
+			passwordHash, passwordChangeTime(), userID, clientID); err != nil {
+			return err
+		}
+		// a reset link the member asked for before this must not be able to undo the owner's change
+		return closePasswordResets(ctx, tx, userID)
 	})
 }
 

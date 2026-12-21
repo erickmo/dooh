@@ -56,8 +56,9 @@ func TestPasswordResetWorksOnce(t *testing.T) {
 	}
 }
 
-// A link stops after an hour, a newer link replaces an older one, and an unknown link is not found.
-func TestPasswordResetRunsOutAndIsReplaced(t *testing.T) {
+// A link stops after an hour, a newer request leaves an older link open, a reset closes every link of the
+// sign-in, and an unknown link is not found.
+func TestPasswordResetRunsOutAndClosesAll(t *testing.T) {
 	s := openTest(t)
 	ctx := context.Background()
 	u := resetUser(t, s, "Reset late")
@@ -80,11 +81,15 @@ func TestPasswordResetRunsOutAndIsReplaced(t *testing.T) {
 	if err := s.AddPasswordReset(ctx, u.ID, second); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ResetPassword(ctx, first, "new-hash"); !errors.Is(err, ErrLinkUsed) {
-		t.Fatalf("a replaced link: err = %v, want ErrLinkUsed", err)
+	// anyone can ask for a link for any email, so a newer request must not shut the older link
+	if err := s.PasswordResetLive(ctx, first); err != nil {
+		t.Fatalf("the older link after a newer request: PasswordResetLive = %v, want nil", err)
 	}
-	if _, err := s.ResetPassword(ctx, second, "new-hash"); err != nil {
-		t.Fatalf("the newest link: err = %v, want nil", err)
+	if _, err := s.ResetPassword(ctx, first, "new-hash"); err != nil {
+		t.Fatalf("the older link: err = %v, want nil", err)
+	}
+	if _, err := s.ResetPassword(ctx, second, "other-hash"); !errors.Is(err, ErrLinkUsed) {
+		t.Fatalf("the other link after a reset: err = %v, want ErrLinkUsed", err)
 	}
 	if _, err := s.ResetPassword(ctx, LinkHash("never-made"), "new-hash"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("an unknown link: err = %v, want ErrNotFound", err)
@@ -115,5 +120,38 @@ func TestPasswordResetIsForClientsOnly(t *testing.T) {
 	}
 	if after, _ := s.UserByID(ctx, dev.ID); after.PasswordHash != "dev-hash" {
 		t.Fatalf("developer password hash = %q, want it unchanged", after.PasswordHash)
+	}
+}
+
+// Every other way a password is set closes the open reset links: the person's own change and the developer's reset.
+// A link sent before such a change could otherwise undo it.
+func TestOtherPasswordChangesCloseResetLinks(t *testing.T) {
+	s := openTest(t)
+	ctx := context.Background()
+	u := resetUser(t, s, "Reset closed")
+
+	own := LinkHash(uniq("reset-own"))
+	if err := s.AddPasswordReset(ctx, u.ID, own); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetPassword(ctx, u.ID, "changed-by-owner"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ResetPassword(ctx, own, "new-hash"); !errors.Is(err, ErrLinkUsed) {
+		t.Fatalf("link from before the person's own change: err = %v, want ErrLinkUsed", err)
+	}
+
+	dev := LinkHash(uniq("reset-dev-set"))
+	if err := s.AddPasswordReset(ctx, u.ID, dev); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetClientLogin(ctx, u.ClientID, uniq("moved")+"@example.com", "set-by-developer"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ResetPassword(ctx, dev, "new-hash"); !errors.Is(err, ErrLinkUsed) {
+		t.Fatalf("link from before the developer's reset: err = %v, want ErrLinkUsed", err)
+	}
+	if after, _ := s.UserByID(ctx, u.ID); after.PasswordHash != "set-by-developer" {
+		t.Fatalf("password hash = %q, want the developer's", after.PasswordHash)
 	}
 }

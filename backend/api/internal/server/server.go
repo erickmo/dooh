@@ -71,6 +71,7 @@ type Server struct {
 	verifyLimiter    *auth.Limiter    // counts confirm attempts per visitor address
 	tvCodeLimiter    *auth.Limiter    // counts TV code tries per visitor address
 	resetLimiter     *auth.Limiter    // counts "forgot password" requests per visitor address
+	resetMailLimiter *auth.Limiter    // counts reset emails per email address
 	resetTryLimiter  *auth.Limiter    // counts new-password tries per visitor address
 	jobs             jobOrder         // sign-up jobs still running, in order per address
 	mailWG           sync.WaitGroup   // background sign-up jobs still running; tests wait on it
@@ -106,6 +107,7 @@ func New(o Options) (*Server, error) {
 		verifyLimiter:    auth.NewLimiter(verifyTriesPerHour, time.Hour),
 		tvCodeLimiter:    auth.NewLimiter(tvCodeTriesPerHour, time.Hour),
 		resetLimiter:     auth.NewLimiter(resetRequestsPerHour, time.Hour),
+		resetMailLimiter: auth.NewLimiter(resetMailsPerHour, time.Hour),
 		resetTryLimiter:  auth.NewLimiter(resetTriesPerHour, time.Hour),
 	}, nil
 }

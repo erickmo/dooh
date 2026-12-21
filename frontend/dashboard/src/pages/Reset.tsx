@@ -42,6 +42,8 @@ export default function Reset() {
       // The password is changed, but the server gave no session (for example the client is turned off).
       // An older session in this browser is dropped; the person signs in the usual way.
       clearToken()
+      // the used code is taken out of the address bar and the browser history
+      window.history.replaceState(null, '', '/reset')
       setDone(true)
     } catch (err) {
       setError(errorText(err))

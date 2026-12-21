@@ -481,6 +481,7 @@ var schema = []string{
 		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 		UNIQUE KEY uq_password_reset_token (token_hash),
 		KEY ix_password_reset_user (user_id),
+		KEY ix_password_reset_expires (expires_at),
 		CONSTRAINT fk_password_reset_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 	// a short code that stands in for a screen's link while a TV is set up (see tv_code.go)
@@ -787,8 +788,13 @@ func (s *Store) HasDeveloper(ctx context.Context) (bool, error) {
 
 // SetPassword replaces the password hash of one user.
 func (s *Store) SetPassword(ctx context.Context, userID int64, passwordHash string) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ?`, passwordHash, passwordChangeTime(), userID)
-	return err
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ?`, passwordHash, passwordChangeTime(), userID); err != nil {
+			return err
+		}
+		// a reset link sent before this change must not be able to undo it
+		return closePasswordResets(ctx, tx, userID)
+	})
 }
 
 func (s *Store) CreateDeveloper(ctx context.Context, email, passwordHash string) error {
@@ -876,8 +882,11 @@ func (s *Store) SetClientLogin(ctx context.Context, clientID int64, email, passw
 		if err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE email_checks SET used_at = NOW(3) WHERE user_id = ? AND used_at IS NULL`, id)
-		return err
+		if _, err = tx.ExecContext(ctx, `UPDATE email_checks SET used_at = NOW(3) WHERE user_id = ? AND used_at IS NULL`, id); err != nil {
+			return err
+		}
+		// a reset link sent to the old email must not be able to take the sign-in back
+		return closePasswordResets(ctx, tx, id)
 	})
 	if hasMySQLError(err, 1062) {
 		return ErrEmailTaken

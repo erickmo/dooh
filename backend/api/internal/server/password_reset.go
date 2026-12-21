@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 
 	"promodisplay/internal/auth"
 	"promodisplay/internal/mail"
@@ -18,6 +19,7 @@ import (
 
 const (
 	resetRequestsPerHour = 5  // "forgot password" requests from one visitor address
+	resetMailsPerHour    = 3  // reset emails to one address; counted apart from sign-up emails
 	resetTriesPerHour    = 10 // new-password tries from one visitor address
 )
 
@@ -85,7 +87,7 @@ func (s *Server) runForgot(ctx context.Context, email, token, base, lang string,
 	if u.Role != "client" || !u.Verified {
 		return nil
 	}
-	if !s.recipientLimiter.Allow(mailKey(u.Email)) {
+	if !s.resetMailLimiter.Allow(mailKey(u.Email)) {
 		return nil
 	}
 	if err := s.store.AddPasswordReset(ctx, u.ID, store.LinkHash(token)); err != nil {
@@ -98,6 +100,11 @@ func (s *Server) runForgot(ctx context.Context, email, token, base, lang string,
 // resetPassword opens a reset link and sets the new password. A reset that works also signs the person in, under
 // the gates of sign-in (see sessionReply): they have just shown the link from their inbox and chosen the password.
 func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
+	// clients set a new password on the dashboard address, the same as asking for the link
+	if msg := s.wrongAddress(r, "client"); msg != "" {
+		writeError(w, http.StatusForbidden, msg)
+		return
+	}
 	ip := s.clientIP(r)
 	if s.limiter.Blocked(ip) {
 		writeError(w, http.StatusTooManyRequests, tooManyWrongTries)
@@ -122,7 +129,8 @@ func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, "The password must be 8 to 200 characters.")
 		return
 	}
-	linkHash := store.LinkHash(in.Token)
+	// the token is hex: a link typed or pasted in capitals is the same link
+	linkHash := store.LinkHash(strings.ToLower(in.Token))
 	// The slow password hash is made only for a link that can still be used.
 	err := s.store.PasswordResetLive(r.Context(), linkHash)
 	var userID int64
