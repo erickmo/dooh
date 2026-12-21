@@ -69,7 +69,9 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
       clearToken()
       window.location.assign('/login?off=1')
     }
-    throw new ApiError(res.status, err.error || t('Request failed ({status}).', { status: res.status }), err.fields ?? {})
+    // The server writes its messages in English. One that has a dictionary entry is shown in the person's language;
+    // any other stays as the server wrote it.
+    throw new ApiError(res.status, err.error ? t(err.error) : t('Request failed ({status}).', { status: res.status }), err.fields ?? {})
   }
   return data as T
 }
