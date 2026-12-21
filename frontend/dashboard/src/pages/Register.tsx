@@ -52,7 +52,7 @@ export default function Register() {
   const [sentTo, setSentTo] = useState<string>()
   const [note, setNote] = useState<string>()
 
-  const lead = t('Show your promos on any TV with a web browser.')
+  const lead = t('Manage what your screens show from one place.')
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()

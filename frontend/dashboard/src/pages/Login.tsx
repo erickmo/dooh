@@ -54,7 +54,7 @@ export default function Login() {
         <Logo height={48} tone="light" />
         <div className="login-lead">
           <p className="login-kicker">{t('Promo screens for your business')}</p>
-          <h2>{t('Show your promos on any TV with a web browser.')}</h2>
+          <h2>{t('Manage what your screens show from one place.')}</h2>
           <ul className="login-points">
             <li>
               <Icon name="check" size={18} />

@@ -218,7 +218,8 @@ const dict: Record<string, string> = {
   'What each role can do': 'Apa yang bisa dilakukan tiap peran',
   'you': 'Anda',
   'Promo screens for your business': 'Layar promo untuk usaha Anda',
-  'Show your promos on any TV with a web browser.': 'Tampilkan promo Anda di TV mana pun yang punya browser.',
+  // Headline of the sign-in and sign-up pages. Indonesian wording set by the owner on 2026-12-21.
+  'Manage what your screens show from one place.': 'Atur tampilan Layar Anda dari satu tempat',
   'Ready in minutes: pick a look, add promo slides, open one link on the TV.': 'Siap dalam hitungan menit: pilih tampilan, tambah slide promo, buka satu tautan di TV.',
   'Change promos from your phone or laptop. The screens update by themselves.': 'Ubah promo dari HP atau laptop. Layar memperbarui sendiri.',
   'Choose the days and hours each promo shows.': 'Atur hari dan jam tayang tiap promo.',
