@@ -224,6 +224,14 @@ const dict: Record<string, string> = {
   'Viewer': 'Viewer',
   'What each role can do': 'Apa yang bisa dilakukan tiap peran',
   'you': 'Anda',
+  'Promo screens for your business': 'Layar promo untuk usaha Anda',
+  'Show your promos on any TV with a web browser.': 'Tampilkan promo Anda di TV mana pun yang punya browser.',
+  'Ready in minutes: pick a look, add promo slides, open one link on the TV.': 'Siap dalam hitungan menit: pilih tampilan, tambah slide promo, buka satu tautan di TV.',
+  'Change promos from your phone or laptop. The screens update by themselves.': 'Ubah promo dari HP atau laptop. Layar memperbarui sendiri.',
+  'Choose the days and hours each promo shows.': 'Atur hari dan jam tayang tiap promo.',
+  'Create a free account': 'Buat akun gratis',
+  'Sign-up is free. No card needed.': 'Daftar gratis. Tidak perlu kartu kredit.',
+  'New to TAMPILNO?': 'Baru di TAMPILNO?',
 }
 
 export default dict

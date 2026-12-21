@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, errorText } from '../api'
 import { setRole, setToken } from '../auth'
+import LangSwitch from '../components/LangSwitch'
 import Logo from '../components/Logo'
 import { Button, FormField, Icon, TextInput } from '../kit'
 import { t } from '../i18n'
@@ -11,6 +12,7 @@ const YEAR = new Date().getFullYear()
 
 // Clients sign in here with their email and password. Developers use the developer console instead.
 // Split layout: brand panel on the left (the purple overview gradient), sign-in card on the right. Stacks on small screens.
+// This is also the first page a new visitor sees, so the brand panel says what the product does and leads to sign-up.
 export default function Login() {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
@@ -50,9 +52,26 @@ export default function Login() {
       <aside className="login-side">
         <Logo height={48} tone="light" />
         <div className="login-lead">
-          <p className="login-kicker">{t('Client area')}</p>
-          <h2>{t('Choose what each screen shows and add its promos.')}</h2>
-          <p>{t('Sign in to see your screen groups, screens and templates.')}</p>
+          <p className="login-kicker">{t('Promo screens for your business')}</p>
+          <h2>{t('Show your promos on any TV with a web browser.')}</h2>
+          <ul className="login-points">
+            <li>
+              <Icon name="check" size={18} />
+              {t('Ready in minutes: pick a look, add promo slides, open one link on the TV.')}
+            </li>
+            <li>
+              <Icon name="check" size={18} />
+              {t('Change promos from your phone or laptop. The screens update by themselves.')}
+            </li>
+            <li>
+              <Icon name="check" size={18} />
+              {t('Choose the days and hours each promo shows.')}
+            </li>
+          </ul>
+          <Link to="/register" className="login-cta">
+            {t('Create a free account')}
+          </Link>
+          <p className="login-cta-note">{t('Sign-up is free. No card needed.')}</p>
         </div>
         <p className="login-foot">
           <Icon name="shield" size={13} />
@@ -61,7 +80,10 @@ export default function Login() {
       </aside>
       <main className="login-main">
         <section className="login-card">
-          <h1>{t('Sign in')}</h1>
+          <div className="login-card-top">
+            <h1>{t('Sign in')}</h1>
+            <LangSwitch />
+          </div>
           {error && (
             <div className="ui3-error-box" role="alert">
               <Icon name="alert" size={15} />
@@ -83,9 +105,12 @@ export default function Login() {
             </Button>
           </form>
           <p className="login-help">{t('Forgot your password? Ask the person who set up your account to reset it.')}</p>
-          <p className="login-help">
-            {t('New here?')} <Link to="/register" className="ui3-link">{t('Create a client account')}</Link>
-          </p>
+          <div className="login-new">
+            <span>{t('New to TAMPILNO?')}</span>
+            <Link to="/register" className="ui3-btn ui3-btn--secondary ui3-btn--block">
+              {t('Create a free account')}
+            </Link>
+          </div>
         </section>
       </main>
     </div>
