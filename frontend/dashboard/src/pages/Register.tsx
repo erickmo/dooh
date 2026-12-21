@@ -7,7 +7,7 @@ import PasswordInput from '../components/PasswordInput'
 import { useLoad } from '../data/useLoad'
 import { zoneNames } from '../data/zones'
 import { Button, FormField, Icon, TextInput } from '../kit'
-import { t } from '../i18n'
+import { lang, t } from '../i18n'
 
 // What GET /register/status says: is sign-up open at this address, and how many free screens a new account gets.
 type SignUpStatus = { open: boolean; free_screens: number }
@@ -66,7 +66,8 @@ export default function Register() {
     setBusy(true)
     setError(undefined)
     try {
-      await api('POST', '/register', { name: name.trim(), email: email.trim(), password, time_zone: zone })
+      // lang: the confirm email is written in the language of this page
+      await api('POST', '/register', { name: name.trim(), email: email.trim(), password, time_zone: zone, lang: lang() })
       setSentTo(email.trim())
     } catch (err) {
       setError(errorText(err))
@@ -83,7 +84,7 @@ export default function Register() {
     setNote(undefined)
     setError(undefined)
     try {
-      await api('POST', '/register/resend', { email: sentTo })
+      await api('POST', '/register/resend', { email: sentTo, lang: lang() })
       setNote(t('A new link is on its way. Use the newest email only.'))
     } catch (err) {
       setError(errorText(err))

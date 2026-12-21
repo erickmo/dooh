@@ -246,6 +246,10 @@ const dict: Record<string, string> = {
   'Use another email': 'Pakai email lain',
   'Your account includes 1 free screen.': 'Akun Anda sudah termasuk 1 layar gratis.',
   'Your account includes {n} free screens.': 'Akun Anda sudah termasuk {n} layar gratis.',
+  'One step left: confirm your email and your dashboard opens.': 'Tinggal satu langkah: konfirmasi email Anda, lalu dasbor Anda terbuka.',
+  'Get a new link': 'Minta tautan baru',
+  'Confirm and open my dashboard': 'Konfirmasi dan buka dasbor saya',
+  'Stuck?': 'Ada kendala?',
 }
 
 export default dict

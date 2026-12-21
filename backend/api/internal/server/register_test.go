@@ -27,7 +27,7 @@ type fakeMail struct {
 	fail bool
 }
 
-type fakeSent struct{ to, body string }
+type fakeSent struct{ to, subject, body string }
 
 func (f *fakeMail) Send(_ context.Context, to, subject, body string) error {
 	f.mu.Lock()
@@ -35,7 +35,7 @@ func (f *fakeMail) Send(_ context.Context, to, subject, body string) error {
 	if f.fail {
 		return errors.New("smtp down")
 	}
-	f.sent = append(f.sent, fakeSent{to: to, body: body})
+	f.sent = append(f.sent, fakeSent{to: to, subject: subject, body: body})
 	return nil
 }
 
@@ -56,6 +56,18 @@ func (f *fakeMail) count() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return len(f.sent)
+}
+
+// last returns the newest email.
+func (f *fakeMail) last(t *testing.T) fakeSent {
+	t.Helper()
+	f.settle()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.sent) == 0 {
+		t.Fatal("no email was sent")
+	}
+	return f.sent[len(f.sent)-1]
 }
 
 var linkToken = regexp.MustCompile(`verify\?token=([0-9a-f]{64})`)
@@ -475,5 +487,86 @@ func TestSignUpStatus(t *testing.T) {
 	// Clients do not sign up on the developer console address.
 	if _, out = getAt(t, env.ts, "/api/register/status", "console.test"); out["open"] != false {
 		t.Fatalf("console address: body %v; want open false", out)
+	}
+}
+
+// Confirming the email signs the person in at once: the reply carries a session that opens the client pages.
+func TestConfirmSignsIn(t *testing.T) {
+	env, mailer := signUpEnv(t)
+	email := uniqEmail("confirm-in")
+	if code, body := postAt(t, env.ts, "/api/register", "", signUp("Confirm In Store", email)); code != http.StatusAccepted {
+		t.Fatalf("register: status %d, body %v", code, body)
+	}
+	code, out := postAt(t, env.ts, "/api/register/verify", "", map[string]string{"token": mailer.lastToken(t), "password": "long-enough-1"})
+	token, _ := out["token"].(string)
+	if code != http.StatusOK || out["status"] != "verified" || token == "" || out["role"] != "client" || out["client_role"] != "owner" {
+		t.Fatalf("confirm: status %d, body %v; want 200, verified, a token, role client and client_role owner", code, out)
+	}
+	if code, body := call(t, env.ts, "GET", "/api/admin/time-zone", token, nil); code != http.StatusOK {
+		t.Fatalf("client page with the session from confirm: status %d, body %v; want 200", code, body)
+	}
+}
+
+// A client the developer turned off before the email was confirmed: the email is confirmed, but no session is given.
+func TestConfirmGivesNoSessionWhenClientIsOff(t *testing.T) {
+	env, mailer := signUpEnv(t)
+	ctx := context.Background()
+	email := uniqEmail("confirm-off")
+	if code, body := postAt(t, env.ts, "/api/register", "", signUp("Off Store", email)); code != http.StatusAccepted {
+		t.Fatalf("register: status %d, body %v", code, body)
+	}
+	link := mailer.lastToken(t)
+	u, err := env.st.UserByEmail(ctx, email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := env.st.UpdateClient(ctx, u.ClientID, "Off Store", false); err != nil {
+		t.Fatal(err)
+	}
+	code, out := postAt(t, env.ts, "/api/register/verify", "", map[string]string{"token": link, "password": "long-enough-1"})
+	if _, has := out["token"]; code != http.StatusOK || out["status"] != "verified" || has {
+		t.Fatalf("confirm for a client that is off: status %d, body %v; want 200, verified and no token", code, out)
+	}
+}
+
+// On the console address a confirm still confirms, but gives no session: clients sign in on the dashboard address.
+func TestConfirmOnConsoleAddressGivesNoSession(t *testing.T) {
+	env, mailer := signUpEnv(t)
+	email := uniqEmail("confirm-console")
+	if code, body := postAt(t, env.ts, "/api/register", "", signUp("Console Confirm Store", email)); code != http.StatusAccepted {
+		t.Fatalf("register: status %d, body %v", code, body)
+	}
+	code, out := postAt(t, env.ts, "/api/register/verify", "console.test", map[string]string{"token": mailer.lastToken(t), "password": "long-enough-1"})
+	if _, has := out["token"]; code != http.StatusOK || out["status"] != "verified" || has {
+		t.Fatalf("confirm on the console address: status %d, body %v; want 200, verified and no token", code, out)
+	}
+}
+
+// The confirm email is written in the language the person used on the sign-up page: Indonesian for "id", English otherwise.
+func TestConfirmEmailLanguage(t *testing.T) {
+	env, mailer := signUpEnv(t)
+	indonesian := signUp("Toko Bahasa", uniqEmail("bahasa"))
+	indonesian["lang"] = "id"
+	if code, body := postAt(t, env.ts, "/api/register", "", indonesian); code != http.StatusAccepted {
+		t.Fatalf("register in Indonesian: status %d, body %v", code, body)
+	}
+	if m := mailer.last(t); !strings.Contains(m.subject, "Konfirmasi") || !strings.Contains(m.body, "Buka tautan ini") {
+		t.Fatalf("Indonesian sign-up got subject %q and body %q; want Indonesian text", m.subject, m.body)
+	}
+
+	english := uniqEmail("english")
+	if code, body := postAt(t, env.ts, "/api/register", "", signUp("English Store", english)); code != http.StatusAccepted {
+		t.Fatalf("register with no language: status %d, body %v", code, body)
+	}
+	if m := mailer.last(t); !strings.Contains(m.subject, "Confirm") || !strings.Contains(m.body, "Open this link") {
+		t.Fatalf("sign-up with no language got subject %q and body %q; want English text", m.subject, m.body)
+	}
+
+	// A resend follows the language of the page it was asked from.
+	if code, body := postAt(t, env.ts, "/api/register/resend", "", map[string]string{"email": english, "lang": "id"}); code != http.StatusAccepted {
+		t.Fatalf("resend in Indonesian: status %d, body %v", code, body)
+	}
+	if m := mailer.last(t); m.to != english || !strings.Contains(m.body, "Buka tautan ini") {
+		t.Fatalf("resend in Indonesian went to %q with body %q; want Indonesian text to %q", m.to, m.body, english)
 	}
 }

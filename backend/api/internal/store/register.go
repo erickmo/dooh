@@ -130,7 +130,8 @@ func (s *Store) ResendEmailCheck(ctx context.Context, userID int64, linkHash str
 // VerifyEmail opens a confirm link. The link must be live, and passwordOK must accept the account's
 // password. The password check runs outside the database lock, because it is slow. The link is then
 // used only if it is still live, so a newer sign-up that replaced it in between makes this fail.
-func (s *Store) VerifyEmail(ctx context.Context, linkHash string, passwordOK func(passwordHash string) bool) error {
+// It returns the id of the sign-in whose email is now confirmed.
+func (s *Store) VerifyEmail(ctx context.Context, linkHash string, passwordOK func(passwordHash string) bool) (int64, error) {
 	var checkID, userID, used, live int64
 	var passwordHash string
 	err := s.db.QueryRowContext(ctx,
@@ -138,18 +139,18 @@ func (s *Store) VerifyEmail(ctx context.Context, linkHash string, passwordOK fun
 		FROM email_checks c JOIN users u ON u.id = c.user_id WHERE c.token_hash = ?`, linkHash).
 		Scan(&checkID, &userID, &used, &live, &passwordHash)
 	if err != nil {
-		return notFound(err)
+		return 0, notFound(err)
 	}
 	if used == 1 {
-		return ErrLinkUsed
+		return 0, ErrLinkUsed
 	}
 	if live == 0 {
-		return ErrNotFound
+		return 0, ErrNotFound
 	}
 	if !passwordOK(passwordHash) {
-		return ErrWrongPassword
+		return 0, ErrWrongPassword
 	}
-	return s.inTx(ctx, func(tx *sql.Tx) error {
+	err = s.inTx(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx,
 			`UPDATE email_checks SET used_at = NOW(3) WHERE id = ? AND used_at IS NULL AND expires_at > NOW(3)`, checkID)
 		if err != nil {
@@ -161,6 +162,10 @@ func (s *Store) VerifyEmail(ctx context.Context, linkHash string, passwordOK fun
 		_, err = tx.ExecContext(ctx, `UPDATE users SET email_verified = 1 WHERE id = ?`, userID)
 		return err
 	})
+	if err != nil {
+		return 0, err
+	}
+	return userID, nil
 }
 
 // addEmailCheck stores one confirm link that lasts 24 hours. The database clock sets the expiry,

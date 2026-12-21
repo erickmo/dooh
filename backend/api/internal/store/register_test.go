@@ -20,7 +20,7 @@ func TestConfirmLinkExpires(t *testing.T) {
 	if _, err := s.db.ExecContext(ctx, `UPDATE email_checks SET expires_at = NOW(3) - INTERVAL 1 MINUTE WHERE token_hash = ?`, LinkHash("expiring-token")); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.VerifyEmail(ctx, LinkHash("expiring-token"), acceptAll); !errors.Is(err, ErrNotFound) {
+	if _, err := s.VerifyEmail(ctx, LinkHash("expiring-token"), acceptAll); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expired link: err = %v, want ErrNotFound", err)
 	}
 	u, err := s.UserByEmail(ctx, email)
@@ -44,10 +44,10 @@ func TestSignUpAgainReplacesUnconfirmed(t *testing.T) {
 	if err != nil || outcome != SignUpReplaced {
 		t.Fatalf("second sign-up: outcome %v, err %v; want SignUpReplaced", outcome, err)
 	}
-	if err := s.VerifyEmail(ctx, LinkHash("again-one"), acceptAll); !errors.Is(err, ErrLinkUsed) {
+	if _, err := s.VerifyEmail(ctx, LinkHash("again-one"), acceptAll); !errors.Is(err, ErrLinkUsed) {
 		t.Fatalf("first link after replace: err = %v, want ErrLinkUsed", err)
 	}
-	if err := s.VerifyEmail(ctx, LinkHash("again-two"), func(h string) bool { return h == "hash-two" }); err != nil {
+	if _, err := s.VerifyEmail(ctx, LinkHash("again-two"), func(h string) bool { return h == "hash-two" }); err != nil {
 		t.Fatalf("second link with its own password: %v", err)
 	}
 	u, err := s.UserByEmail(ctx, email)
@@ -71,7 +71,7 @@ func TestSignUpTakenKeepsConfirmedAccount(t *testing.T) {
 	if _, err := s.SignUp(ctx, SignUpInput{Name: "Original", Email: email, PasswordHash: "hash", TimeZone: "Asia/Jakarta", LinkHash: LinkHash("taken-one")}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.VerifyEmail(ctx, LinkHash("taken-one"), acceptAll); err != nil {
+	if _, err := s.VerifyEmail(ctx, LinkHash("taken-one"), acceptAll); err != nil {
 		t.Fatal(err)
 	}
 	outcome, err := s.SignUp(ctx, SignUpInput{Name: "Intruder", Email: email, PasswordHash: "other", TimeZone: "Asia/Makassar", LinkHash: LinkHash("taken-two")})
@@ -102,10 +102,10 @@ func TestWrongPasswordKeepsLinkUsable(t *testing.T) {
 	if _, err := s.SignUp(ctx, SignUpInput{Name: "Password", Email: email, PasswordHash: "right", TimeZone: "Asia/Jakarta", LinkHash: LinkHash("pw-token")}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.VerifyEmail(ctx, LinkHash("pw-token"), func(h string) bool { return h == "wrong" }); !errors.Is(err, ErrWrongPassword) {
+	if _, err := s.VerifyEmail(ctx, LinkHash("pw-token"), func(h string) bool { return h == "wrong" }); !errors.Is(err, ErrWrongPassword) {
 		t.Fatalf("wrong password: err = %v, want ErrWrongPassword", err)
 	}
-	if err := s.VerifyEmail(ctx, LinkHash("pw-token"), func(h string) bool { return h == "right" }); err != nil {
+	if _, err := s.VerifyEmail(ctx, LinkHash("pw-token"), func(h string) bool { return h == "right" }); err != nil {
 		t.Fatalf("right password after a wrong one: %v", err)
 	}
 }

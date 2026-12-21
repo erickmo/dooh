@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 	"sync"
@@ -83,8 +82,8 @@ func mailKey(email string) string {
 
 // signUpJob is one sign-up, ready to save and mail after the reply.
 type signUpJob struct {
-	name, email, zone, passwordHash, token, base string
-	sender                                       mail.Sender
+	name, email, zone, passwordHash, token, base, lang string
+	sender                                             mail.Sender
 }
 
 // register checks the form, then saves the sign-up and sends the confirm link after the reply.
@@ -106,6 +105,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		Email    string `json:"email"`
 		Password string `json:"password"`
 		TimeZone string `json:"time_zone"`
+		Lang     string `json:"lang"`
 	}
 	if !decode(w, r, &in) {
 		return
@@ -141,7 +141,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	job := signUpJob{name: name, email: email, zone: zone, passwordHash: hash, token: token, base: base, sender: sender}
+	job := signUpJob{name: name, email: email, zone: zone, passwordHash: hash, token: token, base: base, lang: mailLang(in.Lang), sender: sender}
 	s.inBackground(mailKey(email), func(ctx context.Context) error { return s.runSignUp(ctx, job) })
 	writeJSON(w, http.StatusAccepted, map[string]string{"message": signUpSentMessage})
 }
@@ -169,7 +169,8 @@ func (s *Server) runSignUp(ctx context.Context, j signUpJob) error {
 	if outcome == store.SignUpTaken {
 		return nil
 	}
-	return j.sender.Send(ctx, j.email, confirmSubject, confirmBody(j.base, j.token))
+	subject, body := confirmMail(j.lang, j.base, j.token)
+	return j.sender.Send(ctx, j.email, subject, body)
 }
 
 // resendSignUp sends a new confirm link to a sign-up that has not confirmed yet. The link goes out after the reply.
@@ -188,6 +189,7 @@ func (s *Server) resendSignUp(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		Email string `json:"email"`
+		Lang  string `json:"lang"`
 	}
 	if !decode(w, r, &in) {
 		return
@@ -198,15 +200,16 @@ func (s *Server) resendSignUp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	email := cleanEmail(in.Email)
+	lang := mailLang(in.Lang)
 	s.inBackground(mailKey(email), func(ctx context.Context) error {
-		return s.runResend(ctx, email, token, base, sender)
+		return s.runResend(ctx, email, token, base, lang, sender)
 	})
 	writeJSON(w, http.StatusAccepted, map[string]string{"message": signUpSentMessage})
 }
 
 // runResend replaces the link of an unconfirmed sign-up and mails the new one. An unknown, confirmed or
 // over-cap email changes nothing.
-func (s *Server) runResend(ctx context.Context, email, token, base string, sender mail.Sender) error {
+func (s *Server) runResend(ctx context.Context, email, token, base, lang string, sender mail.Sender) error {
 	u, err := s.store.UnverifiedClientByEmail(ctx, email)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil
@@ -224,7 +227,8 @@ func (s *Server) runResend(ctx context.Context, email, token, base string, sende
 	if err != nil {
 		return err
 	}
-	return sender.Send(ctx, u.Email, confirmSubject, confirmBody(base, token))
+	subject, body := confirmMail(lang, base, token)
+	return sender.Send(ctx, u.Email, subject, body)
 }
 
 // verifySignUp opens a confirm link and checks the password chosen at sign-up. Only then is the email confirmed.
@@ -249,12 +253,12 @@ func (s *Server) verifySignUp(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, "Enter the password you chose at sign-up.")
 		return
 	}
-	err := s.store.VerifyEmail(r.Context(), store.LinkHash(in.Token), func(hash string) bool {
+	userID, err := s.store.VerifyEmail(r.Context(), store.LinkHash(in.Token), func(hash string) bool {
 		return auth.CheckPassword(in.Password, hash)
 	})
 	switch {
 	case err == nil:
-		writeJSON(w, http.StatusOK, map[string]string{"status": "verified"})
+		writeJSON(w, http.StatusOK, s.verifiedReply(r, userID))
 	case errors.Is(err, store.ErrLinkUsed):
 		writeError(w, http.StatusUnprocessableEntity, "This link was already used, or a newer link replaced it. Sign in instead, or send a new link.")
 	case errors.Is(err, store.ErrNotFound):
@@ -264,6 +268,25 @@ func (s *Server) verifySignUp(w http.ResponseWriter, r *http.Request) {
 	default:
 		s.fail(w, err)
 	}
+}
+
+// verifiedReply is the answer to a confirm that worked. The person has just shown the link from their inbox and
+// the account's password, which is more than sign-in asks, so the reply also signs them in. The gates of sign-in
+// still apply: a client that is turned off, or a confirm on the console address, gets no session. The email stays
+// confirmed either way, and the person can sign in the usual way.
+func (s *Server) verifiedReply(r *http.Request, userID int64) map[string]any {
+	reply := map[string]any{"status": "verified"}
+	u, err := s.store.UserByID(r.Context(), userID)
+	if err != nil {
+		s.log.Error("confirm: could not load the sign-in for a session", "error", err)
+		return reply
+	}
+	if u.Role != "client" || !u.ClientActive || s.wrongAddress(r, u.Role) != "" {
+		return reply
+	}
+	token, exp := s.tokens.Issue(u.ID)
+	reply["token"], reply["expires_at"], reply["role"], reply["client_role"] = token, exp, u.Role, u.ClientRole
+	return reply
 }
 
 // inBackground runs one sign-up job after the reply has gone out. The job gets its own 30 second limit. A failure
@@ -304,9 +327,25 @@ type jobOrder struct {
 	last map[string]chan struct{}
 }
 
-// confirmBody is the text of the confirm email. The link uses the dashboard address saved in the console,
+// confirmMail is the subject and text of the confirm email, in the language of the sign-up page: Indonesian for "id",
+// English otherwise. The link uses the dashboard address saved in the console,
 // never the address the request came in on.
-func confirmBody(base, token string) string {
-	return fmt.Sprintf("Hello,\n\nOpen this link to confirm your email, then type the password you chose at sign-up. It works once and for 24 hours.\n\n%s/verify?token=%s\n\nIf you did not sign up, ignore this email.\n",
-		base, token)
+func confirmMail(lang, base, token string) (subject, body string) {
+	link := base + "/verify?token=" + token
+	if lang == "id" {
+		return "Konfirmasi pendaftaran TAMPILNO Anda",
+			"Halo,\n\nBuka tautan ini untuk mengonfirmasi email Anda, lalu ketik kata sandi yang Anda pilih saat mendaftar. Setelah itu Anda langsung masuk ke dasbor. Tautan berlaku satu kali dan selama 24 jam.\n\n" +
+				link + "\n\nJika Anda tidak mendaftar, abaikan email ini.\n"
+	}
+	return confirmSubject,
+		"Hello,\n\nOpen this link to confirm your email, then type the password you chose at sign-up. You are then signed in to your dashboard. It works once and for 24 hours.\n\n" +
+			link + "\n\nIf you did not sign up, ignore this email.\n"
+}
+
+// mailLang is the language of a confirm email: "id" when the sign-up page was in Indonesian, "en" for anything else.
+func mailLang(lang string) string {
+	if strings.EqualFold(strings.TrimSpace(lang), "id") {
+		return "id"
+	}
+	return "en"
 }
