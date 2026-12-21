@@ -38,7 +38,7 @@ function KpiCard({ label, hint, to, value, error, onRetry }: { label: string; hi
     <Card className="grid content-between gap-3 p-5">
       <Link to={to} className="grid gap-1 text-ink no-underline">
         <span className="text-xs font-medium text-muted">{label}</span>
-        <strong className="text-[22px] leading-7 font-semibold">{value ?? (error ? '—' : '…')}</strong>
+        <strong className="text-[28px] leading-9 font-semibold tracking-[-0.02em]">{value ?? (error ? '—' : '…')}</strong>
         <span className="text-xs text-muted">{error ? t('Could not load.') : hint}</span>
       </Link>
       {error && (

@@ -15,16 +15,18 @@
   object-position: left center;
 }
 
-/* Dashboard page: purple gradient band behind the title and the number cards. */
+/* Dashboard page: purple gradient band behind the title and the number cards.
+   Spacing follows the UI3 demo: 20px padding, 22px title, no extra margin (only the 20px page gap). */
 .dash-hero {
-  margin-bottom: 16px;
-  padding: 24px;
+  padding: 20px 24px;
   border-radius: var(--ui3-radius);
   background: linear-gradient(172deg, #3f2a52 0%, #654077 14%, #9060a8 30%, #a881bb 48%, #d4b5e3 66%, #f4eef6 84%, #f4eef6 100%);
 }
 
 .dash-hero .ui3-page-head h1 {
   color: #ffffff;
+  font-size: 22px;
+  line-height: 28px;
 }
 
 .dash-hero .ui3-page-head p {

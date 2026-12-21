@@ -75,9 +75,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
     <>
       <div className="ui3-brand">
         <Logo height={30} />
-        <span className="ui3-brand__text">
-          <small>{t('Client area')}</small>
-        </span>
       </div>
       <nav className="ui3-nav" aria-label={t('Main menu')}>
         <div className="ui3-nav__group">
