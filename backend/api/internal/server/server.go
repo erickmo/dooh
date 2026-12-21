@@ -470,13 +470,17 @@ func (s *Server) wrongAddress(r *http.Request, role string) string {
 	return ""
 }
 
+// tooManyWrongTries is the reply to an address that is blocked after too many wrong passwords. Sign-in and the
+// email confirm (which also gives a session) both use it.
+const tooManyWrongTries = "Too many wrong tries. Wait 10 minutes and try again."
+
 // wrongLoginMessage is the reply for every failed sign-in, so the reply does not show which accounts exist or are confirmed.
 const wrongLoginMessage = "Wrong email or password. If you just signed up, open the link in your email first."
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	ip := s.clientIP(r)
 	if s.limiter.Blocked(ip) {
-		writeError(w, http.StatusTooManyRequests, "Too many wrong tries. Wait 10 minutes and try again.")
+		writeError(w, http.StatusTooManyRequests, tooManyWrongTries)
 		return
 	}
 	var in struct {

@@ -570,3 +570,25 @@ func TestConfirmEmailLanguage(t *testing.T) {
 		t.Fatalf("resend in Indonesian went to %q with body %q; want Indonesian text to %q", m.to, m.body, english)
 	}
 }
+
+// An address that sign-in has blocked for wrong passwords gets no session through confirm either.
+func TestConfirmRefusedWhileSignInIsBlocked(t *testing.T) {
+	env, mailer := signUpEnv(t)
+	email := uniqEmail("confirm-blocked")
+	if code, body := postAt(t, env.ts, "/api/register", "", signUp("Blocked Store", email)); code != http.StatusAccepted {
+		t.Fatalf("register: status %d, body %v", code, body)
+	}
+	link := mailer.lastToken(t)
+	blocked := false
+	for i := 0; i < 40 && !blocked; i++ {
+		code, _ := call(t, env.ts, "POST", "/api/login", "", map[string]string{"email": "nobody@test.test", "password": "wrong-pass-99"})
+		blocked = code == http.StatusTooManyRequests
+	}
+	if !blocked {
+		t.Fatal("sign-in never blocked the address after 40 wrong tries")
+	}
+	code, out := postAt(t, env.ts, "/api/register/verify", "", map[string]string{"token": link, "password": "long-enough-1"})
+	if _, has := out["token"]; code != http.StatusTooManyRequests || has {
+		t.Fatalf("confirm from a blocked address: status %d, body %v; want 429 and no token", code, out)
+	}
+}

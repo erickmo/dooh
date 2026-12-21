@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, errorText } from '../api'
-import { setRole, setToken } from '../auth'
+import { clearToken, setRole, setToken } from '../auth'
 import AuthLayout from '../components/AuthLayout'
 import LangSwitch from '../components/LangSwitch'
 import PasswordInput from '../components/PasswordInput'
@@ -40,6 +40,8 @@ export default function Verify() {
         return
       }
       // Confirmed, but the server gave no session (for example the client was turned off): sign in the usual way.
+      // An older session of another account in this browser is dropped, so "Sign in" does not open that account.
+      clearToken()
       setDone(true)
     } catch (err) {
       setError(errorText(err))

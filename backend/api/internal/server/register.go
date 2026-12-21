@@ -233,7 +233,13 @@ func (s *Server) runResend(ctx context.Context, email, token, base, lang string,
 
 // verifySignUp opens a confirm link and checks the password chosen at sign-up. Only then is the email confirmed.
 func (s *Server) verifySignUp(w http.ResponseWriter, r *http.Request) {
-	if !s.verifyLimiter.Allow(s.clientIP(r)) {
+	ip := s.clientIP(r)
+	// A confirm that works gives a session, so an address that sign-in has blocked for wrong passwords is refused here too.
+	if s.limiter.Blocked(ip) {
+		writeError(w, http.StatusTooManyRequests, tooManyWrongTries)
+		return
+	}
+	if !s.verifyLimiter.Allow(ip) {
 		writeError(w, http.StatusTooManyRequests, "Too many tries. Try again in an hour.")
 		return
 	}
