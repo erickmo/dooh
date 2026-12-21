@@ -75,7 +75,6 @@ const dict: Record<string, string> = {
   'Nothing due in the next 30 days.': 'Tidak ada tagihan dalam 30 hari ke depan.',
   'On the TV, not in this app': 'Di TV, bukan di aplikasi ini',
   'Open': 'Buka',
-  'Open the screen’s link in the web browser of the TV. This page cannot see the TV, so this step has no tick.': 'Buka tautan layar di browser web pada TV. Halaman ini tidak bisa melihat TV, jadi langkah ini tidak diberi tanda centang.',
   'Opens the screen link.': 'Membuka tautan layar.',
   'Password': 'Kata sandi',
   'Password changed': 'Kata sandi diubah',
@@ -250,6 +249,11 @@ const dict: Record<string, string> = {
   'Get a new link': 'Minta tautan baru',
   'Confirm and open my dashboard': 'Konfirmasi dan buka dasbor saya',
   'Stuck?': 'Ada kendala?',
+  'Open the screen’s link in the web browser of the TV. This step ticks by itself when the TV connects.': 'Buka tautan layar di browser web pada TV. Langkah ini tercentang sendiri saat TV tersambung.',
+  'Get the screen link': 'Ambil tautan layar',
+  '{done} of {total} steps done. After the last one, your promos are on the TV.': '{done} dari {total} langkah selesai. Setelah langkah terakhir, promo Anda tampil di TV.',
+  'Waiting for the TV. This page checks by itself every 15 seconds.': 'Menunggu TV. Halaman ini memeriksa sendiri setiap 15 detik.',
+  'Your TV is connected. It now shows the promo slides of its group.': 'TV Anda sudah tersambung. Sekarang TV menampilkan slide promo dari grupnya.',
 }
 
 export default dict

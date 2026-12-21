@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api, errorText } from '../api'
 import type { LoadState } from '../components/LoadMessage'
 
@@ -24,11 +24,13 @@ export function useLoad<T>(path: string | null): LoadState<T> {
     }
   }, [path, key])
 
+  // The same function on every render, so a timer or an effect can depend on it.
+  const reload = useCallback(() => setTick((t) => t + 1), [])
   const done = result?.key === key
   return {
     data: result?.data,
     error: done ? result.error : undefined,
     loading: path !== null && !done,
-    reload: () => setTick((t) => t + 1),
+    reload,
   }
 }

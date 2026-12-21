@@ -1,13 +1,16 @@
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { Check } from 'lucide-react'
 import FlowDiagram from '../components/FlowDiagram'
 import { ListCard } from '../components/ListCard'
 import { LoadMessage } from '../components/LoadMessage'
 import { Panel } from '../components/Panel'
 import ConnectionBadge from '../components/ConnectionBadge'
+import { startProgress } from '../data/startSteps'
 import { useLoad } from '../data/useLoad'
 import { dash, dateTime, money } from '../format'
 import type { Group, Screen, Template } from '../types'
-import { Button, Card, PageHeader, StatusBadge, type Column } from '../kit'
+import { Button, Card, PageHeader, type Column } from '../kit'
 import { t } from '../i18n'
 
 // What the overview needs from GET /admin/billing: the wallet, and what the renewals due in the next 30 days will cost.
@@ -68,28 +71,54 @@ export default function DashboardPage() {
   ]
   const offline = (screens.data ?? []).filter((s) => s.connection === 'offline').length
 
-  // Start steps for a new client, in order. A step is done when its data exists.
+  // Start steps for a new client, in order. A step is done when its data exists; the last one when a TV has
+  // opened a screen link at least once (the server records each screen's first connection).
   // The card waits until all three lists have loaded, so it does not flash on the way in.
   const ready = groups.data !== undefined && screens.data !== undefined && templates.data !== undefined
-  const hasGroup = (groups.data?.length ?? 0) > 0
-  const hasSlides = (groups.data ?? []).some((g) => g.content_count > 0)
-  const hasScreen = (screens.data?.length ?? 0) > 0
+  const { hasGroup, hasSlides, hasScreen, hasTv, waitingScreen } = startProgress(groups.data ?? [], screens.data ?? [])
   // With no slides yet, the button opens the first group's promo slide popup straight from its address.
   const firstGroup = groups.data?.[0]
-  const next = !hasGroup
-    ? { label: t('New screen group'), to: '/groups?dialog=new-group' }
-    : !hasSlides
-      ? { label: t('Add promo slides'), to: firstGroup ? `/groups/${firstGroup.id}?dialog=new-content` : '/groups' }
-      : !hasScreen
-        ? { label: t('New screen'), to: '/screens?dialog=new-screen' }
-        : undefined
-
   const steps = [
-    { text: t('Make a screen group. It holds the look, timing, logo, colours, news and promo slides.'), done: hasGroup },
-    { text: t('Add promo slides to the group, on its page.'), done: hasSlides },
-    { text: t('Add a screen and pick its group.'), done: hasScreen },
-    { text: t('Open the screen’s link in the web browser of the TV. This page cannot see the TV, so this step has no tick.'), done: undefined },
+    {
+      text: t('Make a screen group. It holds the look, timing, logo, colours, news and promo slides.'),
+      done: hasGroup,
+      action: { label: t('New screen group'), to: '/groups?dialog=new-group' },
+    },
+    {
+      text: t('Add promo slides to the group, on its page.'),
+      done: hasSlides,
+      action: { label: t('Add promo slides'), to: firstGroup ? `/groups/${firstGroup.id}?dialog=new-content` : '/groups' },
+    },
+    {
+      text: t('Add a screen and pick its group.'),
+      done: hasScreen,
+      action: { label: t('New screen'), to: '/screens?dialog=new-screen' },
+    },
+    {
+      text: t('Open the screen’s link in the web browser of the TV. This step ticks by itself when the TV connects.'),
+      done: hasTv,
+      action: { label: t('Get the screen link'), to: waitingScreen ? `/screens/${waitingScreen.id}` : '/screens' },
+    },
   ]
+  const doneCount = steps.filter((s) => s.done).length
+  // The first step still to do; -1 when all are done.
+  const current = ready ? steps.findIndex((s) => !s.done) : -1
+  const waitingTv = ready && hasScreen && !hasTv
+
+  // While the last step waits for the TV, ask for the screens again every 15 seconds, so the tick shows without a reload.
+  const reloadScreens = screens.reload
+  useEffect(() => {
+    if (!waitingTv) return
+    const timer = window.setInterval(() => {
+      if (!document.hidden) reloadScreens()
+    }, 15000)
+    return () => window.clearInterval(timer)
+  }, [waitingTv, reloadScreens])
+
+  // Remember that this visit saw the TV step waiting, so the moment it connects gets a line of its own.
+  const [sawWaiting, setSawWaiting] = useState(false)
+  if (waitingTv && !sawWaiting) setSawWaiting(true)
+  const justConnected = sawWaiting && ready && current === -1
 
   return (
     <div className="ui3-page">
@@ -123,21 +152,45 @@ export default function DashboardPage() {
           <Button onClick={() => navigate('/screens')}>{t('See screens')}</Button>
         </div>
       )}
-      {ready && next && (
-        <Panel
-          title={t('Start here')}
-          extra={
-            <Button onClick={() => navigate(next.to)}>{next.label}</Button>
-          }
-        >
-          <ol className="grid list-decimal gap-2 pl-5 text-sm">
-            {steps.map((s) => (
-              <li key={s.text} className="flex flex-wrap items-center gap-2">
-                <span>{s.text}</span>
-                {s.done && <StatusBadge label={t('Done')} tone="success" />}
+      {justConnected && (
+        <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+          <span>{t('Your TV is connected. It now shows the promo slides of its group.')}</span>
+          <Button variant="secondary" onClick={() => navigate('/screens')}>
+            {t('See screens')}
+          </Button>
+        </div>
+      )}
+      {current !== -1 && (
+        <Panel title={t('Start here')} subtitle={t('{done} of {total} steps done. After the last one, your promos are on the TV.', { done: doneCount, total: steps.length })}>
+          <div className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-sunken" role="progressbar" aria-label={t('Start here')} aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={doneCount}>
+            <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
+          </div>
+          <ol className="grid gap-2 text-sm">
+            {steps.map((s, i) => (
+              <li
+                key={s.text}
+                aria-current={i === current ? 'step' : undefined}
+                className={`flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2.5 ${i === current ? 'border-brand bg-sunken' : 'border-line'}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${s.done ? 'bg-emerald-600 text-white' : i === current ? 'bg-brand text-white' : 'bg-sunken text-muted'}`}
+                >
+                  {s.done ? <Check size={14} /> : i + 1}
+                </span>
+                <span className={`min-w-0 flex-1 basis-56 ${s.done ? 'text-muted' : 'text-ink'}`}>
+                  {s.text}
+                  {s.done && <span className="sr-only"> ({t('Done')})</span>}
+                </span>
+                {i === current && <Button onClick={() => navigate(s.action.to)}>{s.action.label}</Button>}
               </li>
             ))}
           </ol>
+          {waitingTv && current === 3 && (
+            <p className="ui3-muted mt-3 text-xs" role="status">
+              {t('Waiting for the TV. This page checks by itself every 15 seconds.')}
+            </p>
+          )}
         </Panel>
       )}
       <Panel title={t('How it fits together')}>
