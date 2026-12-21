@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { api, errorText } from '../api'
+import { api, ApiError, errorText } from '../api'
 import AuthLayout from '../components/AuthLayout'
 import LangSwitch from '../components/LangSwitch'
 import PasswordInput from '../components/PasswordInput'
@@ -70,6 +70,8 @@ export default function Register() {
       setSentTo(email.trim())
     } catch (err) {
       setError(errorText(err))
+      // The browser checks passed, so a refused value may be the time zone: show its picker, so it can be fixed.
+      if (err instanceof ApiError && err.status === 422) setPickZone(true)
     } finally {
       setBusy(false)
     }
@@ -118,7 +120,7 @@ export default function Register() {
         <ul className="ui3-muted grid list-disc gap-1.5 pl-5 text-sm">
           <li>{t('The link works once and for 24 hours. Open it and type the password you chose here.')}</li>
           <li>{t('No email after a few minutes? Look in the spam folder, then send the link again.')}</li>
-          <li>{t('Already have an account with this email? Then no link is sent. Sign in instead.')}</li>
+          <li>{t('If this email already has a confirmed account, no link is sent. Sign in instead.')}</li>
         </ul>
         {note && <p className="ui3-muted" role="status">{note}</p>}
         {error && (
@@ -134,6 +136,7 @@ export default function Register() {
           <Button
             variant="ghost"
             className="ui3-btn--block"
+            disabled={busy}
             onClick={() => {
               setSentTo(undefined)
               setNote(undefined)
@@ -211,7 +214,7 @@ export default function Register() {
         </FormField>
         {pickZone ? (
           <FormField id="reg-zone" label={t('Time zone')} help={t('Your dashboard and screens use this zone.')} required>
-            <select id="reg-zone" className="ui3-input" value={zone} onChange={(e) => setZone(e.target.value)}>
+            <select id="reg-zone" className="ui3-input" autoFocus value={zone} onChange={(e) => setZone(e.target.value)}>
               {zoneNames().map((z) => (
                 <option key={z} value={z}>
                   {z}
@@ -222,7 +225,7 @@ export default function Register() {
         ) : (
           <p className="ui3-muted text-xs">
             {t('Time zone: {zone}.', { zone })}{' '}
-            <button type="button" className="ui3-link" onClick={() => setPickZone(true)}>
+            <button type="button" className="ui3-link" aria-label={t('Change time zone')} onClick={() => setPickZone(true)}>
               {t('Change')}
             </button>
           </p>

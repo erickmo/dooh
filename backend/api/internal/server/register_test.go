@@ -453,6 +453,14 @@ func TestSignUpStatus(t *testing.T) {
 		t.Fatalf("no mail server and no dashboard address: status %d, body %v; want 200 with open false", code, out)
 	}
 
+	// A dashboard address alone is not enough: with no mail server the confirm link cannot be sent.
+	if err := closed.st.SaveDashboardAddress(context.Background(), "https://dashboard.test"); err != nil {
+		t.Fatal(err)
+	}
+	if _, out = getAt(t, closed.ts, "/api/register/status", ""); out["open"] != false {
+		t.Fatalf("dashboard address saved, no mail server: body %v; want open false", out)
+	}
+
 	env, _ := signUpEnv(t)
 	code, out = getAt(t, env.ts, "/api/register/status", "")
 	if code != http.StatusOK || out["open"] != true || out["free_screens"] != float64(1) {
