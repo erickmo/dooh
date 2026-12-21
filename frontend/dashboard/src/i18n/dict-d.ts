@@ -259,7 +259,7 @@ const dict: Record<string, string> = {
   // (see serverTexts.test.ts); api.ts shows the Indonesian text.
   'Wrong email or password. If you just signed up, open the link in your email first.': 'Email atau kata sandi salah. Jika Anda baru mendaftar, buka dulu tautan di email Anda.',
   'Too many wrong tries. Wait 10 minutes and try again.': 'Terlalu banyak percobaan yang salah. Tunggu 10 menit, lalu coba lagi.',
-  'Too many sign-up tries from this address. Try again in an hour.': 'Terlalu banyak percobaan pendaftaran dari alamat ini. Coba lagi dalam satu jam.',
+  'Too many sign-up tries from this address. Try again in an hour.': 'Terlalu banyak percobaan pendaftaran dari koneksi internet ini. Coba lagi dalam satu jam.',
   'Enter your company name, up to 100 letters.': 'Isi nama perusahaan Anda, paling banyak 100 huruf.',
   'The password must be 8 to 200 characters.': 'Kata sandi harus 8 sampai 200 karakter.',
   'Pick a time zone from the list.': 'Pilih zona waktu dari daftar.',
@@ -267,6 +267,8 @@ const dict: Record<string, string> = {
   'This link is wrong or has expired. Send a new link from the sign-up page.': 'Tautan ini salah atau sudah kedaluwarsa. Kirim tautan baru dari halaman pendaftaran.',
   'This link was already used, or a newer link replaced it. Sign in instead, or send a new link.': 'Tautan ini sudah dipakai, atau sudah diganti tautan yang lebih baru. Silakan masuk, atau kirim tautan baru.',
   'That is not the password you chose at sign-up.': 'Itu bukan kata sandi yang Anda pilih saat mendaftar.',
+  'The form could not be read. Refresh the page and try again.': 'Formulir tidak bisa dibaca. Muat ulang halaman, lalu coba lagi.',
+  'Something went wrong. Check the server log.': 'Terjadi kesalahan di server. Coba lagi nanti.',
 }
 
 export default dict

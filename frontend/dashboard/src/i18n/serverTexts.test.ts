@@ -26,6 +26,9 @@ const FUNNEL = [
   'Enter the password you chose at sign-up.',
   'This link was already used, or a newer link replaced it. Sign in instead, or send a new link.',
   'That is not the password you chose at sign-up.',
+  'This sign-in is for the developer console. Use the console address instead.',
+  'The form could not be read. Refresh the page and try again.',
+  'Something went wrong. Check the server log.',
 ]
 
 describe('server texts of the sign-up funnel', () => {

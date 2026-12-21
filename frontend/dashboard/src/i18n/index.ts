@@ -38,13 +38,14 @@ export function setLang(next: Lang) {
 
 // True when the text has an Indonesian entry. The coverage test uses it to find missing translations.
 export function hasTranslation(text: string): boolean {
-  return text in dict
+  return Object.hasOwn(dict, text)
 }
 
 // t('Save') gives the Indonesian word when the language is id. Values go in {name} places:
 // t('Showing {n} of {total}', { n, total }). A text with no translation stays English.
 export function t(text: string, values?: Record<string, string | number>): string {
-  let out = current === 'id' ? (dict[text] ?? text) : text
+  // Own entries only: the text can come from the server, and a word such as "constructor" must not find a built-in.
+  let out = current === 'id' && Object.hasOwn(dict, text) ? dict[text] : text
   if (values) {
     for (const [name, value] of Object.entries(values)) {
       out = out.split(`{${name}}`).join(String(value))
