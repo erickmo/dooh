@@ -86,7 +86,7 @@ func (s *Server) screenEvents(w http.ResponseWriter, r *http.Request) {
 	ping := time.NewTicker(25 * time.Second)
 	defer ping.Stop()
 	// the open stream is the screen's connection: it is recorded now and at each ping, so the dashboard shows it online
-	s.markSeen(r.Context(), st)
+	s.markSeen(r, st)
 	if err := rc.Flush(); err != nil {
 		return
 	}
@@ -97,7 +97,7 @@ func (s *Server) screenEvents(w http.ResponseWriter, r *http.Request) {
 		case <-ch:
 			fmt.Fprint(w, "event: changed\ndata: 1\n\n")
 		case <-ping.C:
-			s.markSeen(r.Context(), st)
+			s.markSeen(r, st)
 			fmt.Fprint(w, ": ping\n\n")
 		}
 		if err := rc.Flush(); err != nil {

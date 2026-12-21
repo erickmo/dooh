@@ -80,6 +80,15 @@ func TestScreenConnectionOnTheDashboard(t *testing.T) {
 	if c, seen := connection(); c != "never" || seen != nil {
 		t.Fatalf("new screen: connection %q, last seen %v; want never and null", c, seen)
 	}
+	// A preview opened from the dashboard is not a TV: its reads do not count as a connection.
+	for _, path := range []string{"/config?preview=1", "/promos?preview=1"} {
+		if code, _, _ := getRaw(t, ts, "/screen/"+key+path); code != 200 {
+			t.Fatalf("preview read %s: status %d, want 200", path, code)
+		}
+	}
+	if c, seen := connection(); c != "never" || seen != nil {
+		t.Fatalf("after a preview: connection %q, last seen %v; want never and null", c, seen)
+	}
 	if err := st.TouchScreen(ctx, id, time.Now().Add(-10*time.Minute)); err != nil {
 		t.Fatal(err)
 	}

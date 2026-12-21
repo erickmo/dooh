@@ -7,6 +7,9 @@
   const screenEl = document.getElementById('screen');
   const key = decodeURIComponent(location.pathname.split('/').filter(Boolean)[1] || '');
   const base = '/screen/' + encodeURIComponent(key);
+  // A preview opened from the dashboard has ?preview in its address. It is passed on to the server, which then
+  // does not count this page as a connected TV.
+  const preview = new URLSearchParams(location.search).has('preview') ? '?preview=1' : '';
 
   let cfg = null;        // settings from the master
   let stage = null;      // the on-screen stage element
@@ -542,8 +545,8 @@
   // Reads the settings and the promos. When either changed, the screen shows the new version with a fade. Otherwise nothing moves.
   const refresh = async () => {
     try {
-      const fresh = await getJSON(base + '/config');
-      const data = await getJSON(base + '/promos');
+      const fresh = await getJSON(base + '/config' + preview);
+      const data = await getJSON(base + '/promos' + preview);
       const sig = JSON.stringify([fresh, data.promos]);
       if (sig !== lastSig) {
         lastSig = sig;
@@ -570,14 +573,14 @@
       clearTimeout(soon);
       soon = setTimeout(refresh, 300);
     };
-    const events = new EventSource(base + '/events');
+    const events = new EventSource(base + '/events' + preview);
     events.addEventListener('changed', check);
     events.addEventListener('open', check); // catches saves made while the connection was down
   };
 
   const start = async () => {
     try {
-      cfg = await getJSON(base + '/config');
+      cfg = await getJSON(base + '/config' + preview);
     } catch (e) {
       // 403: the client is turned off. Wait here until it is on again.
       if (e.status === 403) say('Waiting for promos. Trying again soon.');

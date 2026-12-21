@@ -142,7 +142,7 @@ export default function ScreenDetail() {
                 <Button variant="secondary" onClick={copyLink}>
                   {copied ? t('Copied') : t('Copy link')}
                 </Button>
-                <a className="ui3-btn ui3-btn--secondary" href={s.screen_path} target="_blank" rel="noopener noreferrer">
+                <a className="ui3-btn ui3-btn--secondary" href={`${s.screen_path}?preview=1`} target="_blank" rel="noopener noreferrer">
                   {t('Preview here')}
                 </a>
                 <Button variant="secondary" onClick={() => open('new-key')}>

@@ -1860,7 +1860,7 @@ func (s *Server) screenConfig(w http.ResponseWriter, r *http.Request) {
 		turnedOff(w, st)
 		return
 	}
-	s.markSeen(r.Context(), st)
+	s.markSeen(r, st)
 	logo := ""
 	if st.LogoKey != "" {
 		// the key in the address changes when the logo does, so the screen sees a new logo and shows it
@@ -1917,7 +1917,7 @@ func (s *Server) screenPromos(w http.ResponseWriter, r *http.Request) {
 		turnedOff(w, st)
 		return
 	}
-	s.markSeen(r.Context(), st)
+	s.markSeen(r, st)
 	list, err := s.store.ListContents(r.Context(), st.GroupID)
 	if err != nil {
 		s.fail(w, err)

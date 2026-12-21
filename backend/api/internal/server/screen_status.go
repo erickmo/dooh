@@ -1,7 +1,7 @@
 package server
 
 import (
-	"context"
+	"net/http"
 	"time"
 
 	"promodisplay/internal/store"
@@ -27,11 +27,13 @@ func screenConnection(st store.Screen, now time.Time) string {
 }
 
 // markSeen records a connection of an active, paid screen. A failed write is logged; it never stops the screen.
-func (s *Server) markSeen(ctx context.Context, st store.Screen) {
-	if !st.ClientActive || !st.Paid {
+// A preview opened from the dashboard (its requests carry ?preview) is not a TV, so it is not recorded: the
+// dashboard's "connected" must mean a real screen opened the link.
+func (s *Server) markSeen(r *http.Request, st store.Screen) {
+	if !st.ClientActive || !st.Paid || r.URL.Query().Has("preview") {
 		return
 	}
-	if err := s.store.TouchScreen(ctx, st.ID, time.Now()); err != nil {
+	if err := s.store.TouchScreen(r.Context(), st.ID, time.Now()); err != nil {
 		s.log.Error("screen connection not saved", "screen", st.ID, "error", err)
 	}
 }

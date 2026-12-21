@@ -7,6 +7,7 @@ import { LoadMessage } from '../components/LoadMessage'
 import { Panel } from '../components/Panel'
 import ConnectionBadge from '../components/ConnectionBadge'
 import { startProgress } from '../data/startSteps'
+import { api } from '../api'
 import { useLoad } from '../data/useLoad'
 import { dash, dateTime, money } from '../format'
 import type { Group, Screen, Template } from '../types'
@@ -103,16 +104,32 @@ export default function DashboardPage() {
   const doneCount = steps.filter((s) => s.done).length
   // The first step still to do; -1 when all are done.
   const current = ready ? steps.findIndex((s) => !s.done) : -1
-  const waitingTv = ready && hasScreen && !hasTv
+  // Only the TV step is left: the page waits for a screen to connect.
+  const waitingTv = ready && current === 3
+  // A screen that is off (turned off, or its paid month has ended) cannot connect, so waiting alone will not help.
+  const waitingScreenOff = waitingTv && waitingScreen?.connection === 'off'
 
-  // While the last step waits for the TV, ask for the screens again every 15 seconds, so the tick shows without a reload.
+  // While the last step waits for the TV, check every 15 seconds, so the tick shows without a reload.
+  // The check is quiet: a failed one changes nothing on the page and the next one tries again. The lists are
+  // loaded again only once a check has seen a connected screen.
   const reloadScreens = screens.reload
   useEffect(() => {
     if (!waitingTv) return
+    let live = true
     const timer = window.setInterval(() => {
-      if (!document.hidden) reloadScreens()
+      if (document.hidden) return
+      api<Screen[]>('GET', '/admin/screens')
+        .then((list) => {
+          if (live && list.some((s) => s.last_seen_at !== null)) reloadScreens()
+        })
+        .catch(() => {
+          // try again on the next tick
+        })
     }, 15000)
-    return () => window.clearInterval(timer)
+    return () => {
+      live = false
+      window.clearInterval(timer)
+    }
   }, [waitingTv, reloadScreens])
 
   // Remember that this visit saw the TV step waiting, so the moment it connects gets a line of its own.
@@ -186,9 +203,11 @@ export default function DashboardPage() {
               </li>
             ))}
           </ol>
-          {waitingTv && current === 3 && (
+          {waitingTv && (
             <p className="ui3-muted mt-3 text-xs" role="status">
-              {t('Waiting for the TV. This page checks by itself every 15 seconds.')}
+              {waitingScreenOff
+                ? t('This screen is off: it is turned off, or its paid month has ended. A TV cannot show it until it is on.')
+                : t('Waiting for the TV. This page checks by itself every 15 seconds.')}
             </p>
           )}
         </Panel>

@@ -254,6 +254,7 @@ const dict: Record<string, string> = {
   '{done} of {total} steps done. After the last one, your promos are on the TV.': '{done} dari {total} langkah selesai. Setelah langkah terakhir, promo Anda tampil di TV.',
   'Waiting for the TV. This page checks by itself every 15 seconds.': 'Menunggu TV. Halaman ini memeriksa sendiri setiap 15 detik.',
   'Your TV is connected. It now shows the promo slides of its group.': 'TV Anda sudah tersambung. Sekarang TV menampilkan slide promo dari grupnya.',
+  'This screen is off: it is turned off, or its paid month has ended. A TV cannot show it until it is on.': 'Layar ini mati: dimatikan, atau bulan berbayarnya sudah habis. TV tidak bisa menampilkannya sampai layar menyala.',
 }
 
 export default dict
