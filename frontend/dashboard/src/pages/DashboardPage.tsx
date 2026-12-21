@@ -11,8 +11,8 @@ import { api } from '../api'
 import { useLoad } from '../data/useLoad'
 import { dash, dateTime, money } from '../format'
 import type { Group, Screen, Template } from '../types'
-import { Button, Card, PageHeader, type Column } from '../kit'
-import { t } from '../i18n'
+import { Button, Card, Icon, type Column } from '../kit'
+import { lang, t } from '../i18n'
 
 // What the overview needs from GET /admin/billing: the wallet, and what the renewals due in the next 30 days will cost.
 type BillingSummary = {
@@ -32,28 +32,47 @@ function upcomingHint(b?: BillingSummary): string {
     : t('{when} The wallet is {amount} short.', { when, amount: money(b.upcoming_total - b.balance, 'IDR') })
 }
 
-// One number card: label, big number, a hint, and a link to the list. A failed load shows Try again.
-function KpiCard({ label, hint, to, value, error, onRetry }: { label: string; hint: string; to: string; value?: number | string; error?: string; onRetry: () => void }) {
+// One number card, drawn as the UI3 stat card (title, icon, number, hint). The number links to the list.
+// A failed load shows Try again.
+function Stat({ label, value, hint, icon, span, to, error, onRetry }: { label: string; value?: number | string; hint: string; icon: string; span: number; to: string; error?: string; onRetry: () => void }) {
   return (
-    <Card className="grid content-between gap-3 p-5">
-      <Link to={to} className="grid gap-1 text-ink no-underline">
-        <span className="text-xs font-medium text-muted">{label}</span>
-        <strong className="text-[28px] leading-9 font-semibold tracking-[-0.02em]">{value ?? (error ? '—' : '…')}</strong>
-        <span className="text-xs text-muted">{error ? t('Could not load.') : hint}</span>
-      </Link>
-      {error && (
-        <div>
-          <Button variant="secondary" size="small" onClick={onRetry}>
-            {t('Try again')}
-          </Button>
+    <section className="ui3-widget" style={{ gridColumn: `span ${span}` }} aria-label={label}>
+      <div className="ui3-card">
+        <div className="ui3-card__head">
+          <div className="ui3-card__titles">
+            <h2>{label}</h2>
+          </div>
+          <div className="ui3-card__extra">
+            <span className="ui3-stat__icon">
+              <Icon name={icon} size={16} />
+            </span>
+          </div>
         </div>
-      )}
-    </Card>
+        <div className="ui3-stat">
+          <div className="ui3-stat__body">
+            <div className="ui3-stat__value">
+              <Link to={to} className="text-ink no-underline">
+                {value ?? (error ? '—' : '…')}
+              </Link>
+            </div>
+          </div>
+          <p className="ui3-stat__hint">
+            <span>{error ? t('Could not load.') : hint}</span>
+          </p>
+          {error && (
+            <div>
+              <Button variant="secondary" size="small" onClick={onRetry}>
+                {t('Try again')}
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
   )
 }
 
 // Overview of this client's data: how many screen groups, screens and templates, and the newest screens.
-// The top part sits on the purple gradient band (.dash-hero), like the ui2 overview.
 export default function DashboardPage() {
   const navigate = useNavigate()
   const groups = useLoad<Group[]>('/admin/groups')
@@ -71,6 +90,7 @@ export default function DashboardPage() {
     { key: 'connection', label: t('Connection'), render: (s) => <ConnectionBadge connection={s.connection} /> },
   ]
   const offline = (screens.data ?? []).filter((s) => s.connection === 'offline').length
+  const today = new Date().toLocaleDateString(lang() === 'id' ? 'id-ID' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
   // Start steps for a new client, in order. A step is done when its data exists; the last one when a TV has
   // opened a screen link at least once (the server records each screen's first connection).
@@ -139,30 +159,55 @@ export default function DashboardPage() {
 
   return (
     <div className="ui3-page">
-      <section className="dash-hero">
-        <PageHeader title={t('Dashboard')} subtitle={t('Your screen groups, screens and templates at a glance.')} />
-        <div className="dash-kpis mt-4">
-          <KpiCard label={t('Screen groups')} hint={t('Groups that hold your screens.')} to="/groups" value={groups.data?.length} error={groups.error} onRetry={groups.reload} />
-          <KpiCard label={t('Screens')} hint={t('Screens that show promos.')} to="/screens" value={screens.data?.length} error={screens.error} onRetry={screens.reload} />
-          <KpiCard label={t('Looks to pick from')} hint={t('Choose one for each screen that does not use group settings.')} to="/templates" value={templates.data?.length} error={templates.error} onRetry={templates.reload} />
-          <KpiCard
-            label={t('Wallet balance')}
-            hint={t('Credit for storage and screens. Add more with the + on the top bar.')}
-            to="/billing"
-            value={billing.data && money(billing.data.balance, 'IDR')}
-            error={billing.error}
-            onRetry={billing.reload}
-          />
-          <KpiCard
-            label={t('Upcoming charge')}
-            hint={upcomingHint(billing.data)}
-            to="/billing"
-            value={billing.data && money(billing.data.upcoming_total, 'IDR')}
-            error={billing.error}
-            onRetry={billing.reload}
-          />
+      <section className="ui3-welcome" aria-label={t('Dashboard')}>
+        <div className="ui3-welcome__text">
+          <p className="ui3-welcome__date">{today}</p>
+          <h1>{t('Dashboard')}</h1>
+          <p className="ui3-muted">{t('Your screen groups, screens and templates at a glance.')}</p>
+        </div>
+        <div className="ui3-welcome__actions">
+          <Link to="/groups?dialog=new-group" className="ui3-btn">
+            <Icon name="plus" size={14} /> {t('New screen group')}
+          </Link>
+          <Link to="/screens?dialog=new-screen" className="ui3-btn ui3-btn--secondary">
+            <Icon name="plus" size={14} /> {t('New screen')}
+          </Link>
         </div>
       </section>
+      <div className="ui3-grid">
+        <Stat label={t('Screen groups')} hint={t('Groups that hold your screens.')} icon="components" span={4} to="/groups" value={groups.data?.length} error={groups.error} onRetry={groups.reload} />
+        <Stat label={t('Screens')} hint={t('Screens that show promos.')} icon="eye" span={4} to="/screens" value={screens.data?.length} error={screens.error} onRetry={screens.reload} />
+        <Stat
+          label={t('Looks to pick from')}
+          hint={t('Choose one for each screen that does not use group settings.')}
+          icon="layout"
+          span={4}
+          to="/templates"
+          value={templates.data?.length}
+          error={templates.error}
+          onRetry={templates.reload}
+        />
+        <Stat
+          label={t('Wallet balance')}
+          hint={t('Credit for storage and screens. Add more with the + on the top bar.')}
+          icon="invoice"
+          span={6}
+          to="/billing"
+          value={billing.data && money(billing.data.balance, 'IDR')}
+          error={billing.error}
+          onRetry={billing.reload}
+        />
+        <Stat
+          label={t('Upcoming charge')}
+          hint={upcomingHint(billing.data)}
+          icon="clock"
+          span={6}
+          to="/billing"
+          value={billing.data && money(billing.data.upcoming_total, 'IDR')}
+          error={billing.error}
+          onRetry={billing.reload}
+        />
+      </div>
       {offline > 0 && (
         <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <span>{t('Offline now: {count}. Check that each TV is on and connected to the internet.', { count: offline })}</span>

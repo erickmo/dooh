@@ -1,8 +1,10 @@
 UI3 source copied into this app.
 Source: https://github.com/erickmo/Vernon-ui-dashboard-1, path ui3/src
-Commit: cba5f9b8 (synced 2026-12-20 from ace38f57 in steps; upstream changed kit/styles.css for reports table rules and login card rules. ReportsScreen.tsx and LoginScreen.tsx are not copied; components/AuthLayout.tsx follows the new login card layout with this app's own text.)
+Commit: d4226e9 (synced 2026-12-21 from cba5f9b8. Before that, ace38f57 in steps; upstream changed kit/styles.css for reports table rules and login card rules. ReportsScreen.tsx and LoginScreen.tsx are not copied; components/AuthLayout.tsx follows the new login card layout with this app's own text.)
 
-Copied and kept: kit/ (Button, Card, Dialog, Drawer, FormField, TextInput, SearchableSelect, DataTable, Pager, PageHeader, SplitPanes, StatusBadge, Icon, Overlay, theme, hooks, styles.css), config/types.ts (trimmed to Tone, Option and AppConfig), config/app.config.ts (this app's colours).
+Copied and kept: kit/ (Button, Card, Dialog, Drawer, FormField, TextInput, SearchableSelect, DataTable, Pager, PageHeader, SplitPanes, StatusBadge, Icon, Overlay, theme, hooks, styles.css, AppShell), config/types.ts (trimmed to Tone, Option and AppConfig), config/app.config.ts (this app's colours).
+
+Since 2026-12-21 the page frame (kit/AppShell.tsx) and the dashboard pages use the UI3 markup and classes. The console (frontend/console/src/kit) has the same AppShell.tsx and styles.css.
 
 Local changes (do not overwrite them on sync):
 - kit/index.ts exports only the parts this app uses.
@@ -14,7 +16,8 @@ Local changes (do not overwrite them on sync):
 - kit/DataTable.tsx: clickable rows take Tab focus; Enter and Space open the row.
 - kit/SearchableSelect.tsx: no-match text uses t(). kit/Pager.tsx: page button labels use t().
 - kit/Dialog.tsx: asks "Discard what you typed?" before closing once a field changed (Escape, X, outside click, data-cancel buttons). Port of the old dooh Dialog.
-- Not copied: AppShell, ConfirmDialog, Toast, SortableGrid, Charts, FieldInput, DateTimeField, RangeSlider, RobotMark, lib/, test/, the demo data and the mock auth. The demo credentials were removed.
+- kit/AppShell.tsx (copied, then changed in these places only): imports from react-router; `brand` prop replaces the robot mark and the name (the TAMPILNO logo); `search` prop replaces the visual search (the "Jump to page" search); `topbarExtra` prop (quota chips); `userMenuItems` prop (language, Change password) above Log out; the "Help and support" line, the version and the unread dot on the bell are left out; Log out is only in the account menu; the user name line says "Signed in" through t(); `useShellCrumbs` lets a page's Breadcrumbs show in the top bar (components/Breadcrumbs.tsx draws nothing itself).
+- Not copied: ConfirmDialog, Toast, SortableGrid, Charts, FieldInput, DateTimeField, RangeSlider, RobotMark, lib/, test/, the demo data and the mock auth. The demo credentials were removed.
 - components/AuthLayout.tsx uses the UI3 login card (ui3-login classes), with this app's text (eyebrow, pitch and sign-in line on every sign-in page). No demo hint, no robot mark.
 - Router: react-router (BrowserRouter basename from BASE_URL).
 

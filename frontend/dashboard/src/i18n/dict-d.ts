@@ -1,6 +1,11 @@
 // Indonesian text for the English labels of one group of files. Key: the English text exactly as written in the code.
 // Value: the Indonesian text. Keep {placeholders} the same in both.
 const dict: Record<string, string> = {
+  'Breadcrumb': 'Jejak halaman',
+  'Notifications': 'Notifikasi',
+  'Overview': 'Ringkasan',
+  'Search anything': 'Cari apa saja',
+  'Signed in': 'Sudah masuk',
   'A new link is on its way. Use the newest email only.': 'Tautan baru sedang dikirim. Pakai email yang terbaru saja.',
   'A screen group holds the look and the promo slides. Its screens show them. Each screen opens its link in the TV browser.': 'Grup layar menyimpan tampilan dan slide promo. Layar-layarnya menampilkannya. Setiap layar membuka tautannya di browser TV.',
   'A screen turns off when its paid month ends. If the wallet has enough credit, the month renews by itself.': 'Layar mati saat bulan yang dibayar berakhir. Jika saldo dompet cukup, bulan itu diperpanjang otomatis.',

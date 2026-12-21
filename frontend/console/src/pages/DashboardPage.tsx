@@ -2,24 +2,45 @@ import { Link, useNavigate } from 'react-router';
 import { ListCard } from '../components/ListCard';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
-import { Button, PageHeader, StatusBadge, type Column } from '../kit';
+import { Button, Icon, StatusBadge, type Column } from '../kit';
 import { useDialogUrl } from '../data/dialogUrl';
 import { useLoad } from '../data/useLoad';
 import type { Client, DashboardAddress } from '../types';
 import DashboardAddressDialog from './DashboardAddressDialog';
 
-// One number card. The whole card is a link to the clients list.
-function Stat({ label, value, to }: { label: string; value: number | undefined; to: string }) {
+// One number card, drawn as the UI3 stat card (title, icon, number, hint). The number is a link to the clients list.
+function Stat({ label, value, hint, icon, span, to }: { label: string; value: number | undefined; hint: string; icon: string; span: number; to: string }) {
   return (
-    <Link to={to} className="dash-stat ui3-card">
-      <span className="dash-stat__num">{value ?? '—'}</span>
-      <span className="dash-stat__label">{label}</span>
-    </Link>
+    <section className="ui3-widget" style={{ gridColumn: `span ${span}` }} aria-label={label}>
+      <div className="ui3-card">
+        <div className="ui3-card__head">
+          <div className="ui3-card__titles">
+            <h2>{label}</h2>
+          </div>
+          <div className="ui3-card__extra">
+            <span className="ui3-stat__icon">
+              <Icon name={icon} size={16} />
+            </span>
+          </div>
+        </div>
+        <div className="ui3-stat">
+          <div className="ui3-stat__body">
+            <div className="ui3-stat__value">
+              <Link to={to} className="text-ink no-underline">
+                {value ?? '—'}
+              </Link>
+            </div>
+          </div>
+          <p className="ui3-stat__hint">
+            <span>{hint}</span>
+          </p>
+        </div>
+      </div>
+    </section>
   );
 }
 
 // Overview for the developer: how many clients there are, how many can sign in, and the newest clients.
-// The top part sits on the purple gradient band (.dash-hero), like the ui2 overview.
 export default function DashboardPage() {
   const navigate = useNavigate();
   const clients = useLoad<Client[]>('/console/clients');
@@ -35,6 +56,7 @@ export default function DashboardPage() {
   const off = list.filter((c) => !c.active).length;
   const sum = (pick: (c: Client) => number) => list.reduce((total, c) => total + pick(c), 0);
   const newest = [...list].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5);
+  const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
   const columns: Column<Client>[] = [
     { key: 'name', label: 'Name', primary: true, render: (c) => c.name },
@@ -49,16 +71,25 @@ export default function DashboardPage() {
 
   return (
     <div className="ui3-page">
-      <section className="dash-hero">
-        <PageHeader title="Dashboard" subtitle="All clients, their screen groups and their screens." />
-        <div className="dash-kpis">
-          <Stat label="Clients" value={clients.data && list.length} to="/clients" />
-          <Stat label="Can sign in" value={clients.data && on} to="/clients" />
-          <Stat label="Turned off" value={clients.data && off} to="/clients" />
-          <Stat label="Screen groups" value={clients.data && sum((c) => c.group_count)} to="/clients" />
-          <Stat label="Screens" value={clients.data && sum((c) => c.screen_count)} to="/clients" />
+      <section className="ui3-welcome" aria-label="Welcome">
+        <div className="ui3-welcome__text">
+          <p className="ui3-welcome__date">{today}</p>
+          <h1>Dashboard</h1>
+          <p className="ui3-muted">All clients, their screen groups and their screens.</p>
+        </div>
+        <div className="ui3-welcome__actions">
+          <Link to="/clients?dialog=new-client" className="ui3-btn">
+            <Icon name="plus" size={14} /> New client
+          </Link>
         </div>
       </section>
+      <div className="ui3-grid">
+        <Stat label="Clients" value={clients.data && list.length} hint="All clients on record" icon="users" span={4} to="/clients" />
+        <Stat label="Can sign in" value={clients.data && on} hint="Active, with a sign-in email" icon="check" span={4} to="/clients" />
+        <Stat label="Turned off" value={clients.data && off} hint="Clients that cannot sign in" icon="x" span={4} to="/clients" />
+        <Stat label="Screen groups" value={clients.data && sum((c) => c.group_count)} hint="Across all clients" icon="components" span={6} to="/clients" />
+        <Stat label="Screens" value={clients.data && sum((c) => c.screen_count)} hint="Across all clients" icon="layout" span={6} to="/clients" />
+      </div>
       {clients.error && <LoadMessage state={clients} failText="Could not load the dashboard." />}
       {clients.data && list.length === 0 && (
         <Panel

@@ -14,51 +14,6 @@
   object-position: left center;
 }
 
-/* Dashboard page: purple gradient band behind the title and the number cards (the ui2 overview look). */
-/* Spacing follows the UI3 demo: 20px padding, 22px title, 16px gaps, and the 20px page gap between blocks (no extra margin). */
-.dash-hero {
-  padding: 20px 24px;
-  border-radius: var(--ui3-radius);
-  background: linear-gradient(172deg, #3f2a52 0%, #654077 14%, #9060a8 30%, #a881bb 48%, #d4b5e3 66%, #f4eef6 84%, #f4eef6 100%);
-}
-
-.dash-hero .ui3-page-head h1 {
-  color: #ffffff;
-  font-size: 22px;
-  line-height: 28px;
-}
-
-.dash-hero .ui3-page-head p {
-  color: rgb(255 255 255 / 0.82);
-}
-
-.dash-kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 16px;
-  margin-top: 16px;
-}
-
-.dash-stat {
-  display: grid;
-  gap: 12px;
-  color: inherit;
-  text-decoration: none;
-}
-
-.dash-stat__num {
-  font-size: 28px;
-  line-height: 36px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--ui3-text);
-}
-
-.dash-stat__label {
-  font-size: 13px;
-  color: var(--ui3-muted);
-}
-
 /* Detail lists: label on the left, value on the right. */
 .kv {
   display: grid;

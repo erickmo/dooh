@@ -1,5 +1,4 @@
-/* Promo Display client area: the few rules this app adds on top of the UI3 kit (styles.css).
-   Colours are the purple of the ui2 overview. */
+/* Promo Display client area: the few rules this app adds on top of the UI3 kit (styles.css). */
 
 /* TAMPILNO logo: a wide image that holds the name. In the folded sidebar only its round mark shows (the left part). */
 .logo {
@@ -15,39 +14,3 @@
   object-position: left center;
 }
 
-/* Dashboard page: purple gradient band behind the title and the number cards.
-   Spacing follows the UI3 demo: 20px padding, 22px title, no extra margin (only the 20px page gap). */
-.dash-hero {
-  padding: 20px 24px;
-  border-radius: var(--ui3-radius);
-  background: linear-gradient(172deg, #3f2a52 0%, #654077 14%, #9060a8 30%, #a881bb 48%, #d4b5e3 66%, #f4eef6 84%, #f4eef6 100%);
-}
-
-.dash-hero .ui3-page-head h1 {
-  color: #ffffff;
-  font-size: 22px;
-  line-height: 28px;
-}
-
-.dash-hero .ui3-page-head p {
-  color: rgb(255 255 255 / 0.82);
-}
-
-/* Number cards: three in a row (two on a tablet, one on a phone). */
-.dash-kpis {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-@media (max-width: 900px) {
-  .dash-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 560px) {
-  .dash-kpis {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
