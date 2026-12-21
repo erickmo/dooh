@@ -490,6 +490,7 @@ var schema = []string{
 		expires_at DATETIME(3) NOT NULL,
 		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 		KEY ix_tv_code_screen (screen_id),
+		KEY ix_tv_code_expires (expires_at),
 		CONSTRAINT fk_tv_code_screen FOREIGN KEY (screen_id) REFERENCES screens (id) ON DELETE CASCADE
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 }
@@ -1064,8 +1065,18 @@ func (s *Store) SaveScreen(ctx context.Context, st *Screen) error {
 }
 
 func (s *Store) SetScreenKey(ctx context.Context, clientID, id int64, key string) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE screens SET screen_key = ? WHERE id = ? AND client_id = ?`, key, id, clientID)
-	return err
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `UPDATE screens SET screen_key = ? WHERE id = ? AND client_id = ?`, key, id, clientID)
+		if err != nil {
+			return err
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return err
+		}
+		// a new key shuts the old link, so a TV code made for the old link goes too
+		_, err = tx.ExecContext(ctx, `DELETE FROM tv_codes WHERE screen_id = ?`, id)
+		return err
+	})
 }
 
 // DeleteScreen removes a screen. Its group's contents stay: other screens in the group still show them.

@@ -115,8 +115,28 @@ func TestTVCodeGuards(t *testing.T) {
 			t.Fatalf("code %q: status %d, body %v; want 422", bad, code, out)
 		}
 	}
-	if code, out := call(t, ts, "POST", "/api/tv-code", "", map[string]string{"code": "000000"}); code != 404 && code != 200 {
-		t.Fatalf("a well-formed code: status %d, body %v; want 404 (or 200 if another test's code matched)", code, out)
+	if code, out := call(t, ts, "POST", "/api/tv-code", "", map[string]string{"code": "000000"}); code != 404 {
+		t.Fatalf("a well-formed code with no live match: status %d, body %v; want 404", code, out)
+	}
+}
+
+// The limit counts an IPv6 visitor by its /64 block, so one line cannot get new tries by changing its address.
+func TestVisitorBlock(t *testing.T) {
+	if got := visitorBlock("203.0.113.7"); got != "203.0.113.7" {
+		t.Fatalf("IPv4 = %q, want it unchanged", got)
+	}
+	a, b := visitorBlock("2001:db8:1:2:aaaa::1"), visitorBlock("2001:db8:1:2:bbbb::2")
+	if a != b || a != "2001:db8:1:2::/64" {
+		t.Fatalf("two addresses of one /64 = %q and %q, want both 2001:db8:1:2::/64", a, b)
+	}
+	if other := visitorBlock("2001:db8:1:3::1"); other == a {
+		t.Fatalf("an address of another /64 got the same key %q", other)
+	}
+	if got := visitorBlock("::ffff:203.0.113.7"); got != "::ffff:203.0.113.7" {
+		t.Fatalf("IPv4 written as IPv6 = %q, want it unchanged", got)
+	}
+	if got := visitorBlock("not an address"); got != "not an address" {
+		t.Fatalf("unreadable address = %q, want it unchanged", got)
 	}
 }
 

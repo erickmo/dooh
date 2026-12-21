@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
+	"net/netip"
 	"regexp"
 	"strings"
 
@@ -38,6 +39,20 @@ func randomTVCode() (string, error) {
 	return fmt.Sprintf("%06d", n.Int64()), nil
 }
 
+// visitorBlock is the key the TV code limit counts by: an IPv4 address as it is, an IPv6 address by its /64 block.
+// One IPv6 line owns a whole /64, so counting single addresses would give it a fresh set of tries for each one.
+func visitorBlock(ip string) string {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil || addr.Is4() || addr.Is4In6() {
+		return ip
+	}
+	block, err := addr.Prefix(64)
+	if err != nil {
+		return ip
+	}
+	return block.String()
+}
+
 // newTVCode makes the one live code of a screen. An older code of the screen stops working.
 func (s *Server) newTVCode(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
@@ -45,15 +60,20 @@ func (s *Server) newTVCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	code, until, err := s.store.NewTVCode(r.Context(), clientID(r), id, randomTVCode)
+	if errors.Is(err, store.ErrTVCodeBusy) {
+		writeError(w, http.StatusServiceUnavailable, "Could not make a code just now. Try again.")
+		return
+	}
 	if s.lookupFailed(w, err, "Screen not found.") {
 		return
 	}
+	noStore(w)
 	writeJSON(w, http.StatusCreated, map[string]any{"code": code, "expires_at": until, "minutes": store.TVCodeMinutes})
 }
 
 // useTVCode is what the /tv page calls: a live code gives the address of its screen, once. It is public.
 func (s *Server) useTVCode(w http.ResponseWriter, r *http.Request) {
-	if !s.tvCodeLimiter.Allow(s.clientIP(r)) {
+	if !s.tvCodeLimiter.Allow(visitorBlock(s.clientIP(r))) {
 		writeError(w, http.StatusTooManyRequests, "Too many tries. Try again in an hour.")
 		return
 	}

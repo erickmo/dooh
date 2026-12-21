@@ -292,6 +292,8 @@ const dict: Record<string, string> = {
   'This link is wrong or has expired. Ask for a new link on the sign-in page.': 'Tautan ini salah atau sudah kedaluwarsa. Minta tautan baru di halaman masuk.',
   'This link was already used, or a newer link replaced it. Ask for a new link on the sign-in page.': 'Tautan ini sudah dipakai, atau sudah diganti tautan yang lebih baru. Minta tautan baru di halaman masuk.',
   'This sign-in is for clients. Use the client dashboard address instead.': 'Akun masuk ini untuk klien. Pakai alamat dasbor klien.',
+  'Screen not found.': 'Layar tidak ditemukan.',
+  'Could not make a code just now. Try again.': 'Kode belum bisa dibuat saat ini. Coba lagi.',
 }
 
 export default dict

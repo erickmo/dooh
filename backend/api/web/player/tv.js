@@ -44,6 +44,7 @@
     say(TEXT.wait);
     var xhr = new XMLHttpRequest();
     xhr.open('POST', '/api/tv-code');
+    xhr.timeout = 15000; // a server that never answers ends as "cannot connect", not as a page stuck on "One moment"
     xhr.setRequestHeader('Content-Type', 'application/json');
     xhr.onreadystatechange = function () {
       if (xhr.readyState !== 4) return;
@@ -61,6 +62,8 @@
         }
         done(TEXT.down);
       } else if (xhr.status === 404 || xhr.status === 422) {
+        // the box is emptied, so pressing OK again cannot send the same wrong code and use up a try
+        input.value = '';
         done(TEXT.wrong);
       } else if (xhr.status === 429) {
         done(TEXT.many);

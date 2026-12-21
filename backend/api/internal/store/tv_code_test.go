@@ -122,6 +122,18 @@ func TestTVCodeStaysWithItsClient(t *testing.T) {
 	if _, _, err := s.NewTVCode(ctx, clientB, screenA.ID, codes(sixDigits())); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("code for another client's screen: err = %v, want ErrNotFound", err)
 	}
+	// a new key shuts the old link, and a code made before it goes too
+	early := sixDigits()
+	if _, _, err := s.NewTVCode(ctx, clientA, screenA.ID, codes(early)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetScreenKey(ctx, clientA, screenA.ID, fmt.Sprintf("%032d", time.Now().UnixNano())); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UseTVCode(ctx, early); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("code made before a new key: err = %v, want ErrNotFound", err)
+	}
+
 	code := sixDigits()
 	if _, _, err := s.NewTVCode(ctx, clientA, screenA.ID, codes(code)); err != nil {
 		t.Fatal(err)
