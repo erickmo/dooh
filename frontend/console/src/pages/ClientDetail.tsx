@@ -14,7 +14,7 @@ import { zoneNames } from '../data/zones';
 import { count, dash } from '../format';
 import type { Client, ClientGroup, ClientToken, DashboardAddress, PromoSummary } from '../types';
 
-// The client page is the UI3 split view: the clients on the left, the open client on the right.
+// The client page is the UI3 split view: the client's sections on the left, the open section on the right.
 // Each sub-page has its own address: /clients/:id, /access, /billing, /share.
 // This parent loads the client once and hands it to the sub-page through the outlet context.
 // Forms live in popups. Each popup has its own address: ?dialog=edit-client, change-sign-in or turn-off.
@@ -25,38 +25,31 @@ export type ClientPaneContext = {
   busy: boolean;
 };
 
-// The sub-page buttons use the UI3 button classes. The open sub-page is the primary button.
-const paneLink = ({ isActive }: { isActive: boolean }) => `ui3-btn ui3-btn--small${isActive ? '' : ' ui3-btn--secondary'}`;
+// The sections of one client. Each section is a route, so the open one is the address.
+const sectionsOf = (id: string) => [
+  { to: `/clients/${id}`, end: true, label: 'Overview' },
+  { to: `/clients/${id}/access`, end: false, label: 'Sign-in and access' },
+  { to: `/clients/${id}/billing`, end: false, label: 'Billing' },
+  { to: `/clients/${id}/share`, end: false, label: 'Share with client' },
+];
 
-// The left pane of the split view: every client, the open one marked with aria-current (UI3 divlist).
-function ClientPicker({ selectedId }: { selectedId?: string }) {
-  const clients = useLoad<Client[]>('/console/clients');
+// The left pane of the split view: the client's sections (UI3 divlist). The open section has aria-current="true".
+function ClientSections({ id }: { id: string }) {
   return (
     <div className="ui3-page">
-      <div className="ui3-divlist__bar">
-        <Link to="/clients?dialog=new-client" className="ui3-btn ui3-btn--small">
-          New client
-        </Link>
-      </div>
-      {clients.data === undefined ? (
-        <p className="ui3-muted ui3-divlist__empty">{clients.error ? 'Could not load the clients.' : 'Loading…'}</p>
-      ) : clients.data.length === 0 ? (
-        <p className="ui3-muted ui3-divlist__empty">No clients yet.</p>
-      ) : (
+      <nav aria-label="Client menu">
         <ul className="ui3-divlist">
-          {clients.data.map((c) => (
-            <li key={c.id}>
-              <Link to={`/clients/${c.id}`} className="ui3-divlist__item" aria-current={String(c.id) === selectedId ? 'true' : undefined}>
+          {sectionsOf(id).map((s) => (
+            <li key={s.label}>
+              <NavLink end={s.end} to={s.to} className="ui3-divlist__item" aria-current="true">
                 <span className="ui3-divlist__main">
-                  <strong>{c.name}</strong>
-                  <small>{dash(c.email)}</small>
+                  <strong>{s.label}</strong>
                 </span>
-                <StatusBadge label={c.active ? 'On' : 'Turned off'} tone={c.active ? 'success' : 'danger'} />
-              </Link>
+              </NavLink>
             </li>
           ))}
         </ul>
-      )}
+      </nav>
     </div>
   );
 }
@@ -94,9 +87,9 @@ export default function ClientDetail() {
 
   return (
     <SplitPanes
-      listLabel="Clients"
+      listLabel="Sections"
       detailLabel={c?.name ?? 'Client'}
-      list={<ClientPicker selectedId={id} />}
+      list={<ClientSections id={id ?? ''} />}
       detail={
         <div className="ui3-page">
       <Breadcrumbs items={[{ label: 'Clients', to: '/clients' }, { label: c?.name ?? 'Client' }]} />
@@ -123,20 +116,6 @@ export default function ClientDetail() {
       )}
       {c && context && (
         <>
-          <nav className="ui3-split__actions" aria-label="Client menu">
-            <NavLink end to={`/clients/${c.id}`} className={paneLink}>
-              Overview
-            </NavLink>
-            <NavLink to={`/clients/${c.id}/access`} className={paneLink}>
-              Sign-in and access
-            </NavLink>
-            <NavLink to={`/clients/${c.id}/billing`} className={paneLink}>
-              Billing
-            </NavLink>
-            <NavLink to={`/clients/${c.id}/share`} className={paneLink}>
-              Share with client
-            </NavLink>
-          </nav>
           <div className="pane-main">
             <Outlet context={context} />
           </div>
