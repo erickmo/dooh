@@ -20,7 +20,8 @@ Local changes (do not overwrite them on sync):
 - Not copied: ConfirmDialog, Toast, SortableGrid, Charts, FieldInput, DateTimeField, RangeSlider, RobotMark, lib/, test/, the demo data and the mock auth. The demo credentials were removed.
 - components/AuthLayout.tsx uses the UI3 login card (ui3-login classes), with this app's text (eyebrow, pitch and sign-in line on every sign-in page). No demo hint, no robot mark.
 - Router: react-router (BrowserRouter basename from BASE_URL).
-- kit/styles.css sidebar: UI3 values again (cloned from UI3 d4226e9 on 2026-12-22, owner: "clone the component from UI3"). The sidebar loop iterations 1 to 3 of 2026-12-22 are reverted. Same in console kit.
+- kit/styles.css sidebar: UI3 values (cloned from UI3 d4226e9 on 2026-12-22, owner: "clone the component from UI3"), except the menu sizes below. The sidebar loop iterations 1 to 3 of 2026-12-22 are reverted. Same in console kit.
+- kit/styles.css sidebar menu sizes, 2026-12-22 (owner: "the sidebar menu item is too condensed"): rows 40px high (UI3: 36px), text 14px (UI3: 13px), icons 32px (UI3: 28px), 4px between rows (UI3: 2px). Both apps, same kit. The console-only override in console app.css was moved here and removed.
 - kit/AppShell.tsx sidebar: same markup as UI3 except the brand slot (the app's logo) and no footer (see next bullet). Same in console kit.
 
 To sync later: diff the same paths against a newer ui3 commit, copy the changed kit files, then re-apply the local changes above.

@@ -197,14 +197,14 @@
   @keyframes ui3-glow { 0%, 100% { opacity: 0.45; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.15); } }
   @media (prefers-reduced-motion: reduce) { .ui3-robot, .ui3-robot__eye, .ui3-robot__light { animation: none; } }
   .ui3-nav { @apply grid gap-5; }
-  .ui3-nav__group { @apply grid gap-0.5; }
+  .ui3-nav__group { @apply grid gap-1; }
   .ui3-nav__label { @apply px-2.5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-400; }
   .ui3-nav a {
-    @apply relative flex h-9 items-center gap-2.5 rounded-lg px-1.5 font-medium no-underline transition-colors;
+    @apply relative flex h-10 items-center gap-2.5 rounded-lg px-1.5 font-medium text-[14px] no-underline transition-colors;
     color: var(--ui3-sidebar-text);
   }
   .ui3-nav__icon {
-    @apply grid size-7 shrink-0 place-items-center rounded-md border border-line bg-white text-muted transition-colors;
+    @apply grid size-8 shrink-0 place-items-center rounded-md border border-line bg-white text-muted transition-colors;
     box-shadow: 0 1px 1px rgb(15 23 42 / 0.04);
   }
   .ui3-nav a:hover { @apply bg-sunken text-ink; }
