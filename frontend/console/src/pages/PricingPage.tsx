@@ -53,7 +53,7 @@ export default function PricingPage() {
 
   // The tier table is the shared DataTable. Each column says what its cell shows; the inputs sit in the cells.
   const columns: Column<TierRow>[] = [
-    { key: 'tier', label: 'Tier', primary: true, render: (r) => `Tier ${r.i + 1}` },
+    { key: 'tier', label: 'Tier', primary: true, render: (r) => <span className="whitespace-nowrap">Tier {r.i + 1}</span> },
     {
       key: 'from',
       label: 'From screens *',
