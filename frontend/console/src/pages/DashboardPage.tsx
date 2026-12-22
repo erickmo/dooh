@@ -1,8 +1,7 @@
-import { Link, useNavigate } from 'react-router';
-import { ListCard } from '../components/ListCard';
+import { Link } from 'react-router';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
-import { Button, Icon, StatusBadge, type Column } from '../kit';
+import { Button, Icon, StatusBadge } from '../kit';
 import { useDialogUrl } from '../data/dialogUrl';
 import { useLoad } from '../data/useLoad';
 import type { Client, DashboardAddress } from '../types';
@@ -42,7 +41,6 @@ function Stat({ label, value, hint, icon, span, to }: { label: string; value: nu
 
 // Overview for the developer: how many clients there are, how many can sign in, and the newest clients.
 export default function DashboardPage() {
-  const navigate = useNavigate();
   const clients = useLoad<Client[]>('/console/clients');
   const address = useLoad<DashboardAddress>('/console/dashboard-address');
   const { dialog, open, close } = useDialogUrl();
@@ -57,17 +55,6 @@ export default function DashboardPage() {
   const sum = (pick: (c: Client) => number) => list.reduce((total, c) => total + pick(c), 0);
   const newest = [...list].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5);
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-
-  const columns: Column<Client>[] = [
-    { key: 'name', label: 'Name', primary: true, render: (c) => c.name },
-    { key: 'email', label: 'Sign-in email', render: (c) => (c.email === '' ? '—' : c.email) },
-    {
-      key: 'status',
-      label: 'Status',
-      kind: 'badge',
-      render: (c) => <StatusBadge label={c.active ? 'On' : 'Turned off'} tone={c.active ? 'success' : 'danger'} />,
-    },
-  ];
 
   return (
     <div className="ui3-page">
@@ -129,19 +116,32 @@ export default function DashboardPage() {
             <p className="ui3-muted">Not set yet. Set it before you send sign-in details to a client.</p>
           ))}
       </Panel>
-      <ListCard
+      <Panel
         title="Newest clients"
         extra={
           <Link to="/clients" className="ui3-btn ui3-btn--secondary ui3-btn--small">
             All clients
           </Link>
         }
-        columns={columns}
-        rows={newest}
-        rowKey={(c) => String(c.id)}
-        onRowClick={(c) => navigate(`/clients/${c.id}`)}
-        emptyText={clients.error ? '' : clients.data === undefined ? 'Loading…' : 'No clients yet. Add one under Clients.'}
-      />
+      >
+        {clients.data === undefined && !clients.error && <p className="ui3-muted">Loading…</p>}
+        {clients.data && newest.length === 0 && <p className="ui3-muted">No clients yet. Add one under Clients.</p>}
+        {newest.length > 0 && (
+          <div className="ui3-list">
+            {newest.map((c) => (
+              <Link key={c.id} to={`/clients/${c.id}`} className="ui3-list__item">
+                <span className="ui3-list__main">
+                  <strong>{c.name}</strong>
+                  <small>{c.email === '' ? '—' : c.email}</small>
+                </span>
+                <span className="ui3-list__side">
+                  <StatusBadge label={c.active ? 'On' : 'Turned off'} tone={c.active ? 'success' : 'danger'} />
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
+      </Panel>
       {dialog === 'dashboard-address' && address.data && (
         <DashboardAddressDialog
           key="dashboard-address"
