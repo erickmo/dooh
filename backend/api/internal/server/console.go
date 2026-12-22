@@ -119,6 +119,8 @@ func (s *Server) getClient(w http.ResponseWriter, r *http.Request) {
 // updateClient changes the name, the on or off switch, the time zone and the sign-in email. A field left out keeps its
 // value, so a request with only the switch changes only the switch. Off takes effect on the next request.
 // The email changes only when the client already has a sign-in; the password is set by reset-password.
+// A field is written only when the request sends a value different from the one read here. A field nobody changed is
+// never written back, so an older value cannot overwrite a newer one that another save made.
 func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -137,30 +139,35 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	name, active, zone, email := c.Name, c.Active, c.TimeZone, c.Email
-	if in.Name != nil {
-		name = strings.TrimSpace(*in.Name)
-		if msg := checkName(name); msg != "" {
+	var name, zone, email *string
+	var active *bool
+	if in.Name != nil && strings.TrimSpace(*in.Name) != c.Name {
+		v := strings.TrimSpace(*in.Name)
+		if msg := checkName(v); msg != "" {
 			writeError(w, http.StatusUnprocessableEntity, msg)
 			return
 		}
+		name = &v
 	}
-	if in.Active != nil {
-		active = *in.Active
+	if in.Active != nil && *in.Active != c.Active {
+		v := *in.Active
+		active = &v
 	}
-	if in.TimeZone != nil {
-		zone = *in.TimeZone
-		if !validTimeZone(zone) {
+	if in.TimeZone != nil && *in.TimeZone != c.TimeZone {
+		if !validTimeZone(*in.TimeZone) {
 			writeError(w, http.StatusUnprocessableEntity, "Pick a time zone from the list.")
 			return
 		}
+		v := *in.TimeZone
+		zone = &v
 	}
 	if in.Email != nil && cleanEmail(*in.Email) != c.Email {
-		email = cleanEmail(*in.Email)
-		if msg := checkEmail(email); msg != "" {
+		v := cleanEmail(*in.Email)
+		if msg := checkEmail(v); msg != "" {
 			writeError(w, http.StatusUnprocessableEntity, msg)
 			return
 		}
+		email = &v
 	}
 	err = s.store.SaveClient(r.Context(), c.ID, name, active, zone, email)
 	switch {

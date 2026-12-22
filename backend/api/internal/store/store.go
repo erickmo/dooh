@@ -866,14 +866,35 @@ func (s *Store) UpdateClient(ctx context.Context, id int64, name string, active 
 	return err
 }
 
-// SaveClient saves the client's name, on or off switch, time zone and sign-in email. All of it commits together,
-// so a taken email leaves the name and zone as they were.
-func (s *Store) SaveClient(ctx context.Context, id int64, name string, active bool, zone, email string) error {
+// SaveClient saves only the fields that are not nil: name, on or off switch, time zone and sign-in email. A field
+// left nil keeps the value in the database at the moment of the save, not a value read earlier, so two saves at the
+// same time cannot write back an older value of a field that neither of them changed. It all commits together, so a
+// taken email leaves the name and zone as they were.
+func (s *Store) SaveClient(ctx context.Context, id int64, name *string, active *bool, zone, email *string) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `UPDATE clients SET name = ?, active = ?, time_zone = ? WHERE id = ?`, name, active, zone, id); err != nil {
-			return err
+		// The owner's sign-in row first, then the client row. Sign-up locks in the same order.
+		if email != nil {
+			if err := changeOwnerEmail(ctx, tx, id, *email); err != nil {
+				return err
+			}
 		}
-		return changeOwnerEmail(ctx, tx, id, email)
+		var curName, curZone string
+		var curActive bool
+		err := tx.QueryRowContext(ctx, `SELECT name, active, time_zone FROM clients WHERE id = ? FOR UPDATE`, id).Scan(&curName, &curActive, &curZone)
+		if err != nil {
+			return notFound(err)
+		}
+		if name != nil {
+			curName = *name
+		}
+		if active != nil {
+			curActive = *active
+		}
+		if zone != nil {
+			curZone = *zone
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE clients SET name = ?, active = ?, time_zone = ? WHERE id = ?`, curName, curActive, curZone, id)
+		return err
 	})
 }
 
