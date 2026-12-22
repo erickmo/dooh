@@ -100,6 +100,8 @@
   /* Desktop: the list is docked against the main sidebar, full height, and scrolls on its own. */
   .ui3-split { @apply grid w-full items-start gap-0; grid-template-columns: 250px minmax(0, 1fr); }
   .ui3-split__list { @apply sticky grid min-w-0 overflow-y-auto border-r border-line bg-white; top: 56px; height: calc(100dvh - 56px); align-content: start; }
+  /* Desktop: the left pane starts 1px up and sits above the top bar, so it covers the top bar's bottom border. No seam or gap between them. */
+  @media (min-width: 1024px) { .ui3-split__list { margin-top: -1px; top: 55px; z-index: 11; } }
   .ui3-split__list .ui3-card { @apply rounded-none border-0 shadow-none; }
   .ui3-split__list .ui3-page { padding: 20px 0; }
   .ui3-split__list .ui3-page-head { padding-inline: 16px; }
@@ -990,24 +992,10 @@
 .ui3-split--fill > .ui3-split__detail { display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 0; }
 @media (max-width: 1023px) { .ui3-split--fill { height: calc(100dvh - 56px - 53px); } }
 
-/* Dark list pane (split view with dark: true): deep purple, light text, the chosen row in brand purple. Used by Settings. */
-.ui3-split--dark > .ui3-split__list { background: #1e1530; border-color: #2e2446; color: #cbd5e1; }
-/* Dark docked pane (left pane of a split view with dark). Shared by both apps: DockedMenu draws the rows. */
+/* Docked pane: the left pane of a split view. DockedMenu draws the rows. Light, the same in both apps. */
 .ui3-docked__head { border-bottom: 1px solid #e3e8ef; padding: 16px 20px; font-size: 14px; font-weight: 600; color: #0f172a; }
 .ui3-docked__empty { padding: 12px 20px; font-size: 13px; color: #64748b; }
 .ui3-divlist__meta { @apply shrink-0 text-xs tabular-nums text-muted; }
-.ui3-split--dark > .ui3-split__list .ui3-divlist__meta { color: #b8b0c8; }
-.ui3-split--dark > .ui3-split__list .ui3-docked__head { border-color: #2e2446; color: #ffffff; }
-.ui3-split--dark > .ui3-split__list .ui3-docked__empty { color: #b8b0c8; }
-.ui3-split--dark > .ui3-split__list .ui3-divlist li + li { border-color: #2e2446; }
-.ui3-split--dark > .ui3-split__list .ui3-divlist__item { color: #cbd5e1; }
-.ui3-split--dark > .ui3-split__list .ui3-divlist__main strong { color: #ffffff; }
-.ui3-split--dark > .ui3-split__list .ui3-divlist__item:hover { background: #2a1f40; }
-.ui3-split--dark > .ui3-split__list .ui3-divlist__item[aria-current='true'] { background: #6b4580; box-shadow: none; }
-.ui3-split--dark > .ui3-split__list .ui3-divlist__item:focus-visible { outline: 2px solid #c4a6dc; outline-offset: -2px; }
-.ui3-split--dark > .ui3-split__list .ui3-docked__head .ui3-avatar { background: #6b4580; color: #ffffff; box-shadow: none; }
-.ui3-split--dark > .ui3-split__list .ui3-docked__head .ui3-badge--success { background: rgb(16 185 129 / 0.16); color: #6ee7b7; }
-.ui3-split--dark > .ui3-split__list .ui3-docked__head .ui3-badge--danger { background: rgb(239 68 68 / 0.16); color: #fca5a5; }
 .ui3-chatpane { @apply relative flex min-h-0 w-full flex-1 flex-col; }
 .ui3-chatpane__head { @apply border-b border-line bg-white px-5 py-3; }
 .ui3-chatpane__head h2 { @apply m-0 text-base font-semibold text-ink; }

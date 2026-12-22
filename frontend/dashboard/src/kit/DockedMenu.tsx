@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
 import { Icon } from './Icon';
 
-// The left pane of a split view (dark, see SplitPanes dark): a head, then a list of rows. Every left pane uses this, so they look the same.
+// The left pane of a split view (light, the same in both apps): a head, then a list of rows. Every left pane uses this, so they look the same.
 // It is driven by config: the entries say what the rows are.
 // A row with `to` is a link (it opens an address). A row with `onSelect` is a button (it changes the view in place).
 // `meta` is a small value shown at the right of a row (for example a count).

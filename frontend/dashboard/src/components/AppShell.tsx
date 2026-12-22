@@ -48,7 +48,7 @@ export default function ClientShell({ children }: { children: ReactNode }) {
     <>
       <AppShell
         brandName={t('TAMPILNO')}
-        brand={<Logo height={30} />}
+        brand={<Logo height={24} />}
         nav={nav}
         crumbs={crumbs}
         userName={t('Your account')}

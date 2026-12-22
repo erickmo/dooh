@@ -9,7 +9,6 @@ const NAV: ShellNavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: 'home', group: 'Overview' },
   { to: '/clients', label: 'Clients', icon: 'users', group: 'Data' },
   { to: '/settings', label: 'Settings', icon: 'layout', group: 'System' },
-  { to: '/sign-up', label: 'Sign-up', icon: 'mail', group: 'System' },
 ];
 
 function navActive(to: string, pathname: string) {
@@ -30,7 +29,7 @@ export default function ConsoleShell({ children }: { children: ReactNode }) {
   return (
     <AppShell
       brandName="TAMPILNO"
-      brand={<Logo height={30} />}
+      brand={<Logo height={24} />}
       nav={NAV}
       crumbs={crumbs}
       userName="Developer"

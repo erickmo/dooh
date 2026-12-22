@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import Breadcrumbs from '../components/Breadcrumbs';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
 import { Button, PageHeader } from '../kit';
@@ -44,8 +43,7 @@ export default function MailSettingsPage() {
 
   return (
     <div className="ui3-page narrow-page">
-      <Breadcrumbs items={[{ label: 'Sign-up' }]} />
-      <PageHeader title="Sign-up" subtitle="The mail server that sends sign-up confirm links" />
+      <PageHeader title="Email connection" subtitle="The mail server that sends sign-up confirm links" />
       {!s && (
         <Panel>
           <LoadMessage state={settings} failText="Could not load the mail settings." />

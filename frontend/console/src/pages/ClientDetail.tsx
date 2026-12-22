@@ -102,7 +102,6 @@ export default function ClientDetail() {
 
   return (
     <SplitPanes
-      dark
       listLabel="Sections"
       detailLabel={c?.name ?? 'Client'}
       list={<ClientSections id={id ?? ''} name={c?.name ?? 'Client'} active={c?.active} />}

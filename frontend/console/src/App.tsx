@@ -6,7 +6,6 @@ import Login from './pages/Login';
 import ClientsList from './pages/ClientsList';
 import ClientDetail, { ClientAccess, ClientBilling, ClientOverview, ClientShare } from './pages/ClientDetail';
 import DashboardPage from './pages/DashboardPage';
-import MailSettingsPage from './pages/MailSettingsPage';
 import SettingsPage from './pages/SettingsPage';
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -46,7 +45,7 @@ export default function App() {
         <Route path="/pricing" element={<Navigate to="/settings?s=pricing" replace />} />
         <Route path="/quotas" element={<Navigate to="/settings?s=quotas" replace />} />
         <Route path="/storage" element={<Navigate to="/settings?s=storage" replace />} />
-        <Route path="/sign-up" element={<MailSettingsPage />} />
+        <Route path="/sign-up" element={<Navigate to="/settings?s=email" replace />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
