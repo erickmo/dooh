@@ -1,8 +1,5 @@
 /* The (i) on a screen group's page, and the picture it opens: a group, the screens under it, and the rules in short points. */
 .sgi-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
-.sgi-button { display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--brand-dark); cursor: pointer; }
-.sgi-button:hover { background: var(--brand-soft); }
-.sgi-button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .sgi { display: grid; gap: 12px; justify-items: center; }
 .sgi-group { display: grid; justify-items: center; gap: 4px; width: min(100%, 420px); padding: 16px 18px; border: 2px solid var(--brand); border-radius: var(--radius); background: var(--brand-soft); text-align: center; }
 .sgi-group strong { font-size: 18px; }

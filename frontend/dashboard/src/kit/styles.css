@@ -63,7 +63,7 @@
 
   /* Buttons: blue is the main action, white with a border is secondary */
   .ui3-btn {
-    @apply inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-3 text-[13px] font-medium no-underline cursor-pointer transition-colors;
+    @apply inline-flex h-[var(--ui3-control-h)] items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-3 text-[13px] font-medium no-underline cursor-pointer transition-colors;
     background: var(--ui3-primary); color: var(--ui3-primary-text);
   }
   .ui3-btn:hover { background: #563866; }
@@ -83,9 +83,9 @@
   .ui3-btn--ghost:hover { @apply bg-sunken text-ink; }
   .ui3-btn--danger { @apply text-[color:var(--ui3-danger)] border-line; background: var(--ui3-surface); }
   .ui3-btn--danger:hover { @apply bg-red-50; }
-  .ui3-btn--small { @apply h-7 px-2.5 text-xs; }
-  .ui3-btn--icon { @apply size-8 px-0; }
-  .ui3-btn--block { @apply h-10 w-full; }
+  .ui3-btn--small { @apply px-3 text-xs; }
+  .ui3-btn--icon { @apply w-[var(--ui3-control-h)] px-0; }
+  .ui3-btn--block { @apply w-full; }
   .ui3-btn--light { @apply bg-white text-ink; }
   .ui3-btn--glass { @apply border-line bg-white text-ink; }
 
@@ -241,12 +241,6 @@
   .ui3-topsearch:focus-within { @apply border-brand bg-white; box-shadow: 0 0 0 3px rgb(107 69 128 / 0.15); }
   .ui3-topsearch input { @apply h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] text-ink outline-none placeholder:text-muted/80; font: inherit; }
   .ui3-topsearch kbd { @apply rounded border border-line bg-white px-1.5 text-[10px] leading-4 font-medium text-muted; font-family: inherit; box-shadow: 0 1px 0 #e3e8ef; }
-  .ui3-iconbtn {
-    @apply relative grid size-8 cursor-pointer place-items-center rounded-md border border-line bg-white text-body transition-colors;
-    box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
-  }
-  .ui3-iconbtn:hover { @apply border-slate-300 bg-sunken text-ink; }
-  .ui3-iconbtn__dot { @apply absolute top-1.5 right-1.5 size-2 rounded-full ring-2 ring-white; background: var(--ui3-primary); }
   .ui3-user { @apply relative ml-1 flex items-center gap-3 border-l border-line pl-3; }
   .ui3-user__btn { all: unset; @apply flex cursor-pointer items-center gap-2.5 rounded-lg py-1 pr-1.5 pl-1 text-muted transition-colors hover:bg-sunken; }
   .ui3-user__btn:focus-visible { outline: 2px solid var(--ui3-primary); }
@@ -325,9 +319,17 @@
   textarea.ui3-input { @apply h-auto min-h-24 py-2 resize-y; }
   /* Selects: same height as text inputs (--ui3-control-h); room on the right for the browser's arrow. */
   select.ui3-input { @apply pr-9; }
-  /* Number inputs: the up and down buttons sit flush against the right edge. Text keeps the left padding. */
-  .ui3-input[type='number'] { @apply pr-0; }
-  .ui3-input[type='number']::-webkit-inner-spin-button, .ui3-input[type='number']::-webkit-outer-spin-button { @apply m-0 h-full; }
+  /* Number and rupiah boxes: text is right-aligned. A number box uses the shared stepper (.ui3-numfield): its own up and down
+     buttons, full height of the box. The browser's own arrows are hidden. */
+  .ui3-input[type='number'], .ui3-input[inputmode='numeric'] { @apply text-right tabular-nums; }
+  .ui3-input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
+  .ui3-input[type='number']::-webkit-inner-spin-button, .ui3-input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .ui3-numfield { @apply relative block w-full; }
+  .ui3-numfield > .ui3-input { @apply pr-8; }
+  .ui3-numfield__steps { @apply absolute inset-y-px right-px flex w-7 flex-col overflow-hidden rounded-r-md border-l border-line bg-sunken; }
+  .ui3-numfield__step { @apply flex flex-1 cursor-pointer items-center justify-center text-muted transition-colors hover:bg-white hover:text-ink disabled:cursor-not-allowed disabled:opacity-40; }
+  .ui3-numfield__step + .ui3-numfield__step { @apply border-t border-line; }
+  .ui3-numfield__step--up svg { transform: rotate(180deg); }
   .ui3-form-actions { @apply mt-2 flex flex-wrap justify-end gap-2 border-t border-line pt-4; }
 
   /* Form page: one card split into numbered sections, then a sticky save bar */
@@ -1004,19 +1006,21 @@
 /* Dark list pane (split view with dark: true): deep purple, light text, the chosen row in brand purple. Used by Settings. */
 .ui3-split--dark > .ui3-split__list { background: #1e1530; border-color: #2e2446; color: #cbd5e1; }
 /* Dark docked pane (left pane of a split view with dark). Shared by both apps: DockedMenu draws the rows. */
-.ui3-dark-menu__head { border-bottom: 1px solid #2e2446; padding: 16px 20px; font-size: 14px; font-weight: 600; color: #ffffff; }
-.ui3-dark-menu__empty { padding: 12px 20px; font-size: 13px; color: #b8b0c8; }
+.ui3-docked__head { border-bottom: 1px solid #e3e8ef; padding: 16px 20px; font-size: 14px; font-weight: 600; color: #0f172a; }
+.ui3-docked__empty { padding: 12px 20px; font-size: 13px; color: #64748b; }
 .ui3-divlist__meta { @apply shrink-0 text-xs tabular-nums text-muted; }
 .ui3-split--dark > .ui3-split__list .ui3-divlist__meta { color: #b8b0c8; }
+.ui3-split--dark > .ui3-split__list .ui3-docked__head { border-color: #2e2446; color: #ffffff; }
+.ui3-split--dark > .ui3-split__list .ui3-docked__empty { color: #b8b0c8; }
 .ui3-split--dark > .ui3-split__list .ui3-divlist li + li { border-color: #2e2446; }
 .ui3-split--dark > .ui3-split__list .ui3-divlist__item { color: #cbd5e1; }
 .ui3-split--dark > .ui3-split__list .ui3-divlist__main strong { color: #ffffff; }
 .ui3-split--dark > .ui3-split__list .ui3-divlist__item:hover { background: #2a1f40; }
 .ui3-split--dark > .ui3-split__list .ui3-divlist__item[aria-current='true'] { background: #6b4580; box-shadow: none; }
 .ui3-split--dark > .ui3-split__list .ui3-divlist__item:focus-visible { outline: 2px solid #c4a6dc; outline-offset: -2px; }
-.ui3-split--dark > .ui3-split__list .ui3-dark-menu__head .ui3-avatar { background: #6b4580; color: #ffffff; box-shadow: none; }
-.ui3-split--dark > .ui3-split__list .ui3-dark-menu__head .ui3-badge--success { background: rgb(16 185 129 / 0.16); color: #6ee7b7; }
-.ui3-split--dark > .ui3-split__list .ui3-dark-menu__head .ui3-badge--danger { background: rgb(239 68 68 / 0.16); color: #fca5a5; }
+.ui3-split--dark > .ui3-split__list .ui3-docked__head .ui3-avatar { background: #6b4580; color: #ffffff; box-shadow: none; }
+.ui3-split--dark > .ui3-split__list .ui3-docked__head .ui3-badge--success { background: rgb(16 185 129 / 0.16); color: #6ee7b7; }
+.ui3-split--dark > .ui3-split__list .ui3-docked__head .ui3-badge--danger { background: rgb(239 68 68 / 0.16); color: #fca5a5; }
 .ui3-chatpane { @apply relative flex min-h-0 w-full flex-1 flex-col; }
 .ui3-chatpane__head { @apply border-b border-line bg-white px-5 py-3; }
 .ui3-chatpane__head h2 { @apply m-0 text-base font-semibold text-ink; }

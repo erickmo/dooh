@@ -22,17 +22,17 @@ export function Button({ variant = 'primary', size = 'default', busy, className 
   );
 }
 
-// A link that looks like a Button. Give `to` for an address in this app (a router link), or `href` for any other address.
-export interface ButtonLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> {
+// A link that looks like a Button. Give `to` for an address in this app (a router link), or `href` for any other address. Not both.
+type ButtonLinkBase = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & {
   variant?: ButtonProps['variant'];
   size?: ButtonProps['size'];
-  to?: string;
-  href?: string;
+  className?: string;
   children?: ReactNode;
-}
+};
+export type ButtonLinkProps = ButtonLinkBase & ({ to: string; href?: never } | { href: string; to?: never });
 
 export function ButtonLink({ variant = 'primary', size = 'default', to, href, className = '', children, ...rest }: ButtonLinkProps) {
   const cls = buttonClass(variant, size, className);
-  if (to) return <Link to={to} className={cls} {...rest}>{children}</Link>;
+  if (to !== undefined) return <Link to={to} className={cls} {...rest}>{children}</Link>;
   return <a href={href} className={cls} {...rest}>{children}</a>;
 }

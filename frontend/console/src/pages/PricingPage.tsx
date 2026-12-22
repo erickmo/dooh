@@ -56,12 +56,12 @@ export default function PricingPage() {
     { key: 'tier', label: 'Tier', primary: true, render: (r) => `Tier ${r.i + 1}` },
     {
       key: 'from',
-      label: 'From screens',
+      label: 'From screens *',
       render: (r) => <TextInput aria-label={`Tier ${r.i + 1} from screens`} type="number" min={1} required value={r.from_screens} onChange={(e) => change(r.i, 'from_screens', Number(e.target.value))} />,
     },
     {
       key: 'price',
-      label: 'Rupiah per screen a month',
+      label: 'Rupiah per screen a month *',
       render: (r) => (
         <span className="ui3-money" data-cur="IDR">
           <MoneyInput aria-label={`Tier ${r.i + 1} rupiah per screen a month`} value={r.price_per_month} onChange={(n) => change(r.i, 'price_per_month', n)} />

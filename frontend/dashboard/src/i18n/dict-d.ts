@@ -3,6 +3,8 @@
 const dict: Record<string, string> = {
   'Breadcrumb': 'Jejak halaman',
   'Notifications': 'Notifikasi',
+  'Increase': 'Naikkan',
+  'Decrease': 'Turunkan',
   'Overview': 'Ringkasan',
   'Search anything': 'Cari apa saja',
   'Signed in': 'Sudah masuk',

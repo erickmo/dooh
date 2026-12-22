@@ -25,13 +25,13 @@ export default function GroupsPage() {
     .filter((g) => !q || g.name.toLowerCase().includes(q))
     .sort((a, b) => a.name.localeCompare(b.name))
 
-  // The left pane is the shared docked pane (DockedMenu, dark). Its head holds the title, the New group button and the search.
+  // The left pane is the shared docked pane (DockedMenu, light). Its head holds the title, the New group button and the search.
   const head = (
     <div className="grid gap-3">
       <div className="flex items-center justify-between gap-3">
         <div className="grid min-w-0 gap-1">
           <h2 className="text-[20px] leading-7">{t('Screen groups')}</h2>
-          {groups.data && <span className="text-sm font-normal text-slate-300">{count(groups.data.length, 'group', 'groups')}</span>}
+          {groups.data && <span className="ui3-muted text-sm">{count(groups.data.length, 'group', 'groups')}</span>}
         </div>
         <Button onClick={() => open('new-group')}>
           <Icon name="plus" size={14} /> {t('New group')}
@@ -72,7 +72,7 @@ export default function GroupsPage() {
 
   return (
     <>
-      <SplitPanes dark list={listPane} detail={detailPane} listLabel={t('Screen groups')} detailLabel={t('Group')} fill />
+      <SplitPanes list={listPane} detail={detailPane} listLabel={t('Screen groups')} detailLabel={t('Group')} fill />
       {dialog === 'new-group' && (
         <GroupDialog
           onSaved={(g) => {

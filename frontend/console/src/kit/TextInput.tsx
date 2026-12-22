@@ -1,12 +1,48 @@
-import type { InputHTMLAttributes, Ref, TextareaHTMLAttributes } from 'react';
+import { useCallback, useRef, type InputHTMLAttributes, type Ref, type TextareaHTMLAttributes } from 'react';
+import { t } from '../i18n';
+import { Icon } from './Icon';
 
 export interface TextInputProps extends InputHTMLAttributes<HTMLInputElement> {
   invalid?: boolean;
   ref?: Ref<HTMLInputElement>;
 }
 
-export function TextInput({ invalid, className = '', ...rest }: TextInputProps) {
-  return <input className={`ui3-input ${className}`} aria-invalid={invalid || undefined} {...rest} />;
+// A number box gets the shared stepper: an up and a down button, full height of the box. A step moves the value by the box's own
+// step, min and max, and sends the same change event as typing, so the caller's onChange works as it is.
+export function TextInput({ invalid, className = '', type, ref, ...rest }: TextInputProps) {
+  const box = useRef<HTMLInputElement | null>(null);
+  const setRef = useCallback(
+    (node: HTMLInputElement | null) => {
+      box.current = node;
+      if (typeof ref === 'function') ref(node);
+      else if (ref) (ref as { current: HTMLInputElement | null }).current = node;
+    },
+    [ref],
+  );
+  const input = <input ref={setRef} type={type} className={`ui3-input ${className}`} aria-invalid={invalid || undefined} {...rest} />;
+  if (type !== 'number') return input;
+
+  const step = (dir: 1 | -1) => {
+    const node = box.current;
+    if (!node || node.disabled || node.readOnly) return;
+    if (dir > 0) node.stepUp();
+    else node.stepDown();
+    node.dispatchEvent(new Event('input', { bubbles: true }));
+    node.focus();
+  };
+  return (
+    <span className="ui3-numfield">
+      {input}
+      <span className="ui3-numfield__steps">
+        <button type="button" tabIndex={-1} className="ui3-numfield__step ui3-numfield__step--up" aria-label={t('Increase')} disabled={rest.disabled} onClick={() => step(1)}>
+          <Icon name="chevron" size={10} />
+        </button>
+        <button type="button" tabIndex={-1} className="ui3-numfield__step ui3-numfield__step--down" aria-label={t('Decrease')} disabled={rest.disabled} onClick={() => step(-1)}>
+          <Icon name="chevron" size={10} />
+        </button>
+      </span>
+    </span>
+  );
 }
 
 export interface TextAreaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
-import { useDialogGuard } from '../kit'
+import { Button, useDialogGuard } from '../kit'
 import { Film, ImageIcon, UploadCloud, X } from 'lucide-react'
 import { t } from '../i18n'
 
@@ -139,9 +139,9 @@ export default function FileDropzone({ label, file, onFile, onReject, accept, ac
         )}
       </div>
       {file && (
-        <button type="button" className="absolute right-2 top-2 grid size-7 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink" aria-label={t('Remove {name}', { name: file.name })} data-dirty onClick={() => onFile(undefined)}>
+        <Button variant="ghost" size="icon" className="absolute right-2 top-2" aria-label={t('Remove {name}', { name: file.name })} data-dirty onClick={() => onFile(undefined)}>
           <X size={14} />
-        </button>
+        </Button>
       )}
       {/* outside the clickable box, so a click does not open the file browser twice */}
       <input

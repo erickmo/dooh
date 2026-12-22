@@ -1,6 +1,7 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { t } from '../i18n';
+import { Button } from './Button';
 import { Drawer } from './Drawer';
 import { Icon } from './Icon';
 import { useMediaQuery } from './hooks';
@@ -139,20 +140,20 @@ export function AppShell({ brandName, brand, nav, crumbs, userName, onLogout, se
       <div className="ui3-main">
         <header className="ui3-topbar">
           <div className="ui3-topbar__left">
-            <button type="button" className="ui3-btn ui3-btn--secondary ui3-btn--icon ui3-menu-btn" aria-label={t('Open menu')} onClick={() => setMenuOpen(true)}>
+            <Button variant="secondary" size="icon" className="ui3-menu-btn" aria-label={t('Open menu')} onClick={() => setMenuOpen(true)}>
               <Icon name="menu" size={16} />
-            </button>
+            </Button>
             {!small && (
-              <button
-                type="button"
-                className="ui3-btn ui3-btn--secondary ui3-btn--icon"
+              <Button
+                variant="secondary"
+                size="icon"
                 aria-label={collapsed ? t('Expand sidebar') : t('Collapse sidebar')}
                 aria-expanded={!collapsed}
                 title={collapsed ? t('Expand sidebar') : t('Collapse sidebar')}
                 onClick={toggleSidebar}
               >
                 <Icon name={collapsed ? 'right' : 'left'} size={16} />
-              </button>
+              </Button>
             )}
             <nav className="ui3-crumbs" aria-label={t('Breadcrumb')}>
               {trail.map((c, i) => (
@@ -182,9 +183,9 @@ export function AppShell({ brandName, brand, nav, crumbs, userName, onLogout, se
               </label>
             )}
             {topbarExtra}
-            <button type="button" className="ui3-iconbtn" aria-label={t('Notifications')}>
+            <Button variant="secondary" size="icon" aria-label={t('Notifications')}>
               <Icon name="bell" size={16} />
-            </button>
+            </Button>
             <UserMenu userName={userName} initial={initial} onLogout={onLogout} userMenuItems={userMenuItems} />
           </div>
         </header>

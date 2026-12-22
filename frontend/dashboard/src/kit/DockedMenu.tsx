@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { NavLink } from 'react-router';
+import { useId, useState, type ReactNode } from 'react';
+import { Link, NavLink } from 'react-router';
 import { Icon } from './Icon';
 
 // The left pane of a split view (dark, see SplitPanes dark): a head, then a list of rows. Every left pane uses this, so they look the same.
@@ -26,7 +26,13 @@ function Row({ row, indent }: { row: MenuRow; indent?: boolean }) {
     </>
   );
   if (row.to) {
-    // NavLink sets aria-current only while its address is open, so the value here is the one used when it is.
+    // With `active` given, the row is lit only when `active` says so (its exact address). Without it, the router decides.
+    if (row.active !== undefined)
+      return (
+        <Link to={row.to} className={cls} aria-current={row.active ? 'true' : undefined}>
+          {body}
+        </Link>
+      );
     return (
       <NavLink end={row.end} to={row.to} className={cls} aria-current="true">
         {body}
@@ -49,6 +55,7 @@ export interface DockedMenuProps {
 
 export function DockedMenu({ head, entries, label, empty }: DockedMenuProps) {
   const holding = entries.find((e) => isGroup(e) && e.rows.some((r) => r.active))?.key ?? null;
+  const menuId = useId();
   const [openKey, setOpenKey] = useState<string | null>(holding);
   const [seenHolding, setSeenHolding] = useState(holding);
   if (holding !== seenHolding) {
@@ -57,9 +64,9 @@ export function DockedMenu({ head, entries, label, empty }: DockedMenuProps) {
   }
   return (
     <div className="ui3-docs__nav">
-      <div className="ui3-dark-menu__head">{head}</div>
+      <div className="ui3-docked__head">{head}</div>
       {entries.length === 0 && empty !== undefined ? (
-        <div className="ui3-dark-menu__empty">{empty}</div>
+        <div className="ui3-docked__empty">{empty}</div>
       ) : (
         <nav aria-label={label}>
           <ul className="ui3-divlist" role="list">
@@ -72,7 +79,7 @@ export function DockedMenu({ head, entries, label, empty }: DockedMenuProps) {
                 );
               }
               const isOpen = openKey === e.key;
-              const panelId = `docked-menu-${e.key}`;
+              const panelId = `${menuId}-${e.key}`;
               return (
                 <li key={e.key}>
                   <button
