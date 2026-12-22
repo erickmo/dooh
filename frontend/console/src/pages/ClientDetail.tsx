@@ -43,7 +43,7 @@ const sectionsOf = (id: string) => ({
   ],
 });
 
-// The left pane of the split view: the client's title, then the sections (UI3 divlist). The open section has aria-current="true".
+// The left pane of the split view: the client's title, then the sections (UI3 divlist on the dark pane, same colours as Settings). The open section has aria-current="true".
 function ClientSections({ id, name, active }: { id: string; name: string; active?: boolean }) {
   const { top, groups } = sectionsOf(id);
   const { pathname } = useLocation();
@@ -57,7 +57,7 @@ function ClientSections({ id, name, active }: { id: string; name: string; active
   }
   return (
     <div className="ui3-docs__nav">
-      <div className="ui3-docs__navhead flex items-center gap-3">
+      <div className="ui3-dark-menu__head flex items-center gap-3">
         <span className="ui3-avatar" aria-hidden="true">
           {name.trim().charAt(0).toUpperCase() || '?'}
         </span>
@@ -149,6 +149,7 @@ export default function ClientDetail() {
 
   return (
     <SplitPanes
+      dark
       listLabel="Sections"
       detailLabel={c?.name ?? 'Client'}
       list={<ClientSections id={id ?? ''} name={c?.name ?? 'Client'} active={c?.active} />}
