@@ -64,13 +64,10 @@
   --orange-soft: #fdebdc;
   --radius: 20px;
   --radius-pill: 999px;
-  /* One height for every control in a row: text buttons, icon buttons, selects. */
-  --control-h: 38px;
-  --control-h-sm: 32px;
   --radius-btn: 10px;
 
   color-scheme: light;
-  font-family: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--font-sans);
   color: var(--ink);
   background: var(--page);
 }

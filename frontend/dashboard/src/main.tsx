@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider, createBrowserRouter } from 'react-router'
-import '@fontsource-variable/geist'
+import '@fontsource-variable/inter'
 import './kit/styles.css'
 import './tokens.css'
 import './dooh.css'
