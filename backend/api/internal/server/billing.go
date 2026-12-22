@@ -153,8 +153,8 @@ func (s *Server) setScreenQuota(w http.ResponseWriter, r *http.Request) {
 	s.replyBilling(w, r, id)
 }
 
-// setClientFree: the developer sets one client's own free screens and free storage. null clears a number, so the
-// global number applies again. The free screens may not drop the client below the screens it has paid for.
+// setClientFree: the developer sets one client's bonus free screens and free storage, both required; 0 means no bonus.
+// The screen total may not drop below the screens the client has paid for.
 func (s *Server) setClientFree(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -171,18 +171,22 @@ func (s *Server) setClientFree(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	if in.FreeScreens != nil && (*in.FreeScreens < 0 || *in.FreeScreens > 1000) {
-		writeError(w, http.StatusUnprocessableEntity, "Enter from 0 to 1000 free screens, or use the default.")
+	if in.FreeScreens == nil || in.FreeStorageMB == nil {
+		writeError(w, http.StatusUnprocessableEntity, "Enter both numbers. Use 0 for none.")
 		return
 	}
-	if in.FreeStorageMB != nil && (*in.FreeStorageMB < 0 || *in.FreeStorageMB > 10000) {
-		writeError(w, http.StatusUnprocessableEntity, "Enter from 0 to 10000 MB of free storage, or use the default.")
+	if *in.FreeScreens < 0 || *in.FreeScreens > 1000 {
+		writeError(w, http.StatusUnprocessableEntity, "Enter from 0 to 1000 extra free screens.")
 		return
 	}
-	if err := s.store.SetClientFree(r.Context(), id, in.FreeScreens, in.FreeStorageMB); err != nil {
+	if *in.FreeStorageMB < 0 || *in.FreeStorageMB > 10000 {
+		writeError(w, http.StatusUnprocessableEntity, "Enter from 0 to 10000 MB of extra free storage.")
+		return
+	}
+	if err := s.store.SetClientFree(r.Context(), id, *in.FreeScreens, *in.FreeStorageMB); err != nil {
 		var below store.FreeBelowPaidError
 		if errors.As(err, &below) {
-			writeError(w, http.StatusUnprocessableEntity, fmt.Sprintf("This client has paid for %d screens. Free screens plus extra screens must cover them.", below.Paid))
+			writeError(w, http.StatusUnprocessableEntity, fmt.Sprintf("This client has paid for %d screens. Its screen total cannot go below that.", below.Paid))
 			return
 		}
 		s.fail(w, err)

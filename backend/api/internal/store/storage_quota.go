@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Storage quota: a client may keep pictures up to the free storage plus the packs bought for the current month.
+// Storage quota: a client may keep pictures up to the default free storage, plus its bonus, plus the packs bought for the current month.
 // One picture counts by its size in bytes. One MB is 1,048,576 bytes. Packs are set by the developer in the console, each
 // with a size in MB and a price a month. A pack bought in the middle of a month joins that month. Each month the client's
 // packs renew from the wallet at the price they cost. When the wallet cannot pay, the packs go away. Pictures already
@@ -34,7 +34,8 @@ type StoragePack struct {
 type StorageQuota struct {
 	UsedBytes  int64
 	LimitBytes int64
-	FreeMB     int // free storage of this client, in MB: its own number, or the global one
+	DefaultMB  int // default free storage, from the Storage setting, in MB
+	BonusMB    int // free storage the developer added for this client, in MB; 0 when none
 	ExtraMB    int // packs bought for the current month
 	Until      *time.Time
 }
@@ -100,24 +101,21 @@ func (s *Store) SaveStoragePacks(ctx context.Context, packs []StoragePack) error
 }
 
 // storageQuotaIn reads what a client stores and may store. q is the database or a transaction, so a caller inside a
-// transaction reads the free storage after its lock.
+// transaction reads the numbers after its lock.
 func storageQuotaIn(ctx context.Context, q rowQuerier, clientID int64) (StorageQuota, error) {
-	freeMB, err := clientFreeStorageMB(ctx, q, clientID)
-	if err != nil {
-		return StorageQuota{}, err
-	}
 	var out StorageQuota
 	var until sql.NullTime
-	err = q.QueryRowContext(ctx, `SELECT
+	err := q.QueryRowContext(ctx, `SELECT
 		(SELECT COALESCE(SUM(size_bytes), 0) FROM storage_objects WHERE client_id = c.id),
+		COALESCE((SELECT free_storage_mb FROM signup_settings WHERE id = 1), ?),
+		COALESCE(c.free_storage_mb, 0),
 		CASE WHEN c.storage_quota_until > NOW(3) THEN c.storage_quota_mb ELSE 0 END,
 		CASE WHEN c.storage_quota_until > NOW(3) THEN c.storage_quota_until ELSE NULL END
-		FROM clients c WHERE c.id = ?`, clientID).Scan(&out.UsedBytes, &out.ExtraMB, &until)
+		FROM clients c WHERE c.id = ?`, defaultFreeStorageMB, clientID).Scan(&out.UsedBytes, &out.DefaultMB, &out.BonusMB, &out.ExtraMB, &until)
 	if err != nil {
 		return StorageQuota{}, err
 	}
-	out.FreeMB = freeMB
-	out.LimitBytes = int64(freeMB+out.ExtraMB) * BytesPerMB
+	out.LimitBytes = int64(out.DefaultMB+out.BonusMB+out.ExtraMB) * BytesPerMB
 	if until.Valid {
 		out.Until = &until.Time
 	}

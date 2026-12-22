@@ -30,17 +30,15 @@ type Billing struct {
 	Off           int        `json:"off"`             // screens with no paid month left (only counts when billed)
 	PricePerMonth int64      `json:"price_per_month"` // per screen, for the client's screen count; 0 when no price applies
 	NextEnd       *time.Time `json:"next_end"`        // earliest paid-until date among paid screens; nil when none
-	ScreenCap     int        `json:"screen_cap"`      // most screens the client may have now: free screens plus extra
+	ScreenCap     int        `json:"screen_cap"`      // most screens the client may have now: default free plus bonus plus extra
 	ExtraScreens  int        `json:"extra_screens"`   // bought extra screens while their month lasts; 0 when none
 	ExtraUntil    *time.Time `json:"extra_until"`     // when the extra screens run out; nil when none
-	// free numbers: what this client gets for free now. Own is what the developer set for this client (nil when the global
-	// number applies); Default is the global number.
-	FreeScreens          int  `json:"free_screens"`
-	FreeScreensOwn       *int `json:"free_screens_own"`
-	DefaultFreeScreens   int  `json:"default_free_screens"`
-	FreeStorageMB        int  `json:"free_storage_mb"`
-	FreeStorageMBOwn     *int `json:"free_storage_mb_own"`
-	DefaultFreeStorageMB int  `json:"default_free_storage_mb"`
+	// free numbers: the default every client gets (from the Quotas and Storage settings), and the bonus the developer
+	// added for this client on top of it (0 when none). The screen cap is the default, the bonus and the extra screens.
+	DefaultFreeScreens   int `json:"default_free_screens"`
+	ClientFreeScreens    int `json:"client_free_screens"`
+	DefaultFreeStorageMB int `json:"default_free_storage_mb"`
+	ClientFreeStorageMB  int `json:"client_free_storage_mb"`
 	// storage: what the client keeps now, and the most it may keep (free storage plus packs for this month), in bytes
 	StorageUsedBytes  int64         `json:"storage_used_bytes"`
 	StorageLimitBytes int64         `json:"storage_limit_bytes"`
@@ -170,25 +168,15 @@ func (s *Store) BillingFor(ctx context.Context, clientID int64) (Billing, error)
 		}
 		b.PricePerMonth = price
 	}
-	free, err := clientFreeScreens(ctx, s.db, clientID)
+	parts, err := screenPartsIn(ctx, s.db, clientID)
 	if err != nil {
 		return b, err
 	}
-	b.FreeScreens = free
-	if b.FreeScreensOwn, b.FreeStorageMBOwn, err = ownFree(ctx, s.db, clientID); err != nil {
-		return b, err
-	}
-	if b.DefaultFreeScreens, err = freeScreens(ctx, s.db); err != nil {
-		return b, err
-	}
-	if b.DefaultFreeStorageMB, _, err = s.GetStorageAllowance(ctx); err != nil {
-		return b, err
-	}
+	b.DefaultFreeScreens, b.ClientFreeScreens, b.ExtraScreens, b.ScreenCap = parts.Default, parts.Bonus, parts.Extra, parts.cap()
 	var until sql.NullTime
-	if err := s.db.QueryRowContext(ctx, `SELECT CASE WHEN screen_quota_until > NOW(3) THEN screen_quota ELSE 0 END, CASE WHEN screen_quota_until > NOW(3) THEN screen_quota_until END FROM clients WHERE id = ?`, clientID).Scan(&b.ExtraScreens, &until); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT CASE WHEN screen_quota_until > NOW(3) THEN screen_quota_until END FROM clients WHERE id = ?`, clientID).Scan(&until); err != nil {
 		return b, err
 	}
-	b.ScreenCap = free + b.ExtraScreens
 	if until.Valid {
 		b.ExtraUntil = &until.Time
 	}
@@ -197,12 +185,12 @@ func (s *Store) BillingFor(ctx context.Context, clientID int64) (Billing, error)
 		return b, err
 	}
 	b.StorageUsedBytes, b.StorageLimitBytes, b.StorageExtraMB, b.StorageUntil = storage.UsedBytes, storage.LimitBytes, storage.ExtraMB, storage.Until
-	b.FreeStorageMB = storage.FreeMB
+	b.DefaultFreeStorageMB, b.ClientFreeStorageMB = storage.DefaultMB, storage.BonusMB
 	b.StoragePacks, err = s.ListStoragePacks(ctx)
 	if err != nil {
 		return b, err
 	}
-	b.Upcoming, err = s.upcomingCharges(ctx, clientID, b.Billed, free)
+	b.Upcoming, err = s.upcomingCharges(ctx, clientID, b.Billed)
 	if err != nil {
 		return b, err
 	}
@@ -214,7 +202,7 @@ func (s *Store) BillingFor(ctx context.Context, clientID int64) (Billing, error)
 
 // upcomingCharges lists the renewals that fall due in the next 30 days, priced the way the renewal prices them.
 // Screens are charged only for a billed client, as renewClient does. Extra screens and storage packs are charged as their renewals do.
-func (s *Store) upcomingCharges(ctx context.Context, clientID int64, billed bool, free int) ([]Charge, error) {
+func (s *Store) upcomingCharges(ctx context.Context, clientID int64, billed bool) ([]Charge, error) {
 	out := []Charge{}
 	if billed {
 		var total, due int
@@ -244,7 +232,7 @@ func (s *Store) upcomingCharges(ctx context.Context, clientID int64, billed bool
 	case err != nil:
 		return nil, err
 	default:
-		price, err := tierFor(ctx, s.db, free+extra)
+		price, err := tierFor(ctx, s.db, extra)
 		switch {
 		case errors.Is(err, ErrNoPricing): // the renewal lets the extra screens go instead
 		case err != nil:

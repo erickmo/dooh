@@ -68,16 +68,13 @@ func (s *Store) QuotePurchase(ctx context.Context, clientID, packID int64, packQ
 		q.StorageCost = price * int64(packQty)
 	}
 	if slots > 0 {
-		free, err := clientFreeScreens(ctx, s.db, clientID)
-		if err != nil {
-			return q, err
-		}
 		var extra int
-		err = s.db.QueryRowContext(ctx, `SELECT CASE WHEN screen_quota_until > NOW(3) THEN screen_quota ELSE 0 END FROM clients WHERE id = ?`, clientID).Scan(&extra)
+		err := s.db.QueryRowContext(ctx, `SELECT CASE WHEN screen_quota_until > NOW(3) THEN screen_quota ELSE 0 END FROM clients WHERE id = ?`, clientID).Scan(&extra)
 		if err != nil {
 			return q, err
 		}
-		price, err := tierFor(ctx, s.db, free+extra+slots)
+		// the same tier BuyScreenQuota uses: the purchased screens only
+		price, err := tierFor(ctx, s.db, extra+slots)
 		if err != nil {
 			return q, err
 		}

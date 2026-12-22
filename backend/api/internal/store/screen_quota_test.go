@@ -21,7 +21,7 @@ func TestScreenQuotaRenewsFromTheWalletAndLapses(t *testing.T) {
 	if err := s.AddCredit(ctx, id, 500000, "test"); err != nil {
 		t.Fatal(err)
 	}
-	// cap after the buy is 1 free + 2 extra = 3, priced at the tier for 3 screens: 50,000 x 2 slots x 1 month
+	// cap after the buy is 1 free + 2 extra = 3; priced at the tier for the 2 bought screens: 50,000 x 2 slots x 1 month
 	cost, err := s.BuyScreenQuota(ctx, id, 2)
 	if err != nil || cost != 100000 {
 		t.Fatalf("buy: cost %d, err %v, want 100000", cost, err)

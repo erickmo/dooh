@@ -352,37 +352,36 @@ type Billing = {
   next_end: string | null;
   extra_screens: number;
   storage_extra_mb: number;
-  free_screens: number;
-  free_screens_own: number | null;
   default_free_screens: number;
-  free_storage_mb: number;
-  free_storage_mb_own: number | null;
+  client_free_screens: number;
   default_free_storage_mb: number;
+  client_free_storage_mb: number;
 };
 
-// Free screens and free storage for this client only. Blank means the default from the Quotas and Storage settings.
-// The server refuses a save that would put the screens below the ones this client has paid for.
+// Extra free screens and extra free storage for this client, added on top of the default for every client.
+// Blank counts as 0. The server refuses a save that would put the screens below the ones this client has paid for.
 function ClientFreeCard({ clientId, b, onSaved }: { clientId: number; b: Billing; onSaved: () => void }) {
   const [screensDraft, setScreensDraft] = useState<string>();
   const [storageDraft, setStorageDraft] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const screensShown = screensDraft ?? (b.free_screens_own === null ? '' : String(b.free_screens_own));
-  const storageShown = storageDraft ?? (b.free_storage_mb_own === null ? '' : String(b.free_storage_mb_own));
+  const screensShown = screensDraft ?? String(b.client_free_screens);
+  const storageShown = storageDraft ?? String(b.client_free_storage_mb);
   const paid = b.screens - b.off;
-  const freeNow = screensShown === '' ? b.default_free_screens : Number(screensShown);
-  const cap = freeNow + b.extra_screens;
+  const screensExtra = screensShown === '' ? 0 : Number(screensShown);
+  const storageExtra = storageShown === '' ? 0 : Number(storageShown);
+  const cap = b.default_free_screens + screensExtra + b.extra_screens;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const screens = screensShown === '' ? null : Number(screensShown);
-    const storage = storageShown === '' ? null : Number(storageShown);
-    if (screens !== null && (!Number.isInteger(screens) || screens < 0 || screens > 1000)) {
-      setError('Enter free screens from 0 to 1000, or leave it blank for the default.');
+    const screens = screensExtra;
+    const storage = storageExtra;
+    if (!Number.isInteger(screens) || screens < 0 || screens > 1000) {
+      setError('Enter extra free screens from 0 to 1000.');
       return;
     }
-    if (storage !== null && (!Number.isInteger(storage) || storage < 0 || storage > 10000)) {
-      setError('Enter free storage from 0 to 10000 MB, or leave it blank for the default.');
+    if (!Number.isInteger(storage) || storage < 0 || storage > 10000) {
+      setError('Enter extra free storage from 0 to 10000 MB.');
       return;
     }
     setBusy(true);
@@ -400,7 +399,7 @@ function ClientFreeCard({ clientId, b, onSaved }: { clientId: number; b: Billing
   }
 
   return (
-    <Panel title="Free screens and storage" subtitle="Free numbers for this client only. They add to what the client buys, and nothing is charged for them.">
+    <Panel title="Free screens and storage" subtitle="Extra free numbers for this client only. They add to the default for every client. Nothing is charged for them.">
       <div className="ui3-keys">
         <div>
           <span>Paid screens now</span>
@@ -416,14 +415,17 @@ function ClientFreeCard({ clientId, b, onSaved }: { clientId: number; b: Billing
         </div>
       </div>
       <form id="client-free-form" onSubmit={onSubmit} noValidate className="ui3-stack">
-        <FormField id="client-free-screens" label="Free screens" help={`Blank uses the default, ${b.default_free_screens}. The total cannot go below the ${paid} screens this client has paid for.`}>
-          <NumberInput id="client-free-screens" min={0} max={1000} value={screensShown} placeholder={String(b.default_free_screens)} onChange={(v) => { setScreensDraft(v); setError(undefined); }} />
+        <FormField id="client-free-screens" label="Extra free screens" help={`On top of the default ${b.default_free_screens}. Blank means 0. The total cannot go below the ${paid} screens this client has paid for.`}>
+          <NumberInput id="client-free-screens" min={0} max={1000} value={screensShown} onChange={(v) => { setScreensDraft(v); setError(undefined); }} />
         </FormField>
-        <FormField id="client-free-storage" label="Free storage, in MB" help={`Blank uses the default, ${b.default_free_storage_mb} MB.`}>
-          <NumberInput id="client-free-storage" min={0} max={10000} value={storageShown} placeholder={String(b.default_free_storage_mb)} onChange={(v) => { setStorageDraft(v); setError(undefined); }} />
+        <FormField id="client-free-storage" label="Extra free storage, in MB" help={`On top of the default ${b.default_free_storage_mb} MB. Blank means 0.`}>
+          <NumberInput id="client-free-storage" min={0} max={10000} value={storageShown} onChange={(v) => { setStorageDraft(v); setError(undefined); }} />
         </FormField>
         <p className="ui3-muted">
-          Screens this client may have now: {Number.isFinite(cap) ? cap : '—'} ({Number.isFinite(freeNow) ? freeNow : '—'} free + {b.extra_screens} extra).
+          Screens this client may have now: {cap} ({b.default_free_screens} default + {screensExtra} extra free + {b.extra_screens} bought).
+        </p>
+        <p className="ui3-muted">
+          Storage this client may keep: {b.default_free_storage_mb + storageExtra + b.storage_extra_mb} MB ({b.default_free_storage_mb} default + {storageExtra} extra free + {b.storage_extra_mb} packs).
         </p>
         {error && (
           <p role="alert" className="ui3-error-box">

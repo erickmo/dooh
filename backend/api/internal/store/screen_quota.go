@@ -7,12 +7,12 @@ import (
 	"fmt"
 )
 
-// Screen quota: a client may have the free screens plus extra screens bought from its wallet.
+// Screen quota: a client may have the default free screens, plus its bonus, plus extra screens bought from its wallet.
 // The extra screens last one month at a time (screen_quota_until). The month is charged at the price tier for the
-// client's screen cap. When the wallet cannot pay, the extra screens go away; screens already made stay.
+// bought screens only, not the free ones. When the wallet cannot pay, the extra screens go away; screens already made stay.
 
 // BuyScreenQuota adds slots more screens for one month, paid from the wallet. It returns the cost in rupiah.
-// Each slot is priced at the tier for the cap the client will have after the purchase. The extra screens share one
+// Each slot is priced at the tier for the bought screens the client will have after the purchase. The extra screens share one
 // end date (screen_quota_until): while it runs, the new screens get the rest of it and the full month price is charged,
 // the same rule as storage packs. When it has run out, the new month starts now.
 func (s *Store) BuyScreenQuota(ctx context.Context, clientID int64, slots int) (int64, error) {
@@ -33,17 +33,14 @@ func (s *Store) buyScreenQuotaTx(ctx context.Context, tx *sql.Tx, clientID int64
 		if err != nil {
 			return err
 		}
-		// read inside the transaction, after the lock, so it uses this connection and sees the current count
-		free, err := clientFreeScreens(ctx, tx, clientID)
-		if err != nil {
-			return err
-		}
+		// read inside the transaction, after the lock, so it sees the current count
 		var extra int
 		if err := tx.QueryRowContext(ctx, `SELECT CASE WHEN screen_quota_until > NOW(3) THEN screen_quota ELSE 0 END FROM clients WHERE id = ?`, clientID).Scan(&extra); err != nil {
 			return err
 		}
 		newExtra := extra + slots
-		price, err := tierFor(ctx, tx, free+newExtra)
+		// the price tier follows the purchased screens only, not the free screens
+		price, err := tierFor(ctx, tx, newExtra)
 		if err != nil {
 			return err
 		}
@@ -105,11 +102,6 @@ func (s *Store) renewScreenQuota(ctx context.Context, clientID int64) (bool, err
 		if err != nil {
 			return err
 		}
-		// read after the lock, with the same per-client free number the purchase used
-		free, err := clientFreeScreens(ctx, tx, clientID)
-		if err != nil {
-			return err
-		}
 		var extra int
 		err = tx.QueryRowContext(ctx, `SELECT screen_quota FROM clients WHERE id = ? AND screen_quota > 0 AND screen_quota_until IS NOT NULL AND screen_quota_until <= NOW(3)`, clientID).Scan(&extra)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -118,7 +110,8 @@ func (s *Store) renewScreenQuota(ctx context.Context, clientID int64) (bool, err
 		if err != nil {
 			return err
 		}
-		price, err := tierFor(ctx, tx, free+extra)
+		// the same tier the purchase used: the purchased screens only
+		price, err := tierFor(ctx, tx, extra)
 		if err != nil && !errors.Is(err, ErrNoPricing) {
 			return err
 		}

@@ -6,9 +6,10 @@ import (
 	"testing"
 )
 
-// The developer gives one client its own free screens. The client's cap is that number plus the extra it bought, and
-// the price of its purchase follows the same cap, so the quote and the charge agree. Clearing the number goes back to the global one.
-func TestClientFreeScreensSetTheCapAndThePrice(t *testing.T) {
+// The developer adds a bonus of free screens to one client, on top of the default free screens. The screen cap is the
+// default, plus the bonus, plus the extra screens bought. The price tier of the bought screens follows the bought count
+// only, so the bonus does not change what the client pays.
+func TestClientFreeScreensAddOnTopOfTheDefault(t *testing.T) {
 	s := openTest(t)
 	ctx := context.Background()
 	if err := s.SaveFreeScreens(ctx, 1); err != nil {
@@ -21,35 +22,40 @@ func TestClientFreeScreensSetTheCapAndThePrice(t *testing.T) {
 	if err := s.AddCredit(ctx, id, 1000000, "test"); err != nil {
 		t.Fatal(err)
 	}
-	three := 3
-	if err := s.SetClientFree(ctx, id, &three, nil); err != nil {
-		t.Fatalf("set free 3: %v", err)
+	if err := s.SetClientFree(ctx, id, 2, 5); err != nil {
+		t.Fatalf("set bonus 2 screens and 5 MB: %v", err)
 	}
 	b, err := s.BillingFor(ctx, id)
-	if err != nil || b.ScreenCap != 3 || b.FreeScreens != 3 || b.FreeScreensOwn == nil || *b.FreeScreensOwn != 3 || b.DefaultFreeScreens != 1 {
-		t.Fatalf("billing with own free 3: cap %d, free %d, own %v, default %d, err %v", b.ScreenCap, b.FreeScreens, b.FreeScreensOwn, b.DefaultFreeScreens, err)
+	if err != nil || b.ScreenCap != 3 || b.DefaultFreeScreens != 1 || b.ClientFreeScreens != 2 || b.ClientFreeStorageMB != 5 {
+		t.Fatalf("billing with bonus 2: cap %d, default %d, bonus %d, storage bonus %d, err %v; want cap 3, default 1, bonus 2, storage bonus 5",
+			b.ScreenCap, b.DefaultFreeScreens, b.ClientFreeScreens, b.ClientFreeStorageMB, err)
 	}
 
-	// 3 free + 0 extra + 2 slots = 5 screens, so the tier for 4 and up applies: 30,000 x 2
+	// 2 bought screens are priced at the first tier: 50,000 x 2. The bonus does not move them to the 4-screen tier.
 	q, err := s.QuotePurchase(ctx, id, 0, 0, 2)
-	if err != nil || q.ScreenCost != 60000 {
-		t.Fatalf("quote: screen cost %d, err %v, want 60000", q.ScreenCost, err)
+	if err != nil || q.ScreenCost != 100000 {
+		t.Fatalf("quote: screen cost %d, err %v, want 100000", q.ScreenCost, err)
 	}
 	cost, err := s.BuyScreenQuota(ctx, id, 2)
 	if err != nil || cost != q.ScreenCost {
 		t.Fatalf("buy: cost %d, err %v, want the quoted %d", cost, err, q.ScreenCost)
 	}
+	b, err = s.BillingFor(ctx, id)
+	if err != nil || b.ScreenCap != 5 {
+		t.Fatalf("cap after buying 2: %d, err %v, want 5 (1 default + 2 bonus + 2 bought)", b.ScreenCap, err)
+	}
 
-	if err := s.SetClientFree(ctx, id, nil, nil); err != nil {
-		t.Fatalf("clear free: %v", err)
+	if err := s.SetClientFree(ctx, id, 0, 0); err != nil {
+		t.Fatalf("clear bonus: %v", err)
 	}
 	b, err = s.BillingFor(ctx, id)
-	if err != nil || b.FreeScreensOwn != nil || b.FreeScreens != 1 || b.ScreenCap != 3 {
-		t.Fatalf("billing after clear: own %v, free %d, cap %d, err %v; want own nil, free 1, cap 3 (1 + 2 extra)", b.FreeScreensOwn, b.FreeScreens, b.ScreenCap, err)
+	if err != nil || b.ScreenCap != 3 || b.ClientFreeScreens != 0 {
+		t.Fatalf("billing after clear: cap %d, bonus %d, err %v; want cap 3 (1 default + 0 bonus + 2 bought)", b.ScreenCap, b.ClientFreeScreens, err)
 	}
 }
 
-// A save may not take the screen cap below the screens that have a paid month now. Clearing the number counts too.
+// The screen cap may not go below the screens this client has paid for. A bonus that would leave it below is refused,
+// and the saved bonus stays as it was.
 func TestClientFreeScreensNeverGoBelowPaidScreens(t *testing.T) {
 	s := openTest(t)
 	ctx := context.Background()
@@ -59,62 +65,54 @@ func TestClientFreeScreensNeverGoBelowPaidScreens(t *testing.T) {
 	if err := s.SetPriceTiers(ctx, []PriceTier{{FromScreens: 1, PricePerMonth: 50000}}); err != nil {
 		t.Fatal(err)
 	}
-	id := billedClient(t, s, 2)
+	id := billedClient(t, s, 3)
 	if err := s.AddCredit(ctx, id, 1000000, "test"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Buy(ctx, id, 1); err != nil {
-		t.Fatalf("pay a month for both screens: %v", err)
+		t.Fatalf("pay a month for all 3 screens: %v", err)
 	}
-	if _, err := s.BuyScreenQuota(ctx, id, 1); err != nil {
-		t.Fatalf("buy one extra screen: %v", err)
-	}
-	// 2 paid screens. Free 0 plus 1 extra is 1 screen: refused.
-	zero := 0
+
+	// 3 paid screens. Default 1 plus bonus 1 is 2 screens: refused.
 	var below FreeBelowPaidError
-	if err := s.SetClientFree(ctx, id, &zero, nil); !errors.As(err, &below) || below.Paid != 2 {
-		t.Fatalf("free 0: err %v, want FreeBelowPaidError with Paid 2", err)
+	if err := s.SetClientFree(ctx, id, 1, 0); !errors.As(err, &below) || below.Paid != 3 {
+		t.Fatalf("bonus 1: err %v, want FreeBelowPaidError with Paid 3", err)
 	}
-	// clearing gives the global 1 free plus 1 extra: 2 screens, enough for the 2 paid
-	if err := s.SetClientFree(ctx, id, nil, nil); err != nil {
-		t.Fatalf("clear to the default: %v", err)
+	// bonus 2 gives 3 screens: allowed
+	if err := s.SetClientFree(ctx, id, 2, 0); err != nil {
+		t.Fatalf("bonus 2: %v", err)
 	}
-	two := 2
-	if err := s.SetClientFree(ctx, id, &two, nil); err != nil {
-		t.Fatalf("free 2: %v", err)
+	// lowering the bonus from 2 to 1 would give 2 screens again: refused, and the bonus stays 2
+	if err := s.SetClientFree(ctx, id, 1, 0); !errors.As(err, &below) {
+		t.Fatalf("lower bonus to 1: err %v, want FreeBelowPaidError", err)
 	}
 	b, err := s.BillingFor(ctx, id)
-	if err != nil || b.ScreenCap != 3 || b.Screens-b.Off != 2 {
-		t.Fatalf("after free 2: cap %d, paid %d, err %v; want cap 3, paid 2", b.ScreenCap, b.Screens-b.Off, err)
+	if err != nil || b.ClientFreeScreens != 2 || b.ScreenCap != 3 || b.Screens-b.Off != 3 {
+		t.Fatalf("after refused lower: bonus %d, cap %d, paid %d, err %v; want bonus 2, cap 3, paid 3", b.ClientFreeScreens, b.ScreenCap, b.Screens-b.Off, err)
 	}
 }
 
-// The developer gives one client its own free storage. The limit is that number plus the packs it bought; clearing goes back to the global number.
-func TestClientFreeStorageSetsTheLimit(t *testing.T) {
+// The bonus storage adds to the default storage. The limit is default + bonus + packs bought; clearing the bonus brings it back to the default.
+func TestClientFreeStorageAddsOnTopOfTheDefault(t *testing.T) {
 	s := openTest(t)
 	ctx := context.Background()
 	id := billedClient(t, s, 1)
-	fifty := 50
-	if err := s.SetClientFree(ctx, id, nil, &fifty); err != nil {
-		t.Fatal(err)
-	}
-	q, err := s.StorageQuotaOf(ctx, id)
-	if err != nil || q.FreeMB != 50 || q.LimitBytes != 50*BytesPerMB {
-		t.Fatalf("own storage 50 MB: free %d, limit %d, err %v; want 50 MB", q.FreeMB, q.LimitBytes, err)
-	}
-	b, err := s.BillingFor(ctx, id)
-	if err != nil || b.FreeStorageMB != 50 || b.FreeStorageMBOwn == nil || *b.FreeStorageMBOwn != 50 {
-		t.Fatalf("billing with own storage: free %d, own %v, err %v", b.FreeStorageMB, b.FreeStorageMBOwn, err)
-	}
-	if err := s.SetClientFree(ctx, id, nil, nil); err != nil {
-		t.Fatal(err)
-	}
-	globalMB, _, err := s.GetStorageAllowance(ctx)
+	def, _, err := s.GetStorageAllowance(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := s.SetClientFree(ctx, id, 0, 49); err != nil {
+		t.Fatal(err)
+	}
+	q, err := s.StorageQuotaOf(ctx, id)
+	if err != nil || q.DefaultMB != def || q.BonusMB != 49 || q.LimitBytes != int64(def+49)*BytesPerMB {
+		t.Fatalf("bonus 49 MB: default %d, bonus %d, limit %d, err %v; want default %d, bonus 49, limit %d MB", q.DefaultMB, q.BonusMB, q.LimitBytes, err, def, def+49)
+	}
+	if err := s.SetClientFree(ctx, id, 0, 0); err != nil {
+		t.Fatal(err)
+	}
 	q, err = s.StorageQuotaOf(ctx, id)
-	if err != nil || q.FreeMB != globalMB || q.LimitBytes != int64(globalMB)*BytesPerMB {
-		t.Fatalf("cleared storage: free %d, limit %d, err %v; want the global %d MB", q.FreeMB, q.LimitBytes, err, globalMB)
+	if err != nil || q.LimitBytes != int64(def)*BytesPerMB {
+		t.Fatalf("cleared bonus: limit %d, err %v; want the default %d MB", q.LimitBytes, err, def)
 	}
 }
