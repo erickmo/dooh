@@ -55,3 +55,17 @@
   color: #92400e;
   font-size: 14px;
 }
+
+/* Clients list: the open arrow is quiet, and turns brand colour with the name on hover. */
+.clients-page .ui3-table td[data-kind='actions'] { color: var(--ui3-muted); }
+.clients-page .ui3-table__row-link:hover td[data-primary='true'],
+.clients-page .ui3-table__row-link:hover td[data-kind='actions'] { color: var(--ui3-primary); }
+
+@media (max-width: 639px) {
+  .clients-page .ui3-page-head__actions { width: 100%; }
+  .clients-page .ui3-page-head__actions > * { flex: 1; }
+}
+
+@media (max-width: 719px) {
+  .clients-page .ui3-table td { overflow-wrap: anywhere; }
+}

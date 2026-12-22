@@ -33,7 +33,7 @@ export function ListCard<T>({
   paging?: ListPaging
 }) {
   const shown: Column<T>[] = onRowClick
-    ? [...columns, { key: '_open', label: '', render: () => <Icon name="right" size={14} /> }]
+    ? [...columns, { key: '_open', label: '', kind: 'actions', render: () => <Icon name="right" size={14} /> }]
     : columns
   return (
     <Card className="ui3-card--flush">

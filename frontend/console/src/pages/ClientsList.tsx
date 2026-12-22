@@ -8,7 +8,7 @@ import NewClientDialog from './ClientNew';
 import { useDialogUrl } from '../data/dialogUrl';
 import { useListPage } from '../data/useListPage';
 import { useLoad } from '../data/useLoad';
-import { count, dash } from '../format';
+import { dash } from '../format';
 import type { Client } from '../types';
 
 // New client has its own address: ?dialog=new-client.
@@ -43,18 +43,18 @@ export default function ClientsList() {
   );
 
   return (
-    <div className="ui3-page">
+    <div className="ui3-page clients-page">
       <Breadcrumbs items={[{ label: 'Clients' }]} />
       <PageHeader
         title="Clients"
-        subtitle={clients.data ? count(clients.data.length, 'client', 'clients') : undefined}
+        count={clients.data?.length}
+        subtitle="A client is one customer. It signs in to its own dashboard and sees only its own screen groups and screens."
         actions={
           <Button onClick={() => open('new-client')}>
             <Icon name="plus" size={14} /> New client
           </Button>
         }
       />
-      <p className="ui3-muted">A client is one customer. It signs in to its own dashboard and sees only its own screen groups and screens.</p>
       {clients.data === undefined ? (
         <Panel>
           <LoadMessage state={clients} failText="Could not load clients." />
