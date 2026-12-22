@@ -9,12 +9,13 @@ import { Panel } from '../components/Panel';
 import { Button, Dialog, FormField, PageHeader, StatusBadge, TextInput } from '../kit';
 import { useDialogUrl } from '../data/dialogUrl';
 import { useLoad } from '../data/useLoad';
+import { zoneNames } from '../data/zones';
 import { count, dash } from '../format';
 import type { Client, ClientGroup, ClientToken, DashboardAddress, PromoSummary } from '../types';
 
 // The client page: a menu on the left, one pane on the right. Each pane has its own address: /clients/:id, /access, /share.
 // This parent loads the client once and hands it to the pane through the outlet context.
-// Forms live in popups. Each popup has its own address: ?dialog=edit-name, change-sign-in or turn-off.
+// Forms live in popups. Each popup has its own address: ?dialog=edit-client, change-sign-in or turn-off.
 export type ClientPaneContext = {
   client: Client;
   open: (name: string) => void;
@@ -101,7 +102,7 @@ export default function ClientDetail() {
         </div>
       )}
 
-      {c && dialog === 'edit-name' && <NameDialog client={c} onSaved={saved} onClose={close} />}
+      {c && dialog === 'edit-client' && <ClientDialog client={c} onSaved={saved} onClose={close} />}
       {c && dialog === 'change-sign-in' && <SignInDialog client={c} onSaved={saved} onClose={close} />}
       {c && dialog === 'turn-off' && (
         <ConfirmDialog
@@ -142,8 +143,8 @@ export function ClientOverview() {
       <Panel
         title="Client"
         extra={
-          <Button variant="secondary" size="small" onClick={() => open('edit-name')}>
-            Edit name
+          <Button variant="secondary" size="small" onClick={() => open('edit-client')}>
+            Edit client
           </Button>
         }
       >
@@ -413,24 +414,43 @@ export function ClientShare() {
   );
 }
 
-function NameDialog({ client, onSaved, onClose }: { client: Client; onSaved: () => void; onClose: () => void }) {
+// The client's name, sign-in email and time zone. Saving the email keeps the password; Change sign-in sets a new one.
+// A client with no sign-in yet has no email here, so the email is not sent.
+type ClientErrors = { name?: string; email?: string };
+
+function ClientDialog({ client, onSaved, onClose }: { client: Client; onSaved: () => void; onClose: () => void }) {
+  const hasSignIn = client.email !== '';
   const [name, setName] = useState(client.name);
-  const [error, setError] = useState<string>();
+  const [email, setEmail] = useState(client.email);
+  const [zone, setZone] = useState(client.time_zone);
+  const [errors, setErrors] = useState<ClientErrors>({});
+  const [formError, setFormError] = useState<string>();
   const [busy, setBusy] = useState(false);
+
+  const names = zoneNames();
+  const zones = zone && !names.includes(zone) ? [zone, ...names] : names;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!name.trim()) {
-      setError('Give the client a name.');
+    const next: ClientErrors = {};
+    if (!name.trim()) next.name = 'Give the client a name.';
+    if (hasSignIn && !email.trim()) next.email = 'Enter the sign-in email.';
+    if (next.name || next.email) {
+      setErrors(next);
       return;
     }
+    const body: { name: string; time_zone: string; email?: string } = { name: name.trim(), time_zone: zone };
+    if (hasSignIn) body.email = email.trim();
     setBusy(true);
-    setError(undefined);
+    setErrors({});
+    setFormError(undefined);
     try {
-      await api('PUT', `/console/clients/${client.id}`, { name: name.trim(), active: client.active });
+      await api('PUT', `/console/clients/${client.id}`, body);
       onSaved();
     } catch (err) {
-      setError(errorText(err));
+      // 409 means another sign-in already uses this email, so it is an email problem.
+      if (err instanceof ApiError && err.status === 409) setErrors({ email: errorText(err) });
+      else setFormError(errorText(err));
       setBusy(false);
     }
   }
@@ -438,30 +458,70 @@ function NameDialog({ client, onSaved, onClose }: { client: Client; onSaved: () 
   return (
     <Dialog
       open
-      title="Edit name"
+      title="Edit client"
       onClose={onClose}
       footer={
         <>
           <Button variant="secondary" data-cancel onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form="name-form" busy={busy}>
-            Save name
+          <Button type="submit" form="client-form" busy={busy}>
+            Save client
           </Button>
         </>
       }
     >
-      <p className="ui3-muted">The client's display name.</p>
-      <form id="name-form" onSubmit={onSubmit} noValidate className="mt-3">
-        <FormField id="client-name" label="Name" error={error}>
+      <p className="ui3-muted">Changing the email does not change the password. Change sign-in sets a new password.</p>
+      {formError && (
+        <p role="alert" className="ui3-error-box mt-3">
+          {formError}
+        </p>
+      )}
+      <form id="client-form" onSubmit={onSubmit} noValidate className="mt-3 grid gap-4">
+        <FormField id="client-name" label="Name" error={errors.name}>
           <TextInput
             id="client-name"
+            invalid={!!errors.name}
             value={name}
             onChange={(e) => {
               setName(e.target.value);
-              setError(undefined);
+              setErrors({});
+              setFormError(undefined);
             }}
           />
+        </FormField>
+        <FormField
+          id="client-email"
+          label="Sign-in email"
+          error={errors.email}
+          help={hasSignIn ? undefined : 'This client has no sign-in yet. Create one under Sign-in and access.'}
+        >
+          <TextInput
+            id="client-email"
+            type="email"
+            autoComplete="off"
+            disabled={!hasSignIn}
+            invalid={!!errors.email}
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setErrors({});
+              setFormError(undefined);
+            }}
+          />
+        </FormField>
+        <FormField
+          id="client-zone"
+          label="Time zone"
+          help="Changing the time zone moves this client's screen dates and the 'today' count."
+        >
+          <select id="client-zone" className="ui3-input" value={zone} onChange={(e) => setZone(e.target.value)}>
+            {zones.map((z) => (
+              <option key={z} value={z}>
+                {z}
+              </option>
+            ))}
+          </select>
         </FormField>
       </form>
     </Dialog>

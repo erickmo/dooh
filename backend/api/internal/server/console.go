@@ -40,13 +40,21 @@ func checkName(name string) string {
 	return ""
 }
 
+// checkEmail checks a cleaned email. It returns a message for the problem, or "".
+func checkEmail(email string) string {
+	if len(email) < 3 || len(email) > 190 || !strings.Contains(email, "@") {
+		return "Enter a valid email address."
+	}
+	return ""
+}
+
 // checkSignIn tidies the email and checks it with the password. It returns a message for the first problem, or "".
 func checkSignIn(email *string, password string) string {
 	*email = cleanEmail(*email)
-	switch {
-	case len(*email) < 3 || len(*email) > 190 || !strings.Contains(*email, "@"):
-		return "Enter a valid email address."
-	case len(password) < 8 || len(password) > 200:
+	if msg := checkEmail(*email); msg != "" {
+		return msg
+	}
+	if len(password) < 8 || len(password) > 200 {
 		return "The password must be 8 to 200 characters."
 	}
 	return ""
@@ -108,7 +116,9 @@ func (s *Server) getClient(w http.ResponseWriter, r *http.Request) {
 	s.reloadClient(w, r, id, http.StatusOK)
 }
 
-// updateClient changes the name and switches the client on or off. Off takes effect on the next request.
+// updateClient changes the name, the on or off switch, the time zone and the sign-in email. A field left out keeps its
+// value, so a request with only the switch changes only the switch. Off takes effect on the next request.
+// The email changes only when the client already has a sign-in; the password is set by reset-password.
 func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -119,18 +129,48 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Name   string `json:"name"`
-		Active bool   `json:"active"`
+		Name     *string `json:"name"`
+		Active   *bool   `json:"active"`
+		TimeZone *string `json:"time_zone"`
+		Email    *string `json:"email"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	in.Name = strings.TrimSpace(in.Name)
-	if msg := checkName(in.Name); msg != "" {
-		writeError(w, http.StatusUnprocessableEntity, msg)
-		return
+	name, active, zone, email := c.Name, c.Active, c.TimeZone, c.Email
+	if in.Name != nil {
+		name = strings.TrimSpace(*in.Name)
+		if msg := checkName(name); msg != "" {
+			writeError(w, http.StatusUnprocessableEntity, msg)
+			return
+		}
 	}
-	if err := s.store.UpdateClient(r.Context(), c.ID, in.Name, in.Active); err != nil {
+	if in.Active != nil {
+		active = *in.Active
+	}
+	if in.TimeZone != nil {
+		zone = *in.TimeZone
+		if !validTimeZone(zone) {
+			writeError(w, http.StatusUnprocessableEntity, "Pick a time zone from the list.")
+			return
+		}
+	}
+	if in.Email != nil && cleanEmail(*in.Email) != c.Email {
+		email = cleanEmail(*in.Email)
+		if msg := checkEmail(email); msg != "" {
+			writeError(w, http.StatusUnprocessableEntity, msg)
+			return
+		}
+	}
+	err = s.store.SaveClient(r.Context(), c.ID, name, active, zone, email)
+	switch {
+	case errors.Is(err, store.ErrEmailTaken):
+		writeError(w, http.StatusConflict, "That email is already used by another sign-in.")
+		return
+	case errors.Is(err, store.ErrNoSignIn):
+		writeError(w, http.StatusUnprocessableEntity, "This client has no sign-in yet. Use Change sign-in to create one.")
+		return
+	case err != nil:
 		s.fail(w, err)
 		return
 	}

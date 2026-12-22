@@ -126,7 +126,7 @@ The app becomes a service for many clients. Each client manages its own screen g
 
 **Routes (new or changed)**
 - `POST /api/login` with email and password. Returns a sign-in token and the user's role (developer or client). Replaces the old `/api/admin/login`.
-- Developer only: `GET` and `POST /api/console/clients`. `GET`, `PUT` (name, on or off) and `POST /api/console/clients/{id}/reset-password` (sets the sign-in email and a new password; creates the sign-in if the client has none).
+- Developer only: `GET` and `POST /api/console/clients`. `GET`, `PUT` (name, on or off, time zone, sign-in email; a field left out keeps its value; the email changes the address only, not the password, and needs an existing sign-in) and `POST /api/console/clients/{id}/reset-password` (sets the sign-in email and a new password; creates the sign-in if the client has none).
 - Developer only: `GET` and `PUT /api/console/dashboard-address` (body `{"address": "..."}`): the client dashboard web address. The console shows it when a client is made and on the Dashboard page. Only `http` or `https` with a host name, at most 200 characters, no user name or password. Empty clears it. Stored in the one-row table `dashboard_settings`.
 - `GET /api/console/clients` and `GET /api/console/clients/{id}`: the client object has `group_count` (screen groups, replaces `connection_count`) and `screen_count`.
 - Client: the existing `/api/admin/...` routes, now limited to the client's own screen groups, screens and API tokens. The old `/api/admin/login` is replaced by `POST /api/login`.

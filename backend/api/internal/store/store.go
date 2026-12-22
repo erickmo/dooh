@@ -19,6 +19,8 @@ var (
 	ErrNotFound   = errors.New("not found")
 	ErrEmailTaken = errors.New("email already used")
 	ErrInUse      = errors.New("still in use")
+	// ErrNoSignIn means the client has no sign-in yet, so an email cannot be set without a password.
+	ErrNoSignIn = errors.New("client has no sign-in")
 )
 
 type Store struct {
@@ -862,6 +864,47 @@ func (s *Store) CreateClient(ctx context.Context, name, email, passwordHash stri
 func (s *Store) UpdateClient(ctx context.Context, id int64, name string, active bool) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE clients SET name = ?, active = ? WHERE id = ?`, name, active, id)
 	return err
+}
+
+// SaveClient saves the client's name, on or off switch, time zone and sign-in email. All of it commits together,
+// so a taken email leaves the name and zone as they were.
+func (s *Store) SaveClient(ctx context.Context, id int64, name string, active bool, zone, email string) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE clients SET name = ?, active = ?, time_zone = ? WHERE id = ?`, name, active, zone, id); err != nil {
+			return err
+		}
+		return changeOwnerEmail(ctx, tx, id, email)
+	})
+}
+
+// changeOwnerEmail sets the owner's sign-in email and keeps the password. The developer makes the change, so the new
+// email counts as confirmed, open confirm links stop, and a reset link sent to the old email stops too.
+func changeOwnerEmail(ctx context.Context, tx *sql.Tx, clientID int64, email string) error {
+	var id int64
+	var current string
+	err := tx.QueryRowContext(ctx, `SELECT id, email FROM users WHERE client_id = ? AND client_role = 'owner' ORDER BY id LIMIT 1 FOR UPDATE`, clientID).Scan(&id, &current)
+	if errors.Is(err, sql.ErrNoRows) {
+		if email == "" {
+			return nil
+		}
+		return ErrNoSignIn
+	}
+	if err != nil {
+		return err
+	}
+	if email == current {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET email = ?, email_verified = 1 WHERE id = ?`, email, id); err != nil {
+		if hasMySQLError(err, 1062) {
+			return ErrEmailTaken
+		}
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE email_checks SET used_at = NOW(3) WHERE user_id = ? AND used_at IS NULL`, id); err != nil {
+		return err
+	}
+	return closePasswordResets(ctx, tx, id)
 }
 
 // SetClientLogin sets the client's sign-in email and password. It creates the sign-in when there is none.
