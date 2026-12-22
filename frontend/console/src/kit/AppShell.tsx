@@ -124,7 +124,7 @@ export function AppShell({ brandName, brand, nav, crumbs, userName, onLogout, se
       <div className="ui3-brand">{brand}</div>
       {links(onNavigate)}
       <div className="ui3-sidebar__foot">
-        <div className="ui3-sidebar__user">
+        <div className="ui3-sidebar__user" title={userName}>
           <span className="ui3-avatar" aria-hidden="true">
             {initial}
           </span>

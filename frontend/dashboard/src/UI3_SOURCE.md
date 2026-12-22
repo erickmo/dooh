@@ -21,5 +21,6 @@ Local changes (do not overwrite them on sync):
 - components/AuthLayout.tsx uses the UI3 login card (ui3-login classes), with this app's text (eyebrow, pitch and sign-in line on every sign-in page). No demo hint, no robot mark.
 - Router: react-router (BrowserRouter basename from BASE_URL).
 - kit/styles.css sidebar, 2026-12-22 loop iteration 1: brand and group label and user row aligned to 18px left edge; group label muted colour; footer user row is a plain line (no box). Same change in console kit.
+- kit/styles.css and kit/AppShell.tsx sidebar, 2026-12-22 loop iteration 2: folded group separators, full-width folded brand line, no folded active bar, hover slate-100, drawer rows h-10; kit/AppShell.tsx user row has title={userName} (name tooltip). Same change in console kit.
 
 To sync later: diff the same paths against a newer ui3 commit, copy the changed kit files, then re-apply the local changes above.
