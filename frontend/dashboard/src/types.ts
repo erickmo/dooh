@@ -21,6 +21,7 @@ export type Group = {
   qr_enabled: boolean
   qr_url: string
   event: string
+  youtube_sound: boolean // promos' YouTube videos play with sound on every screen of the group
   screen_count: number
   content_count: number
   created_at: string
@@ -102,6 +103,7 @@ export type Content = {
   show_until: string
   // promo only: the picture is a video (MP4 or WebM), not an image
   video: boolean
+  youtube_id: string // the video ID of the promo's YouTube link, "" for none
   // banner only: the text under the label (the label is name)
   caption: string
   banner_format: BannerFormat | ''

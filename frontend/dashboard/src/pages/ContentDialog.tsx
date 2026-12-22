@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { CalendarDays, ImageIcon, LayoutGrid, Megaphone, Monitor, ShoppingBag, Tag, Type } from 'lucide-react'
+import { CalendarDays, ImageIcon, LayoutGrid, Megaphone, Monitor, ShoppingBag, Play, Tag, Type } from 'lucide-react'
 import FileDropzone from '../components/FileDropzone'
 import CdDateTimeField from '../components/CdDateTimeField'
 import Switch from '../components/Switch'
@@ -39,6 +39,7 @@ type Draft = {
   caption: string
   banner_format: BannerFormat
   banner_position: BannerPosition
+  youtube_url: string // a YouTube link: the video plays in place of the picture (promo only)
 }
 
 // The days of the week, in the order the server reads them (Monday first).
@@ -86,6 +87,7 @@ function startDraft(c: Content | undefined): Draft {
       caption: '',
       banner_format: 'strip',
       banner_position: 'bottom',
+      youtube_url: '',
     }
   }
   return {
@@ -107,6 +109,7 @@ function startDraft(c: Content | undefined): Draft {
     caption: c.caption ?? '',
     banner_format: c.banner_format || 'full',
     banner_position: c.banner_position || 'bottom',
+    youtube_url: c.youtube_id ? 'https://www.youtube.com/watch?v=' + c.youtube_id : '',
   }
 }
 
@@ -206,6 +209,7 @@ export default function ContentDialog({
       form.set('show_from', draft.show_from || '00:00')
       form.set('show_until', draft.show_until || '24:00')
       form.set('discount_percent', draft.discount_percent.trim())
+      form.set('youtube_url', draft.youtube_url.trim())
       if (picture) form.set('picture', picture)
     }
     try {
@@ -433,6 +437,14 @@ export default function ContentDialog({
                   currentLabel={content ? t('Picture in use now') : undefined}
                 />
               </>,
+            )}
+
+            {section(<Play size={16} />, t('YouTube video (optional)'),
+              <div className={grid}>
+                <FormField id="ct-youtube" label={t('YouTube link')} span={2} help={t('Paste a YouTube video link. The video plays on the screen in place of the picture, from start to end. If it cannot play, the picture shows. Leave empty to show the picture only.')}>
+                  <TextInput id="ct-youtube" type="url" inputMode="url" placeholder="https://www.youtube.com/watch?v=" value={draft.youtube_url} onChange={(e) => set('youtube_url', e.target.value)} />
+                </FormField>
+              </div>,
             )}
           </>
         )}

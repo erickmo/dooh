@@ -609,6 +609,7 @@ type groupDTO struct {
 	QREnabled       bool      `json:"qr_enabled"`
 	QRURL           string    `json:"qr_url"` // the link the QR code opens, "" when none
 	Event           string    `json:"event"`
+	YouTubeSound    bool      `json:"youtube_sound"` // promos' YouTube videos play with sound on every screen
 	ScreenCount     int       `json:"screen_count"`
 	ContentCount    int       `json:"content_count"`
 	CreatedAt       time.Time `json:"created_at"`
@@ -620,7 +621,7 @@ func toGroupDTO(g store.Group) groupDTO {
 		ID: g.ID, Name: g.Name, Template: g.Template, SlideSeconds: g.SlideSeconds, RefreshSeconds: g.RefreshSeconds,
 		ItemsPerPage: g.ItemsPerPage, News: g.News, Color: g.Color, Logo: g.LogoKey != "",
 		BackgroundColor: g.BackgroundColor, FooterTextColor: g.FooterTextColor, LogoSide: g.LogoSide,
-		SplitLeft: g.SplitLeft, SplitRight: g.SplitRight, SplitThird: g.SplitThird, QREnabled: g.QREnabled, QRURL: g.QRURL, Event: g.Event,
+		SplitLeft: g.SplitLeft, SplitRight: g.SplitRight, SplitThird: g.SplitThird, QREnabled: g.QREnabled, QRURL: g.QRURL, Event: g.Event, YouTubeSound: g.YouTubeSound,
 		ScreenCount: g.ScreenCount, ContentCount: g.ContentCount,
 		CreatedAt: g.CreatedAt, UpdatedAt: g.UpdatedAt,
 	}
@@ -644,6 +645,7 @@ type groupInput struct {
 	QREnabled       bool   `json:"qr_enabled"`
 	QRURL           string `json:"qr_url"`
 	Event           string `json:"event"`
+	YouTubeSound    bool   `json:"youtube_sound"`
 }
 
 // checkGroup tidies the group form and returns a message for the first problem, or "".
@@ -768,7 +770,7 @@ func (s *Server) createGroup(w http.ResponseWriter, r *http.Request) {
 		ClientID: clientID(r), Name: in.Name, Template: in.Template,
 		SlideSeconds: in.SlideSeconds, RefreshSeconds: in.RefreshSeconds, ItemsPerPage: in.ItemsPerPage,
 		News: in.News, Color: in.Color, BackgroundColor: in.BackgroundColor, FooterTextColor: in.FooterTextColor, LogoSide: in.LogoSide, SplitLeft: in.SplitLeft, SplitRight: in.SplitRight, SplitThird: in.SplitThird,
-		QREnabled: in.QREnabled, QRURL: in.QRURL, Event: in.Event,
+		QREnabled: in.QREnabled, QRURL: in.QRURL, Event: in.Event, YouTubeSound: in.YouTubeSound,
 	}
 	if err := s.store.SaveGroup(r.Context(), &g); err != nil {
 		s.fail(w, err)
@@ -798,7 +800,7 @@ func (s *Server) updateGroup(w http.ResponseWriter, r *http.Request) {
 	in := groupInput{
 		Name: g.Name, Template: g.Template, SlideSeconds: g.SlideSeconds, RefreshSeconds: g.RefreshSeconds, ItemsPerPage: g.ItemsPerPage,
 		News: g.News, Color: g.Color, BackgroundColor: g.BackgroundColor, FooterTextColor: g.FooterTextColor, LogoSide: g.LogoSide, SplitLeft: g.SplitLeft, SplitRight: g.SplitRight, SplitThird: g.SplitThird,
-		QREnabled: g.QREnabled, QRURL: g.QRURL, Event: g.Event,
+		QREnabled: g.QREnabled, QRURL: g.QRURL, Event: g.Event, YouTubeSound: g.YouTubeSound,
 	}
 	if !decode(w, r, &in) {
 		return
@@ -811,6 +813,7 @@ func (s *Server) updateGroup(w http.ResponseWriter, r *http.Request) {
 	g.News, g.Color, g.SplitLeft, g.SplitRight, g.SplitThird = in.News, in.Color, in.SplitLeft, in.SplitRight, in.SplitThird
 	g.BackgroundColor, g.FooterTextColor, g.LogoSide = in.BackgroundColor, in.FooterTextColor, in.LogoSide
 	g.QREnabled, g.QRURL, g.Event = in.QREnabled, in.QRURL, in.Event
+	g.YouTubeSound = in.YouTubeSound
 	if err := s.store.SaveGroup(r.Context(), &g); err != nil {
 		s.fail(w, err)
 		return
@@ -1368,6 +1371,7 @@ type contentDTO struct {
 	ShowUntil       string    `json:"show_until"`        // HH:MM in the client's zone; 24:00 is the end of the day
 	Picture         string    `json:"picture,omitempty"` // only in a screen's promo list: the picture path on that screen's address
 	Video           bool      `json:"video"`             // the picture is a video (MP4 or WebM), not an image
+	YouTubeID       string    `json:"youtube_id"`        // the video ID of the YouTube link, "" for none; it plays in place of the picture
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
 }
@@ -1380,6 +1384,7 @@ func toContentDTO(c store.Content) contentDTO {
 		DiscountPercent: c.DiscountPercent, BannerFormat: c.BannerFormat, BannerPosition: c.BannerPosition,
 		ShowDays: daysText(c.ShowDays), ShowFrom: clockText(c.ShowFrom), ShowUntil: clockText(c.ShowUntil),
 		Video:     c.PictureIsVideo,
+		YouTubeID: c.YouTubeID,
 		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
 }
@@ -1747,6 +1752,17 @@ func readContentForm(c *store.Content, form url.Values, create bool) string {
 		}
 		c.DiscountPercent = p
 	}
+	// a YouTube link plays in place of the picture, for a promo only. The link is checked and only its video ID is kept.
+	if v, ok := sent("youtube_url"); ok {
+		id, msg := youtubeID(v)
+		if msg != "" {
+			return msg
+		}
+		c.YouTubeID = id
+	}
+	if c.Kind == "banner" && c.YouTubeID != "" {
+		return "A banner has no YouTube link. Leave out youtube_url."
+	}
 	if v, ok := sent("show_time"); ok {
 		switch v {
 		case "true", "1":
@@ -1891,7 +1907,7 @@ func (s *Server) screenConfig(w http.ResponseWriter, r *http.Request) {
 		"name": st.Name, "template": st.Template, "width": st.Width, "height": st.Height,
 		"slide_seconds": st.SlideSeconds, "refresh_seconds": st.RefreshSeconds, "items_per_page": st.ItemsPerPage,
 		"logo": logo, "news": newsLines(st.News), "accent": st.Color, "background": st.BackgroundColor, "footer_text": st.FooterTextColor, "logo_side": st.LogoSide, "split": sectionPicks(st.Template, st.SplitLeft, st.SplitRight, st.SplitThird),
-		"qr": qr, "event": st.Event,
+		"qr": qr, "event": st.Event, "youtube_sound": st.YouTubeSound,
 	})
 }
 

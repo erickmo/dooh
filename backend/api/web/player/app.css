@@ -1061,3 +1061,6 @@ html, body { margin:0; height:100%; background:#000; overflow:hidden; font-famil
 .stage.ev-independence { --accent:#dc2626; --ev-a:#dc2626; --ev-b:#2563eb; }
 .stage.ev-double-date { --accent:#7c3aed; --ev-a:#7c3aed; --ev-b:#f97316; }
 .stage.ev-chinese-new-year { --accent:#b91c1c; --ev-a:#b91c1c; --ev-b:#facc15; }
+/* a promo's YouTube video fills its picture box (see setupYouTube in app.js) */
+.yt-slot { position:relative; width:100%; height:100%; }
+.yt-slot iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }

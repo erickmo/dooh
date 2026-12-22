@@ -74,6 +74,7 @@ type Group struct {
 	QREnabled       bool   // a QR code shows on every screen of the group
 	QRURL           string // the link the QR code opens, "" when none
 	Event           string // a special event's look for every screen of the group, "" for none
+	YouTubeSound    bool   // the YouTube videos of the group's promos play with sound on every screen
 	ScreenCount     int
 	ContentCount    int
 	CreatedAt       time.Time
@@ -129,6 +130,7 @@ type Screen struct {
 	QREnabled       bool
 	QRURL           string
 	Event           string
+	YouTubeSound    bool
 	Key             string
 	ContentCount    int
 	CreatedAt       time.Time
@@ -158,7 +160,8 @@ type Content struct {
 	ShowFrom        int    // minutes after midnight it starts to show, in the client's zone
 	ShowUntil       int    // minutes after midnight it stops showing; DayMinutes for the end of the day
 	PictureKey      string
-	PictureIsVideo  bool // the picture is an MP4 or WebM video (a promo only)
+	PictureIsVideo  bool   // the picture is an MP4 or WebM video (a promo only)
+	YouTubeID       string // the video ID of a YouTube link that plays in place of the picture; "" for none
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 }
@@ -298,6 +301,7 @@ var schema = []string{
 	`ALTER TABLE screen_groups ADD COLUMN IF NOT EXISTS qr_enabled BOOLEAN NOT NULL DEFAULT FALSE`,
 	`ALTER TABLE screen_groups ADD COLUMN IF NOT EXISTS qr_url VARCHAR(500) NOT NULL DEFAULT ''`,
 	`ALTER TABLE screen_groups ADD COLUMN IF NOT EXISTS event VARCHAR(20) NOT NULL DEFAULT ''`,
+	`ALTER TABLE screen_groups ADD COLUMN IF NOT EXISTS youtube_sound BOOLEAN NOT NULL DEFAULT FALSE`,
 	// The group foreign key is added in Migrate, after old screens get their group.
 	`CREATE TABLE IF NOT EXISTS screens (
 		id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -412,6 +416,7 @@ var schema = []string{
 	// older databases kept the picture bytes in contents; dropPictureBlob removes that column once every picture is in storage
 	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS picture_key VARCHAR(255) NULL`,
 	`ALTER TABLE contents ADD INDEX IF NOT EXISTS ix_content_picture (picture_key)`,
+	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS youtube_id VARCHAR(11) NOT NULL DEFAULT ''`,
 	// sections are the parts of a screen group; deleting the group deletes them. A promo with section 0 is in none.
 	`CREATE TABLE IF NOT EXISTS sections (
 		id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -961,11 +966,11 @@ func (s *Store) SetClientLogin(ctx context.Context, clientID int64, email, passw
 
 // ---- screen groups (always inside one client) ----
 
-const groupSelect = `SELECT g.id, g.client_id, g.name, g.template, g.slide_seconds, g.refresh_seconds, g.items_per_page, g.news, g.color, g.background_color, g.footer_text_color, g.logo_side, g.logo_key, g.split_left, g.split_right, g.split_third, g.qr_enabled, g.qr_url, g.event, (SELECT COUNT(*) FROM screens s WHERE s.group_id = g.id), (SELECT COUNT(*) FROM contents k WHERE k.group_id = g.id), g.created_at, g.updated_at FROM screen_groups g`
+const groupSelect = `SELECT g.id, g.client_id, g.name, g.template, g.slide_seconds, g.refresh_seconds, g.items_per_page, g.news, g.color, g.background_color, g.footer_text_color, g.logo_side, g.logo_key, g.split_left, g.split_right, g.split_third, g.qr_enabled, g.qr_url, g.event, g.youtube_sound, (SELECT COUNT(*) FROM screens s WHERE s.group_id = g.id), (SELECT COUNT(*) FROM contents k WHERE k.group_id = g.id), g.created_at, g.updated_at FROM screen_groups g`
 
 func scanGroup(row scanner) (Group, error) {
 	var g Group
-	err := row.Scan(&g.ID, &g.ClientID, &g.Name, &g.Template, &g.SlideSeconds, &g.RefreshSeconds, &g.ItemsPerPage, &g.News, &g.Color, &g.BackgroundColor, &g.FooterTextColor, &g.LogoSide, &g.LogoKey, &g.SplitLeft, &g.SplitRight, &g.SplitThird, &g.QREnabled, &g.QRURL, &g.Event, &g.ScreenCount, &g.ContentCount, &g.CreatedAt, &g.UpdatedAt)
+	err := row.Scan(&g.ID, &g.ClientID, &g.Name, &g.Template, &g.SlideSeconds, &g.RefreshSeconds, &g.ItemsPerPage, &g.News, &g.Color, &g.BackgroundColor, &g.FooterTextColor, &g.LogoSide, &g.LogoKey, &g.SplitLeft, &g.SplitRight, &g.SplitThird, &g.QREnabled, &g.QRURL, &g.Event, &g.YouTubeSound, &g.ScreenCount, &g.ContentCount, &g.CreatedAt, &g.UpdatedAt)
 	return g, err
 }
 
@@ -996,8 +1001,8 @@ func (s *Store) GetGroup(ctx context.Context, clientID, id int64) (Group, error)
 func (s *Store) SaveGroup(ctx context.Context, g *Group) error {
 	if g.ID == 0 {
 		res, err := s.db.ExecContext(ctx,
-			`INSERT INTO screen_groups (client_id, name, template, slide_seconds, refresh_seconds, items_per_page, news, color, background_color, footer_text_color, logo_side, split_left, split_right, split_third, qr_enabled, qr_url, event) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			g.ClientID, g.Name, g.Template, g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage, g.News, g.Color, g.BackgroundColor, g.FooterTextColor, g.LogoSide, g.SplitLeft, g.SplitRight, g.SplitThird, g.QREnabled, g.QRURL, g.Event)
+			`INSERT INTO screen_groups (client_id, name, template, slide_seconds, refresh_seconds, items_per_page, news, color, background_color, footer_text_color, logo_side, split_left, split_right, split_third, qr_enabled, qr_url, event, youtube_sound) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			g.ClientID, g.Name, g.Template, g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage, g.News, g.Color, g.BackgroundColor, g.FooterTextColor, g.LogoSide, g.SplitLeft, g.SplitRight, g.SplitThird, g.QREnabled, g.QRURL, g.Event, g.YouTubeSound)
 		if err != nil {
 			return err
 		}
@@ -1006,8 +1011,8 @@ func (s *Store) SaveGroup(ctx context.Context, g *Group) error {
 	}
 	// the logo is not written here: SetGroupLogo owns it
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE screen_groups SET name = ?, template = ?, slide_seconds = ?, refresh_seconds = ?, items_per_page = ?, news = ?, color = ?, background_color = ?, footer_text_color = ?, logo_side = ?, split_left = ?, split_right = ?, split_third = ?, qr_enabled = ?, qr_url = ?, event = ? WHERE id = ? AND client_id = ?`,
-		g.Name, g.Template, g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage, g.News, g.Color, g.BackgroundColor, g.FooterTextColor, g.LogoSide, g.SplitLeft, g.SplitRight, g.SplitThird, g.QREnabled, g.QRURL, g.Event, g.ID, g.ClientID)
+		`UPDATE screen_groups SET name = ?, template = ?, slide_seconds = ?, refresh_seconds = ?, items_per_page = ?, news = ?, color = ?, background_color = ?, footer_text_color = ?, logo_side = ?, split_left = ?, split_right = ?, split_third = ?, qr_enabled = ?, qr_url = ?, event = ?, youtube_sound = ? WHERE id = ? AND client_id = ?`,
+		g.Name, g.Template, g.SlideSeconds, g.RefreshSeconds, g.ItemsPerPage, g.News, g.Color, g.BackgroundColor, g.FooterTextColor, g.LogoSide, g.SplitLeft, g.SplitRight, g.SplitThird, g.QREnabled, g.QRURL, g.Event, g.YouTubeSound, g.ID, g.ClientID)
 	return err
 }
 
@@ -1084,7 +1089,7 @@ s.template, s.slide_seconds, s.refresh_seconds, s.items_per_page,
 IF(s.use_group_settings, g.template, s.template), IF(s.use_group_settings, g.slide_seconds, s.slide_seconds),
 IF(s.use_group_settings, g.refresh_seconds, s.refresh_seconds), IF(s.use_group_settings, g.items_per_page, s.items_per_page),
 s.screen_key, (SELECT COUNT(*) FROM contents k WHERE k.group_id = s.group_id), s.created_at, s.updated_at, s.shown_section_id,
-g.news, g.color, g.background_color, g.footer_text_color, g.logo_side, g.logo_key, g.split_left, g.split_right, g.split_third, g.qr_enabled, g.qr_url, g.event,
+g.news, g.color, g.background_color, g.footer_text_color, g.logo_side, g.logo_key, g.split_left, g.split_right, g.split_third, g.qr_enabled, g.qr_url, g.event, g.youtube_sound,
 (cl.billed = 0 OR COALESCE(s.paid_until > NOW(3), FALSE)), s.last_seen_at
 FROM screens s JOIN screen_groups g ON g.id = s.group_id JOIN clients cl ON cl.id = s.client_id`
 
@@ -1093,7 +1098,7 @@ func scanScreen(row scanner) (Screen, error) {
 	err := row.Scan(&st.ID, &st.ClientID, &st.ClientActive, &st.ClientTimeZone, &st.Name, &st.Width, &st.Height, &st.GroupID, &st.GroupName, &st.UseGroupSettings,
 		&st.OwnTemplate, &st.OwnSlideSeconds, &st.OwnRefreshSeconds, &st.OwnItemsPerPage,
 		&st.Template, &st.SlideSeconds, &st.RefreshSeconds, &st.ItemsPerPage, &st.Key, &st.ContentCount, &st.CreatedAt, &st.UpdatedAt, &st.ShownSectionID,
-		&st.News, &st.Color, &st.BackgroundColor, &st.FooterTextColor, &st.LogoSide, &st.LogoKey, &st.SplitLeft, &st.SplitRight, &st.SplitThird, &st.QREnabled, &st.QRURL, &st.Event, &st.Paid, &st.LastSeenAt)
+		&st.News, &st.Color, &st.BackgroundColor, &st.FooterTextColor, &st.LogoSide, &st.LogoKey, &st.SplitLeft, &st.SplitRight, &st.SplitThird, &st.QREnabled, &st.QRURL, &st.Event, &st.YouTubeSound, &st.Paid, &st.LastSeenAt)
 	return st, err
 }
 
@@ -1181,11 +1186,11 @@ func (s *Store) CountScreensByTemplate(ctx context.Context, clientID int64) (map
 // ---- contents (a screen group's promo slides, shown on every screen in the group) ----
 
 // contentSelect leaves out the picture itself, which is in storage. The picture key is included.
-const contentSelect = `SELECT k.id, k.group_id, k.section_id, k.kind, k.name, k.promo_title, k.caption, k.price, k.old_price, k.currency, k.promo_start, k.promo_end, k.show_time, k.time_zone, k.discount_percent, k.banner_format, k.banner_position, k.show_days, k.show_from, k.show_until, COALESCE(k.picture_key, ''), (k.picture_type LIKE 'video/%'), k.created_at, k.updated_at FROM contents k`
+const contentSelect = `SELECT k.id, k.group_id, k.section_id, k.kind, k.name, k.promo_title, k.caption, k.price, k.old_price, k.currency, k.promo_start, k.promo_end, k.show_time, k.time_zone, k.discount_percent, k.banner_format, k.banner_position, k.show_days, k.show_from, k.show_until, COALESCE(k.picture_key, ''), (k.picture_type LIKE 'video/%'), k.youtube_id, k.created_at, k.updated_at FROM contents k`
 
 func scanContent(row scanner) (Content, error) {
 	var c Content
-	err := row.Scan(&c.ID, &c.GroupID, &c.SectionID, &c.Kind, &c.Name, &c.PromoTitle, &c.Caption, &c.Price, &c.OldPrice, &c.Currency, &c.PromoStart, &c.PromoEnd, &c.ShowTime, &c.TimeZone, &c.DiscountPercent, &c.BannerFormat, &c.BannerPosition, &c.ShowDays, &c.ShowFrom, &c.ShowUntil, &c.PictureKey, &c.PictureIsVideo, &c.CreatedAt, &c.UpdatedAt)
+	err := row.Scan(&c.ID, &c.GroupID, &c.SectionID, &c.Kind, &c.Name, &c.PromoTitle, &c.Caption, &c.Price, &c.OldPrice, &c.Currency, &c.PromoStart, &c.PromoEnd, &c.ShowTime, &c.TimeZone, &c.DiscountPercent, &c.BannerFormat, &c.BannerPosition, &c.ShowDays, &c.ShowFrom, &c.ShowUntil, &c.PictureKey, &c.PictureIsVideo, &c.YouTubeID, &c.CreatedAt, &c.UpdatedAt)
 	return c, err
 }
 
@@ -1223,8 +1228,8 @@ func (s *Store) SaveContent(ctx context.Context, c *Content, pic *Picture) (stri
 	}
 	if c.ID == 0 {
 		res, err := s.db.ExecContext(ctx,
-			`INSERT INTO contents (group_id, section_id, kind, name, promo_title, caption, price, old_price, currency, promo_start, promo_end, show_time, time_zone, discount_percent, banner_format, banner_position, show_days, show_from, show_until, picture_type, picture_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, ''), ?)`,
-			c.GroupID, c.SectionID, c.Kind, c.Name, c.PromoTitle, c.Caption, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.ShowTime, c.TimeZone, c.DiscountPercent, c.BannerFormat, c.BannerPosition, c.ShowDays, c.ShowFrom, c.ShowUntil, picType, picKey)
+			`INSERT INTO contents (group_id, section_id, kind, name, promo_title, caption, price, old_price, currency, promo_start, promo_end, show_time, time_zone, discount_percent, banner_format, banner_position, show_days, show_from, show_until, picture_type, picture_key, youtube_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, ''), ?, ?)`,
+			c.GroupID, c.SectionID, c.Kind, c.Name, c.PromoTitle, c.Caption, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.ShowTime, c.TimeZone, c.DiscountPercent, c.BannerFormat, c.BannerPosition, c.ShowDays, c.ShowFrom, c.ShowUntil, picType, picKey, c.YouTubeID)
 		if err != nil {
 			return "", err
 		}
@@ -1238,8 +1243,8 @@ func (s *Store) SaveContent(ctx context.Context, c *Content, pic *Picture) (stri
 			return notFound(err)
 		}
 		_, err = tx.ExecContext(ctx,
-			`UPDATE contents SET section_id = ?, name = ?, promo_title = ?, caption = ?, price = ?, old_price = ?, currency = ?, promo_start = ?, promo_end = ?, show_time = ?, time_zone = ?, discount_percent = ?, banner_format = ?, banner_position = ?, show_days = ?, show_from = ?, show_until = ?, picture_type = COALESCE(?, picture_type), picture_key = COALESCE(?, picture_key) WHERE id = ? AND group_id = ?`,
-			c.SectionID, c.Name, c.PromoTitle, c.Caption, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.ShowTime, c.TimeZone, c.DiscountPercent, c.BannerFormat, c.BannerPosition, c.ShowDays, c.ShowFrom, c.ShowUntil, picType, picKey, c.ID, c.GroupID)
+			`UPDATE contents SET section_id = ?, name = ?, promo_title = ?, caption = ?, price = ?, old_price = ?, currency = ?, promo_start = ?, promo_end = ?, show_time = ?, time_zone = ?, discount_percent = ?, banner_format = ?, banner_position = ?, show_days = ?, show_from = ?, show_until = ?, picture_type = COALESCE(?, picture_type), picture_key = COALESCE(?, picture_key), youtube_id = ? WHERE id = ? AND group_id = ?`,
+			c.SectionID, c.Name, c.PromoTitle, c.Caption, c.Price, c.OldPrice, c.Currency, c.PromoStart, c.PromoEnd, c.ShowTime, c.TimeZone, c.DiscountPercent, c.BannerFormat, c.BannerPosition, c.ShowDays, c.ShowFrom, c.ShowUntil, picType, picKey, c.YouTubeID, c.ID, c.GroupID)
 		return err
 	})
 	return old, err

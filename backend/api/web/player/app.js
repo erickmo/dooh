@@ -43,7 +43,10 @@
   // The picture of a promo: an image, or a video (MP4 or WebM) that plays muted in a loop. A video loads when its slide
   // shows (see showItem). A video link lasts 5 minutes, so on a failure load() asks the server for a fresh link and the
   // video plays again. Playing again re-arms the retry. A second failure with no playing in between hides the video.
-  const media = (p) => p.video
+  // A promo with a YouTube link shows its video in place of the picture (see setupYouTube). The data attributes keep the
+  // picture, so the picture comes back when the video cannot play.
+  const youtubeSlot = (p) => '<div class="yt-slot" data-yt="' + esc(p.youtube_id) + '" data-pic="' + esc(p.picture || '') + '" data-video="' + (p.video ? 1 : 0) + '"></div>';
+  const media = (p) => p.youtube_id ? youtubeSlot(p) : p.video
     ? '<video src="' + esc(p.picture) + '" muted loop playsinline preload="none" style="display:block;width:100%;height:100%;object-fit:cover" ' +
       'onplaying="delete this.dataset.retry" ' +
       'onerror="if(!this.dataset.retry){this.dataset.retry=1;this.load();this.play().catch(function(){})}else{this.style.display=\'none\'}"></video>'
@@ -492,7 +495,164 @@
     el.classList.add('entering');
     void el.offsetWidth; // apply the start state first, so the fade runs
     el.classList.remove('entering');
-    if (old) setTimeout(() => old.remove(), FADE_MS);
+    if (old) {
+      // the old stage fades out silent: its videos pause now, and its players are removed when it goes
+      old.querySelectorAll('.yt-slot').forEach((s) => pauseYT(s));
+      setTimeout(() => {
+        old.querySelectorAll('.yt-slot').forEach((s) => stopYT(s));
+        old.remove();
+      }, FADE_MS);
+    }
+  };
+
+  // ---- YouTube videos ----
+  // A promo with a YouTube link shows its video in place of the picture, for the whole video: the slide moves on when the
+  // video ends. If the video cannot play, the picture comes back and the slide waits slide_seconds, like any other promo.
+  // A video starts when its slide shows and pauses when the slide goes. Only the first video of a slide has sound, and only
+  // when the group allows it. If the browser blocks the sound, the video plays muted.
+  let ytLoad = null;
+  const loadYouTube = () => {
+    if (window.YT && window.YT.Player) return Promise.resolve();
+    if (!ytLoad) {
+      ytLoad = new Promise((ok, fail) => {
+        window.onYouTubeIframeAPIReady = () => ok();
+        const s = document.createElement('script');
+        s.src = 'https://www.youtube.com/iframe_api';
+        s.onerror = () => fail(new Error('youtube'));
+        document.head.appendChild(s);
+      });
+    }
+    return ytLoad;
+  };
+
+  // The player of one video. Its state is kept on the slot element (the .yt-slot div).
+  const makePlayer = (s) => {
+    if (!s.isConnected || s._done) return;
+    const target = document.createElement('div');
+    s.appendChild(target);
+    s._ready = false;
+    s._yt = new YT.Player(target, {
+      videoId: s.dataset.yt,
+      width: '100%',
+      height: '100%',
+      playerVars: { controls: 0, rel: 0, modestbranding: 1, playsinline: 1, origin: location.origin },
+      events: {
+        onReady: () => {
+          s._ready = true;
+          if (s._want) playYT(s);
+        },
+        onStateChange: (e) => onYT(s, e.data),
+        onError: () => failYT(s),
+      },
+    });
+  };
+
+  const playYT = (s) => {
+    const p = s._yt;
+    p.seekTo(0, true);
+    if (s._sound) p.unMute(); else p.mute();
+    p.playVideo();
+    // a browser may block sound until someone touches the page: if the video has not started, play it muted
+    if (s._sound) {
+      setTimeout(() => {
+        if (s._want && !s._done && ![1, 3].includes(p.getPlayerState())) {
+          p.mute();
+          p.playVideo();
+        }
+      }, 3000);
+    }
+  };
+
+  const startYT = (s) => {
+    s._want = true;
+    s._done = false;
+    // the watchdog: a video that does not start within 15 seconds falls back to its picture
+    clearTimeout(s._timer);
+    s._timer = setTimeout(() => failYT(s), 15000);
+    if (s._ready) playYT(s);
+  };
+
+  const pauseYT = (s) => {
+    s._want = false;
+    clearTimeout(s._timer);
+    if (s._ready) s._yt.pauseVideo();
+  };
+
+  // Removes the player and its frame.
+  const stopYT = (s) => {
+    clearTimeout(s._timer);
+    s._want = false;
+    s._ready = false;
+    if (s._yt) {
+      try {
+        s._yt.destroy();
+      } catch (e) {
+        // the frame is already gone
+      }
+      s._yt = null;
+    }
+  };
+
+  // A playing video has a length, so the slide waits for its end. A live stream has no length and would never end, so it
+  // falls back to the picture. A video that stalls is given its length plus 60 seconds, so no slide waits forever.
+  const onYT = (s, state) => {
+    if (!s._want || s._done) {
+      if (state === 1 && s._yt) s._yt.pauseVideo(); // a hidden slide's video does not play
+      return;
+    }
+    if (state === 1) {
+      const d = s._yt.getDuration();
+      if (!(d > 0)) return failYT(s);
+      clearTimeout(s._timer);
+      s._timer = setTimeout(() => failYT(s), (d + 60) * 1000);
+    } else if (state === 0) {
+      endYT(s);
+    }
+  };
+
+  // The slide moves on when none of its videos is still to end or fail. A slide whose video failed waits slide_seconds.
+  const finishSlide = (item) => {
+    if (!item || items[index] !== item) return;
+    if (Array.from(item.querySelectorAll('.yt-slot')).some((s) => !s._done)) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => showItem((index + 1) % items.length), item._ytFailed ? cfg.slide_seconds * 1000 : 0);
+  };
+
+  const endYT = (s) => {
+    if (s._done) return;
+    s._done = true;
+    s._want = false;
+    clearTimeout(s._timer);
+    finishSlide(s.closest('.item'));
+  };
+
+  // The video cannot play: the picture takes its place. The slide then waits slide_seconds.
+  const failYT = (s) => {
+    if (s._done || !s.isConnected) return;
+    s._done = true;
+    const item = s.closest('.item');
+    stopYT(s);
+    item._ytFailed = true;
+    if (s.dataset.pic) s.outerHTML = media({ picture: s.dataset.pic, video: s.dataset.video === '1' });
+    else s.remove();
+    if (items[index] === item) item.querySelectorAll('video').forEach((v) => v.play().catch(() => {}));
+    finishSlide(item);
+  };
+
+  // Starts the players of a new stage. The first video of a slide has sound when the group allows it; the others play muted.
+  const setupYouTube = (el) => {
+    const slots = Array.from(el.querySelectorAll('.yt-slot'));
+    if (!slots.length) return;
+    el.querySelectorAll('.item').forEach((item) =>
+      item.querySelectorAll('.yt-slot').forEach((s, i) => {
+        s._sound = !!cfg.youtube_sound && i === 0;
+      }));
+    // when the player code does not load within 10 seconds, every video falls back to its picture
+    const loaded = Promise.race([loadYouTube(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 10000))]);
+    loaded.then(() => slots.forEach((s) => makePlayer(s)), () => {
+      ytLoad = null;
+      slots.forEach((s) => failYT(s));
+    });
   };
 
   const showItem = (n) => {
@@ -502,13 +662,16 @@
       el.classList.toggle('on', k === n);
       // a video plays only while its slide shows; the others pause, so no hidden video uses the screen's power or bandwidth
       el.querySelectorAll('video').forEach((v) => (k === n ? v.play().catch(() => {}) : v.pause()));
+      el.querySelectorAll('.yt-slot').forEach((s) => (k === n ? startYT(s) : pauseYT(s)));
     });
     // restart the progress bar
     bar.style.animation = 'none';
     void bar.offsetWidth;
     bar.style.animation = '';
     clearTimeout(timer);
-    timer = setTimeout(() => showItem((index + 1) % items.length), cfg.slide_seconds * 1000);
+    // a slide with YouTube videos moves on when they end (see finishSlide); any other slide waits slide_seconds
+    items[n]._ytFailed = false;
+    if (!items[n].querySelector('.yt-slot')) timer = setTimeout(() => showItem((index + 1) % items.length), cfg.slide_seconds * 1000);
   };
 
   // The slides for a template. classic, bold, hero and the others: one promo per slide. grid: one page of
@@ -539,6 +702,7 @@
     }
     const shown = slides.length ? slides : [[]];
     mountStage(stageHTML(banners), shown.map((slide) => '<div class="item">' + (slide.length ? templates[cfg.template](slide) : '') + '</div>').join(''));
+    setupYouTube(stage);
     showItem(Math.min(index, items.length - 1));
   };
 

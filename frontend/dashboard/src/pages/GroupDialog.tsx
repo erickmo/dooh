@@ -90,6 +90,7 @@ type Body = {
   qr_enabled: boolean
   qr_url: string
   event: string
+  youtube_sound: boolean
 }
 
 // A change waiting for the owner to confirm: the body to save, and the screens it reaches.
@@ -166,6 +167,7 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
   const [logo, setLogo] = useState<File>()
   const [removeLogo, setRemoveLogo] = useState(false)
   const [qrOn, setQrOn] = useState(group?.qr_enabled ?? false)
+  const [soundOn, setSoundOn] = useState(group?.youtube_sound ?? false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string>()
   const [busy, setBusy] = useState(false)
@@ -247,6 +249,7 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
       qr_enabled: qrOn,
       qr_url: draft.qr_url.trim(),
       event: draft.event,
+      youtube_sound: soundOn,
     }
     // A template change reaches every screen that uses group settings. Those are listed before saving.
     if (saved && body.template !== saved.template) {
@@ -480,6 +483,11 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
             <FormField id="group-qr" label={t('Link the QR code opens')} help={t('Starts with https://. Every screen in this group shows the code. Where it sits depends on the look.')} error={errors.qr_url}>
               <TextInput id="group-qr" type="url" inputMode="url" placeholder="https://" invalid={!!errors.qr_url} value={draft.qr_url} onChange={(e) => set('qr_url', e.target.value)} />
             </FormField>
+          </fieldset>
+          <fieldset className="grid gap-3 rounded-lg border border-line p-4">
+            <legend className="px-1 text-xs font-medium text-body">{t('YouTube videos')}</legend>
+            <Switch checked={soundOn} onChange={setSoundOn} label={t('Play YouTube videos with sound')} />
+            <span className="ui3-muted text-xs">{t('Off: the videos play with no sound, on every screen of this group. Some browsers still block sound, and then the video plays with no sound.')}</span>
           </fieldset>
         </section>
       </form>
