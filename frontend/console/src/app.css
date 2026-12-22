@@ -32,47 +32,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Client page: a menu on the left, one pane on the right. */
-.client-panes {
-  display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-
-@media (max-width: 700px) {
-  .client-panes {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.pane-menu {
-  display: grid;
-  gap: 2px;
-  padding: 6px;
-  background: var(--ui3-surface);
-  border: 1px solid var(--ui3-border);
-  border-radius: var(--ui3-radius);
-}
-
-.pane-link {
-  padding: 8px 10px;
-  border-radius: 6px;
-  font-size: 14px;
-  color: var(--ui3-text);
-  text-decoration: none;
-}
-
-.pane-link:hover {
-  background: #f1f5f9;
-}
-
-.pane-link.active {
-  background: color-mix(in srgb, var(--ui3-primary) 12%, white);
-  color: var(--ui3-primary);
-  font-weight: 600;
-}
-
 .pane-main {
   min-width: 0;
 }

@@ -7,14 +7,16 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
 import { Button, Dialog, FormField, PageHeader, StatusBadge, TextInput } from '../kit';
+import { SplitPanes } from '../kit/SplitPanes';
 import { useDialogUrl } from '../data/dialogUrl';
 import { useLoad } from '../data/useLoad';
 import { zoneNames } from '../data/zones';
 import { count, dash } from '../format';
 import type { Client, ClientGroup, ClientToken, DashboardAddress, PromoSummary } from '../types';
 
-// The client page: a menu on the left, one pane on the right. Each pane has its own address: /clients/:id, /access, /share.
-// This parent loads the client once and hands it to the pane through the outlet context.
+// The client page is the UI3 split view: the clients on the left, the open client on the right.
+// Each sub-page has its own address: /clients/:id, /access, /billing, /share.
+// This parent loads the client once and hands it to the sub-page through the outlet context.
 // Forms live in popups. Each popup has its own address: ?dialog=edit-client, change-sign-in or turn-off.
 export type ClientPaneContext = {
   client: Client;
@@ -23,7 +25,41 @@ export type ClientPaneContext = {
   busy: boolean;
 };
 
-const paneLink = ({ isActive }: { isActive: boolean }) => (isActive ? 'pane-link active' : 'pane-link');
+// The sub-page buttons use the UI3 button classes. The open sub-page is the primary button.
+const paneLink = ({ isActive }: { isActive: boolean }) => `ui3-btn ui3-btn--small${isActive ? '' : ' ui3-btn--secondary'}`;
+
+// The left pane of the split view: every client, the open one marked with aria-current (UI3 divlist).
+function ClientPicker({ selectedId }: { selectedId?: string }) {
+  const clients = useLoad<Client[]>('/console/clients');
+  return (
+    <div className="ui3-page">
+      <div className="ui3-divlist__bar">
+        <Link to="/clients?dialog=new-client" className="ui3-btn ui3-btn--small">
+          New client
+        </Link>
+      </div>
+      {clients.data === undefined ? (
+        <p className="ui3-muted ui3-divlist__empty">{clients.error ? 'Could not load the clients.' : 'Loading…'}</p>
+      ) : clients.data.length === 0 ? (
+        <p className="ui3-muted ui3-divlist__empty">No clients yet.</p>
+      ) : (
+        <ul className="ui3-divlist">
+          {clients.data.map((c) => (
+            <li key={c.id}>
+              <Link to={`/clients/${c.id}`} className="ui3-divlist__item" aria-current={String(c.id) === selectedId ? 'true' : undefined}>
+                <span className="ui3-divlist__main">
+                  <strong>{c.name}</strong>
+                  <small>{dash(c.email)}</small>
+                </span>
+                <StatusBadge label={c.active ? 'On' : 'Turned off'} tone={c.active ? 'success' : 'danger'} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 export default function ClientDetail() {
   const { id } = useParams();
@@ -57,7 +93,12 @@ export default function ClientDetail() {
   const context: ClientPaneContext | undefined = c ? { client: c, open, setActive, busy } : undefined;
 
   return (
-    <div className="ui3-page">
+    <SplitPanes
+      listLabel="Clients"
+      detailLabel={c?.name ?? 'Client'}
+      list={<ClientPicker selectedId={id} />}
+      detail={
+        <div className="ui3-page">
       <Breadcrumbs items={[{ label: 'Clients', to: '/clients' }, { label: c?.name ?? 'Client' }]} />
       <PageHeader title={c?.name ?? 'Client'} actions={c && <StatusBadge label={c.active ? 'On' : 'Turned off'} tone={c.active ? 'success' : 'danger'} />} />
       {dialog !== 'turn-off' && toggleError && (
@@ -81,8 +122,8 @@ export default function ClientDetail() {
         </p>
       )}
       {c && context && (
-        <div className="client-panes">
-          <nav className="pane-menu" aria-label="Client menu">
+        <>
+          <nav className="ui3-split__actions" aria-label="Client menu">
             <NavLink end to={`/clients/${c.id}`} className={paneLink}>
               Overview
             </NavLink>
@@ -99,7 +140,7 @@ export default function ClientDetail() {
           <div className="pane-main">
             <Outlet context={context} />
           </div>
-        </div>
+        </>
       )}
 
       {c && dialog === 'edit-client' && <ClientDialog client={c} onSaved={saved} onClose={close} />}
@@ -119,7 +160,9 @@ export default function ClientDetail() {
           }}
         />
       )}
-    </div>
+        </div>
+      }
+    />
   );
 }
 
