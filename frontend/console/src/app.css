@@ -101,3 +101,11 @@
 .ui3-split--dark > .ui3-split__list .ui3-dark-menu__head .ui3-avatar { background: #6b4580; color: #ffffff; box-shadow: none; }
 .ui3-split--dark > .ui3-split__list .ui3-dark-menu__head .ui3-badge--success { background: rgb(16 185 129 / 0.16); color: #6ee7b7; }
 .ui3-split--dark > .ui3-split__list .ui3-dark-menu__head .ui3-badge--danger { background: rgb(239 68 68 / 0.16); color: #fca5a5; }
+/* Dashboard on a phone: number cards two per row; the last card (Screens) takes the full row so no gap is left. */
+@media (max-width: 639px) {
+  .dash-stats { gap: 12px; }
+  .dash-stats .ui3-widget { grid-column: span 6 !important; }
+  .dash-stats .ui3-widget:last-child { grid-column: span 12 !important; }
+  .dash-stats .ui3-card__titles h2,
+  .dash-stats .ui3-stat__hint > span { white-space: normal; overflow: visible; text-overflow: clip; }
+}

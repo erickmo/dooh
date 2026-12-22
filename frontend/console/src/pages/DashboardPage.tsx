@@ -70,7 +70,7 @@ export default function DashboardPage() {
           </Link>
         </div>
       </section>
-      <div className="ui3-grid">
+      <div className="ui3-grid dash-stats">
         <Stat label="Clients" value={clients.data && list.length} hint="All clients on record" icon="users" span={4} to="/clients" />
         <Stat label="Can sign in" value={clients.data && on} hint="Active, with a sign-in email" icon="check" span={4} to="/clients" />
         <Stat label="Turned off" value={clients.data && off} hint="Clients that cannot sign in" icon="x" span={4} to="/clients" />
