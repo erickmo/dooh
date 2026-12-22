@@ -146,13 +146,13 @@ export default function FlowDiagram() {
       <div className="dsh-flow-bar">
         <p className="dsh-flow-hint">{t('Drag to move the picture. Scroll or pinch to zoom. Click a step to open its page.')}</p>
         <div className="dsh-flow-tools">
-          <Button variant="secondary" size="icon" aria-label={t('Zoom in')} title={t('Zoom in')} onClick={() => zoomCenter(1.2)}>
+          <Button variant="secondary" iconOnly aria-label={t('Zoom in')} title={t('Zoom in')} onClick={() => zoomCenter(1.2)}>
             <Plus size={16} aria-hidden="true" />
           </Button>
-          <Button variant="secondary" size="icon" aria-label={t('Zoom out')} title={t('Zoom out')} onClick={() => zoomCenter(1 / 1.2)}>
+          <Button variant="secondary" iconOnly aria-label={t('Zoom out')} title={t('Zoom out')} onClick={() => zoomCenter(1 / 1.2)}>
             <Minus size={16} aria-hidden="true" />
           </Button>
-          <Button variant="secondary" size="icon" aria-label={t('Fit the whole picture')} title={t('Fit the whole picture')} onClick={fit}>
+          <Button variant="secondary" iconOnly aria-label={t('Fit the whole picture')} title={t('Fit the whole picture')} onClick={fit}>
             <Maximize size={16} aria-hidden="true" />
           </Button>
         </div>

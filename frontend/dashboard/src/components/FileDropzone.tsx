@@ -139,7 +139,7 @@ export default function FileDropzone({ label, file, onFile, onReject, accept, ac
         )}
       </div>
       {file && (
-        <Button variant="ghost" size="icon" className="absolute right-2 top-2" aria-label={t('Remove {name}', { name: file.name })} data-dirty onClick={() => onFile(undefined)}>
+        <Button variant="ghost" iconOnly className="absolute right-2 top-2" aria-label={t('Remove {name}', { name: file.name })} data-dirty onClick={() => onFile(undefined)}>
           <X size={14} />
         </Button>
       )}

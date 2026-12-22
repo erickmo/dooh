@@ -29,8 +29,10 @@
   --ui3-sidebar-text: #475569;
   --ui3-sidebar-active: #6b4580;
   --ui3-sidebar: 240px;
-  /* One height for every single-line text input, select, dropdown and search box. Change it here only. */
+  /* Two heights. Default (40px): every text input, select, dropdown, search box and button. Small (32px): top bar and compact spots.
+     Change them here only. */
   --ui3-control-h: 40px;
+  --ui3-control-h-sm: 32px;
 }
 
 @layer base {
@@ -83,8 +85,8 @@
   .ui3-btn--ghost:hover { @apply bg-sunken text-ink; }
   .ui3-btn--danger { @apply text-[color:var(--ui3-danger)] border-line; background: var(--ui3-surface); }
   .ui3-btn--danger:hover { @apply bg-red-50; }
-  .ui3-btn--small { @apply px-3 text-xs; }
-  .ui3-btn--icon { @apply w-[var(--ui3-control-h)] px-0; }
+  .ui3-btn--small { @apply h-[var(--ui3-control-h-sm)] px-3 text-xs; --ui3-btn-h: var(--ui3-control-h-sm); }
+  .ui3-btn--icon { @apply px-0; width: var(--ui3-btn-h, var(--ui3-control-h)); }
   .ui3-btn--block { @apply w-full; }
   .ui3-btn--light { @apply bg-white text-ink; }
   .ui3-btn--glass { @apply border-line bg-white text-ink; }
@@ -225,23 +227,29 @@
     background: rgb(255 255 255 / 0.86); backdrop-filter: saturate(1.4) blur(10px);
   }
   .ui3-topbar__left { @apply flex min-w-0 items-center gap-3; }
-  .ui3-topbar__right { @apply flex shrink-0 items-center gap-2; }
+  /* No min-w-0 here: the right group must not shrink below its chips and user block. The page title (left) takes the squeeze. */
+  .ui3-topbar__right { @apply flex shrink items-center gap-2; }
   .ui3-topbar__title { @apply truncate text-[13px] font-semibold text-ink; }
   .ui3-crumbs { @apply flex min-w-0 items-center gap-2 text-[13px] text-muted; }
-  .ui3-crumbs > * { @apply shrink-0; }
+  .ui3-crumbs > * { @apply min-w-0 truncate; }
   .ui3-crumbs > :last-child { @apply min-w-0 shrink; }
   .ui3-crumbs a { @apply text-muted no-underline hover:text-ink; }
-  .ui3-crumbs__sep { @apply text-slate-300; }
+  .ui3-crumbs__sep { @apply shrink-0 text-slate-300; }
   .ui3-menu-btn { @apply hidden; }
+  .ui3-topbar .ui3-btn { @apply shrink-0; }
+  .ui3-topbar .ui3-chip { height: var(--ui3-control-h-sm); box-sizing: border-box; }
   .ui3-topsearch {
-    @apply mr-1 flex w-[260px] items-center gap-2 rounded-md border border-line bg-sunken px-2.5 text-muted transition-colors;
-    height: var(--ui3-control-h);
+    @apply mr-1 flex w-[260px] min-w-[140px] shrink items-center gap-2 rounded-md border border-line bg-sunken px-2.5 text-muted transition-colors;
+    height: var(--ui3-control-h-sm);
   }
   .ui3-topsearch:hover { @apply border-slate-300; }
   .ui3-topsearch:focus-within { @apply border-brand bg-white; box-shadow: 0 0 0 3px rgb(107 69 128 / 0.15); }
   .ui3-topsearch input { @apply h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] text-ink outline-none placeholder:text-muted/80; font: inherit; }
   .ui3-topsearch kbd { @apply rounded border border-line bg-white px-1.5 text-[10px] leading-4 font-medium text-muted; font-family: inherit; box-shadow: 0 1px 0 #e3e8ef; }
-  .ui3-user { @apply relative ml-1 flex items-center gap-3 border-l border-line pl-3; }
+  /* Below 1440px the search is narrower, so the page title keeps some room. */
+  @media (max-width: 1439px) { .ui3-topsearch { width: 160px; } }
+  .ui3-user { @apply relative ml-1 flex shrink-0 items-center gap-3 border-l border-line pl-3; }
+  .ui3-user__meta { white-space: nowrap; }
   .ui3-user__btn { all: unset; @apply flex cursor-pointer items-center gap-2.5 rounded-lg py-1 pr-1.5 pl-1 text-muted transition-colors hover:bg-sunken; }
   .ui3-user__btn:focus-visible { outline: 2px solid var(--ui3-primary); }
   .ui3-user__btn[aria-expanded='true'] { @apply bg-sunken; }
@@ -317,6 +325,7 @@
   .ui3-input[aria-invalid='true'] { @apply border-red-500 bg-red-50/30; }
   .ui3-input[aria-invalid='true']:focus { box-shadow: 0 0 0 3px rgb(220 38 38 / 0.14); }
   textarea.ui3-input { @apply h-auto min-h-24 py-2 resize-y; }
+  .ui3-input--small { height: var(--ui3-control-h-sm); @apply text-[13px]; }
   /* Selects: same height as text inputs (--ui3-control-h); room on the right for the browser's arrow. */
   select.ui3-input { @apply pr-9; }
   /* Number and rupiah boxes: text is right-aligned. A number box uses the shared stepper (.ui3-numfield): its own up and down

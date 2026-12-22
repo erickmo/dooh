@@ -2,14 +2,16 @@ import { useCallback, useRef, type InputHTMLAttributes, type Ref, type TextareaH
 import { t } from '../i18n';
 import { Icon } from './Icon';
 
-export interface TextInputProps extends InputHTMLAttributes<HTMLInputElement> {
+// size: default (40px) or small (32px). The native size attribute (a character width) is not used here, so it is left out.
+export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
+  size?: 'default' | 'small';
   invalid?: boolean;
   ref?: Ref<HTMLInputElement>;
 }
 
 // A number box gets the shared stepper: an up and a down button, full height of the box. A step moves the value by the box's own
 // step, min and max, and sends the same change event as typing, so the caller's onChange works as it is.
-export function TextInput({ invalid, className = '', type, ref, ...rest }: TextInputProps) {
+export function TextInput({ invalid, size = 'default', className = '', type, ref, ...rest }: TextInputProps) {
   const box = useRef<HTMLInputElement | null>(null);
   const setRef = useCallback(
     (node: HTMLInputElement | null) => {
@@ -19,7 +21,7 @@ export function TextInput({ invalid, className = '', type, ref, ...rest }: TextI
     },
     [ref],
   );
-  const input = <input ref={setRef} type={type} className={`ui3-input ${className}`} aria-invalid={invalid || undefined} {...rest} />;
+  const input = <input ref={setRef} type={type} className={`ui3-input ${size === 'small' ? 'ui3-input--small' : ''} ${className}`} aria-invalid={invalid || undefined} {...rest} />;
   if (type !== 'number') return input;
 
   const step = (dir: 1 | -1) => {

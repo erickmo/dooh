@@ -140,13 +140,14 @@ export function AppShell({ brandName, brand, nav, crumbs, userName, onLogout, se
       <div className="ui3-main">
         <header className="ui3-topbar">
           <div className="ui3-topbar__left">
-            <Button variant="secondary" size="icon" className="ui3-menu-btn" aria-label={t('Open menu')} onClick={() => setMenuOpen(true)}>
+            <Button variant="secondary" size="small" iconOnly className="ui3-menu-btn" aria-label={t('Open menu')} onClick={() => setMenuOpen(true)}>
               <Icon name="menu" size={16} />
             </Button>
             {!small && (
               <Button
                 variant="secondary"
-                size="icon"
+                size="small"
+                iconOnly
                 aria-label={collapsed ? t('Expand sidebar') : t('Collapse sidebar')}
                 aria-expanded={!collapsed}
                 title={collapsed ? t('Expand sidebar') : t('Collapse sidebar')}
@@ -183,7 +184,7 @@ export function AppShell({ brandName, brand, nav, crumbs, userName, onLogout, se
               </label>
             )}
             {topbarExtra}
-            <Button variant="secondary" size="icon" aria-label={t('Notifications')}>
+            <Button variant="secondary" size="small" iconOnly aria-label={t('Notifications')}>
               <Icon name="bell" size={16} />
             </Button>
             <UserMenu userName={userName} initial={initial} onLogout={onLogout} userMenuItems={userMenuItems} />

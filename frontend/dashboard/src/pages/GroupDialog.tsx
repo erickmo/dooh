@@ -536,7 +536,7 @@ function NewsList({ items, onChange, error }: { items: NewsItem[]; onChange: (it
                 onChange={(e) => onChange(items.map((x) => (x.id === item.id ? { ...x, text: e.target.value } : x)))}
                 onKeyDown={(e) => onKey(e, i)}
               />
-              <Button variant="ghost" size="icon" aria-label={t('Remove news item {n}', { n: i + 1 })} data-dirty onClick={() => onChange(items.filter((x) => x.id !== item.id))}>
+              <Button variant="ghost" iconOnly aria-label={t('Remove news item {n}', { n: i + 1 })} data-dirty onClick={() => onChange(items.filter((x) => x.id !== item.id))}>
                 <X size={14} />
               </Button>
             </li>

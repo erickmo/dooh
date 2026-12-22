@@ -68,7 +68,7 @@ export default function PricingPage() {
         </span>
       ),
     },
-    { key: 'remove', label: '', render: (r) => <Button variant="danger" size="small" onClick={() => remove(r.i)}>Remove</Button> },
+    { key: 'remove', label: '', render: (r) => <Button variant="danger" onClick={() => remove(r.i)}>Remove</Button> },
   ];
 
   return (

@@ -70,7 +70,7 @@ export default function QuotaBar() {
   }, [pathname, reload])
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-nowrap items-center gap-2">
       <QuotaChip
         icon={<HardDrive size={16} aria-hidden="true" />}
         label={t('Storage')}
@@ -107,8 +107,9 @@ function QuotaChip({ icon, label, value, addLabel, onAdd }: { icon: ReactNode; l
   return (
     <span className="ui3-chip cursor-default gap-2 pr-1" title={`${label}: ${value}`}>
       {icon}
-      <span className="text-muted">{label}</span>
-      <span className="font-semibold text-ink">{value}</span>
+      {/* The label is hidden under 1280px to keep the top bar on one line. The title tooltip still gives it. */}
+      <span className="hidden text-muted xl:inline">{label}</span>
+      <span className="font-semibold whitespace-nowrap text-ink">{value}</span>
       <button type="button" className="ml-1 grid size-5 place-items-center rounded-full bg-brand text-white hover:opacity-90" aria-label={addLabel} title={addLabel} onClick={onAdd}>
         <Plus size={12} aria-hidden="true" />
       </button>

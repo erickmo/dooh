@@ -9,7 +9,7 @@ export default function ScreenGroupInfo() {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button variant="secondary" size="icon" aria-label={t('How a screen group and its screens connect')} title={t('How a screen group and its screens connect')} onClick={() => setOpen(true)}>
+      <Button variant="secondary" iconOnly aria-label={t('How a screen group and its screens connect')} title={t('How a screen group and its screens connect')} onClick={() => setOpen(true)}>
         <Info size={18} aria-hidden="true" />
       </Button>
       <Dialog
