@@ -75,7 +75,7 @@ export default function ClientDetail() {
     setBusy(true);
     setToggleError(undefined);
     try {
-      await api('PUT', `/console/clients/${c.id}`, { name: c.name, active });
+      await api('PUT', `/console/clients/${c.id}`, { active });
       close();
       client.reload();
     } catch (err) {

@@ -872,17 +872,18 @@ func (s *Store) UpdateClient(ctx context.Context, id int64, name string, active 
 // taken email leaves the name and zone as they were.
 func (s *Store) SaveClient(ctx context.Context, id int64, name *string, active *bool, zone, email *string) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		// The owner's sign-in row first, then the client row. Sign-up locks in the same order.
-		if email != nil {
-			if err := changeOwnerEmail(ctx, tx, id, *email); err != nil {
-				return err
-			}
-		}
+		// The client row first, then the owner's sign-in row. Team role changes (SetMemberRole) lock in the same order,
+		// so the two cannot deadlock. Sign-up (register.go) takes the sign-in row first; that path is a known limit.
 		var curName, curZone string
 		var curActive bool
 		err := tx.QueryRowContext(ctx, `SELECT name, active, time_zone FROM clients WHERE id = ? FOR UPDATE`, id).Scan(&curName, &curActive, &curZone)
 		if err != nil {
 			return notFound(err)
+		}
+		if email != nil {
+			if err := changeOwnerEmail(ctx, tx, id, *email); err != nil {
+				return err
+			}
 		}
 		if name != nil {
 			curName = *name
