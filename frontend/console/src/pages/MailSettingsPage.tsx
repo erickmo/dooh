@@ -43,7 +43,7 @@ export default function MailSettingsPage() {
   }
 
   return (
-    <div className="ui3-page">
+    <div className="ui3-page narrow-page">
       <Breadcrumbs items={[{ label: 'Sign-up' }]} />
       <PageHeader title="Sign-up" subtitle="The mail server that sends sign-up confirm links" />
       {!s && (

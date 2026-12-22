@@ -80,6 +80,10 @@
   .pricing-actions > * { flex: 1; }
 }
 
+/* Storage and Sign-up: short key-value cards, same width as the Pricing card. */
+.narrow-page > .ui3-card,
+.narrow-page > .warn-box { max-width: 720px; width: 100%; box-sizing: border-box; }
+
 /* Clients list and pricing: a focus ring on a table row stays inside the row; subtitle lines are kept short. */
 .clients-page .ui3-table__row-link:focus-visible { outline-offset: -2px; }
 @media (max-width: 719px) {

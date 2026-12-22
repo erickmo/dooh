@@ -41,7 +41,7 @@ export default function StoragePage() {
   }
 
   return (
-    <div className="ui3-page">
+    <div className="ui3-page narrow-page">
       <PageHeader title="Storage" subtitle="Where promo pictures are kept (DigitalOcean Space)" />
       {!s && (
         <Panel>
