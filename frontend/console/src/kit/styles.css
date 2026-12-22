@@ -29,6 +29,8 @@
   --ui3-sidebar-text: #475569;
   --ui3-sidebar-active: #6b4580;
   --ui3-sidebar: 240px;
+  /* One height for every single-line text input, select, dropdown and search box. Change it here only. */
+  --ui3-control-h: 40px;
 }
 
 @layer base {
@@ -232,7 +234,8 @@
   .ui3-crumbs__sep { @apply text-slate-300; }
   .ui3-menu-btn { @apply hidden; }
   .ui3-topsearch {
-    @apply mr-1 flex h-9 w-[260px] items-center gap-2 rounded-md border border-line bg-sunken px-2.5 text-muted transition-colors;
+    @apply mr-1 flex w-[260px] items-center gap-2 rounded-md border border-line bg-sunken px-2.5 text-muted transition-colors;
+    height: var(--ui3-control-h);
   }
   .ui3-topsearch:hover { @apply border-slate-300; }
   .ui3-topsearch:focus-within { @apply border-brand bg-white; box-shadow: 0 0 0 3px rgb(107 69 128 / 0.15); }
@@ -311,8 +314,8 @@
   .ui3-field__error { @apply flex items-center gap-1 text-[11.5px] leading-4 font-medium text-[color:var(--ui3-danger)]; }
   .ui3-field__error svg { @apply shrink-0; }
   .ui3-input {
-    @apply h-9 w-full rounded-md border border-line bg-white px-3.5 text-[13px] text-ink transition-[border-color,box-shadow];
-    font: inherit; box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+    @apply w-full rounded-md border border-line bg-white px-3.5 text-[13px] text-ink transition-[border-color,box-shadow];
+    font: inherit; height: var(--ui3-control-h); box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
   }
   .ui3-input::placeholder { @apply text-muted/70; }
   .ui3-input:hover { @apply border-slate-300; }
@@ -320,7 +323,7 @@
   .ui3-input[aria-invalid='true'] { @apply border-red-500 bg-red-50/30; }
   .ui3-input[aria-invalid='true']:focus { box-shadow: 0 0 0 3px rgb(220 38 38 / 0.14); }
   textarea.ui3-input { @apply h-auto min-h-24 py-2 resize-y; }
-  /* Selects: same 36px height as text inputs; room on the right for the browser's arrow. */
+  /* Selects: same height as text inputs (--ui3-control-h); room on the right for the browser's arrow. */
   select.ui3-input { @apply pr-9; }
   /* Number inputs: the up and down buttons sit flush against the right edge. Text keeps the left padding. */
   .ui3-input[type='number'] { @apply pr-0; }
@@ -352,7 +355,7 @@
   .ui3-form-bar__actions { @apply ml-auto flex gap-2; }
 
   /* Searchable select (react-select, prefix ui3-select). Looks like .ui3-input. */
-  .ui3-select__control { min-height: 36px !important; border-radius: 6px !important; border-color: #e3e8ef !important; box-shadow: 0 1px 2px rgb(15 23 42 / 0.04) !important; font-size: 13px !important; transition: border-color 0.15s, box-shadow 0.15s !important; }
+  .ui3-select__control { min-height: var(--ui3-control-h) !important; border-radius: 6px !important; border-color: #e3e8ef !important; box-shadow: 0 1px 2px rgb(15 23 42 / 0.04) !important; font-size: 13px !important; transition: border-color 0.15s, box-shadow 0.15s !important; }
   .ui3-select__value-container { padding: 2px 10px !important; gap: 4px; }
   .ui3-select__input-container, .ui3-select__single-value { font-size: 13px !important; color: #0f172a !important; margin: 0 !important; }
   .ui3-select__placeholder { font-size: 13px !important; color: rgb(100 116 139 / 0.7) !important; margin: 0 !important; }
@@ -425,7 +428,7 @@
   .ui3-datacard__head { @apply flex flex-wrap items-center justify-between gap-3 px-5 pt-4 pb-3; }
   .ui3-datacard__tools { @apply flex flex-1 flex-wrap items-center justify-end gap-2; }
   .ui3-datacard__tools .ui3-toolbar__search { @apply max-w-[300px]; }
-  .ui3-datacard__tools .ui3-input { @apply h-8 bg-sunken; }
+  .ui3-datacard__tools .ui3-input { @apply bg-sunken; height: var(--ui3-control-h); }
   .ui3-datacard__tools .ui3-input:focus { @apply bg-white; }
   .ui3-datacard__tools .ui3-toolbar__search::before { content: none; }
   .ui3-toolbar__icon { @apply pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted; line-height: 0; }
@@ -878,7 +881,7 @@
 .ui3-pager__left { @apply flex flex-wrap items-center gap-4; }
 .ui3-pager__size { @apply flex items-center gap-2 text-xs; }
 .ui3-pager__size-select { @apply block w-[84px]; }
-.ui3-pager__size-select .ui3-select__control { min-height: 30px !important; }
+.ui3-pager__size-select .ui3-select__control { min-height: var(--ui3-control-h) !important; }
 
 @keyframes ui3-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ui3-btn[aria-busy='true']::before { animation-duration: 2s; } }
