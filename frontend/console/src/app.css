@@ -79,3 +79,11 @@
 @media (max-width: 639px) {
   .pricing-actions > * { flex: 1; }
 }
+
+/* Clients list and pricing: a focus ring on a table row stays inside the row; subtitle lines are kept short. */
+.clients-page .ui3-table__row-link:focus-visible { outline-offset: -2px; }
+@media (max-width: 719px) {
+  .clients-page .ui3-table__row-link:focus-visible { border-radius: 12px; }
+}
+.clients-page .ui3-page-head p,
+.pricing-page .ui3-page-head p { max-width: 70ch; }
