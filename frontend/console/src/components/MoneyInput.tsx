@@ -1,33 +1,13 @@
-import { TextInput, type TextInputProps } from '../kit/TextInput';
+import { NumberInput, type NumberInputProps } from '../kit/NumberInput';
 
-// Rupiah amount box: shows dots between thousands (150000 shows as 150.000), as Indonesians write it.
-// It is a text box, not a number box, because a number box cannot show the dots. The value stays a plain number.
-
-// Shows the number with dots. Zero or less shows an empty box, so a cleared box is not stuck at "0".
-export function formatMoney(n: number): string {
-  return n > 0 ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
-}
-
-// Reads the digits back out of the text. Dots and other signs are dropped. No digits means 0.
-export function parseMoney(text: string): number {
-  const digits = text.replace(/\D/g, '');
-  return digits ? Number(digits) : 0;
-}
-
-type MoneyInputProps = Omit<TextInputProps, 'value' | 'onChange' | 'type'> & {
+// Rupiah amount box: dots between thousands (150000 shows as 150.000), as Indonesians write it.
+// The value stays a plain number. Zero shows an empty box, so a cleared box is not stuck at "0".
+// No stepper: one rupiah is too small a step.
+type MoneyInputProps = Omit<NumberInputProps, 'value' | 'onChange' | 'stepper' | 'group' | 'decimals'> & {
   value: number;
   onChange: (n: number) => void;
 };
 
 export default function MoneyInput({ value, onChange, ...rest }: MoneyInputProps) {
-  return (
-    <TextInput
-      {...rest}
-      type="text"
-      inputMode="numeric"
-      autoComplete="off"
-      value={formatMoney(value)}
-      onChange={(e) => onChange(parseMoney(e.target.value))}
-    />
-  );
+  return <NumberInput {...rest} stepper={false} value={value > 0 ? String(value) : ''} onChange={(v) => onChange(Number(v) || 0)} />;
 }

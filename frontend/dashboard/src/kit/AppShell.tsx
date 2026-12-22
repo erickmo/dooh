@@ -1,4 +1,4 @@
-import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { t } from '../i18n';
 import { Button } from './Button';
@@ -86,6 +86,17 @@ function groupNav(nav: ShellNavItem[]) {
 // The sidebar can fold to an icon strip on wide screens. The choice is kept in this browser.
 const SIDEBAR_KEY = 'ui3.sidebar';
 
+// The menu groups the user folded. Stored by each group's first link, in this browser.
+const NAV_CLOSED_KEY = 'ui3.nav.closed';
+function readClosed(): string[] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(NAV_CLOSED_KEY) ?? '[]');
+    return Array.isArray(list) ? list.filter((k): k is string => typeof k === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 export function AppShell({ brandName, brand, nav, crumbs, userName, onLogout, search, topbarExtra, userMenuItems, children }: AppShellProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [crumbLabel, setCrumbLabel] = useState<CrumbLabel>();
@@ -104,11 +115,37 @@ export function AppShell({ brandName, brand, nav, crumbs, userName, onLogout, se
   const initial = userName.charAt(0).toUpperCase();
 
   const { pathname } = useLocation();
+  // Menu groups fold. Only the folded groups are stored.
+  const navId = useId();
+  const [closed, setClosed] = useState<string[]>(readClosed);
+  const holdingKey = groupNav(nav).find((g) => g.name && g.items.some((i) => navActive(i.to, pathname)))?.items[0]?.to;
+  useEffect(() => {
+    try {
+      localStorage.setItem(NAV_CLOSED_KEY, JSON.stringify(closed));
+    } catch {
+      // Storage blocked: the folds still work until the page is closed.
+    }
+  }, [closed]);
+  // The group that holds the open page opens, also on first load.
+  useEffect(() => {
+    if (holdingKey) setClosed((c) => c.filter((k) => k !== holdingKey));
+  }, [holdingKey]);
+  const toggleGroup = (key: string) => setClosed((c) => (c.includes(key) ? c.filter((k) => k !== key) : [...c, key]));
   const links = (onNavigate?: () => void) => (
     <nav className="ui3-nav" aria-label={t('Main menu')}>
-      {groupNav(nav).map((g) => (
-        <div key={g.name} className="ui3-nav__group">
-          {g.name && <div className="ui3-nav__label">{g.name}</div>}
+      {groupNav(nav).map((g, i) => {
+        const key = g.items[0]?.to ?? '';
+        const open = folded || !g.name || !closed.includes(key);
+        const listId = `${navId}-${i}`;
+        return (
+        <div key={key} className="ui3-nav__group">
+          {g.name && (
+            <button type="button" className="ui3-nav__label" aria-expanded={open} aria-controls={listId} onClick={() => toggleGroup(key)}>
+              {g.name}
+              <Icon name="chevron" size={12} />
+            </button>
+          )}
+          <div id={listId} className="ui3-nav__items" hidden={!open}>
           {g.items.map((item) => (
             // A list's page and its split view both light up the list's menu item.
             <Link key={item.to} to={item.to} title={item.label} aria-label={item.label} onClick={onNavigate} aria-current={navActive(item.to, pathname) ? 'page' : undefined}>
@@ -116,8 +153,10 @@ export function AppShell({ brandName, brand, nav, crumbs, userName, onLogout, se
               <span>{item.label}</span>
             </Link>
           ))}
+          </div>
         </div>
-      ))}
+        );
+      })}
     </nav>
   );
   const sidebar = (onNavigate?: () => void) => (

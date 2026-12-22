@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { LoadMessage } from '../components/LoadMessage';
 import MoneyInput from '../components/MoneyInput';
 import { Panel } from '../components/Panel';
-import { Button, type Column, DataTable, FormField, TextInput } from '../kit';
+import { Button, type Column, DataTable, FormField, NumberInput } from '../kit';
 import { api, errorText } from '../api';
 import { useLoad } from '../data/useLoad';
 
@@ -54,7 +54,7 @@ export default function StorageCard() {
     {
       key: 'size',
       label: 'Size in MB',
-      render: (r) => <TextInput aria-label={`Pack ${r.i + 1} size in MB`} type="number" min={1} value={r.size_mb} onChange={(e) => setPack(r.i, { size_mb: Number(e.target.value) })} />,
+      render: (r) => <NumberInput aria-label={`Pack ${r.i + 1} size in MB`} min={1} value={r.size_mb} onChange={(v) => setPack(r.i, { size_mb: Number(v) })} />,
     },
     {
       key: 'price',
@@ -83,25 +83,21 @@ export default function StorageCard() {
             the video size cap (video upload comes later).
           </p>
           <FormField id="quota-free-storage" label="Free storage for each client, in MB" help="0 means no free storage. One MB is 1,048,576 bytes.">
-            <TextInput
+            <NumberInput
               id="quota-free-storage"
-              type="number"
               min={0}
               max={10000}
-              inputMode="numeric"
               value={shown.free_storage_mb}
-              onChange={(e) => edit({ ...shown, free_storage_mb: Number(e.target.value) })}
+              onChange={(v) => edit({ ...shown, free_storage_mb: Number(v) })}
             />
           </FormField>
           <FormField id="quota-video-cap" label="Largest video allowed, in MB">
-            <TextInput
+            <NumberInput
               id="quota-video-cap"
-              type="number"
               min={1}
               max={10000}
-              inputMode="numeric"
               value={shown.video_cap_mb}
-              onChange={(e) => edit({ ...shown, video_cap_mb: Number(e.target.value) })}
+              onChange={(v) => edit({ ...shown, video_cap_mb: Number(v) })}
             />
           </FormField>
           <h3 className="font-semibold">Packs clients can buy</h3>

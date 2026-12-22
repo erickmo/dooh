@@ -10,7 +10,7 @@ import TemplatePicker from '../components/TemplatePicker'
 import { EVENTS } from '../data/events'
 import { sectionsOf } from '../data/sections'
 import type { Group, Section, Screen, Template } from '../types'
-import { Button, Dialog, FormField, TextInput } from '../kit'
+import { Button, Dialog, FormField, NumberInput, TextInput } from '../kit'
 import Pick from '../components/Pick'
 import { t } from '../i18n'
 
@@ -368,10 +368,10 @@ function GroupForm({ group, templates, onSaved, onClose }: { group?: Group; temp
           </FormField>
           <TemplatePicker templates={templates} value={draft.template} onChange={(v) => set('template', v)} error={errors.template} />
           <FormField id="group-slide" label={t('Seconds per slide')} help={t('2 to 120')} error={errors.slide_seconds}>
-            <TextInput id="group-slide" type="number" inputMode="numeric" min={2} max={120} invalid={!!errors.slide_seconds} value={draft.slide_seconds} onChange={(e) => set('slide_seconds', e.target.value)} />
+            <NumberInput id="group-slide" min={2} max={120} invalid={!!errors.slide_seconds} value={draft.slide_seconds} onChange={(v) => set('slide_seconds', v)} />
           </FormField>
           <FormField id="group-refresh" label={t('Refresh every (seconds)')} help={t('How often the screen checks for new promos. 30 to 3600.')} error={errors.refresh_seconds}>
-            <TextInput id="group-refresh" type="number" inputMode="numeric" min={30} max={3600} invalid={!!errors.refresh_seconds} value={draft.refresh_seconds} onChange={(e) => set('refresh_seconds', e.target.value)} />
+            <NumberInput id="group-refresh" min={30} max={3600} invalid={!!errors.refresh_seconds} value={draft.refresh_seconds} onChange={(v) => set('refresh_seconds', v)} />
           </FormField>
           {(draft.template === 'grid' || sectionCount > 1) && (
             <FormField id="group-items" label={t('Items per page')} help={t('Promos shown together on each page. Pages change every slide time.')} error={errors.items_per_page}>

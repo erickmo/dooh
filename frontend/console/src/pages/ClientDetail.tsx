@@ -393,18 +393,20 @@ export function ClientBilling() {
       )}
       {b && (
         <>
-          <Panel title="Billing">
-            <label className="ui3-check">
-              <input
-                type="checkbox"
-                checked={b.billed}
-                disabled={busy}
-                onChange={() => run(() => api('PUT', `/console/clients/${client.id}/billing`, { billed: !b.billed }))}
-              />
-              Charge for screens (prepaid)
-            </label>
-            <p className="ui3-muted mt-2">When this is off, the screens stay on and nothing is charged.</p>
-            <div className="ui3-keys mt-4">
+          <Panel
+            title="Billing"
+            subtitle="When this is off, the screens stay on and nothing is charged."
+            extra={
+              <Button variant="secondary" size="small" busy={busy} onClick={() => run(() => api('PUT', `/console/clients/${client.id}/billing`, { billed: !b.billed }))}>
+                {b.billed ? 'Turn off charging' : 'Turn on charging'}
+              </Button>
+            }
+          >
+            <div className="ui3-keys">
+              <div>
+                <span>Charging</span>
+                <StatusBadge label={b.billed ? 'On' : 'Off'} tone={b.billed ? 'success' : 'neutral'} />
+              </div>
               <div>
                 <span>Wallet balance</span>
                 <strong>IDR {b.balance.toLocaleString('en-US')}</strong>
@@ -432,9 +434,8 @@ export function ClientBilling() {
               </p>
             )}
           </Panel>
-          <Panel title="Add credit">
-            <p className="ui3-muted">Record money this client has paid you. It goes into the wallet. Nothing is charged for it.</p>
-            <form onSubmit={addCredit} noValidate className="ui3-stack mt-4">
+          <Panel title="Add credit" subtitle="Record money this client has paid you. It goes into the wallet. Nothing is charged for it.">
+            <form onSubmit={addCredit} noValidate className="ui3-stack">
               <FormField id="credit-amount" label="Amount in rupiah" required>
                 <span className="ui3-money" data-cur="IDR">
                   <MoneyInput id="credit-amount" value={Number(amount) || 0} onChange={(n) => setAmount(n ? String(n) : '')} />
@@ -443,7 +444,7 @@ export function ClientBilling() {
               <FormField id="credit-note" label="Note" help="For example, the bank transfer reference.">
                 <TextInput id="credit-note" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
               </FormField>
-              <div>
+              <div className="ui3-form-actions">
                 <Button type="submit" disabled={busy || !amount}>
                   Add credit
                 </Button>

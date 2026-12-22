@@ -157,14 +157,20 @@ export default function ScreenDetail() {
               {/* a viewer cannot make a code (the server refuses), so the block is not shown to one */}
               {getRole() !== 'viewer' && <TvCode key={s.id} screenId={s.id} />}
               <dl className="ui3-dl mt-4">
-                <dt>{t('Screen key')}</dt>
-                <dd>{dash(s.screen_key)}</dd>
-                <dt>{t('Connection')}</dt>
-                <dd>
-                  <ConnectionBadge connection={s.connection} />
-                </dd>
-                <dt>{t('Last seen')}</dt>
-                <dd>{dateTime(s.last_seen_at)}</dd>
+                <div>
+                  <dt>{t('Screen key')}</dt>
+                  <dd>{dash(s.screen_key)}</dd>
+                </div>
+                <div>
+                  <dt>{t('Connection')}</dt>
+                  <dd>
+                    <ConnectionBadge connection={s.connection} />
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t('Last seen')}</dt>
+                  <dd>{dateTime(s.last_seen_at)}</dd>
+                </div>
               </dl>
             </Panel>
             <Panel title={t('Show on this screen')} subtitle={t('A screen shows every section of its group, or just one of them.')}>
@@ -208,25 +214,33 @@ export default function ScreenDetail() {
             }
           >
             <dl className="ui3-dl">
-              <dt>{t('Template')}</dt>
-              <dd>{templateName}</dd>
-              <dt>{t('Screen size')}</dt>
-              <dd>
-                {s.width} × {s.height}
-              </dd>
-              <dt>
-                <Clock size={14} aria-hidden="true" /> {t('Each slide shows for')}
-              </dt>
-              <dd>{t('{n} seconds', { n: s.slide_seconds })}</dd>
-              <dt>
-                <RefreshCw size={14} aria-hidden="true" /> {t('Screen checks for changes every')}
-              </dt>
-              <dd>{t('{n} seconds', { n: s.refresh_seconds })}</dd>
+              <div>
+                <dt>{t('Template')}</dt>
+                <dd>{templateName}</dd>
+              </div>
+              <div>
+                <dt>{t('Screen size')}</dt>
+                <dd>
+                  {s.width} × {s.height}
+                </dd>
+              </div>
+              <div>
+                <dt>
+                  <Clock size={14} aria-hidden="true" /> {t('Each slide shows for')}
+                </dt>
+                <dd>{t('{n} seconds', { n: s.slide_seconds })}</dd>
+              </div>
+              <div>
+                <dt>
+                  <RefreshCw size={14} aria-hidden="true" /> {t('Screen checks for changes every')}
+                </dt>
+                <dd>{t('{n} seconds', { n: s.refresh_seconds })}</dd>
+              </div>
               {s.template === 'grid' && (
-                <>
+                <div>
                   <dt>{t('Slides on each page')}</dt>
                   <dd>{s.items_per_page}</dd>
-                </>
+                </div>
               )}
             </dl>
           </Panel>

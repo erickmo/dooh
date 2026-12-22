@@ -9,7 +9,7 @@ import { BN_ZONES } from '../components/BnBanner'
 import { api, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
 import type { BannerFormat, BannerPosition, Content, ContentKind, Section, Screen, TimeZone } from '../types'
-import { Button, Dialog, FormField, GuardedButton, TextInput } from '../kit'
+import { Button, Dialog, FormField, GuardedButton, NumberInput, TextInput } from '../kit'
 import '../styles/bn-banner.css'
 import { t } from '../i18n'
 
@@ -342,11 +342,11 @@ export default function ContentDialog({
 
             {section(<Tag size={16} />, t('Price'),
               <div className={grid}>
-                <FormField id="ct-price" label={t('Price now')} required help={t('What the customer pays. Numbers only, for example 65000.')}>
-                  <TextInput id="ct-price" inputMode="decimal" value={draft.price} onChange={(e) => set('price', e.target.value)} />
+                <FormField id="ct-price" label={t('Price now')} required help={t('What the customer pays. Numbers only, for example 65.000 or 12,50.')}>
+                  <NumberInput id="ct-price" decimals={2} stepper={false} value={draft.price} onChange={(v) => set('price', v)} />
                 </FormField>
                 <FormField id="ct-old-price" label={t('Price before the sale')} help={t('Shown crossed out. Leave empty if there is none.')}>
-                  <TextInput id="ct-old-price" inputMode="decimal" value={draft.old_price} onChange={(e) => set('old_price', e.target.value)} />
+                  <NumberInput id="ct-old-price" decimals={2} stepper={false} value={draft.old_price} onChange={(v) => set('old_price', v)} />
                 </FormField>
                 <FormField id="ct-currency" label={t('Currency')} help={t('Three capital letters, for example IDR for rupiah.')}>
                   <TextInput id="ct-currency" maxLength={3} value={draft.currency} onChange={(e) => set('currency', e.target.value)} />

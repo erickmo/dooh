@@ -5,6 +5,7 @@ export { useMediaQuery, useOverlayBehaviour } from './hooks';
 export { Button, ButtonLink, type ButtonProps, type ButtonLinkProps } from './Button';
 export { FormField } from './FormField';
 export { TextInput, TextArea } from './TextInput';
+export { NumberInput, type NumberInputProps } from './NumberInput';
 export { SelectInput, type SelectInputProps } from './SelectInput';
 export { SearchableSelect } from './SearchableSelect';
 export { Overlay } from './Overlay';

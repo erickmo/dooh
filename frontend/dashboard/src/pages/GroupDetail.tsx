@@ -252,21 +252,27 @@ export default function GroupDetail() {
           <div className="grid items-start gap-5 xl:grid-cols-2">
             <Panel title={t('Layout and timing')} subtitle={t('Screens that use group settings show these.')}>
               <dl className="ui3-dl">
-                <dt>{t('Template')}</dt>
-                <dd>{templateName(g.template)}</dd>
-                <dt>
-                  <Clock size={14} aria-hidden="true" /> {t('Each slide shows for')}
-                </dt>
-                <dd>{t('{n} seconds', { n: g.slide_seconds })}</dd>
-                <dt>
-                  <RefreshCw size={14} aria-hidden="true" /> {t('Screens check for changes every')}
-                </dt>
-                <dd>{t('{n} seconds', { n: g.refresh_seconds })}</dd>
+                <div>
+                  <dt>{t('Template')}</dt>
+                  <dd>{templateName(g.template)}</dd>
+                </div>
+                <div>
+                  <dt>
+                    <Clock size={14} aria-hidden="true" /> {t('Each slide shows for')}
+                  </dt>
+                  <dd>{t('{n} seconds', { n: g.slide_seconds })}</dd>
+                </div>
+                <div>
+                  <dt>
+                    <RefreshCw size={14} aria-hidden="true" /> {t('Screens check for changes every')}
+                  </dt>
+                  <dd>{t('{n} seconds', { n: g.refresh_seconds })}</dd>
+                </div>
                 {g.template === 'grid' && (
-                  <>
+                  <div>
                     <dt>{t('Slides on each page')}</dt>
                     <dd>{g.items_per_page}</dd>
-                  </>
+                  </div>
                 )}
               </dl>
             </Panel>
@@ -283,29 +289,37 @@ export default function GroupDetail() {
                 ))}
               </div>
               <dl className="ui3-dl mt-4">
-                <dt>{t('Logo')}</dt>
-                <dd>{g.logo ? (g.logo_side === 'right' ? t('On, at the right of the footer') : t('On, at the left of the footer')) : t('Off')}</dd>
-                <dt>{t('QR code')}</dt>
-                <dd>{g.qr_enabled ? t('On. It opens {url}', { url: g.qr_url }) : t('Off')}</dd>
-                <dt>{t('Special event')}</dt>
-                <dd>{EVENTS.find((e) => e.value === g.event)?.label ?? t('None')}</dd>
-                <dt>{t('News')}</dt>
-                <dd>
-                  {news.length === 0 ? (
-                    '—'
-                  ) : (
-                    <ul className="grid gap-1">
-                      {news.map((line, i) => (
-                        <li key={i}>{line}</li>
-                      ))}
-                    </ul>
-                  )}
-                </dd>
+                <div>
+                  <dt>{t('Logo')}</dt>
+                  <dd>{g.logo ? (g.logo_side === 'right' ? t('On, at the right of the footer') : t('On, at the left of the footer')) : t('Off')}</dd>
+                </div>
+                <div>
+                  <dt>{t('QR code')}</dt>
+                  <dd>{g.qr_enabled ? t('On. It opens {url}', { url: g.qr_url }) : t('Off')}</dd>
+                </div>
+                <div>
+                  <dt>{t('Special event')}</dt>
+                  <dd>{EVENTS.find((e) => e.value === g.event)?.label ?? t('None')}</dd>
+                </div>
+                <div>
+                  <dt>{t('News')}</dt>
+                  <dd>
+                    {news.length === 0 ? (
+                      '—'
+                    ) : (
+                      <ul className="grid gap-1">
+                        {news.map((line, i) => (
+                          <li key={i}>{line}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </dd>
+                </div>
                 {gridSections > 1 && (
-                  <>
+                  <div>
                     <dt>{t('Grid sections')}</dt>
                     <dd>{[g.split_left, g.split_right, g.split_third].slice(0, gridSections).map((sid) => sectionName(sid)).join(', ')}</dd>
-                  </>
+                  </div>
                 )}
               </dl>
             </Panel>

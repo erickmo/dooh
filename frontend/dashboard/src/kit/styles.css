@@ -35,6 +35,9 @@
   --ui3-control-h-sm: 32px;
   /* Table body rows: every table (DataTable, docs and report tables). */
   --ui3-row-h: 60px;
+  /* Table header height and the side space in each cell. */
+  --ui3-head-h: 44px;
+  --ui3-cell-x: 16px;
 }
 
 @layer base {
@@ -146,7 +149,7 @@
   .ui3-card__head { @apply mb-4 flex items-start justify-between gap-3; }
   .ui3-card__titles { @apply grid min-w-0 gap-0.5; }
   .ui3-card__titles h2 { @apply truncate text-[13.5px] leading-5 font-semibold text-ink; }
-  .ui3-card__titles p { @apply truncate text-xs text-muted; }
+  .ui3-card__titles p { @apply text-xs text-muted; }
   .ui3-card__extra { @apply flex shrink-0 items-center gap-2; }
   .ui3-card__link {
     @apply inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-brand no-underline transition-colors hover:bg-brand-soft;
@@ -169,7 +172,6 @@
   .ui3-welcome h1 { @apply text-[22px] leading-7; }
   .ui3-welcome__actions { @apply flex flex-wrap items-center gap-2; }
   .ui3-demo-grid { @apply grid items-start gap-5; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); }
-  .ui3-demo-grid .ui3-card__titles p { white-space: normal; }
 
   /* Shell: white sidebar with grouped menu, frosted top bar with breadcrumbs */
   .ui3-shell { @apply grid min-h-full; grid-template-columns: var(--ui3-sidebar) minmax(0, 1fr); }
@@ -195,9 +197,18 @@
   @keyframes ui3-blink { 0%, 44%, 50%, 100% { transform: scaleY(1); } 47% { transform: scaleY(0.12); } }
   @keyframes ui3-glow { 0%, 100% { opacity: 0.45; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.15); } }
   @media (prefers-reduced-motion: reduce) { .ui3-robot, .ui3-robot__eye, .ui3-robot__light { animation: none; } }
-  .ui3-nav { @apply grid gap-5; }
+  .ui3-nav { @apply grid gap-7; }
   .ui3-nav__group { @apply grid gap-1; }
-  .ui3-nav__label { @apply px-2.5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-400; }
+  /* A group name is a button that folds its group. "all: unset" removes the button look, so the focus ring is added back. */
+  .ui3-nav__label {
+    all: unset; @apply box-border flex h-7 w-full cursor-pointer items-center justify-between rounded-md px-2.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-400;
+  }
+  .ui3-nav__label:hover { @apply bg-sunken text-ink; }
+  .ui3-nav__label:focus-visible { outline: 2px solid var(--ui3-primary); outline-offset: -2px; }
+  .ui3-nav__label svg { @apply shrink-0 transition-transform; }
+  .ui3-nav__label[aria-expanded='false'] svg { transform: rotate(-90deg); }
+  .ui3-nav__items { @apply grid gap-2; }
+  .ui3-nav__items[hidden] { display: none; }
   .ui3-nav a {
     @apply relative flex min-h-12 items-center gap-2.5 rounded-lg px-1.5 py-2 font-medium text-[14px] no-underline transition-colors;
     color: var(--ui3-sidebar-text);
@@ -325,12 +336,13 @@
   select.ui3-input { @apply pr-9; }
   /* Number and rupiah boxes: text is right-aligned. A number box uses the shared stepper (.ui3-numfield): its own up and down
      buttons, full height of the box. The browser's own arrows are hidden. */
-  .ui3-input[type='number'], .ui3-input[inputmode='numeric'] { @apply text-right tabular-nums; }
+  .ui3-input[type='number'], .ui3-input[inputmode='numeric'], .ui3-input[inputmode='decimal'] { @apply text-right tabular-nums; }
   .ui3-input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
   .ui3-input[type='number']::-webkit-inner-spin-button, .ui3-input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-  .ui3-numfield { @apply relative block w-full; }
+  .ui3-numfield { @apply relative flex w-full; }
   .ui3-numfield > .ui3-input { @apply pr-10; }
-  .ui3-numfield__steps { @apply absolute inset-y-px right-px flex w-7 flex-col overflow-hidden rounded-r-md border-l border-line bg-sunken; }
+  /* The stepper sits on the input's own outer edge. Its top, right and bottom borders are transparent, so the input's border shows. */
+  .ui3-numfield__steps { @apply absolute inset-y-0 right-0 flex w-7 flex-col overflow-hidden rounded-r-md border border-transparent bg-sunken; border-left-color: var(--color-line); background-clip: padding-box; }
   .ui3-numfield__step { @apply flex flex-1 cursor-pointer items-center justify-center text-muted transition-colors hover:bg-white hover:text-ink disabled:cursor-not-allowed disabled:opacity-40; }
   .ui3-numfield__step + .ui3-numfield__step { @apply border-t border-line; }
   .ui3-numfield__step--up svg { transform: rotate(180deg); }
@@ -446,14 +458,15 @@
   .ui3-chip[aria-pressed='true'] { @apply border-transparent text-white; background: var(--ui3-text); }
   .ui3-chip[aria-pressed='true']::before { @apply bg-white!; }
 
-  /* Tables: compact 40px rows, sticky light header, numbers right-aligned */
-  .ui3-table-wrap { @apply -mx-5 max-h-[calc(100dvh-240px)] overflow-auto px-5; }
+  /* Tables: 60px rows, roomy cells, light sticky header, numbers right-aligned */
+  .ui3-table-wrap { @apply -mx-5 max-h-[calc(100dvh-240px)] overflow-auto; }
   .ui3-card--flush .ui3-table-wrap { @apply mx-0 px-0; }
   .ui3-table { @apply w-full border-separate border-spacing-0 text-[13px]; }
-  .ui3-table th, .ui3-table td { @apply h-10 border-b border-line px-3 text-left align-middle; }
-  .ui3-table td { @apply py-0 text-[14px] text-body; height: var(--ui3-row-h); }
+  .ui3-table th, .ui3-table td { @apply border-b border-line text-left align-middle; padding-inline: var(--ui3-cell-x); }
+  .ui3-table td { @apply py-0 text-[14px] text-body; height: var(--ui3-row-h); border-bottom-color: #eef1f5; }
   .ui3-table th {
-    @apply sticky top-0 z-[1] h-9 whitespace-nowrap bg-sunken text-[11px] font-semibold uppercase tracking-[0.05em] text-muted;
+    @apply sticky top-0 z-[1] whitespace-nowrap bg-sunken text-[12px] leading-4 font-medium text-muted;
+    height: var(--ui3-head-h);
   }
   .ui3-table th:first-child, .ui3-table td:first-child { @apply pl-5; }
   .ui3-table th:last-child, .ui3-table td:last-child { @apply pr-5; }
@@ -461,16 +474,17 @@
   .ui3-table td[data-kind='number'] { @apply font-medium text-ink; }
   .ui3-table [data-kind='actions'] { @apply w-px text-right; }
   .ui3-table tbody tr { @apply transition-colors; }
-  .ui3-table tbody tr:hover { background: color-mix(in srgb, var(--ui3-primary) 3.5%, white); }
+  .ui3-table tr.ui3-table__row-link:hover { background: rgb(107 69 128 / 0.04); }
   .ui3-table tbody tr:hover td[data-primary='true'] strong { color: var(--ui3-primary); }
   .ui3-table tbody tr:last-child td { @apply border-b-0; }
-  .ui3-table td[data-primary='true'] { @apply font-semibold text-ink; }
+  .ui3-table td[data-primary='true'] { @apply font-medium text-ink; }
   .ui3-cell-main { @apply grid leading-4; }
   .ui3-cell-main strong { @apply truncate text-[13px] font-semibold text-ink transition-colors; }
   .ui3-cell-main small { @apply truncate text-[11.5px] font-normal text-muted; }
   .ui3-table__row-link { @apply cursor-pointer; }
   .ui3-sort { all: unset; @apply inline-flex cursor-pointer items-center gap-1.5 text-inherit; }
-  .ui3-sort__mark { @apply shrink-0 fill-current; }
+  .ui3-sort__mark { @apply shrink-0 fill-current; color: #cbd5e1; }
+  .ui3-sort:hover .ui3-sort__mark { color: var(--color-muted); }
   .ui3-sort:hover { @apply text-ink; }
   .ui3-sort:focus-visible { outline: 2px solid var(--ui3-primary); border-radius: 3px; }
   .ui3-table th[aria-sort] { @apply text-ink; }
@@ -484,15 +498,16 @@
   .ui3-row-action:focus-visible { outline: 2px solid var(--ui3-primary); }
   .ui3-empty { @apply grid justify-items-center gap-1 px-3 py-14 text-center text-muted; }
   .ui3-empty strong { @apply mt-2 text-sm font-semibold text-ink; }
+  .ui3-empty > span:not(.ui3-empty__icon) { max-width: 44ch; }
   .ui3-empty__icon {
     @apply grid size-12 place-items-center rounded-xl border border-line bg-sunken text-muted;
     box-shadow: 0 1px 2px rgb(15 23 42 / 0.05), inset 0 1px 0 white;
   }
   .ui3-pager { @apply mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-muted; }
-  .ui3-card--flush .ui3-pager { @apply m-0 bg-sunken/60 px-5 py-2.5; }
-  .ui3-pager__info { @apply text-xs; }
+  .ui3-card--flush .ui3-pager { @apply m-0 bg-sunken/60 px-5 py-3; }
+  .ui3-pager__info { @apply text-[13px]; }
   .ui3-pager__info strong { @apply font-semibold tabular-nums text-ink; }
-  .ui3-pager__pages { @apply flex items-center gap-1; }
+  .ui3-pager__pages { @apply flex items-center gap-1.5; }
   .ui3-pager__btn {
     all: unset; @apply grid h-[var(--ui3-control-h)] min-w-[var(--ui3-control-h)] cursor-pointer place-items-center rounded-md border border-line bg-white px-1.5 text-xs font-medium tabular-nums text-body transition-colors;
     box-shadow: 0 1px 1px rgb(15 23 42 / 0.04);
@@ -806,7 +821,6 @@
   .ui3-crumbs > :not(:last-child) { display: none; }
   .ui3-user__btn > svg { display: none; }
   .ui3-widget { grid-column: span 12 !important; }
-  .ui3-table-wrap { @apply mx-0 px-0; }
   .ui3-stat__value { @apply text-[24px] leading-8; }
   .ui3-welcome { @apply px-5 py-4; }
   .ui3-welcome h1 { @apply text-lg leading-6; }
@@ -816,14 +830,15 @@
   .ui3-list__amount { @apply min-w-0; }
 }
 @media (max-width: 719px) {
-  .ui3-table-wrap { max-height: none; overflow: visible; }
+  .ui3-table-wrap { @apply mx-0 px-0; max-height: none; overflow: visible; }
+  .ui3-form-actions > * { @apply flex-1; }
   .ui3-table thead { display: none; }
   .ui3-table, .ui3-table tbody, .ui3-table td { display: block; width: 100%; }
   .ui3-table tr {
     @apply mb-2.5 grid grid-cols-[minmax(0,1fr)_auto] rounded-xl border border-line bg-white px-3.5 pb-1;
     box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
   }
-  .ui3-table tbody tr:hover { background: #fff; }
+  .ui3-table tr.ui3-table__row-link:hover { background: #fff; }
   .ui3-table td { @apply col-span-2 flex h-auto min-h-0 items-center justify-between gap-3 border-0 py-1.5 text-right; }
   .ui3-table td::before { content: attr(data-label); @apply shrink-0 text-left text-xs text-muted; }
   .ui3-table td[data-primary='true'] { @apply col-span-1 row-start-1 mb-1 border-b border-line pt-3 pb-2.5 text-left text-sm; }
@@ -1057,7 +1072,7 @@
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav__label,
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav a > span:not(.ui3-nav__icon) { @apply hidden; }
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav a { @apply w-10 min-h-10 justify-center px-0 py-0; }
-.ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav { @apply gap-3; }
+.ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav { @apply gap-4; }
 /* Reports table: stays a real table on phones (three short columns fit). */
 @media (max-width: 1023px) {
   .ui3-table.ui3-report__table { display: table; width: 100%; }

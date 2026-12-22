@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
 import MoneyInput from '../components/MoneyInput';
-import { Button, type Column, DataTable, Icon, PageHeader, TextInput } from '../kit';
+import { Button, type Column, DataTable, Icon, NumberInput, PageHeader } from '../kit';
 import { api, errorText } from '../api';
 import { useLoad } from '../data/useLoad';
 
@@ -57,7 +57,7 @@ export default function PricingPage() {
     {
       key: 'from',
       label: 'From screens *',
-      render: (r) => <TextInput aria-label={`Tier ${r.i + 1} from screens`} type="number" min={1} required value={r.from_screens} onChange={(e) => change(r.i, 'from_screens', Number(e.target.value))} />,
+      render: (r) => <NumberInput aria-label={`Tier ${r.i + 1} from screens`} min={1} required value={r.from_screens} onChange={(v) => change(r.i, 'from_screens', Number(v))} />,
     },
     {
       key: 'price',

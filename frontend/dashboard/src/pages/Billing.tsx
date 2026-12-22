@@ -82,13 +82,17 @@ export default function BillingPage() {
         <div className="grid items-start gap-5 xl:grid-cols-2">
           <Panel title={t('Screens')}>
             <dl className="ui3-dl">
-              <dt>{t('Screens you can have')}</dt>
-              <dd>{b.screen_cap}</dd>
-              <dt>{t('Extra screens bought')}</dt>
-              <dd>
-                {b.extra_screens}
-                {b.extra_until ? ` ${t('until {date}', { date: dateTime(b.extra_until) })}` : ''}
-              </dd>
+              <div>
+                <dt>{t('Screens you can have')}</dt>
+                <dd>{b.screen_cap}</dd>
+              </div>
+              <div>
+                <dt>{t('Extra screens bought')}</dt>
+                <dd>
+                  {b.extra_screens}
+                  {b.extra_until ? ` ${t('until {date}', { date: dateTime(b.extra_until) })}` : ''}
+                </dd>
+              </div>
             </dl>
             <form onSubmit={buyScreens} noValidate className="ui3-stack mt-5">
               <FormField id="more-screens" label={t('More screens')}>
@@ -114,16 +118,26 @@ export default function BillingPage() {
             <>
               <Panel title={t('Wallet')}>
                 <dl className="ui3-dl">
-                  <dt>{t('Balance')}</dt>
-                  <dd>{money(b.balance, 'IDR')}</dd>
-                  <dt>{t('Price per screen a month')}</dt>
-                  <dd>{b.price_per_month ? money(b.price_per_month, 'IDR') : t('Not set yet')}</dd>
-                  <dt>{t('Screens')}</dt>
-                  <dd>{b.screens}</dd>
-                  <dt>{t('Screens with no paid month')}</dt>
-                  <dd>{b.off}</dd>
-                  <dt>{t('Next paid month ends')}</dt>
-                  <dd>{dateTime(b.next_end)}</dd>
+                  <div>
+                    <dt>{t('Balance')}</dt>
+                    <dd>{money(b.balance, 'IDR')}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('Price per screen a month')}</dt>
+                    <dd>{b.price_per_month ? money(b.price_per_month, 'IDR') : t('Not set yet')}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('Screens')}</dt>
+                    <dd>{b.screens}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('Screens with no paid month')}</dt>
+                    <dd>{b.off}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('Next paid month ends')}</dt>
+                    <dd>{dateTime(b.next_end)}</dd>
+                  </div>
                 </dl>
                 <p className="ui3-muted mt-4">{t('A screen turns off when its paid month ends. If the wallet has enough credit, the month renews by itself.')}</p>
               </Panel>

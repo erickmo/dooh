@@ -84,7 +84,7 @@ const dict: Record<string, string> = {
   'For example Weekend sale': 'Contoh: Diskon akhir pekan',
   'Price': 'Harga',
   'Price now': 'Harga sekarang',
-  'What the customer pays. Numbers only, for example 65000.': 'Yang dibayar pelanggan. Hanya angka, misalnya 65000.',
+  'What the customer pays. Numbers only, for example 65.000 or 12,50.': 'Yang dibayar pelanggan. Hanya angka, misalnya 65.000 atau 12,50.',
   'Price before the sale': 'Harga sebelum diskon',
   'Shown crossed out. Leave empty if there is none.': 'Tampil dicoret. Kosongkan jika tidak ada.',
   'Currency': 'Mata uang',

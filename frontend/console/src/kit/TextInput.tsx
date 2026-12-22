@@ -35,14 +35,21 @@ export function TextInput({ invalid, size = 'default', className = '', type, ref
   return (
     <span className="ui3-numfield">
       {input}
-      <span className="ui3-numfield__steps">
-        <button type="button" tabIndex={-1} className="ui3-numfield__step ui3-numfield__step--up" aria-label={t('Increase')} disabled={rest.disabled || rest.readOnly} onClick={() => step(1)}>
-          <Icon name="chevron" size={10} />
-        </button>
-        <button type="button" tabIndex={-1} className="ui3-numfield__step ui3-numfield__step--down" aria-label={t('Decrease')} disabled={rest.disabled || rest.readOnly} onClick={() => step(-1)}>
-          <Icon name="chevron" size={10} />
-        </button>
-      </span>
+      <NumberSteps disabled={rest.disabled || rest.readOnly} onUp={() => step(1)} onDown={() => step(-1)} />
+    </span>
+  );
+}
+
+// The up and down buttons of a number box. Shared by TextInput (native number) and NumberInput.
+export function NumberSteps({ disabled, onUp, onDown }: { disabled?: boolean; onUp: () => void; onDown: () => void }) {
+  return (
+    <span className="ui3-numfield__steps">
+      <button type="button" tabIndex={-1} className="ui3-numfield__step ui3-numfield__step--up" aria-label={t('Increase')} disabled={disabled} onClick={onUp}>
+        <Icon name="chevron" size={10} />
+      </button>
+      <button type="button" tabIndex={-1} className="ui3-numfield__step ui3-numfield__step--down" aria-label={t('Decrease')} disabled={disabled} onClick={onDown}>
+        <Icon name="chevron" size={10} />
+      </button>
     </span>
   );
 }

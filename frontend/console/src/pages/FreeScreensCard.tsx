@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
-import { Button, FormField, TextInput } from '../kit';
+import { Button, FormField, NumberInput } from '../kit';
 import { api, errorText } from '../api';
 import { useLoad } from '../data/useLoad';
 import type { FreeScreens } from '../types';
@@ -46,15 +46,13 @@ export default function FreeScreensCard() {
             How many screens a client who signed up can add. Clients the developer made have no limit. Past this number, the client sees a message to ask for more screens.
           </p>
           <FormField id="free-screens" label="Screens free for new clients" help="1 means one screen only. Use 2 or more to allow more.">
-            <TextInput
+            <NumberInput
               id="free-screens"
-              type="number"
               min={1}
               max={1000}
-              inputMode="numeric"
               value={shown}
-              onChange={(e) => {
-                setDraft(e.target.value);
+              onChange={(v) => {
+                setDraft(v);
                 setError(undefined);
                 setSaved(false);
               }}

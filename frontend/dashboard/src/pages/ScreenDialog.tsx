@@ -8,7 +8,7 @@ import { api, ApiError, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
 import { sectionsOf } from '../data/sections'
 import type { Group, Screen, Template } from '../types'
-import { Button, Dialog, FormField, TextInput } from '../kit'
+import { Button, Dialog, FormField, NumberInput, TextInput } from '../kit'
 import { t } from '../i18n'
 
 // Screen size presets. Custom shows the width and height fields.
@@ -235,10 +235,10 @@ function ScreenForm({
             {draft.size === 'custom' && (
               <>
                 <FormField id="sc-width" label={t('Width (pixels)')} help={t('{min} to {max}', { min: 320, max: 7680 })} error={errors.width}>
-                  <TextInput id="sc-width" type="number" inputMode="numeric" invalid={!!errors.width} value={draft.width} onChange={(e) => set('width', e.target.value)} />
+                  <NumberInput id="sc-width" group={false} invalid={!!errors.width} value={draft.width} onChange={(v) => set('width', v)} />
                 </FormField>
                 <FormField id="sc-height" label={t('Height (pixels)')} help={t('{min} to {max}', { min: 320, max: 4320 })} error={errors.height}>
-                  <TextInput id="sc-height" type="number" inputMode="numeric" invalid={!!errors.height} value={draft.height} onChange={(e) => set('height', e.target.value)} />
+                  <NumberInput id="sc-height" group={false} invalid={!!errors.height} value={draft.height} onChange={(v) => set('height', v)} />
                 </FormField>
               </>
             )}
@@ -265,10 +265,10 @@ function ScreenForm({
                   <TemplatePicker templates={templates} value={draft.template} onChange={(v) => set('template', v)} error={errors.template} />
                 </div>
                 <FormField id="sc-slide" label={t('Seconds per slide')} help={t('2 to 120')} error={errors.slide_seconds}>
-                  <TextInput id="sc-slide" type="number" inputMode="numeric" min={2} max={120} invalid={!!errors.slide_seconds} value={draft.slide_seconds} onChange={(e) => set('slide_seconds', e.target.value)} />
+                  <NumberInput id="sc-slide" min={2} max={120} invalid={!!errors.slide_seconds} value={draft.slide_seconds} onChange={(v) => set('slide_seconds', v)} />
                 </FormField>
                 <FormField id="sc-refresh" label={t('Refresh every (seconds)')} help={t('How often the screen checks for new promos. 30 to 3600.')} error={errors.refresh_seconds}>
-                  <TextInput id="sc-refresh" type="number" inputMode="numeric" min={30} max={3600} invalid={!!errors.refresh_seconds} value={draft.refresh_seconds} onChange={(e) => set('refresh_seconds', e.target.value)} />
+                  <NumberInput id="sc-refresh" min={30} max={3600} invalid={!!errors.refresh_seconds} value={draft.refresh_seconds} onChange={(v) => set('refresh_seconds', v)} />
                 </FormField>
                 {(draft.template === 'grid' || sectionsOf(templates, draft.template) > 1) && (
                   <FormField id="sc-items" label={t('Items per page')} help={t('Promos shown together on each page. Pages change every slide time.')} error={errors.items_per_page}>
