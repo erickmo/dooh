@@ -524,8 +524,7 @@ function NewsList({ items, onChange, error }: { items: NewsItem[]; onChange: (it
         <ul className="grid gap-2">
           {items.map((item, i) => (
             <li key={item.id} className="flex items-center gap-2">
-              <input
-                className="ui3-input"
+              <TextInput
                 aria-label={t('News item {n}', { n: i + 1 })}
                 value={item.text}
                 ref={(el) => {

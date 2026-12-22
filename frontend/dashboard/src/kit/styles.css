@@ -311,7 +311,7 @@
   .ui3-field__error { @apply flex items-center gap-1 text-[11.5px] leading-4 font-medium text-[color:var(--ui3-danger)]; }
   .ui3-field__error svg { @apply shrink-0; }
   .ui3-input {
-    @apply h-9 w-full rounded-md border border-line bg-white px-3 text-[13px] text-ink transition-[border-color,box-shadow];
+    @apply h-9 w-full rounded-md border border-line bg-white px-3.5 text-[13px] text-ink transition-[border-color,box-shadow];
     font: inherit; box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
   }
   .ui3-input::placeholder { @apply text-muted/70; }
@@ -320,6 +320,9 @@
   .ui3-input[aria-invalid='true'] { @apply border-red-500 bg-red-50/30; }
   .ui3-input[aria-invalid='true']:focus { box-shadow: 0 0 0 3px rgb(220 38 38 / 0.14); }
   textarea.ui3-input { @apply h-auto min-h-24 py-2 resize-y; }
+  /* Number inputs: the up and down buttons sit flush against the right edge. Text keeps the left padding. */
+  .ui3-input[type='number'] { @apply pr-0; }
+  .ui3-input[type='number']::-webkit-inner-spin-button, .ui3-input[type='number']::-webkit-outer-spin-button { @apply m-0 h-full; }
   .ui3-form-actions { @apply mt-2 flex flex-wrap justify-end gap-2 border-t border-line pt-4; }
 
   /* Form page: one card split into numbered sections, then a sticky save bar */

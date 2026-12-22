@@ -79,7 +79,7 @@ export default function PricingPage() {
                       <MoneyInput id={`tier-price-${i}`} value={t.price_per_month} onChange={(n) => change(i, 'price_per_month', n)} />
                     </span>
                   </FormField>
-                  <Button variant="secondary" size="small" className="ui3-trow__remove" onClick={() => remove(i)}>
+                  <Button variant="danger" size="small" className="ui3-trow__remove" onClick={() => remove(i)}>
                     Remove
                   </Button>
                 </div>

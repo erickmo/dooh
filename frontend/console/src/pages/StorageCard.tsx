@@ -97,7 +97,7 @@ export default function StorageCard() {
                   edit({ ...shown, packs: shown.packs.map((x, j) => (j === i ? { ...x, price_per_month: n } : x)) })
                 }
               />
-              <Button variant="secondary" onClick={() => edit({ ...shown, packs: shown.packs.filter((_, j) => j !== i) })}>
+              <Button variant="danger" onClick={() => edit({ ...shown, packs: shown.packs.filter((_, j) => j !== i) })}>
                 Remove
               </Button>
             </div>
