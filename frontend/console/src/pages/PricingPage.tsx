@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import Breadcrumbs from '../components/Breadcrumbs';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
+import MoneyInput from '../components/MoneyInput';
 import { Button, FormField, Icon, PageHeader, TextInput } from '../kit';
 import { api, errorText } from '../api';
 import { useLoad } from '../data/useLoad';
@@ -77,7 +78,7 @@ export default function PricingPage() {
                   </FormField>
                   <FormField id={`tier-price-${i}`} label="Rupiah per screen a month" required>
                     <span className="ui3-money" data-cur="IDR">
-                      <TextInput id={`tier-price-${i}`} type="number" min={1} value={t.price_per_month} onChange={(e) => change(i, 'price_per_month', Number(e.target.value))} />
+                      <MoneyInput id={`tier-price-${i}`} value={t.price_per_month} onChange={(n) => change(i, 'price_per_month', n)} />
                     </span>
                   </FormField>
                   <Button variant="secondary" size="small" className="ui3-trow__remove" onClick={() => remove(i)}>

@@ -6,6 +6,7 @@ import { AsyncPanel } from '../components/AsyncPanel';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
+import MoneyInput from '../components/MoneyInput';
 import { Button, Dialog, FormField, Icon, StatusBadge, TextInput } from '../kit';
 import { SplitPanes } from '../kit/SplitPanes';
 import { useDialogUrl } from '../data/dialogUrl';
@@ -483,7 +484,7 @@ export function ClientBilling() {
             <form onSubmit={addCredit} noValidate className="ui3-stack mt-4">
               <FormField id="credit-amount" label="Amount in rupiah" required>
                 <span className="ui3-money" data-cur="IDR">
-                  <TextInput id="credit-amount" type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} />
+                  <MoneyInput id="credit-amount" value={Number(amount) || 0} onChange={(n) => setAmount(n ? String(n) : '')} />
                 </span>
               </FormField>
               <FormField id="credit-note" label="Note" help="For example, the bank transfer reference.">

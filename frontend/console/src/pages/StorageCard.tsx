@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { LoadMessage } from '../components/LoadMessage';
+import MoneyInput from '../components/MoneyInput';
 import { Panel } from '../components/Panel';
 import { Button, FormField, TextInput } from '../kit';
 import { api, errorText } from '../api';
@@ -89,13 +90,11 @@ export default function StorageCard() {
                 value={p.size_mb}
                 onChange={(e) => edit({ ...shown, packs: shown.packs.map((x, j) => (j === i ? { ...x, size_mb: Number(e.target.value) } : x)) })}
               />
-              <TextInput
+              <MoneyInput
                 aria-label={`Pack ${i + 1} price a month in rupiah`}
-                type="number"
-                min={1}
                 value={p.price_per_month}
-                onChange={(e) =>
-                  edit({ ...shown, packs: shown.packs.map((x, j) => (j === i ? { ...x, price_per_month: Number(e.target.value) } : x)) })
+                onChange={(n) =>
+                  edit({ ...shown, packs: shown.packs.map((x, j) => (j === i ? { ...x, price_per_month: n } : x)) })
                 }
               />
               <Button variant="secondary" onClick={() => edit({ ...shown, packs: shown.packs.filter((_, j) => j !== i) })}>
