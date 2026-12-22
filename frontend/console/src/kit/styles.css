@@ -47,6 +47,7 @@
     font-weight: 300;
   }
   h1, h2, h3 { @apply m-0 tracking-tight; }
+  strong, b { font-weight: 600; }
   h1 { @apply text-[20px] leading-7 font-semibold; }
   h2 { @apply text-sm leading-5 font-semibold; }
   p { @apply m-0; }
@@ -838,7 +839,7 @@
   .ui3-chips { @apply px-4; }
   .ui3-card--flush .ui3-pager { @apply px-4; }
   .ui3-pager__info { @apply w-full text-center; }
-  .ui3-pager__pages { @apply w-full justify-center; }
+  .ui3-pager__pages { @apply w-full flex-wrap justify-center; }
   .ui3-record-head { @apply px-5 py-4; }
   .ui3-record-head__actions { @apply w-full; }
   .ui3-record-head__actions > * { @apply flex-1; }
@@ -928,7 +929,7 @@
   .ui3-table.ui3-docs__table thead { display: table-header-group; }
   .ui3-table.ui3-docs__table tbody { display: table-row-group; }
   .ui3-table.ui3-docs__table tr { display: table-row; margin: 0; border: 0; border-radius: 0; padding: 0; background: transparent; box-shadow: none; }
-  .ui3-table.ui3-docs__table td { display: table-cell; width: auto; height: var(--ui3-row-h); padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--ui3-line, #e2e8f0); }
+  .ui3-table.ui3-docs__table td { display: table-cell; width: auto; min-height: var(--ui3-row-h); height: auto; padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--ui3-line, #e2e8f0); }
   .ui3-table.ui3-docs__table td::before { content: none; }
   .ui3-table.ui3-docs__table th:first-child, .ui3-table.ui3-docs__table td:first-child { padding-left: 12px; }
 }
@@ -1055,7 +1056,7 @@
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-brand__text,
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav__label,
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav a > span:not(.ui3-nav__icon) { @apply hidden; }
-.ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav a { @apply w-10 justify-center px-0; }
+.ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav a { @apply w-10 min-h-10 justify-center px-0 py-0; }
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav { @apply gap-3; }
 /* Reports table: stays a real table on phones (three short columns fit). */
 @media (max-width: 1023px) {
@@ -1063,7 +1064,7 @@
   .ui3-table.ui3-report__table thead { display: table-header-group; }
   .ui3-table.ui3-report__table tbody { display: table-row-group; }
   .ui3-table.ui3-report__table tr { display: table-row; margin: 0; border: 0; border-radius: 0; padding: 0; background: transparent; box-shadow: none; }
-  .ui3-card .ui3-table.ui3-report__table td { display: table-cell; width: auto; height: var(--ui3-row-h); padding: 8px 12px !important; border-bottom: 1px solid var(--ui3-line, #e2e8f0); }
+  .ui3-card .ui3-table.ui3-report__table td { display: table-cell; width: auto; min-height: var(--ui3-row-h); height: auto; padding: 8px 12px !important; border-bottom: 1px solid var(--ui3-line, #e2e8f0); }
   .ui3-card .ui3-table.ui3-report__table th { padding: 8px 12px !important; }
   .ui3-card .ui3-table.ui3-report__table td { font-size: 12.5px; }
   .ui3-card .ui3-table.ui3-report__table td:first-child { white-space: nowrap; }
