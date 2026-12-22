@@ -32,6 +32,10 @@ func openTest(t *testing.T) *Store {
 	if err := st.SetNewClientsBilled(context.Background(), false); err != nil {
 		t.Fatal(err)
 	}
+	// orders left pending by earlier runs would fill the sweep list (50 at a time); close them so each test starts clean
+	if _, err := st.db.ExecContext(context.Background(), `UPDATE payments SET status = 'failed' WHERE status = 'pending'`); err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() { st.Close() })
 	return st
 }

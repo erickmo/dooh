@@ -50,6 +50,19 @@ func paidScreensIn(ctx context.Context, q rowQuerier, clientID int64) (int, erro
 	return n, err
 }
 
+// checkFreeFloor refuses with FreeBelowPaidError when the screen cap made of p would fall below the paid screens.
+// The caller holds the client lock, so nothing can change between this check and its write.
+func checkFreeFloor(ctx context.Context, q rowQuerier, clientID int64, p screenParts) error {
+	paid, err := paidScreensIn(ctx, q, clientID)
+	if err != nil {
+		return err
+	}
+	if p.cap() < paid {
+		return FreeBelowPaidError{Paid: paid}
+	}
+	return nil
+}
+
 // SetClientFree sets the developer's bonus for one client: free screens and free storage in MB, both added on top of the
 // defaults. Zero means no bonus. The client row is locked first, so a purchase or a renewal cannot run in between.
 // It returns FreeBelowPaidError, and changes nothing, when the new screen cap would fall below the paid screens.
@@ -62,13 +75,9 @@ func (s *Store) SetClientFree(ctx context.Context, clientID int64, screens, stor
 		if err != nil {
 			return err
 		}
-		paid, err := paidScreensIn(ctx, tx, clientID)
-		if err != nil {
-			return err
-		}
 		p.Bonus = screens
-		if p.cap() < paid {
-			return FreeBelowPaidError{Paid: paid}
+		if err := checkFreeFloor(ctx, tx, clientID, p); err != nil {
+			return err
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE clients SET free_screens = ?, free_storage_mb = ? WHERE id = ?`, screens, storageMB, clientID)
 		return err

@@ -147,7 +147,9 @@ func (s *Server) setScreenQuota(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.store.SetScreenQuota(r.Context(), id, in.Extra, in.Months); err != nil {
-		s.fail(w, err)
+		if !belowPaid(w, err) {
+			s.fail(w, err)
+		}
 		return
 	}
 	s.replyBilling(w, r, id)
@@ -184,15 +186,22 @@ func (s *Server) setClientFree(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.store.SetClientFree(r.Context(), id, *in.FreeScreens, *in.FreeStorageMB); err != nil {
-		var below store.FreeBelowPaidError
-		if errors.As(err, &below) {
-			writeError(w, http.StatusUnprocessableEntity, fmt.Sprintf("This client has paid for %d screens. Its screen total cannot go below that.", below.Paid))
-			return
+		if !belowPaid(w, err) {
+			s.fail(w, err)
 		}
-		s.fail(w, err)
 		return
 	}
 	s.replyBilling(w, r, id)
+}
+
+// belowPaid writes the 422 for a screen total that would fall below the paid screens. It reports whether err was that error.
+func belowPaid(w http.ResponseWriter, err error) bool {
+	var below store.FreeBelowPaidError
+	if !errors.As(err, &below) {
+		return false
+	}
+	writeError(w, http.StatusUnprocessableEntity, fmt.Sprintf("This client has paid for %d screens. Its screen total cannot go below that.", below.Paid))
+	return true
 }
 
 func (s *Server) addCredit(w http.ResponseWriter, r *http.Request) {

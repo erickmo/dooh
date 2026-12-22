@@ -50,7 +50,7 @@ func TestPaidOrderIsCreditedOnceAndBought(t *testing.T) {
 	if err != nil || q.Total != 70000 {
 		t.Fatalf("quote: %+v, %v; want 70000", q, err)
 	}
-	p := Payment{ClientID: id, OrderID: "DOOH-test-paid", Amount: q.Total, PackID: pack, PackQty: 1, Slots: 1}
+	p := Payment{ClientID: id, OrderID: uniq("DOOH-test-paid"), Amount: q.Total, PackID: pack, PackQty: 1, Slots: 1}
 	if err := s.CreatePayment(ctx, &p); err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestPaidOrderKeepsMoneyWhenPurchaseIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := Payment{ClientID: id, OrderID: "DOOH-test-refused", Amount: q.Total, PackID: pack, PackQty: 1}
+	p := Payment{ClientID: id, OrderID: uniq("DOOH-test-refused"), Amount: q.Total, PackID: pack, PackQty: 1}
 	if err := s.CreatePayment(ctx, &p); err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestExpiredOrderStaysClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := Payment{ClientID: id, OrderID: "DOOH-test-expired", Amount: q.Total, PackID: pack, PackQty: 1}
+	p := Payment{ClientID: id, OrderID: uniq("DOOH-test-expired"), Amount: q.Total, PackID: pack, PackQty: 1}
 	if err := s.CreatePayment(ctx, &p); err != nil {
 		t.Fatal(err)
 	}
@@ -145,17 +145,26 @@ func TestExpiredOrderStaysClosed(t *testing.T) {
 func TestPendingOrdersAreListed(t *testing.T) {
 	s := openTest(t)
 	ctx, id, pack := paymentSetup(t, s)
-	p := Payment{ClientID: id, OrderID: "DOOH-test-pending", Amount: 20000, PackID: pack, PackQty: 1}
+	p := Payment{ClientID: id, OrderID: uniq("DOOH-test-pending"), Amount: 20000, PackID: pack, PackQty: 1}
 	if err := s.CreatePayment(ctx, &p); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(20 * time.Millisecond)
-	list, err := s.PendingPayments(ctx, 0)
-	if err != nil || len(list) != 1 || list[0].OrderID != p.OrderID {
-		t.Fatalf("pending: %+v, %v; want the one order", list, err)
+	// the test database keeps orders from earlier runs, so check for this test's order only
+	listed := func(list []Payment, orderID string) bool {
+		for _, x := range list {
+			if x.OrderID == orderID {
+				return true
+			}
+		}
+		return false
 	}
-	if list, err := s.PendingPayments(ctx, time.Hour); err != nil || len(list) != 0 {
-		t.Fatalf("pending younger than an hour: %+v, %v; want none", list, err)
+	list, err := s.PendingPayments(ctx, 0)
+	if err != nil || !listed(list, p.OrderID) {
+		t.Fatalf("pending: %+v, %v; want this test's order listed", list, err)
+	}
+	if list, err := s.PendingPayments(ctx, time.Hour); err != nil || listed(list, p.OrderID) {
+		t.Fatalf("pending younger than an hour: %+v, %v; want this test's order not listed", list, err)
 	}
 }
 

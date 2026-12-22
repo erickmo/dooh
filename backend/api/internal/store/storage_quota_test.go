@@ -6,11 +6,31 @@ import (
 	"testing"
 )
 
+// pinStorage sets the free storage and the video cap for one test, and puts back the values it found when the test ends.
+// The test database is reused between runs, so a test must not depend on what an earlier test saved.
+func pinStorage(t *testing.T, s *Store, freeMB, videoMB int) {
+	t.Helper()
+	ctx := context.Background()
+	oldFree, oldVideo, err := s.GetStorageAllowance(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := s.SaveStorageAllowance(context.Background(), oldFree, oldVideo); err != nil {
+			t.Errorf("restore storage allowance: %v", err)
+		}
+	})
+	if err := s.SaveStorageAllowance(ctx, freeMB, videoMB); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // A client buys a storage pack for one month. The pack adds its MB to the free storage. The month renews from the wallet
 // at the price it cost. When the wallet is empty at renewal, the packs go away. Pictures already stored stay.
 func TestStoragePacksRenewFromTheWalletAndLapse(t *testing.T) {
 	s := openTest(t)
 	ctx := context.Background()
+	pinStorage(t, s, 1, 500)
 	if err := s.SaveStoragePacks(ctx, []StoragePack{{SizeMB: 5, PricePerMonth: 20000}}); err != nil {
 		t.Fatal(err)
 	}
@@ -74,25 +94,27 @@ func TestStoragePacksRenewFromTheWalletAndLapse(t *testing.T) {
 	}
 }
 
-// A picture is recorded only when it fits. The free storage is 1 MB by default. A refused picture leaves nothing behind,
-// and a forgotten picture frees its bytes.
+// A picture is recorded only when it fits. The free storage is 1 MB for this test. A refused picture leaves nothing behind,
+// and a forgotten picture frees its bytes. Picture keys are unique per run, so a reused test database does not clash.
 func TestStorageReserveRefusesWhatDoesNotFit(t *testing.T) {
 	s := openTest(t)
 	ctx := context.Background()
+	pinStorage(t, s, 1, 500)
 	id := billedClient(t, s, 1)
+	a, b := uniq("dooh/test/a.jpg"), uniq("dooh/test/b.jpg")
 
-	if err := s.ReservePicture(ctx, id, "dooh/test/a.jpg", 600000, ""); err != nil {
+	if err := s.ReservePicture(ctx, id, a, 600000, ""); err != nil {
 		t.Fatalf("first picture: %v", err)
 	}
-	err := s.ReservePicture(ctx, id, "dooh/test/b.jpg", 600000, "")
+	err := s.ReservePicture(ctx, id, b, 600000, "")
 	var full StorageFullError
 	if !errors.As(err, &full) || full.LimitBytes != BytesPerMB || full.UsedBytes != 600000 {
 		t.Fatalf("second picture: %v, want StorageFullError with 600000 used of 1 MB", err)
 	}
-	if err := s.ForgetPicture(ctx, "dooh/test/a.jpg"); err != nil {
+	if err := s.ForgetPicture(ctx, a); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ReservePicture(ctx, id, "dooh/test/b.jpg", 600000, ""); err != nil {
+	if err := s.ReservePicture(ctx, id, b, 600000, ""); err != nil {
 		t.Fatalf("second picture after forget: %v", err)
 	}
 }
@@ -103,18 +125,20 @@ func TestStorageReserveRefusesWhatDoesNotFit(t *testing.T) {
 func TestStorageReplacementCountsOnlyTheNewPicture(t *testing.T) {
 	s := openTest(t)
 	ctx := context.Background()
+	pinStorage(t, s, 1, 500)
 	id := billedClient(t, s, 1)
-	if err := s.ReservePicture(ctx, id, "dooh/test/old.jpg", 600000, ""); err != nil {
+	oldKey, newKey, extraKey := uniq("dooh/test/old.jpg"), uniq("dooh/test/new.jpg"), uniq("dooh/test/extra.jpg")
+	if err := s.ReservePicture(ctx, id, oldKey, 600000, ""); err != nil {
 		t.Fatalf("first picture: %v", err)
 	}
-	if err := s.ReservePicture(ctx, id, "dooh/test/new.jpg", 500000, "dooh/test/old.jpg"); err != nil {
+	if err := s.ReservePicture(ctx, id, newKey, 500000, oldKey); err != nil {
 		t.Fatalf("replacement that fits after the swap: %v", err)
 	}
 	// the old picture is deleted once the change is saved: only the new 500,000 bytes remain
-	if err := s.ForgetPicture(ctx, "dooh/test/old.jpg"); err != nil {
+	if err := s.ForgetPicture(ctx, oldKey); err != nil {
 		t.Fatal(err)
 	}
-	err := s.ReservePicture(ctx, id, "dooh/test/extra.jpg", 600000, "")
+	err := s.ReservePicture(ctx, id, extraKey, 600000, "")
 	var full StorageFullError
 	if !errors.As(err, &full) {
 		t.Fatalf("extra picture with nothing replaced: %v, want StorageFullError", err)
@@ -122,20 +146,18 @@ func TestStorageReplacementCountsOnlyTheNewPicture(t *testing.T) {
 }
 
 // The developer sets the free storage and the video cap. Both are kept in MB, and the packs come back smallest first.
+// The test sets its own values and puts back the old ones when it ends.
 func TestStorageSettingsAreSaved(t *testing.T) {
 	s := openTest(t)
 	ctx := context.Background()
-	freeMB, videoMB, err := s.GetStorageAllowance(ctx)
-	if err != nil || freeMB != 1 || videoMB != 500 {
-		t.Fatalf("defaults: free %d, video %d, err %v; want 1 and 500", freeMB, videoMB, err)
-	}
+	pinStorage(t, s, 1, 500)
 	if err := s.SaveStorageAllowance(ctx, 2, 300); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SaveStoragePacks(ctx, []StoragePack{{SizeMB: 50, PricePerMonth: 9000}, {SizeMB: 10, PricePerMonth: 3000}}); err != nil {
 		t.Fatal(err)
 	}
-	freeMB, videoMB, err = s.GetStorageAllowance(ctx)
+	freeMB, videoMB, err := s.GetStorageAllowance(ctx)
 	packs, perr := s.ListStoragePacks(ctx)
 	if err != nil || perr != nil || freeMB != 2 || videoMB != 300 || len(packs) != 2 || packs[0].SizeMB != 10 {
 		t.Fatalf("saved: free %d, video %d, packs %v, errs %v %v", freeMB, videoMB, packs, err, perr)

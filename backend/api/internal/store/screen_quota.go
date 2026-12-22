@@ -58,9 +58,27 @@ func (s *Store) buyScreenQuotaTx(ctx context.Context, tx *sql.Tx, clientID int64
 }
 
 // SetScreenQuota sets the extra screens by hand for months months, with no charge. Zero extra clears them.
+// It returns FreeBelowPaidError, and changes nothing, when the new screen cap would fall below the paid screens.
 func (s *Store) SetScreenQuota(ctx context.Context, clientID int64, extra, months int) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE clients SET screen_quota = ?, screen_quota_until = IF(? = 0, NULL, DATE_ADD(NOW(3), INTERVAL ? MONTH)) WHERE id = ?`, extra, extra, months, clientID)
-	return err
+	// with no month, the grant would end at once and the cap would drop without the floor check seeing it
+	if extra > 0 && months < 1 {
+		return fmt.Errorf("extra screens need at least one month")
+	}
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		if _, _, err := lockClient(ctx, tx, clientID); err != nil {
+			return err
+		}
+		p, err := screenPartsIn(ctx, tx, clientID)
+		if err != nil {
+			return err
+		}
+		p.Extra = extra
+		if err := checkFreeFloor(ctx, tx, clientID, p); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE clients SET screen_quota = ?, screen_quota_until = IF(? = 0, NULL, DATE_ADD(NOW(3), INTERVAL ? MONTH)) WHERE id = ?`, extra, extra, months, clientID)
+		return err
+	})
 }
 
 // renewScreenQuotas renews the extra screens of every client whose month has run out. It returns how many renewed.
