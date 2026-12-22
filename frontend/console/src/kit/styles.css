@@ -218,12 +218,6 @@
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 3px 8px -2px color-mix(in srgb, var(--ui3-sidebar-active) 50%, transparent);
   }
   .ui3-nav a > span:not(.ui3-nav__icon) { @apply min-w-0 truncate; }
-  .ui3-sidebar__foot { @apply mt-auto grid gap-2 border-t border-line pt-3; }
-  .ui3-sidebar__user { @apply flex items-center gap-2.5 px-1.5; }
-  .ui3-sidebar__user-meta { @apply grid min-w-0 leading-tight; }
-  .ui3-sidebar__user-meta strong { @apply truncate text-xs font-semibold text-ink; }
-  .ui3-sidebar__user-meta span { @apply text-[11px] text-muted; }
-  .ui3-sidebar__user-meta span::before { content: ''; @apply mr-1 inline-block size-1.5 rounded-full bg-emerald-500 align-middle; }
   .ui3-sidebar__help { @apply flex items-center gap-1.5 px-1.5 pb-0.5 text-[11px] text-muted; }
   .ui3-sidebar__version { @apply ml-auto rounded border border-line bg-white px-1.5 text-[10px] font-medium tabular-nums; }
   .ui3-main { @apply flex min-w-0 flex-col; }
@@ -1081,11 +1075,8 @@
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-brand__text,
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav__label,
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav a > span:not(.ui3-nav__icon),
-.ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-sidebar__user-meta,
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-sidebar__help { @apply hidden; }
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav a { @apply w-10 justify-center px-0; }
-.ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-sidebar__user { @apply justify-center border-0 bg-transparent p-0 shadow-none; }
-.ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-sidebar__foot { @apply w-10 justify-items-center; }
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav { @apply gap-3; }
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav__group + .ui3-nav__group { @apply border-t border-line pt-3; }
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav a[aria-current='page']::before { content: none; }

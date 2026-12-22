@@ -25,3 +25,4 @@ Local changes (do not overwrite them on sync):
 - kit/styles.css sidebar, 2026-12-22 loop iteration 3: long menu labels and group labels cut with an ellipsis (full label stays in the title tooltip). Same change in console kit.
 
 To sync later: diff the same paths against a newer ui3 commit, copy the changed kit files, then re-apply the local changes above.
+- kit/AppShell.tsx and kit/styles.css: sidebar footer user card removed (owner 2026-12-22). The account menu in the top bar stays the only account control. Its CSS rules and folded overrides are removed too. Same change in console kit. The title tooltip added in iteration 2 went with the card.
