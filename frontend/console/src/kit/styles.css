@@ -325,7 +325,7 @@
   .ui3-input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
   .ui3-input[type='number']::-webkit-inner-spin-button, .ui3-input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
   .ui3-numfield { @apply relative block w-full; }
-  .ui3-numfield > .ui3-input { @apply pr-8; }
+  .ui3-numfield > .ui3-input { @apply pr-10; }
   .ui3-numfield__steps { @apply absolute inset-y-px right-px flex w-7 flex-col overflow-hidden rounded-r-md border-l border-line bg-sunken; }
   .ui3-numfield__step { @apply flex flex-1 cursor-pointer items-center justify-center text-muted transition-colors hover:bg-white hover:text-ink disabled:cursor-not-allowed disabled:opacity-40; }
   .ui3-numfield__step + .ui3-numfield__step { @apply border-t border-line; }
