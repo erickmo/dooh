@@ -39,10 +39,10 @@ function ClientSections({ id, name }: { id: string; name: string }) {
     <div className="ui3-docs__nav">
       <div className="ui3-docs__navhead"><strong>{name}</strong></div>
       <nav aria-label="Client menu">
-        <ul className="ui3-divlist">
+        <ul className="ui3-divlist" role="list">
           {sectionsOf(id).map((s) => (
             <li key={s.label}>
-              <NavLink end={s.end} to={s.to} className="ui3-divlist__item" aria-current="true">
+              <NavLink end={s.end} to={s.to} className="ui3-divlist__item focus-visible:-outline-offset-2" aria-current="true">
                 <span className="ui3-divlist__main">
                   <strong>{s.label}</strong>
                 </span>
