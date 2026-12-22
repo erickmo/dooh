@@ -294,9 +294,11 @@ export function ClientAccess() {
           </Button>
         }
       >
-        <dl className="kv">
-          <dt>Sign-in email</dt>
-          <dd>{dash(client.email)}</dd>
+        <dl className="ui3-dl">
+          <div>
+            <dt>Sign-in email</dt>
+            <dd>{dash(client.email)}</dd>
+          </div>
         </dl>
         <p className="ui3-muted mt-3">Changing the sign-in sets a new password. The client's old password stops working.</p>
       </Panel>
@@ -375,10 +377,9 @@ export function ClientBilling() {
       {b && (
         <>
           <Panel title="Billing">
-            <label className="mb-2 flex items-center gap-2 text-sm">
+            <label className="ui3-check">
               <input
                 type="checkbox"
-                className="size-4"
                 checked={b.billed}
                 disabled={busy}
                 onChange={() => run(() => api('PUT', `/console/clients/${client.id}/billing`, { billed: !b.billed }))}
@@ -386,18 +387,28 @@ export function ClientBilling() {
               Charge for screens (prepaid)
             </label>
             <p className="ui3-muted mt-2">When this is off, the screens stay on and nothing is charged.</p>
-            <dl className="kv mt-4">
-              <dt>Wallet balance</dt>
-              <dd>IDR {b.balance.toLocaleString('en-US')}</dd>
-              <dt>Price per screen a month</dt>
-              <dd>{b.price_per_month ? `IDR ${b.price_per_month.toLocaleString('en-US')}` : 'No price set'}</dd>
-              <dt>Screens</dt>
-              <dd>{count(b.screens, 'screen', 'screens')}</dd>
-              <dt>Screens with no paid month</dt>
-              <dd>{b.off}</dd>
-              <dt>Next paid month ends</dt>
-              <dd>{b.next_end ? when(b.next_end) : '—'}</dd>
-            </dl>
+            <div className="ui3-keys mt-4">
+              <div>
+                <span>Wallet balance</span>
+                <strong>IDR {b.balance.toLocaleString('en-US')}</strong>
+              </div>
+              <div>
+                <span>Price per screen a month</span>
+                {b.price_per_month ? <strong>IDR {b.price_per_month.toLocaleString('en-US')}</strong> : <span>No price set</span>}
+              </div>
+              <div>
+                <span>Screens</span>
+                <strong>{count(b.screens, 'screen', 'screens')}</strong>
+              </div>
+              <div>
+                <span>Screens with no paid month</span>
+                <strong>{b.off}</strong>
+              </div>
+              <div>
+                <span>Next paid month ends</span>
+                <span>{b.next_end ? when(b.next_end) : '—'}</span>
+              </div>
+            </div>
             {error && (
               <p role="alert" className="ui3-error-box mt-4">
                 {error}
@@ -406,9 +417,11 @@ export function ClientBilling() {
           </Panel>
           <Panel title="Add credit">
             <p className="ui3-muted">Record money this client has paid you. It goes into the wallet. Nothing is charged for it.</p>
-            <form onSubmit={addCredit} noValidate className="mt-4 grid gap-4">
+            <form onSubmit={addCredit} noValidate className="ui3-stack mt-4">
               <FormField id="credit-amount" label="Amount in rupiah" required>
-                <TextInput id="credit-amount" type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} />
+                <span className="ui3-money" data-cur="IDR">
+                  <TextInput id="credit-amount" type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} />
+                </span>
               </FormField>
               <FormField id="credit-note" label="Note" help="For example, the bank transfer reference.">
                 <TextInput id="credit-note" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
