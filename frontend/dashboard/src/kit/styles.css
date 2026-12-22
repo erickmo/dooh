@@ -180,7 +180,7 @@
     box-shadow: 1px 0 0 rgb(255 255 255 / 0.8) inset, 4px 0 16px -12px rgb(15 23 42 / 0.12);
   }
   .ui3-brand { @apply flex items-center gap-2.5 px-2 text-sm font-semibold text-ink; }
-  .ui3-sidebar .ui3-brand { @apply -mx-3 -mt-4 h-14 border-b border-line px-5 py-0; box-sizing: border-box; } /* same height as the top bar, so the two lines meet */
+  .ui3-sidebar .ui3-brand { @apply -mx-3 -mt-4 h-14 border-b border-line px-[18px] py-0; box-sizing: border-box; } /* same height as the top bar, so the two lines meet */
   .ui3-brand__text { @apply grid leading-tight; }
   .ui3-brand__text small { @apply text-[11px] font-medium text-muted; }
   .ui3-brand--dark, .ui3-brand--light { @apply p-0 text-ink; }
@@ -198,7 +198,7 @@
   @media (prefers-reduced-motion: reduce) { .ui3-robot, .ui3-robot__eye, .ui3-robot__light { animation: none; } }
   .ui3-nav { @apply grid gap-5; }
   .ui3-nav__group { @apply grid gap-0.5; }
-  .ui3-nav__label { @apply px-2.5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-400; }
+  .ui3-nav__label { @apply px-1.5 pb-1 text-[11px] leading-4 font-semibold uppercase tracking-[0.06em] text-muted; }
   .ui3-nav a {
     @apply relative flex h-9 items-center gap-2.5 rounded-lg px-1.5 font-medium no-underline transition-colors;
     color: var(--ui3-sidebar-text);
@@ -217,8 +217,8 @@
     @apply text-white; border-color: transparent; background: var(--ui3-sidebar-active);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 3px 8px -2px color-mix(in srgb, var(--ui3-sidebar-active) 50%, transparent);
   }
-  .ui3-sidebar__foot { @apply mt-auto grid gap-2 rounded-lg border border-line bg-sunken p-2; }
-  .ui3-sidebar__user { @apply flex items-center gap-2.5 rounded-md border border-line bg-white p-2; box-shadow: 0 1px 2px rgb(15 23 42 / 0.04); }
+  .ui3-sidebar__foot { @apply mt-auto grid gap-2 border-t border-line pt-3; }
+  .ui3-sidebar__user { @apply flex items-center gap-2.5 px-1.5; }
   .ui3-sidebar__user-meta { @apply grid min-w-0 leading-tight; }
   .ui3-sidebar__user-meta strong { @apply truncate text-xs font-semibold text-ink; }
   .ui3-sidebar__user-meta span { @apply text-[11px] text-muted; }
