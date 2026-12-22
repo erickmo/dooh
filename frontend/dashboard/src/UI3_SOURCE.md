@@ -29,3 +29,4 @@ To sync later: diff the same paths against a newer ui3 commit, copy the changed 
 - kit/styles.css phone (639px and below) cards: a flush card around a table gets 12px padding, so the cards do not touch the card edge (2026-12-22 fix). Same change in console kit.
 - kit/SplitPanes.tsx: dark prop (adds ui3-split--dark). kit/styles.css: dark list pane rules (.ui3-split--dark, .ui3-dark-menu*) for the console Settings page (2026-12-22). Same change in console kit. Dashboard does not use dark.
 - kit/styles.css: .ui3-input padding 14px; number inputs flush spin buttons (pr-0, spin height full). kit/TextInput.tsx: ref prop typed (2026-12-22). Same change in console kit. Dashboard news item input now uses TextInput.
+- kit/styles.css table body rows: 52px high, text 14px (was 40px, 13px). Header rows stay 40px. Phone cards unchanged. Same change in console kit (2026-12-22, owner: clients rows too condensed).

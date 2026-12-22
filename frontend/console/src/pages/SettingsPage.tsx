@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router';
 import Breadcrumbs from '../components/Breadcrumbs';
+import { DockedMenu, type MenuEntry } from '../components/DockedMenu';
 import { SplitPanes } from '../kit/SplitPanes';
 import PricingPage from './PricingPage';
 import QuotasPage from './QuotasPage';
@@ -8,9 +9,9 @@ import StoragePage from './StoragePage';
 // Settings in two panes: the sections on the left (dark), the chosen section on the right.
 // The chosen section lives in the address (?s=pricing, ?s=quotas or ?s=storage). Old addresses /pricing, /quotas and /storage redirect here.
 const sections = [
-  { key: 'pricing', label: 'Pricing', hint: 'What one screen costs each month.', page: <PricingPage /> },
-  { key: 'quotas', label: 'Quotas', hint: 'Free screens and storage for new clients.', page: <QuotasPage /> },
-  { key: 'storage', label: 'Storage', hint: 'Where promo pictures are kept.', page: <StoragePage /> },
+  { key: 'pricing', label: 'Pricing', page: <PricingPage /> },
+  { key: 'quotas', label: 'Quotas', page: <QuotasPage /> },
+  { key: 'storage', label: 'Storage', page: <StoragePage /> },
 ];
 
 export default function SettingsPage() {
@@ -30,21 +31,14 @@ export default function SettingsPage() {
       { replace: true },
     );
 
-  const list = (
-    <nav className="ui3-dark-menu" aria-label="Settings sections">
-      <div className="ui3-dark-menu__head">Settings</div>
-      <ul>
-        {sections.map((s) => (
-          <li key={s.key}>
-            <button type="button" className="ui3-dark-menu__item" aria-current={s.key === current.key ? 'true' : undefined} onClick={() => pick(s.key)}>
-              <strong>{s.label}</strong>
-              <small>{s.hint}</small>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </nav>
+  // The left pane is the shared DockedMenu, the same as the client page, so both panes look alike.
+  const head = (
+    <div className="grid min-w-0 gap-1">
+      <h2 className="text-[20px] leading-7">Settings</h2>
+    </div>
   );
+  const entries: MenuEntry[] = sections.map((s) => ({ key: s.key, label: s.label, active: s.key === current.key, onSelect: () => pick(s.key) }));
+  const list = <DockedMenu head={head} entries={entries} label="Settings sections" />;
 
   const detail = (
     <>
