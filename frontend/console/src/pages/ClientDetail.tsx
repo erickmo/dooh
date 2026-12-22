@@ -170,7 +170,7 @@ export function ClientOverview() {
   const groups = useLoad<ClientGroup[]>(`/console/clients/${client.id}/groups`);
   const tokens = useLoad<ClientToken[]>(`/console/clients/${client.id}/api-tokens`);
   return (
-    <div className="pane-cards">
+    <div className="ui3-detail">
       <Panel
         title="Client"
         extra={
@@ -194,7 +194,7 @@ export function ClientOverview() {
             <dt>Time zone</dt>
             <dd>{dash(client.time_zone)}</dd>
           </div>
-          <div>
+          <div className="ui3-span-2">
             <dt>Sign-in email</dt>
             <dd>{dash(client.email)}</dd>
           </div>
@@ -250,15 +250,17 @@ export function ClientOverview() {
         emptyText="No screen groups yet."
       >
         {(list) => (
-          <ul className="grid gap-2 text-sm">
+          <div className="ui3-keys">
             {list.map((g) => (
-              <li key={g.id} className="flex flex-wrap items-center justify-between gap-3">
+              <div key={g.id}>
                 <span>{g.name}</span>
-                <span className="ui3-muted">{count(g.screen_count, 'screen', 'screens')}</span>
-                {g.screen_count === 0 && <StatusBadge label="No screens" tone="danger" />}
-              </li>
+                <span className="ui3-list__side">
+                  <span>{count(g.screen_count, 'screen', 'screens')}</span>
+                  {g.screen_count === 0 && <StatusBadge label="No screens" tone="danger" />}
+                </span>
+              </div>
             ))}
-          </ul>
+          </div>
         )}
       </AsyncPanel>
       <AsyncPanel title="API tokens" state={tokens} failText="Could not load the API tokens.">
@@ -285,7 +287,7 @@ export function ClientOverview() {
 export function ClientAccess() {
   const { client, open, setActive, busy } = useClientPane();
   return (
-    <div className="pane-cards">
+    <div className="ui3-detail">
       <Panel
         title="Sign-in"
         extra={
@@ -295,7 +297,7 @@ export function ClientAccess() {
         }
       >
         <dl className="ui3-dl">
-          <div>
+          <div className="ui3-span-2">
             <dt>Sign-in email</dt>
             <dd>{dash(client.email)}</dd>
           </div>
@@ -368,7 +370,7 @@ export function ClientBilling() {
   }
 
   return (
-    <div className="pane-cards">
+    <div className="ui3-detail">
       {!b && (
         <Panel>
           <LoadMessage state={billing} failText="Could not load the billing." />
@@ -456,7 +458,7 @@ export function ClientShare() {
   }
 
   return (
-    <div className="pane-cards">
+    <div className="ui3-detail">
       <Panel title="Share with client" subtitle="Copy this note and send it to the client.">
         {address.data === undefined && <LoadMessage state={address} failText="Could not load the dashboard address." />}
         {address.data !== undefined && !link && (
