@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import Breadcrumbs from '../components/Breadcrumbs';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
-import { Button, FormField, PageHeader, TextInput } from '../kit';
+import { Button, FormField, Icon, PageHeader, TextInput } from '../kit';
 import { api, errorText } from '../api';
 import { useLoad } from '../data/useLoad';
 
@@ -51,7 +51,7 @@ export default function PricingPage() {
   }
 
   return (
-    <div className="ui3-page">
+    <div className="ui3-page pricing-page">
       <Breadcrumbs items={[{ label: 'Pricing' }]} />
       <PageHeader title="Pricing" subtitle="What one screen costs each month, by how many screens the client has" />
       {!saved.data && (
@@ -61,33 +61,45 @@ export default function PricingPage() {
       )}
       {saved.data && (
         <Panel title="Price tiers">
-          {rows.length === 0 && <p className="ui3-muted">No prices yet. Clients cannot buy months until you add a tier.</p>}
-          {rows.map((t, i) => (
-            <div key={i} className="mb-3 flex flex-wrap items-end gap-3">
-              <FormField id={`tier-from-${i}`} label="From screens" required>
-                <TextInput id={`tier-from-${i}`} type="number" min={1} value={t.from_screens} onChange={(e) => change(i, 'from_screens', Number(e.target.value))} />
-              </FormField>
-              <FormField id={`tier-price-${i}`} label="Rupiah per screen a month" required>
-                <TextInput id={`tier-price-${i}`} type="number" min={1} value={t.price_per_month} onChange={(e) => change(i, 'price_per_month', Number(e.target.value))} />
-              </FormField>
-              <Button variant="secondary" onClick={() => remove(i)}>
-                Remove
-              </Button>
+          {rows.length === 0 && <p className="ui3-trows__empty">No prices yet. Clients cannot buy months until you add a tier.</p>}
+          {rows.length > 0 && (
+            <div className="ui3-trows" style={{ '--cols': 'minmax(0, 1fr) minmax(0, 1.5fr) auto' } as CSSProperties}>
+              <div className="ui3-trow ui3-trow--head" aria-hidden="true">
+                <span><b>From screens<span className="ui3-field__req">*</span></b></span>
+                <span><b>Rupiah per screen a month<span className="ui3-field__req">*</span></b></span>
+                <span />
+              </div>
+              {rows.map((t, i) => (
+                <div key={i} className="ui3-trow">
+                  <span className="ui3-trow__num">Tier {i + 1}</span>
+                  <FormField id={`tier-from-${i}`} label="From screens" required>
+                    <TextInput id={`tier-from-${i}`} type="number" min={1} value={t.from_screens} onChange={(e) => change(i, 'from_screens', Number(e.target.value))} />
+                  </FormField>
+                  <FormField id={`tier-price-${i}`} label="Rupiah per screen a month" required>
+                    <span className="ui3-money" data-cur="IDR">
+                      <TextInput id={`tier-price-${i}`} type="number" min={1} value={t.price_per_month} onChange={(e) => change(i, 'price_per_month', Number(e.target.value))} />
+                    </span>
+                  </FormField>
+                  <Button variant="secondary" size="small" className="ui3-trow__remove" onClick={() => remove(i)}>
+                    Remove
+                  </Button>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
           {error && (
-            <p role="alert" className="ui3-error-box">
+            <p role="alert" className="ui3-error-box mt-4">
               {error}
             </p>
           )}
           {done && (
-            <p role="status" className="test-ok">
+            <p role="status" className="test-ok mt-4">
               Prices saved.
             </p>
           )}
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="pricing-actions mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
             <Button variant="secondary" onClick={add}>
-              Add tier
+              <Icon name="plus" size={14} /> Add tier
             </Button>
             <Button busy={busy} onClick={save}>
               Save prices

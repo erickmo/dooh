@@ -69,3 +69,13 @@
 @media (max-width: 719px) {
   .clients-page .ui3-table td { overflow-wrap: anywhere; }
 }
+
+/* Pricing: a narrow card, rows centred on the input line. */
+.pricing-page > .ui3-card { max-width: 720px; width: 100%; }
+@media (min-width: 720px) {
+  .pricing-page .ui3-trow:not(.ui3-trow--head) { align-items: center; }
+}
+
+@media (max-width: 639px) {
+  .pricing-actions > * { flex: 1; }
+}
