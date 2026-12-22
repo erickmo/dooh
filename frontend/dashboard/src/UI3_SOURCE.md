@@ -26,3 +26,4 @@ Local changes (do not overwrite them on sync):
 
 To sync later: diff the same paths against a newer ui3 commit, copy the changed kit files, then re-apply the local changes above.
 - kit/AppShell.tsx and kit/styles.css: sidebar footer user card removed (owner 2026-12-22). The account menu in the top bar stays the only account control. Its CSS rules and folded overrides are removed too. Same change in console kit. The title tooltip added in iteration 2 went with the card.
+- kit/styles.css phone (639px and below) cards: a flush card around a table gets 12px padding, so the cards do not touch the card edge (2026-12-22 fix). Same change in console kit.
