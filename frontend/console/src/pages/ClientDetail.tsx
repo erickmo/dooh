@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router';
 import { ApiError, api, errorText } from '../api';
 import Breadcrumbs from '../components/Breadcrumbs';
 import { AsyncPanel } from '../components/AsyncPanel';
@@ -26,29 +26,89 @@ export type ClientPaneContext = {
 };
 
 // The sections of one client. Each section is a route, so the open one is the address.
-const sectionsOf = (id: string) => [
-  { to: `/clients/${id}`, end: true, label: 'Overview' },
-  { to: `/clients/${id}/access`, end: false, label: 'Sign-in and access' },
-  { to: `/clients/${id}/billing`, end: false, label: 'Billing' },
-  { to: `/clients/${id}/share`, end: false, label: 'Share with client' },
-];
+// Overview sits on top. The other sections sit in groups that fold like an accordion: one group open at a time.
+const sectionsOf = (id: string) => ({
+  top: { to: `/clients/${id}`, end: true, label: 'Overview' },
+  groups: [
+    {
+      key: 'settings',
+      label: 'Settings',
+      items: [
+        { to: `/clients/${id}/access`, end: false, label: 'Sign-in and access' },
+        { to: `/clients/${id}/billing`, end: false, label: 'Billing' },
+        { to: `/clients/${id}/share`, end: false, label: 'Share with client' },
+      ],
+    },
+  ],
+});
 
-// The left pane of the split view: the client's sections (UI3 divlist). The open section has aria-current="true".
-function ClientSections({ id, name }: { id: string; name: string }) {
+// The left pane of the split view: the client's title, then the sections (UI3 divlist). The open section has aria-current="true".
+function ClientSections({ id, name, active }: { id: string; name: string; active?: boolean }) {
+  const { top, groups } = sectionsOf(id);
+  const { pathname } = useLocation();
+  // The group that holds the open section opens on load, and again whenever the address moves into it.
+  const holding = groups.find((g) => g.items.some((s) => s.to === pathname))?.key ?? null;
+  const [openKey, setOpenKey] = useState<string | null>(holding);
+  const [seenHolding, setSeenHolding] = useState(holding);
+  if (holding !== seenHolding) {
+    setSeenHolding(holding);
+    if (holding) setOpenKey(holding);
+  }
   return (
     <div className="ui3-docs__nav">
-      <div className="ui3-docs__navhead"><h2 className="text-[20px] leading-7">{name}</h2></div>
+      <div className="ui3-docs__navhead flex items-center gap-3">
+        <span className="ui3-avatar" aria-hidden="true">
+          {name.trim().charAt(0).toUpperCase() || '?'}
+        </span>
+        <div className="grid min-w-0 gap-1">
+          <h2 className="text-[20px] leading-7">{name}</h2>
+          {active !== undefined && <StatusBadge label={active ? 'On' : 'Turned off'} tone={active ? 'success' : 'danger'} />}
+        </div>
+      </div>
       <nav aria-label="Client menu">
         <ul className="ui3-divlist" role="list">
-          {sectionsOf(id).map((s) => (
-            <li key={s.label}>
-              <NavLink end={s.end} to={s.to} className="ui3-divlist__item focus-visible:-outline-offset-2" aria-current="true">
-                <span className="ui3-divlist__main">
-                  <strong>{s.label}</strong>
-                </span>
-              </NavLink>
-            </li>
-          ))}
+          <li>
+            <NavLink end={top.end} to={top.to} className="ui3-divlist__item focus-visible:-outline-offset-2" aria-current="true">
+              <span className="ui3-divlist__main">
+                <strong>{top.label}</strong>
+              </span>
+            </NavLink>
+          </li>
+          {groups.map((g) => {
+            const isOpen = openKey === g.key;
+            const panelId = `client-menu-${g.key}`;
+            return (
+              <li key={g.key}>
+                <button
+                  type="button"
+                  className="ui3-divlist__item focus-visible:-outline-offset-2"
+                  aria-expanded={isOpen}
+                  aria-controls={panelId}
+                  onClick={() => setOpenKey(isOpen ? null : g.key)}
+                >
+                  <span className="ui3-divlist__main">
+                    <strong>{g.label}</strong>
+                  </span>
+                  <span className={isOpen ? 'shrink-0' : 'shrink-0 -rotate-90'} aria-hidden="true">
+                    <Icon name="chevron" size={16} />
+                  </span>
+                </button>
+                {isOpen && (
+                  <ul id={panelId} className="ui3-divlist" role="list">
+                    {g.items.map((s) => (
+                      <li key={s.label}>
+                        <NavLink end={s.end} to={s.to} className="ui3-divlist__item pl-9 focus-visible:-outline-offset-2" aria-current="true">
+                          <span className="ui3-divlist__main">
+                            <strong>{s.label}</strong>
+                          </span>
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </nav>
     </div>
@@ -90,7 +150,7 @@ export default function ClientDetail() {
     <SplitPanes
       listLabel="Sections"
       detailLabel={c?.name ?? 'Client'}
-      list={<ClientSections id={id ?? ''} name={c?.name ?? 'Client'} />}
+      list={<ClientSections id={id ?? ''} name={c?.name ?? 'Client'} active={c?.active} />}
       detail={
         <div className="ui3-page">
       <Breadcrumbs items={[{ label: 'Clients', to: '/clients' }, { label: c?.name ?? 'Client' }]} />
