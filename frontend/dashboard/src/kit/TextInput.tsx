@@ -34,10 +34,10 @@ export function TextInput({ invalid, className = '', type, ref, ...rest }: TextI
     <span className="ui3-numfield">
       {input}
       <span className="ui3-numfield__steps">
-        <button type="button" tabIndex={-1} className="ui3-numfield__step ui3-numfield__step--up" aria-label={t('Increase')} disabled={rest.disabled} onClick={() => step(1)}>
+        <button type="button" tabIndex={-1} className="ui3-numfield__step ui3-numfield__step--up" aria-label={t('Increase')} disabled={rest.disabled || rest.readOnly} onClick={() => step(1)}>
           <Icon name="chevron" size={10} />
         </button>
-        <button type="button" tabIndex={-1} className="ui3-numfield__step ui3-numfield__step--down" aria-label={t('Decrease')} disabled={rest.disabled} onClick={() => step(-1)}>
+        <button type="button" tabIndex={-1} className="ui3-numfield__step ui3-numfield__step--down" aria-label={t('Decrease')} disabled={rest.disabled || rest.readOnly} onClick={() => step(-1)}>
           <Icon name="chevron" size={10} />
         </button>
       </span>

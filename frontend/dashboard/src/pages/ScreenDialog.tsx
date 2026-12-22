@@ -265,10 +265,10 @@ function ScreenForm({
                   <TemplatePicker templates={templates} value={draft.template} onChange={(v) => set('template', v)} error={errors.template} />
                 </div>
                 <FormField id="sc-slide" label={t('Seconds per slide')} help={t('2 to 120')} error={errors.slide_seconds}>
-                  <TextInput id="sc-slide" type="number" inputMode="numeric" invalid={!!errors.slide_seconds} value={draft.slide_seconds} onChange={(e) => set('slide_seconds', e.target.value)} />
+                  <TextInput id="sc-slide" type="number" inputMode="numeric" min={2} max={120} invalid={!!errors.slide_seconds} value={draft.slide_seconds} onChange={(e) => set('slide_seconds', e.target.value)} />
                 </FormField>
                 <FormField id="sc-refresh" label={t('Refresh every (seconds)')} help={t('How often the screen checks for new promos. 30 to 3600.')} error={errors.refresh_seconds}>
-                  <TextInput id="sc-refresh" type="number" inputMode="numeric" invalid={!!errors.refresh_seconds} value={draft.refresh_seconds} onChange={(e) => set('refresh_seconds', e.target.value)} />
+                  <TextInput id="sc-refresh" type="number" inputMode="numeric" min={30} max={3600} invalid={!!errors.refresh_seconds} value={draft.refresh_seconds} onChange={(e) => set('refresh_seconds', e.target.value)} />
                 </FormField>
                 {(draft.template === 'grid' || sectionsOf(templates, draft.template) > 1) && (
                   <FormField id="sc-items" label={t('Items per page')} help={t('Promos shown together on each page. Pages change every slide time.')} error={errors.items_per_page}>
