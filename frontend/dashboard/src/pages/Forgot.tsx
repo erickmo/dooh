@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { api, errorText } from '../api'
 import AuthLayout from '../components/AuthLayout'
 import LangSwitch from '../components/LangSwitch'
-import { Button, FormField, Icon, TextInput } from '../kit'
+import { Button, ButtonLink, FormField, Icon, TextInput } from '../kit'
 import { lang, t } from '../i18n'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -54,9 +54,9 @@ export default function Forgot() {
           <li>{t('Still nothing? If someone else made your sign-in, ask the owner of your team to set a new password for you.')}</li>
         </ul>
         <div className="grid gap-2">
-          <Link to="/login" className="ui3-btn ui3-btn--block">
+          <ButtonLink to="/login" className="ui3-btn--block">
             {t('Back to sign in')}
-          </Link>
+          </ButtonLink>
           <Button variant="ghost" className="ui3-btn--block" onClick={() => setSentTo(undefined)}>
             {t('Use another email')}
           </Button>

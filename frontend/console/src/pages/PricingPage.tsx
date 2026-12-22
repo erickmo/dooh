@@ -1,12 +1,13 @@
-import { useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
 import MoneyInput from '../components/MoneyInput';
-import { Button, FormField, Icon, PageHeader, TextInput } from '../kit';
+import { Button, type Column, DataTable, Icon, PageHeader, TextInput } from '../kit';
 import { api, errorText } from '../api';
 import { useLoad } from '../data/useLoad';
 
 type Tier = { from_screens: number; price_per_month: number };
+type TierRow = Tier & { i: number };
 
 // Prices for screens, in rupiah for each screen each month. A client pays the tier with the highest "From screens"
 // that is not above its own screen count. Saving replaces every tier at once. With no tiers, clients cannot buy months.
@@ -50,6 +51,26 @@ export default function PricingPage() {
     }
   }
 
+  // The tier table is the shared DataTable. Each column says what its cell shows; the inputs sit in the cells.
+  const columns: Column<TierRow>[] = [
+    { key: 'tier', label: 'Tier', primary: true, render: (r) => `Tier ${r.i + 1}` },
+    {
+      key: 'from',
+      label: 'From screens',
+      render: (r) => <TextInput aria-label={`Tier ${r.i + 1} from screens`} type="number" min={1} required value={r.from_screens} onChange={(e) => change(r.i, 'from_screens', Number(e.target.value))} />,
+    },
+    {
+      key: 'price',
+      label: 'Rupiah per screen a month',
+      render: (r) => (
+        <span className="ui3-money" data-cur="IDR">
+          <MoneyInput aria-label={`Tier ${r.i + 1} rupiah per screen a month`} value={r.price_per_month} onChange={(n) => change(r.i, 'price_per_month', n)} />
+        </span>
+      ),
+    },
+    { key: 'remove', label: '', render: (r) => <Button variant="danger" size="small" onClick={() => remove(r.i)}>Remove</Button> },
+  ];
+
   return (
     <div className="ui3-page pricing-page">
       <PageHeader title="Pricing" subtitle="What one screen costs each month, by how many screens the client has" />
@@ -60,32 +81,12 @@ export default function PricingPage() {
       )}
       {saved.data && (
         <Panel title="Price tiers">
-          {rows.length === 0 && <p className="ui3-trows__empty">No prices yet. Clients cannot buy months until you add a tier.</p>}
-          {rows.length > 0 && (
-            <div className="ui3-trows" style={{ '--cols': 'minmax(0, 1fr) minmax(0, 1.5fr) auto' } as CSSProperties}>
-              <div className="ui3-trow ui3-trow--head" aria-hidden="true">
-                <span><b>From screens<span className="ui3-field__req">*</span></b></span>
-                <span><b>Rupiah per screen a month<span className="ui3-field__req">*</span></b></span>
-                <span />
-              </div>
-              {rows.map((t, i) => (
-                <div key={i} className="ui3-trow">
-                  <span className="ui3-trow__num">Tier {i + 1}</span>
-                  <FormField id={`tier-from-${i}`} label="From screens" required>
-                    <TextInput id={`tier-from-${i}`} type="number" min={1} value={t.from_screens} onChange={(e) => change(i, 'from_screens', Number(e.target.value))} />
-                  </FormField>
-                  <FormField id={`tier-price-${i}`} label="Rupiah per screen a month" required>
-                    <span className="ui3-money" data-cur="IDR">
-                      <MoneyInput id={`tier-price-${i}`} value={t.price_per_month} onChange={(n) => change(i, 'price_per_month', n)} />
-                    </span>
-                  </FormField>
-                  <Button variant="danger" size="small" className="ui3-trow__remove" onClick={() => remove(i)}>
-                    Remove
-                  </Button>
-                </div>
-              ))}
-            </div>
-          )}
+          <DataTable
+            columns={columns}
+            rows={rows.map((t, i) => ({ ...t, i }))}
+            rowKey={(r) => String(r.i)}
+            emptyText="No prices yet. Clients cannot buy months until you add a tier."
+          />
           {error && (
             <p role="alert" className="ui3-error-box mt-4">
               {error}

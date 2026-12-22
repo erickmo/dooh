@@ -5,7 +5,7 @@ import { setRole, setToken } from '../auth'
 import LangSwitch from '../components/LangSwitch'
 import Logo from '../components/Logo'
 import PasswordInput from '../components/PasswordInput'
-import { Button, FormField, Icon, TextInput } from '../kit'
+import { Button, ButtonLink, FormField, Icon, TextInput } from '../kit'
 import { t } from '../i18n'
 import './login.css'
 
@@ -110,9 +110,9 @@ export default function Login() {
           </p>
           <div className="login-new">
             <span>{t('New to TAMPILNO?')}</span>
-            <Link to="/register" className="ui3-btn ui3-btn--secondary ui3-btn--block">
+            <ButtonLink to="/register" variant="secondary" className="ui3-btn--block">
               {t('Create a free account')}
-            </Link>
+            </ButtonLink>
           </div>
         </section>
       </main>

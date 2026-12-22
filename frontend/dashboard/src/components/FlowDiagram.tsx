@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { Images, Layers, Maximize, Minus, Monitor, Plus, Tv, type LucideIcon } from 'lucide-react'
 import '../styles/dsh-flow.css'
 import { t } from '../i18n'
+import { Button } from '../kit'
 
 // How the pieces fit together, drawn on a canvas you can drag and zoom: a screen group, its promo slides,
 // its screens, and the TV browser. Each step opens its page; the TV browser is outside the app.
@@ -145,15 +146,15 @@ export default function FlowDiagram() {
       <div className="dsh-flow-bar">
         <p className="dsh-flow-hint">{t('Drag to move the picture. Scroll or pinch to zoom. Click a step to open its page.')}</p>
         <div className="dsh-flow-tools">
-          <button type="button" className="btn-outline" aria-label={t('Zoom in')} title={t('Zoom in')} onClick={() => zoomCenter(1.2)}>
+          <Button variant="secondary" size="icon" aria-label={t('Zoom in')} title={t('Zoom in')} onClick={() => zoomCenter(1.2)}>
             <Plus size={16} aria-hidden="true" />
-          </button>
-          <button type="button" className="btn-outline" aria-label={t('Zoom out')} title={t('Zoom out')} onClick={() => zoomCenter(1 / 1.2)}>
+          </Button>
+          <Button variant="secondary" size="icon" aria-label={t('Zoom out')} title={t('Zoom out')} onClick={() => zoomCenter(1 / 1.2)}>
             <Minus size={16} aria-hidden="true" />
-          </button>
-          <button type="button" className="btn-outline" aria-label={t('Fit the whole picture')} title={t('Fit the whole picture')} onClick={fit}>
+          </Button>
+          <Button variant="secondary" size="icon" aria-label={t('Fit the whole picture')} title={t('Fit the whole picture')} onClick={fit}>
             <Maximize size={16} aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       </div>
       <div

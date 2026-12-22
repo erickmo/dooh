@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
-import { Button, Icon, StatusBadge } from '../kit';
+import { Button, ButtonLink, Icon, StatusBadge } from '../kit';
 import { useDialogUrl } from '../data/dialogUrl';
 import { useLoad } from '../data/useLoad';
 import type { Client, DashboardAddress } from '../types';
@@ -65,9 +65,9 @@ export default function DashboardPage() {
           <p className="ui3-muted">All clients, their screen groups and their screens.</p>
         </div>
         <div className="ui3-welcome__actions">
-          <Link to="/clients?dialog=new-client" className="ui3-btn">
+          <ButtonLink to="/clients?dialog=new-client">
             <Icon name="plus" size={14} /> New client
-          </Link>
+          </ButtonLink>
         </div>
       </section>
       <div className="ui3-grid dash-stats">
@@ -82,9 +82,9 @@ export default function DashboardPage() {
         <Panel
           title="Start here"
           extra={
-            <Link to="/clients?dialog=new-client" className="ui3-btn">
+            <ButtonLink to="/clients?dialog=new-client">
               New client
-            </Link>
+            </ButtonLink>
           }
         >
           <ol className="grid list-decimal gap-2 pl-5 text-sm">
@@ -119,9 +119,9 @@ export default function DashboardPage() {
       <Panel
         title="Newest clients"
         extra={
-          <Link to="/clients" className="ui3-btn ui3-btn--secondary ui3-btn--small">
+          <ButtonLink to="/clients" variant="secondary" size="small">
             All clients
-          </Link>
+          </ButtonLink>
         }
       >
         {clients.data === undefined && !clients.error && <p className="ui3-muted">Loading…</p>}

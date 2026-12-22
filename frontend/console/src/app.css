@@ -73,7 +73,6 @@
 /* Pricing: a narrow card, rows centred on the input line. */
 .pricing-page > .ui3-card { max-width: 720px; width: 100%; }
 @media (min-width: 720px) {
-  .pricing-page .ui3-trow:not(.ui3-trow--head) { align-items: center; }
 }
 
 @media (max-width: 639px) {
@@ -91,16 +90,6 @@
 }
 .clients-page .ui3-page-head p,
 .pricing-page .ui3-page-head p { max-width: 70ch; }
-/* Client page: the left pane is dark like Settings (split view with dark). Rows keep the divlist layout (chevron and fold-out list). */
-.ui3-split--dark > .ui3-split__list .ui3-divlist li + li { border-color: #2e2446; }
-.ui3-split--dark > .ui3-split__list .ui3-divlist__item { color: #cbd5e1; }
-.ui3-split--dark > .ui3-split__list .ui3-divlist__main strong { color: #ffffff; }
-.ui3-split--dark > .ui3-split__list .ui3-divlist__item:hover { background: #2a1f40; }
-.ui3-split--dark > .ui3-split__list .ui3-divlist__item[aria-current='true'] { background: #6b4580; box-shadow: none; }
-.ui3-split--dark > .ui3-split__list .ui3-divlist__item:focus-visible { outline: 2px solid #c4a6dc; outline-offset: -2px; }
-.ui3-split--dark > .ui3-split__list .ui3-dark-menu__head .ui3-avatar { background: #6b4580; color: #ffffff; box-shadow: none; }
-.ui3-split--dark > .ui3-split__list .ui3-dark-menu__head .ui3-badge--success { background: rgb(16 185 129 / 0.16); color: #6ee7b7; }
-.ui3-split--dark > .ui3-split__list .ui3-dark-menu__head .ui3-badge--danger { background: rgb(239 68 68 / 0.16); color: #fca5a5; }
 /* Dashboard on a phone: number cards two per row; the last card (Screens) takes the full row so no gap is left. */
 @media (max-width: 639px) {
   .dash-stats { gap: 12px; }

@@ -5,7 +5,7 @@ import { clearToken, setRole, setToken } from '../auth'
 import AuthLayout from '../components/AuthLayout'
 import LangSwitch from '../components/LangSwitch'
 import PasswordInput from '../components/PasswordInput'
-import { Button, FormField, Icon } from '../kit'
+import { Button, ButtonLink, FormField, Icon } from '../kit'
 import { t } from '../i18n'
 
 // What POST /password/reset answers. The session fields come only when the server also signs the person in.
@@ -70,9 +70,9 @@ export default function Reset() {
       ) : done ? (
         <>
           <p role="status">{t('Your password is changed. Sign in with the new password.')}</p>
-          <Link to="/login" className="ui3-btn ui3-btn--block">
+          <ButtonLink to="/login" className="ui3-btn--block">
             {t('Sign in')}
-          </Link>
+          </ButtonLink>
         </>
       ) : (
         <>

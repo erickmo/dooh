@@ -1,7 +1,6 @@
 import { useSearchParams } from 'react-router';
 import Breadcrumbs from '../components/Breadcrumbs';
-import { DockedMenu, type MenuEntry } from '../components/DockedMenu';
-import { SplitPanes } from '../kit/SplitPanes';
+import { DockedMenu, type MenuEntry, SplitPanes } from '../kit';
 import PricingPage from './PricingPage';
 import QuotasPage from './QuotasPage';
 import StoragePage from './StoragePage';

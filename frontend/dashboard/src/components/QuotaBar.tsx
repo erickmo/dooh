@@ -7,7 +7,7 @@ import { useLoad } from '../data/useLoad'
 import { announceBillingChanged, useBillingChanged } from '../data/billingChanged'
 import { useDialogUrl } from '../data/dialogUrl'
 import { money } from '../format'
-import { Button, Dialog, FormField } from '../kit'
+import { Button, Dialog, FormField, SelectInput } from '../kit'
 import { t } from '../i18n'
 
 // What the top bar needs from GET /admin/billing.
@@ -197,7 +197,6 @@ function BuyDialog({ packs, start, onClose, onDone }: { packs: StoragePack[]; st
     }
   }
 
-  const fieldSelect = 'ui3-input'
   const count20 = Array.from({ length: 20 }, (_, i) => i + 1)
 
   if (order) {
@@ -286,22 +285,22 @@ function BuyDialog({ packs, start, onClose, onDone }: { packs: StoragePack[]; st
               {pack ? (
                 <>
                   <FormField id="qb-pack" label={t('Pack')}>
-                    <select id="qb-pack" className={fieldSelect} value={pack.id} onChange={(e) => setPackID(Number(e.target.value))}>
+                    <SelectInput id="qb-pack" value={pack.id} onChange={(e) => setPackID(Number(e.target.value))}>
                       {packs.map((p) => (
                         <option key={p.id} value={p.id}>
                           {t('{size} MB, {price} a month', { size: p.size_mb, price: money(p.price_per_month, 'IDR') })}
                         </option>
                       ))}
-                    </select>
+                    </SelectInput>
                   </FormField>
                   <FormField id="qb-packs" label={t('How many packs')}>
-                    <select id="qb-packs" className={fieldSelect} value={packQty} onChange={(e) => setPackQty(Number(e.target.value))}>
+                    <SelectInput id="qb-packs" value={packQty} onChange={(e) => setPackQty(Number(e.target.value))}>
                       {count20.map((n) => (
                         <option key={n} value={n}>
                           {n}
                         </option>
                       ))}
-                    </select>
+                    </SelectInput>
                   </FormField>
                 </>
               ) : (
@@ -318,13 +317,13 @@ function BuyDialog({ packs, start, onClose, onDone }: { packs: StoragePack[]; st
           {screens && (
             <div className="pl-6">
               <FormField id="qb-screens" label={t('How many screens')} help={t('Extra screens last one month.')}>
-                <select id="qb-screens" className={fieldSelect} value={slots} onChange={(e) => setSlots(Number(e.target.value))}>
+                <SelectInput id="qb-screens" value={slots} onChange={(e) => setSlots(Number(e.target.value))}>
                   {count20.map((n) => (
                     <option key={n} value={n}>
                       {n}
                     </option>
                   ))}
-                </select>
+                </SelectInput>
               </FormField>
             </div>
           )}

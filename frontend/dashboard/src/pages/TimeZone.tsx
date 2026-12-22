@@ -5,7 +5,7 @@ import { LoadMessage } from '../components/LoadMessage'
 import { setDisplayZone } from '../format'
 import { useLoad } from '../data/useLoad'
 import { zoneNames } from '../data/zones'
-import { Button, FormField, PageHeader } from '../kit'
+import { Button, FormField, PageHeader, SelectInput } from '../kit'
 import { t } from '../i18n'
 
 export type TimeZoneSettings = { time_zone: string }
@@ -50,9 +50,8 @@ export default function TimeZone() {
         ) : (
           <form onSubmit={onSubmit} noValidate className="ui3-stack">
             <FormField id="tz-zone" label={t('Your time zone')} help={t('Pick the city nearest to you. Indonesia: Asia/Jakarta (WIB), Asia/Makassar (WITA), Asia/Jayapura (WIT).')} error={error}>
-              <select
+              <SelectInput
                 id="tz-zone"
-                className="ui3-input"
                 value={zone}
                 onChange={(e) => {
                   setZone(e.target.value)
@@ -64,7 +63,7 @@ export default function TimeZone() {
                     {z}
                   </option>
                 ))}
-              </select>
+              </SelectInput>
             </FormField>
             {saved && <p role="status" className="text-sm text-emerald-700">{t('Saved. Times now show in this zone.')}</p>}
             <div>

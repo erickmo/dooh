@@ -11,7 +11,7 @@ import { useListPage } from '../data/useListPage'
 import { useLoad } from '../data/useLoad'
 import { dateTime } from '../format'
 import type { TeamMember, TeamRole } from '../types'
-import { Button, Dialog, FormField, Icon, PageHeader, TextInput, type Column } from '../kit'
+import { Button, type Column, Dialog, FormField, Icon, PageHeader, SelectInput, TextInput } from '../kit'
 import { t } from '../i18n'
 
 // The team: the people who can sign in to this client. Everyone may see the list. Only an owner changes it.
@@ -177,11 +177,11 @@ function roleHelp(role: TeamRole) {
 
 function RoleSelect({ value, onChange }: { value: TeamRole; onChange: (role: TeamRole) => void }) {
   return (
-    <select id="team-role" className="ui3-input" value={value} onChange={(e) => onChange(e.target.value as TeamRole)}>
+    <SelectInput id="team-role" value={value} onChange={(e) => onChange(e.target.value as TeamRole)}>
       <option value="owner">{t('Owner')}</option>
       <option value="editor">{t('Editor')}</option>
       <option value="viewer">{t('Viewer')}</option>
-    </select>
+    </SelectInput>
   )
 }
 

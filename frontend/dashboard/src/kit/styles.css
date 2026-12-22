@@ -232,7 +232,7 @@
   .ui3-crumbs__sep { @apply text-slate-300; }
   .ui3-menu-btn { @apply hidden; }
   .ui3-topsearch {
-    @apply mr-1 flex h-8 w-[260px] items-center gap-2 rounded-md border border-line bg-sunken px-2.5 text-muted transition-colors;
+    @apply mr-1 flex h-9 w-[260px] items-center gap-2 rounded-md border border-line bg-sunken px-2.5 text-muted transition-colors;
   }
   .ui3-topsearch:hover { @apply border-slate-300; }
   .ui3-topsearch:focus-within { @apply border-brand bg-white; box-shadow: 0 0 0 3px rgb(107 69 128 / 0.15); }
@@ -320,6 +320,8 @@
   .ui3-input[aria-invalid='true'] { @apply border-red-500 bg-red-50/30; }
   .ui3-input[aria-invalid='true']:focus { box-shadow: 0 0 0 3px rgb(220 38 38 / 0.14); }
   textarea.ui3-input { @apply h-auto min-h-24 py-2 resize-y; }
+  /* Selects: same 36px height as text inputs; room on the right for the browser's arrow. */
+  select.ui3-input { @apply pr-9; }
   /* Number inputs: the up and down buttons sit flush against the right edge. Text keeps the left padding. */
   .ui3-input[type='number'] { @apply pr-0; }
   .ui3-input[type='number']::-webkit-inner-spin-button, .ui3-input[type='number']::-webkit-outer-spin-button { @apply m-0 h-full; }
@@ -662,7 +664,7 @@
   /* Input with an icon on the left and an optional button on the right */
   .ui3-input-icon { @apply relative; }
   .ui3-input-icon > svg { @apply pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted; }
-  .ui3-input-icon .ui3-input { @apply h-10 pl-9; }
+  .ui3-input-icon .ui3-input { @apply pl-9; }
   .ui3-input-icon:has(.ui3-input-icon__toggle) .ui3-input { @apply pr-10; }
   .ui3-input-icon__toggle {
     all: unset; @apply absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-md text-muted transition-colors;
@@ -693,18 +695,6 @@
   .ui3-dl > div { @apply grid min-w-0 content-start gap-1 border-t border-line py-3; }
   .ui3-dl dt { @apply text-[11px] font-semibold uppercase tracking-[0.05em] text-muted; }
   .ui3-dl dd { @apply m-0 min-w-0 break-words text-[13px] text-ink; }
-  /* Child table in a form (invoice items, taxes). Wide: one line per row under a header. Phone: rows stack as cards. */
-  .ui3-trows { @apply grid gap-2; }
-  .ui3-trow { @apply grid items-start gap-x-3 gap-y-2; grid-template-columns: var(--cols); }
-  .ui3-trow--head { @apply border-b border-line pb-2; }
-  .ui3-trow--head > span { @apply grid gap-0.5 min-w-0; }
-  .ui3-trow--head b { @apply text-xs font-medium text-body; }
-  .ui3-trow--head i { @apply not-italic; }
-  .ui3-trow--head small { @apply text-[11px] leading-4 text-muted; }
-  .ui3-trow .ui3-field__label, .ui3-trow .ui3-field__help { @apply absolute h-px w-px overflow-hidden; clip: rect(0 0 0 0); }
-  .ui3-trow__num { display: none; }
-  .ui3-trow__remove { @apply mt-0.5; }
-  .ui3-trows__empty { @apply m-0 rounded-md border border-dashed border-line bg-sunken px-3 py-4 text-center text-xs text-muted; }
   .ui3-input--computed { @apply bg-sunken font-medium tabular-nums text-body; box-shadow: none; }
   .ui3-input--computed:hover, .ui3-input--computed:focus { @apply border-line; box-shadow: none; }
   .ui3-totals { @apply grid gap-0 rounded-lg border border-line bg-sunken px-4 py-1; }
@@ -932,15 +922,6 @@
 }
 .ui3-money .ui3-input { padding-left: 2.6rem; }
 
-/* Child table on phones: each row is a small card with its own labels. */
-@media (max-width: 719px) {
-  .ui3-trow { @apply relative grid-cols-2 rounded-lg border border-line bg-sunken p-3 pt-9; }
-  .ui3-trow > .ui3-field { grid-column: span 2; }
-  .ui3-trow--head { display: none; }
-  .ui3-trow .ui3-field__label, .ui3-trow .ui3-field__help { position: static; height: auto; width: auto; overflow: visible; clip: auto; }
-  .ui3-trow__num { @apply absolute left-3 top-2.5 block text-[11px] font-semibold uppercase tracking-[0.05em] text-muted; }
-  .ui3-trow__remove { @apply absolute right-2 top-1.5 mt-0; }
-}
 
 /* API docs: section headings and the topic list. */
 .ui3-docs__h { @apply mb-3 mt-7 border-b border-line pb-2 text-[14px] font-semibold text-ink; }
@@ -1019,16 +1000,20 @@
 
 /* Dark list pane (split view with dark: true): deep purple, light text, the chosen row in brand purple. Used by Settings. */
 .ui3-split--dark > .ui3-split__list { background: #1e1530; border-color: #2e2446; color: #cbd5e1; }
-.ui3-dark-menu { display: flex; flex-direction: column; padding: 8px 0; }
+/* Dark docked pane (left pane of a split view with dark). Shared by both apps: DockedMenu draws the rows. */
 .ui3-dark-menu__head { border-bottom: 1px solid #2e2446; padding: 16px 20px; font-size: 14px; font-weight: 600; color: #ffffff; }
-.ui3-dark-menu ul { margin: 0; padding: 0; list-style: none; }
-.ui3-dark-menu__item { display: flex; width: 100%; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 20px; text-align: left; background: transparent; border: 0; color: #cbd5e1; cursor: pointer; }
-.ui3-dark-menu__item strong { font-size: 14px; font-weight: 600; color: #ffffff; }
-.ui3-dark-menu__item small { font-size: 12px; color: #b8b0c8; }
-.ui3-dark-menu__item:hover { background: #2a1f40; }
-.ui3-dark-menu__item:focus-visible { outline: 2px solid #c4a6dc; outline-offset: -2px; }
-.ui3-dark-menu__item[aria-current='true'] { background: #6b4580; }
-.ui3-dark-menu__item[aria-current='true'] small { color: #e9ddf3; }
+.ui3-dark-menu__empty { padding: 12px 20px; font-size: 13px; color: #b8b0c8; }
+.ui3-divlist__meta { @apply shrink-0 text-xs tabular-nums text-muted; }
+.ui3-split--dark > .ui3-split__list .ui3-divlist__meta { color: #b8b0c8; }
+.ui3-split--dark > .ui3-split__list .ui3-divlist li + li { border-color: #2e2446; }
+.ui3-split--dark > .ui3-split__list .ui3-divlist__item { color: #cbd5e1; }
+.ui3-split--dark > .ui3-split__list .ui3-divlist__main strong { color: #ffffff; }
+.ui3-split--dark > .ui3-split__list .ui3-divlist__item:hover { background: #2a1f40; }
+.ui3-split--dark > .ui3-split__list .ui3-divlist__item[aria-current='true'] { background: #6b4580; box-shadow: none; }
+.ui3-split--dark > .ui3-split__list .ui3-divlist__item:focus-visible { outline: 2px solid #c4a6dc; outline-offset: -2px; }
+.ui3-split--dark > .ui3-split__list .ui3-dark-menu__head .ui3-avatar { background: #6b4580; color: #ffffff; box-shadow: none; }
+.ui3-split--dark > .ui3-split__list .ui3-dark-menu__head .ui3-badge--success { background: rgb(16 185 129 / 0.16); color: #6ee7b7; }
+.ui3-split--dark > .ui3-split__list .ui3-dark-menu__head .ui3-badge--danger { background: rgb(239 68 68 / 0.16); color: #fca5a5; }
 .ui3-chatpane { @apply relative flex min-h-0 w-full flex-1 flex-col; }
 .ui3-chatpane__head { @apply border-b border-line bg-white px-5 py-3; }
 .ui3-chatpane__head h2 { @apply m-0 text-base font-semibold text-ink; }

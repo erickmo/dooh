@@ -7,7 +7,7 @@ import { Panel } from '../components/Panel'
 import Pick from '../components/Pick'
 import ConnectionBadge from '../components/ConnectionBadge'
 import TvCode from '../components/TvCode'
-import { Button, Card } from '../kit'
+import { Button, ButtonLink, Card } from '../kit'
 import { api, errorText } from '../api'
 import { getRole } from '../auth'
 import { useDialogUrl } from '../data/dialogUrl'
@@ -144,9 +144,9 @@ export default function ScreenDetail() {
                 <Button variant="secondary" onClick={copyLink}>
                   {copied ? t('Copied') : t('Copy link')}
                 </Button>
-                <a className="ui3-btn ui3-btn--secondary" href={`${s.screen_path}?preview=1`} target="_blank" rel="noopener noreferrer">
+                <ButtonLink variant="secondary" href={`${s.screen_path}?preview=1`} target="_blank" rel="noopener noreferrer">
                   {t('Preview here')}
-                </a>
+                </ButtonLink>
                 <Button variant="secondary" onClick={() => open('new-key')}>
                   {t('New key')}
                 </Button>

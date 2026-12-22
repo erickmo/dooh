@@ -1,4 +1,5 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react';
+import { Link } from 'react-router';
 import { t } from '../i18n';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -7,14 +8,31 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   busy?: boolean;
 }
 
+// One place that builds the button classes, so a button and a link-button look the same.
+function buttonClass(variant: NonNullable<ButtonProps['variant']>, size: NonNullable<ButtonProps['size']>, className: string) {
+  return ['ui3-btn', variant !== 'primary' && `ui3-btn--${variant}`, size !== 'default' && `ui3-btn--${size}`, className].filter(Boolean).join(' ');
+}
+
 export function Button({ variant = 'primary', size = 'default', busy, className = '', children, disabled, ...rest }: ButtonProps) {
-  const cls = ['ui3-btn', variant !== 'primary' && `ui3-btn--${variant}`, size !== 'default' && `ui3-btn--${size}`, className]
-    .filter(Boolean)
-    .join(' ');
   // type="button" by default: a button inside a form does not submit unless the caller passes type="submit".
   return (
-    <button type="button" className={cls} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
+    <button type="button" className={buttonClass(variant, size, className)} disabled={disabled || busy} aria-busy={busy || undefined} {...rest}>
       {busy ? t('Please wait…') : children}
     </button>
   );
+}
+
+// A link that looks like a Button. Give `to` for an address in this app (a router link), or `href` for any other address.
+export interface ButtonLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> {
+  variant?: ButtonProps['variant'];
+  size?: ButtonProps['size'];
+  to?: string;
+  href?: string;
+  children?: ReactNode;
+}
+
+export function ButtonLink({ variant = 'primary', size = 'default', to, href, className = '', children, ...rest }: ButtonLinkProps) {
+  const cls = buttonClass(variant, size, className);
+  if (to) return <Link to={to} className={cls} {...rest}>{children}</Link>;
+  return <a href={href} className={cls} {...rest}>{children}</a>;
 }

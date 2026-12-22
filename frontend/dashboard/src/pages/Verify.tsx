@@ -5,7 +5,7 @@ import { clearToken, setRole, setToken } from '../auth'
 import AuthLayout from '../components/AuthLayout'
 import LangSwitch from '../components/LangSwitch'
 import PasswordInput from '../components/PasswordInput'
-import { Button, FormField, Icon } from '../kit'
+import { Button, ButtonLink, FormField, Icon } from '../kit'
 import { t } from '../i18n'
 
 // What POST /register/verify answers. The session fields come only when the server also signs the person in.
@@ -68,9 +68,9 @@ export default function Verify() {
       ) : done ? (
         <>
           <p role="status">{t('Your email is confirmed. You can sign in now.')}</p>
-          <Link to="/login" className="ui3-btn ui3-btn--block">
+          <ButtonLink to="/login" className="ui3-btn--block">
             {t('Sign in')}
-          </Link>
+          </ButtonLink>
         </>
       ) : (
         <>

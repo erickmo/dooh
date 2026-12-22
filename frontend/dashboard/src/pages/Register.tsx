@@ -6,7 +6,7 @@ import LangSwitch from '../components/LangSwitch'
 import PasswordInput from '../components/PasswordInput'
 import { useLoad } from '../data/useLoad'
 import { zoneNames } from '../data/zones'
-import { Button, FormField, Icon, TextInput } from '../kit'
+import { Button, FormField, Icon, SelectInput, TextInput } from '../kit'
 import { lang, t } from '../i18n'
 
 // What GET /register/status says: is sign-up open at this address, and how many free screens a new account gets.
@@ -215,13 +215,13 @@ export default function Register() {
         </FormField>
         {pickZone ? (
           <FormField id="reg-zone" label={t('Time zone')} help={t('Your dashboard and screens use this zone.')} required>
-            <select id="reg-zone" className="ui3-input" autoFocus value={zone} onChange={(e) => setZone(e.target.value)}>
+            <SelectInput id="reg-zone" autoFocus value={zone} onChange={(e) => setZone(e.target.value)}>
               {zoneNames().map((z) => (
                 <option key={z} value={z}>
                   {z}
                 </option>
               ))}
-            </select>
+            </SelectInput>
           </FormField>
         ) : (
           <p className="ui3-muted text-xs">

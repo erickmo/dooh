@@ -11,7 +11,7 @@ import { api } from '../api'
 import { useLoad } from '../data/useLoad'
 import { dash, dateTime, money } from '../format'
 import type { Group, Screen, Template } from '../types'
-import { Button, Card, Icon, type Column } from '../kit'
+import { Button, ButtonLink, Card, type Column, Icon } from '../kit'
 import { lang, t } from '../i18n'
 
 // What the overview needs from GET /admin/billing: the wallet, and what the renewals due in the next 30 days will cost.
@@ -166,12 +166,12 @@ export default function DashboardPage() {
           <p className="ui3-muted">{t('Your screen groups, screens and templates at a glance.')}</p>
         </div>
         <div className="ui3-welcome__actions">
-          <Link to="/groups?dialog=new-group" className="ui3-btn">
+          <ButtonLink to="/groups?dialog=new-group">
             <Icon name="plus" size={14} /> {t('New screen group')}
-          </Link>
-          <Link to="/screens?dialog=new-screen" className="ui3-btn ui3-btn--secondary">
+          </ButtonLink>
+          <ButtonLink to="/screens?dialog=new-screen" variant="secondary">
             <Icon name="plus" size={14} /> {t('New screen')}
-          </Link>
+          </ButtonLink>
         </div>
       </section>
       <div className="ui3-grid">

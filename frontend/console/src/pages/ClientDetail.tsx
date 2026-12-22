@@ -7,9 +7,8 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
 import MoneyInput from '../components/MoneyInput';
-import { Button, Dialog, FormField, Icon, StatusBadge, TextInput } from '../kit';
+import { Button, Dialog, DockedMenu, FormField, Icon, type MenuEntry, SelectInput, StatusBadge, TextInput } from '../kit';
 import { SplitPanes } from '../kit/SplitPanes';
-import { DockedMenu, type MenuEntry } from '../components/DockedMenu';
 import { useDialogUrl } from '../data/dialogUrl';
 import { useLoad } from '../data/useLoad';
 import { zoneNames } from '../data/zones';
@@ -610,13 +609,13 @@ function ClientDialog({ client, onSaved, onClose }: { client: Client; onSaved: (
           label="Time zone"
           help="Changing the time zone moves this client's screen dates and the 'today' count."
         >
-          <select id="client-zone" className="ui3-input" value={zone} onChange={(e) => setZone(e.target.value)}>
+          <SelectInput id="client-zone" value={zone} onChange={(e) => setZone(e.target.value)}>
             {zones.map((z) => (
               <option key={z} value={z}>
                 {z}
               </option>
             ))}
-          </select>
+          </SelectInput>
         </FormField>
       </form>
     </Dialog>

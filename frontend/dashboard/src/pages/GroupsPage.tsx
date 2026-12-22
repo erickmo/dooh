@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, Outlet, useMatch, useNavigate } from 'react-router'
-import { Button, Card, Icon, PageHeader, SplitPanes, TextInput } from '../kit'
+import { Button, DockedMenu, Icon, type MenuEntry, SplitPanes, TextInput } from '../kit'
 import { LoadMessage } from '../components/LoadMessage'
 import { useDialogUrl } from '../data/dialogUrl'
 import type { GroupsContext } from '../data/groupsContext'
@@ -10,7 +10,7 @@ import type { Group } from '../types'
 import GroupDialog from './GroupDialog'
 import { t } from '../i18n'
 
-// Screen groups in two panes: the list of groups on the left, and the chosen group's detail on the right (its own address: /groups/<id>).
+// Screen groups in two panes: the list of groups on the left (the shared docked pane), and the chosen group's detail on the right (its own address: /groups/<id>).
 // On a phone the two panes are two pages (SplitPanes shows tabs). New group opens a dialog (?dialog=new-group) over this page.
 export default function GroupsPage() {
   const navigate = useNavigate()
@@ -25,45 +25,34 @@ export default function GroupsPage() {
     .filter((g) => !q || g.name.toLowerCase().includes(q))
     .sort((a, b) => a.name.localeCompare(b.name))
 
-  const listPane = (
-    <div className="ui3-page">
-      <PageHeader
-        title={t('Screen groups')}
-        subtitle={groups.data ? count(groups.data.length, 'group', 'groups') : undefined}
-        actions={
-          <Button onClick={() => open('new-group')}>
-            <Icon name="plus" size={14} /> {t('New group')}
-          </Button>
-        }
-      />
-      <Card className="ui3-card--flush">
-        <div className="ui3-divlist__bar">
-          <div className="ui3-input-icon">
-            <Icon name="search" size={16} />
-            <TextInput type="search" aria-label={t('Find a group')} placeholder={t('Find a group')} value={query} onChange={(e) => setQuery(e.target.value)} />
-          </div>
+  // The left pane is the shared docked pane (DockedMenu, dark). Its head holds the title, the New group button and the search.
+  const head = (
+    <div className="grid gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="grid min-w-0 gap-1">
+          <h2 className="text-[20px] leading-7">{t('Screen groups')}</h2>
+          {groups.data && <span className="text-sm font-normal text-slate-300">{count(groups.data.length, 'group', 'groups')}</span>}
         </div>
-        {groups.data === undefined ? (
-          <LoadMessage state={groups} failText={t('Could not load screen groups.')} />
-        ) : list.length === 0 ? (
-          <p className="ui3-divlist__empty ui3-muted">{q ? t('No group matches.') : t('No screen groups yet. Add one with New group.')}</p>
-        ) : (
-          <ul className="ui3-divlist">
-            {list.map((g) => (
-              <li key={g.id}>
-                <Link to={`/groups/${g.id}`} className="ui3-divlist__item" aria-current={g.id === selected ? 'true' : undefined}>
-                  <span className="ui3-divlist__main">
-                    <strong>{g.name}</strong>
-                  </span>
-                  <span className="ui3-muted text-sm">{g.screen_count}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+        <Button onClick={() => open('new-group')}>
+          <Icon name="plus" size={14} /> {t('New group')}
+        </Button>
+      </div>
+      <div className="ui3-input-icon">
+        <Icon name="search" size={16} />
+        <TextInput type="search" aria-label={t('Find a group')} placeholder={t('Find a group')} value={query} onChange={(e) => setQuery(e.target.value)} />
+      </div>
     </div>
   )
+  const entries: MenuEntry[] = list.map((g) => ({ key: String(g.id), label: g.name, to: `/groups/${g.id}`, active: g.id === selected, meta: g.screen_count }))
+  const empty =
+    groups.data === undefined ? (
+      <LoadMessage state={groups} failText={t('Could not load screen groups.')} />
+    ) : q ? (
+      t('No group matches.')
+    ) : (
+      t('No screen groups yet. Add one with New group.')
+    )
+  const listPane = <DockedMenu head={head} entries={entries} label={t('Screen groups')} empty={empty} />
 
   const detailPane = selected ? (
     <>
@@ -83,7 +72,7 @@ export default function GroupsPage() {
 
   return (
     <>
-      <SplitPanes list={listPane} detail={detailPane} listLabel={t('Screen groups')} detailLabel={t('Group')} fill />
+      <SplitPanes dark list={listPane} detail={detailPane} listLabel={t('Screen groups')} detailLabel={t('Group')} fill />
       {dialog === 'new-group' && (
         <GroupDialog
           onSaved={(g) => {

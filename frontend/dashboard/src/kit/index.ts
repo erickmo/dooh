@@ -2,9 +2,10 @@
 // Nothing in this folder knows about one product. App data comes in through props and config.
 export { applyTheme } from './theme';
 export { useMediaQuery, useOverlayBehaviour } from './hooks';
-export { Button, type ButtonProps } from './Button';
+export { Button, ButtonLink, type ButtonProps, type ButtonLinkProps } from './Button';
 export { FormField } from './FormField';
 export { TextInput, TextArea } from './TextInput';
+export { SelectInput, type SelectInputProps } from './SelectInput';
 export { SearchableSelect } from './SearchableSelect';
 export { Overlay } from './Overlay';
 export { Dialog, GuardedButton, useDialogGuard } from './Dialog';
@@ -13,6 +14,7 @@ export { StatusBadge } from './StatusBadge';
 export { DataTable, type Column } from './DataTable';
 export { Pager } from './Pager';
 export { SplitPanes } from './SplitPanes';
+export { DockedMenu, type DockedMenuProps, type MenuEntry, type MenuRow, type MenuGroup } from './DockedMenu';
 export { PageHeader } from './PageHeader';
 export { Card } from './Card';
 export { Icon } from './Icon';

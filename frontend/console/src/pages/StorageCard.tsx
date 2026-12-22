@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { LoadMessage } from '../components/LoadMessage';
 import MoneyInput from '../components/MoneyInput';
 import { Panel } from '../components/Panel';
-import { Button, FormField, TextInput } from '../kit';
+import { Button, type Column, DataTable, FormField, TextInput } from '../kit';
 import { api, errorText } from '../api';
 import { useLoad } from '../data/useLoad';
 
@@ -48,6 +48,31 @@ export default function StorageCard() {
     }
   }
 
+  // The pack table is the shared DataTable: one config row per pack, with the inputs in the cells.
+  const setPack = (i: number, patch: Partial<Pack>) => shown && edit({ ...shown, packs: shown.packs.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+  const packColumns: Column<Pack & { i: number }>[] = [
+    {
+      key: 'size',
+      label: 'Size in MB',
+      render: (r) => <TextInput aria-label={`Pack ${r.i + 1} size in MB`} type="number" min={1} value={r.size_mb} onChange={(e) => setPack(r.i, { size_mb: Number(e.target.value) })} />,
+    },
+    {
+      key: 'price',
+      label: 'Price a month',
+      render: (r) => (
+        <MoneyInput aria-label={`Pack ${r.i + 1} price a month in rupiah`} value={r.price_per_month} onChange={(n) => setPack(r.i, { price_per_month: n })} />
+      ),
+    },
+    {
+      key: 'remove',
+      label: '',
+      render: (r) => (
+        <Button variant="danger" onClick={() => shown && edit({ ...shown, packs: shown.packs.filter((_, j) => j !== r.i) })}>
+          Remove
+        </Button>
+      ),
+    },
+  ];
   return (
     <Panel title="Storage quota">
       {!shown && <LoadMessage state={load} failText="Could not load the storage settings." />}
@@ -80,28 +105,12 @@ export default function StorageCard() {
             />
           </FormField>
           <h3 className="font-semibold">Packs clients can buy</h3>
-          {shown.packs.length === 0 && <p className="ui3-muted">No packs yet. Clients can use only the free storage.</p>}
-          {shown.packs.map((p, i) => (
-            <div className="flex flex-wrap items-center gap-3" key={i}>
-              <TextInput
-                aria-label={`Pack ${i + 1} size in MB`}
-                type="number"
-                min={1}
-                value={p.size_mb}
-                onChange={(e) => edit({ ...shown, packs: shown.packs.map((x, j) => (j === i ? { ...x, size_mb: Number(e.target.value) } : x)) })}
-              />
-              <MoneyInput
-                aria-label={`Pack ${i + 1} price a month in rupiah`}
-                value={p.price_per_month}
-                onChange={(n) =>
-                  edit({ ...shown, packs: shown.packs.map((x, j) => (j === i ? { ...x, price_per_month: n } : x)) })
-                }
-              />
-              <Button variant="danger" onClick={() => edit({ ...shown, packs: shown.packs.filter((_, j) => j !== i) })}>
-                Remove
-              </Button>
-            </div>
-          ))}
+          <DataTable
+            columns={packColumns}
+            rows={shown.packs.map((p, i) => ({ ...p, i }))}
+            rowKey={(r) => String(r.i)}
+            emptyText="No packs yet. Clients can use only the free storage."
+          />
           <div>
             <Button variant="secondary" onClick={() => edit({ ...shown, packs: [...shown.packs, { size_mb: 100, price_per_month: 10000 }] })}>
               Add pack

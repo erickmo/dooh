@@ -6,7 +6,7 @@ import { Panel } from '../components/Panel'
 import { announceBillingChanged, useBillingChanged } from '../data/billingChanged'
 import { useLoad } from '../data/useLoad'
 import { dateTime, money } from '../format'
-import { Button, FormField, PageHeader } from '../kit'
+import { Button, FormField, PageHeader, SelectInput } from '../kit'
 import { t } from '../i18n'
 
 type Billing = {
@@ -92,13 +92,13 @@ export default function BillingPage() {
             </dl>
             <form onSubmit={buyScreens} noValidate className="ui3-stack mt-5">
               <FormField id="more-screens" label={t('More screens')}>
-                <select id="more-screens" className="ui3-input" value={slots} onChange={(e) => setSlots(Number(e.target.value))}>
+                <SelectInput id="more-screens" value={slots} onChange={(e) => setSlots(Number(e.target.value))}>
                   {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
                     <option key={n} value={n}>
                       {n}
                     </option>
                   ))}
-                </select>
+                </SelectInput>
               </FormField>
               <p className="ui3-muted">{t('The price is taken from the wallet. It renews each month while the wallet has credit.')}</p>
               {screensError && <div className="ui3-error-box" role="alert">{screensError}</div>}
@@ -130,13 +130,13 @@ export default function BillingPage() {
               <Panel title={t('Buy months')}>
                 <form onSubmit={buy} noValidate className="ui3-stack">
                   <FormField id="billing-months" label={t('Months')}>
-                    <select id="billing-months" className="ui3-input" value={months} onChange={(e) => setMonths(Number(e.target.value))}>
+                    <SelectInput id="billing-months" value={months} onChange={(e) => setMonths(Number(e.target.value))}>
                       {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                         <option key={m} value={m}>
                           {m}
                         </option>
                       ))}
-                    </select>
+                    </SelectInput>
                   </FormField>
                   <p>
                     {b.screens === 1 ? t('Total for all {n} screen:', { n: b.screens }) : t('Total for all {n} screens:', { n: b.screens })}{' '}
