@@ -37,7 +37,7 @@ const sectionsOf = (id: string) => [
 function ClientSections({ id, name }: { id: string; name: string }) {
   return (
     <div className="ui3-docs__nav">
-      <div className="ui3-docs__navhead"><strong>{name}</strong></div>
+      <div className="ui3-docs__navhead"><h2 className="text-[20px] leading-7">{name}</h2></div>
       <nav aria-label="Client menu">
         <ul className="ui3-divlist" role="list">
           {sectionsOf(id).map((s) => (
