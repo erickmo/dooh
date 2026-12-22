@@ -1017,6 +1017,19 @@
 .ui3-split--fill { height: calc(100dvh - 56px); align-items: stretch; }
 .ui3-split--fill > .ui3-split__detail { display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 0; }
 @media (max-width: 1023px) { .ui3-split--fill { height: calc(100dvh - 56px - 53px); } }
+
+/* Dark list pane (split view with dark: true): deep purple, light text, the chosen row in brand purple. Used by Settings. */
+.ui3-split--dark > .ui3-split__list { background: #1e1530; border-color: #2e2446; color: #cbd5e1; }
+.ui3-dark-menu { display: flex; flex-direction: column; padding: 8px 0; }
+.ui3-dark-menu__head { border-bottom: 1px solid #2e2446; padding: 16px 20px; font-size: 14px; font-weight: 600; color: #ffffff; }
+.ui3-dark-menu ul { margin: 0; padding: 0; list-style: none; }
+.ui3-dark-menu__item { display: flex; width: 100%; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 20px; text-align: left; background: transparent; border: 0; color: #cbd5e1; cursor: pointer; }
+.ui3-dark-menu__item strong { font-size: 14px; font-weight: 600; color: #ffffff; }
+.ui3-dark-menu__item small { font-size: 12px; color: #b8b0c8; }
+.ui3-dark-menu__item:hover { background: #2a1f40; }
+.ui3-dark-menu__item:focus-visible { outline: 2px solid #c4a6dc; outline-offset: -2px; }
+.ui3-dark-menu__item[aria-current='true'] { background: #6b4580; }
+.ui3-dark-menu__item[aria-current='true'] small { color: #e9ddf3; }
 .ui3-chatpane { @apply relative flex min-h-0 w-full flex-1 flex-col; }
 .ui3-chatpane__head { @apply border-b border-line bg-white px-5 py-3; }
 .ui3-chatpane__head h2 { @apply m-0 text-base font-semibold text-ink; }

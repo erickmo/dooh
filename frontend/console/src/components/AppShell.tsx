@@ -8,9 +8,7 @@ import Logo from './Logo';
 const NAV: ShellNavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: 'home', group: 'Overview' },
   { to: '/clients', label: 'Clients', icon: 'users', group: 'Data' },
-  { to: '/pricing', label: 'Pricing', icon: 'invoice', group: 'Billing' },
-  { to: '/quotas', label: 'Quotas', icon: 'layout', group: 'Billing' },
-  { to: '/storage', label: 'Storage', icon: 'components', group: 'Billing' },
+  { to: '/settings', label: 'Settings', icon: 'layout', group: 'System' },
   { to: '/sign-up', label: 'Sign-up', icon: 'mail', group: 'System' },
 ];
 

@@ -1,5 +1,4 @@
 import { useState, type CSSProperties } from 'react';
-import Breadcrumbs from '../components/Breadcrumbs';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
 import MoneyInput from '../components/MoneyInput';
@@ -53,7 +52,6 @@ export default function PricingPage() {
 
   return (
     <div className="ui3-page pricing-page">
-      <Breadcrumbs items={[{ label: 'Pricing' }]} />
       <PageHeader title="Pricing" subtitle="What one screen costs each month, by how many screens the client has" />
       {!saved.data && (
         <Panel>

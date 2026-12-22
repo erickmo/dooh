@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import Breadcrumbs from '../components/Breadcrumbs';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
 import { Button, PageHeader } from '../kit';
@@ -43,7 +42,6 @@ export default function StoragePage() {
 
   return (
     <div className="ui3-page">
-      <Breadcrumbs items={[{ label: 'Storage' }]} />
       <PageHeader title="Storage" subtitle="Where promo pictures are kept (DigitalOcean Space)" />
       {!s && (
         <Panel>

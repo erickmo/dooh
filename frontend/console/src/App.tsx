@@ -5,11 +5,9 @@ import { getToken } from './auth';
 import Login from './pages/Login';
 import ClientsList from './pages/ClientsList';
 import ClientDetail, { ClientAccess, ClientBilling, ClientOverview, ClientShare } from './pages/ClientDetail';
-import PricingPage from './pages/PricingPage';
 import DashboardPage from './pages/DashboardPage';
-import StoragePage from './pages/StoragePage';
 import MailSettingsPage from './pages/MailSettingsPage';
-import QuotasPage from './pages/QuotasPage';
+import SettingsPage from './pages/SettingsPage';
 
 function RequireAuth({ children }: { children: ReactNode }) {
   return getToken() ? children : <Navigate to="/login" replace />;
@@ -44,9 +42,10 @@ export default function App() {
           <Route path="billing" element={<ClientBilling />} />
           <Route path="share" element={<ClientShare />} />
         </Route>
-        <Route path="/pricing" element={<PricingPage />} />
-        <Route path="/storage" element={<StoragePage />} />
-        <Route path="/quotas" element={<QuotasPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/pricing" element={<Navigate to="/settings?s=pricing" replace />} />
+        <Route path="/quotas" element={<Navigate to="/settings?s=quotas" replace />} />
+        <Route path="/storage" element={<Navigate to="/settings?s=storage" replace />} />
         <Route path="/sign-up" element={<MailSettingsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
