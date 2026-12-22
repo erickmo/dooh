@@ -34,9 +34,10 @@ const sectionsOf = (id: string) => [
 ];
 
 // The left pane of the split view: the client's sections (UI3 divlist). The open section has aria-current="true".
-function ClientSections({ id }: { id: string }) {
+function ClientSections({ id, name }: { id: string; name: string }) {
   return (
-    <div className="ui3-page">
+    <div className="ui3-docs__nav">
+      <div className="ui3-docs__navhead"><strong>{name}</strong></div>
       <nav aria-label="Client menu">
         <ul className="ui3-divlist">
           {sectionsOf(id).map((s) => (
@@ -89,7 +90,7 @@ export default function ClientDetail() {
     <SplitPanes
       listLabel="Sections"
       detailLabel={c?.name ?? 'Client'}
-      list={<ClientSections id={id ?? ''} />}
+      list={<ClientSections id={id ?? ''} name={c?.name ?? 'Client'} />}
       detail={
         <div className="ui3-page">
       <Breadcrumbs items={[{ label: 'Clients', to: '/clients' }, { label: c?.name ?? 'Client' }]} />
