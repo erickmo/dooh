@@ -6,7 +6,7 @@ import { AsyncPanel } from '../components/AsyncPanel';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
-import { Button, Dialog, FormField, PageHeader, StatusBadge, TextInput } from '../kit';
+import { Button, Dialog, FormField, Icon, StatusBadge, TextInput } from '../kit';
 import { SplitPanes } from '../kit/SplitPanes';
 import { useDialogUrl } from '../data/dialogUrl';
 import { useLoad } from '../data/useLoad';
@@ -93,7 +93,16 @@ export default function ClientDetail() {
       detail={
         <div className="ui3-page">
       <Breadcrumbs items={[{ label: 'Clients', to: '/clients' }, { label: c?.name ?? 'Client' }]} />
-      <PageHeader title={c?.name ?? 'Client'} actions={c && <StatusBadge label={c.active ? 'On' : 'Turned off'} tone={c.active ? 'success' : 'danger'} />} />
+      <div className="ui3-record-head">
+        <span className="ui3-record-head__icon"><Icon name="users" size={20} /></span>
+        <div className="ui3-record-head__text">
+          {c && <span className="ui3-record-head__kind">Client · {c.id}</span>}
+          <h1>
+            {c?.name ?? 'Client'}
+            {c && <StatusBadge label={c.active ? 'On' : 'Turned off'} tone={c.active ? 'success' : 'danger'} />}
+          </h1>
+        </div>
+      </div>
       {dialog !== 'turn-off' && toggleError && (
         <p role="alert" className="ui3-error-box">
           {toggleError}
@@ -170,39 +179,67 @@ export function ClientOverview() {
           </Button>
         }
       >
-        <dl className="kv">
-          <dt>Name</dt>
-          <dd>{client.name}</dd>
-          <dt>Status</dt>
-          <dd>{client.active ? 'On' : 'Turned off'}</dd>
-          <dt>Time zone</dt>
-          <dd>{dash(client.time_zone)}</dd>
-          <dt>Sign-in email</dt>
-          <dd>{dash(client.email)}</dd>
-          <dt>Screen groups</dt>
-          <dd>{client.group_count}</dd>
-          <dt>Screens</dt>
-          <dd>{client.screen_count}</dd>
-          <dt>Created</dt>
-          <dd>{when(client.created_at)}</dd>
-          <dt>Last changed</dt>
-          <dd>{when(client.updated_at)}</dd>
+        <dl className="ui3-dl">
+          <div>
+            <dt>Name</dt>
+            <dd>{client.name}</dd>
+          </div>
+          <div>
+            <dt>Status</dt>
+            <dd>
+              <StatusBadge label={client.active ? 'On' : 'Turned off'} tone={client.active ? 'success' : 'danger'} />
+            </dd>
+          </div>
+          <div>
+            <dt>Time zone</dt>
+            <dd>{dash(client.time_zone)}</dd>
+          </div>
+          <div>
+            <dt>Sign-in email</dt>
+            <dd>{dash(client.email)}</dd>
+          </div>
+          <div>
+            <dt>Screen groups</dt>
+            <dd>{client.group_count}</dd>
+          </div>
+          <div>
+            <dt>Screens</dt>
+            <dd>{client.screen_count}</dd>
+          </div>
+          <div>
+            <dt>Created</dt>
+            <dd>{when(client.created_at)}</dd>
+          </div>
+          <div>
+            <dt>Last changed</dt>
+            <dd>{when(client.updated_at)}</dd>
+          </div>
         </dl>
       </Panel>
       <AsyncPanel title="Promos" state={promos} failText="Could not load the promos.">
         {(p) => (
-          <dl className="kv">
-            <dt>All promo slides</dt>
-            <dd>{p.total}</dd>
-            <dt>Running now</dt>
-            <dd>{p.running}</dd>
-            <dt>Starting in the next 14 days</dt>
-            <dd>{p.starting_soon}</dd>
-            <dt>Ended</dt>
-            <dd>{p.ended}</dd>
-            <dt>Newest promo added</dt>
-            <dd>{p.newest_at ? when(p.newest_at) : 'No promos yet'}</dd>
-          </dl>
+          <div className="ui3-keys">
+            <div>
+              <span>All promo slides</span>
+              <strong>{p.total}</strong>
+            </div>
+            <div>
+              <span>Running now</span>
+              <strong>{p.running}</strong>
+            </div>
+            <div>
+              <span>Starting in the next 14 days</span>
+              <strong>{p.starting_soon}</strong>
+            </div>
+            <div>
+              <span>Ended</span>
+              <strong>{p.ended}</strong>
+            </div>
+            <div>
+              <span>Newest promo added</span>
+              <span>{p.newest_at ? when(p.newest_at) : 'No promos yet'}</span>
+            </div>
+          </div>
         )}
       </AsyncPanel>
       <AsyncPanel
@@ -228,12 +265,16 @@ export function ClientOverview() {
         {(list) => {
           const lastUsed = list.reduce<string | null>((latest, t) => (t.last_used_at && (!latest || t.last_used_at > latest) ? t.last_used_at : latest), null);
           return (
-            <dl className="kv">
-              <dt>Tokens</dt>
-              <dd>{list.length}</dd>
-              <dt>Last used</dt>
-              <dd>{lastUsed ? when(lastUsed) : 'Never'}</dd>
-            </dl>
+            <div className="ui3-keys">
+              <div>
+                <span>Tokens</span>
+                <strong>{list.length}</strong>
+              </div>
+              <div>
+                <span>Last used</span>
+                <span>{lastUsed ? when(lastUsed) : 'Never'}</span>
+              </div>
+            </div>
           );
         }}
       </AsyncPanel>
