@@ -282,6 +282,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/console/clients/{id}/billing", s.developer(s.consoleBilling))
 	mux.HandleFunc("PUT /api/console/clients/{id}/billing", s.developer(s.setClientBilling))
 	mux.HandleFunc("PUT /api/console/clients/{id}/screen-quota", s.developer(s.setScreenQuota))
+	mux.HandleFunc("PUT /api/console/clients/{id}/free", s.developer(s.setClientFree))
 	mux.HandleFunc("POST /api/console/clients/{id}/credit", s.developer(s.addCredit))
 	mux.HandleFunc("PUT /api/console/dashboard-address", s.developer(s.saveDashboardAddress))
 	mux.HandleFunc("GET /api/console/free-screens", s.developer(s.getFreeScreens))

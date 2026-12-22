@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -146,6 +147,44 @@ func (s *Server) setScreenQuota(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.store.SetScreenQuota(r.Context(), id, in.Extra, in.Months); err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.replyBilling(w, r, id)
+}
+
+// setClientFree: the developer sets one client's own free screens and free storage. null clears a number, so the
+// global number applies again. The free screens may not drop the client below the screens it has paid for.
+func (s *Server) setClientFree(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	_, err := s.store.GetClient(r.Context(), id)
+	if s.lookupFailed(w, err, "Client not found.") {
+		return
+	}
+	var in struct {
+		FreeScreens   *int `json:"free_screens"`
+		FreeStorageMB *int `json:"free_storage_mb"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if in.FreeScreens != nil && (*in.FreeScreens < 0 || *in.FreeScreens > 1000) {
+		writeError(w, http.StatusUnprocessableEntity, "Enter from 0 to 1000 free screens, or use the default.")
+		return
+	}
+	if in.FreeStorageMB != nil && (*in.FreeStorageMB < 0 || *in.FreeStorageMB > 10000) {
+		writeError(w, http.StatusUnprocessableEntity, "Enter from 0 to 10000 MB of free storage, or use the default.")
+		return
+	}
+	if err := s.store.SetClientFree(r.Context(), id, in.FreeScreens, in.FreeStorageMB); err != nil {
+		var below store.FreeBelowPaidError
+		if errors.As(err, &below) {
+			writeError(w, http.StatusUnprocessableEntity, fmt.Sprintf("This client has paid for %d screens. Free screens plus extra screens must cover them.", below.Paid))
+			return
+		}
 		s.fail(w, err)
 		return
 	}

@@ -331,6 +331,9 @@ var schema = []string{
 	// screen quota: extra screens bought on top of the free number, while screen_quota_until is in the future
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS screen_quota INT NOT NULL DEFAULT 0`,
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS screen_quota_until DATETIME(3) NULL`,
+	// own free numbers the developer set for one client (see client_free.go). NULL means the global setting applies.
+	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS free_screens INT NULL`,
+	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS free_storage_mb INT NULL`,
 	// storage: every picture uploaded is one row here with its size; a client's use is the sum of its rows. The limit is the
 	// free storage plus the packs bought for the current month (storage_quota_mb, storage_quota_until, storage_quota_cost).
 	`CREATE TABLE IF NOT EXISTS storage_objects (
@@ -1436,14 +1439,14 @@ func (s *Store) SaveFreeScreens(ctx context.Context, n int) error {
 // AddScreen saves a new screen for the client. A self-signed client may not go past the free screens limit.
 // The client row is locked first, so two requests cannot both pass the limit.
 func (s *Store) AddScreen(ctx context.Context, st *Screen) error {
-	limit, err := s.GetFreeScreens(ctx)
-	if err != nil {
-		return err
-	}
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		// the client row lock is taken first, so two requests cannot both pass the cap
 		var extra int
 		if err := tx.QueryRowContext(ctx, `SELECT CASE WHEN screen_quota_until > NOW(3) THEN screen_quota ELSE 0 END FROM clients WHERE id = ? FOR UPDATE`, st.ClientID).Scan(&extra); err != nil {
+			return err
+		}
+		limit, err := clientFreeScreens(ctx, tx, st.ClientID)
+		if err != nil {
 			return err
 		}
 		var n int

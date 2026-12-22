@@ -33,6 +33,14 @@ type Billing struct {
 	ScreenCap     int        `json:"screen_cap"`      // most screens the client may have now: free screens plus extra
 	ExtraScreens  int        `json:"extra_screens"`   // bought extra screens while their month lasts; 0 when none
 	ExtraUntil    *time.Time `json:"extra_until"`     // when the extra screens run out; nil when none
+	// free numbers: what this client gets for free now. Own is what the developer set for this client (nil when the global
+	// number applies); Default is the global number.
+	FreeScreens          int  `json:"free_screens"`
+	FreeScreensOwn       *int `json:"free_screens_own"`
+	DefaultFreeScreens   int  `json:"default_free_screens"`
+	FreeStorageMB        int  `json:"free_storage_mb"`
+	FreeStorageMBOwn     *int `json:"free_storage_mb_own"`
+	DefaultFreeStorageMB int  `json:"default_free_storage_mb"`
 	// storage: what the client keeps now, and the most it may keep (free storage plus packs for this month), in bytes
 	StorageUsedBytes  int64         `json:"storage_used_bytes"`
 	StorageLimitBytes int64         `json:"storage_limit_bytes"`
@@ -162,8 +170,18 @@ func (s *Store) BillingFor(ctx context.Context, clientID int64) (Billing, error)
 		}
 		b.PricePerMonth = price
 	}
-	free, err := s.GetFreeScreens(ctx)
+	free, err := clientFreeScreens(ctx, s.db, clientID)
 	if err != nil {
+		return b, err
+	}
+	b.FreeScreens = free
+	if b.FreeScreensOwn, b.FreeStorageMBOwn, err = ownFree(ctx, s.db, clientID); err != nil {
+		return b, err
+	}
+	if b.DefaultFreeScreens, err = freeScreens(ctx, s.db); err != nil {
+		return b, err
+	}
+	if b.DefaultFreeStorageMB, _, err = s.GetStorageAllowance(ctx); err != nil {
 		return b, err
 	}
 	var until sql.NullTime
@@ -179,6 +197,7 @@ func (s *Store) BillingFor(ctx context.Context, clientID int64) (Billing, error)
 		return b, err
 	}
 	b.StorageUsedBytes, b.StorageLimitBytes, b.StorageExtraMB, b.StorageUntil = storage.UsedBytes, storage.LimitBytes, storage.ExtraMB, storage.Until
+	b.FreeStorageMB = storage.FreeMB
 	b.StoragePacks, err = s.ListStoragePacks(ctx)
 	if err != nil {
 		return b, err

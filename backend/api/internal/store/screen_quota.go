@@ -34,7 +34,7 @@ func (s *Store) buyScreenQuotaTx(ctx context.Context, tx *sql.Tx, clientID int64
 			return err
 		}
 		// read inside the transaction, after the lock, so it uses this connection and sees the current count
-		free, err := freeScreens(ctx, tx)
+		free, err := clientFreeScreens(ctx, tx, clientID)
 		if err != nil {
 			return err
 		}
@@ -99,13 +99,14 @@ func (s *Store) renewScreenQuotas(ctx context.Context) (int, error) {
 }
 
 func (s *Store) renewScreenQuota(ctx context.Context, clientID int64) (bool, error) {
-	free, err := s.GetFreeScreens(ctx)
-	if err != nil {
-		return false, err
-	}
 	done := false
-	err = s.inTx(ctx, func(tx *sql.Tx) error {
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		_, balance, err := lockClient(ctx, tx, clientID)
+		if err != nil {
+			return err
+		}
+		// read after the lock, with the same per-client free number the purchase used
+		free, err := clientFreeScreens(ctx, tx, clientID)
 		if err != nil {
 			return err
 		}

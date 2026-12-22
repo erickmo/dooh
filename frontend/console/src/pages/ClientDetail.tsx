@@ -7,7 +7,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
 import MoneyInput from '../components/MoneyInput';
-import { Button, Dialog, DockedMenu, FormField, Icon, type MenuEntry, SelectInput, StatusBadge, TextInput } from '../kit';
+import { Button, Dialog, DockedMenu, FormField, Icon, NumberInput, type MenuEntry, SelectInput, StatusBadge, TextInput } from '../kit';
 import { SplitPanes } from '../kit/SplitPanes';
 import { useDialogUrl } from '../data/dialogUrl';
 import { useLoad } from '../data/useLoad';
@@ -350,7 +350,95 @@ type Billing = {
   off: number;
   price_per_month: number;
   next_end: string | null;
+  extra_screens: number;
+  storage_extra_mb: number;
+  free_screens: number;
+  free_screens_own: number | null;
+  default_free_screens: number;
+  free_storage_mb: number;
+  free_storage_mb_own: number | null;
+  default_free_storage_mb: number;
 };
+
+// Free screens and free storage for this client only. Blank means the default from the Quotas and Storage settings.
+// The server refuses a save that would put the screens below the ones this client has paid for.
+function ClientFreeCard({ clientId, b, onSaved }: { clientId: number; b: Billing; onSaved: () => void }) {
+  const [screensDraft, setScreensDraft] = useState<string>();
+  const [storageDraft, setStorageDraft] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const screensShown = screensDraft ?? (b.free_screens_own === null ? '' : String(b.free_screens_own));
+  const storageShown = storageDraft ?? (b.free_storage_mb_own === null ? '' : String(b.free_storage_mb_own));
+  const paid = b.screens - b.off;
+  const freeNow = screensShown === '' ? b.default_free_screens : Number(screensShown);
+  const cap = freeNow + b.extra_screens;
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    const screens = screensShown === '' ? null : Number(screensShown);
+    const storage = storageShown === '' ? null : Number(storageShown);
+    if (screens !== null && (!Number.isInteger(screens) || screens < 0 || screens > 1000)) {
+      setError('Enter free screens from 0 to 1000, or leave it blank for the default.');
+      return;
+    }
+    if (storage !== null && (!Number.isInteger(storage) || storage < 0 || storage > 10000)) {
+      setError('Enter free storage from 0 to 10000 MB, or leave it blank for the default.');
+      return;
+    }
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api('PUT', `/console/clients/${clientId}/free`, { free_screens: screens, free_storage_mb: storage });
+      setScreensDraft(undefined);
+      setStorageDraft(undefined);
+      onSaved();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel title="Free screens and storage" subtitle="Free numbers for this client only. They add to what the client buys, and nothing is charged for them.">
+      <div className="ui3-keys">
+        <div>
+          <span>Paid screens now</span>
+          <strong>{paid}</strong>
+        </div>
+        <div>
+          <span>Extra screens bought</span>
+          <strong>{b.extra_screens}</strong>
+        </div>
+        <div>
+          <span>Storage packs bought</span>
+          <strong>{b.storage_extra_mb} MB</strong>
+        </div>
+      </div>
+      <form id="client-free-form" onSubmit={onSubmit} noValidate className="ui3-stack">
+        <FormField id="client-free-screens" label="Free screens" help={`Blank uses the default, ${b.default_free_screens}. The total cannot go below the ${paid} screens this client has paid for.`}>
+          <NumberInput id="client-free-screens" min={0} max={1000} value={screensShown} placeholder={String(b.default_free_screens)} onChange={(v) => { setScreensDraft(v); setError(undefined); }} />
+        </FormField>
+        <FormField id="client-free-storage" label="Free storage, in MB" help={`Blank uses the default, ${b.default_free_storage_mb} MB.`}>
+          <NumberInput id="client-free-storage" min={0} max={10000} value={storageShown} placeholder={String(b.default_free_storage_mb)} onChange={(v) => { setStorageDraft(v); setError(undefined); }} />
+        </FormField>
+        <p className="ui3-muted">
+          Screens this client may have now: {Number.isFinite(cap) ? cap : '—'} ({Number.isFinite(freeNow) ? freeNow : '—'} free + {b.extra_screens} extra).
+        </p>
+        {error && (
+          <p role="alert" className="ui3-error-box">
+            {error}
+          </p>
+        )}
+        <div className="ui3-form-actions">
+          <Button type="submit" busy={busy}>
+            Save free screens and storage
+          </Button>
+        </div>
+      </form>
+    </Panel>
+  );
+}
 
 // Billing for this client: whether its screens need paid months, its wallet, and adding credit.
 export function ClientBilling() {
@@ -434,6 +522,7 @@ export function ClientBilling() {
               </p>
             )}
           </Panel>
+          <ClientFreeCard clientId={client.id} b={b} onSaved={billing.reload} />
           <Panel title="Add credit" subtitle="Record money this client has paid you. It goes into the wallet. Nothing is charged for it.">
             <form onSubmit={addCredit} noValidate className="ui3-stack">
               <FormField id="credit-amount" label="Amount in rupiah" required>

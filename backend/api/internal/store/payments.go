@@ -68,7 +68,7 @@ func (s *Store) QuotePurchase(ctx context.Context, clientID, packID int64, packQ
 		q.StorageCost = price * int64(packQty)
 	}
 	if slots > 0 {
-		free, err := s.GetFreeScreens(ctx)
+		free, err := clientFreeScreens(ctx, s.db, clientID)
 		if err != nil {
 			return q, err
 		}

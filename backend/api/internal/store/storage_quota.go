@@ -34,6 +34,7 @@ type StoragePack struct {
 type StorageQuota struct {
 	UsedBytes  int64
 	LimitBytes int64
+	FreeMB     int // free storage of this client, in MB: its own number, or the global one
 	ExtraMB    int // packs bought for the current month
 	Until      *time.Time
 }
@@ -98,12 +99,16 @@ func (s *Store) SaveStoragePacks(ctx context.Context, packs []StoragePack) error
 	})
 }
 
-// storageQuotaIn reads what a client stores and may store. q is the database or a transaction; freeMB is the free storage
-// setting, read before the transaction starts.
-func storageQuotaIn(ctx context.Context, q rowQuerier, clientID int64, freeMB int) (StorageQuota, error) {
+// storageQuotaIn reads what a client stores and may store. q is the database or a transaction, so a caller inside a
+// transaction reads the free storage after its lock.
+func storageQuotaIn(ctx context.Context, q rowQuerier, clientID int64) (StorageQuota, error) {
+	freeMB, err := clientFreeStorageMB(ctx, q, clientID)
+	if err != nil {
+		return StorageQuota{}, err
+	}
 	var out StorageQuota
 	var until sql.NullTime
-	err := q.QueryRowContext(ctx, `SELECT
+	err = q.QueryRowContext(ctx, `SELECT
 		(SELECT COALESCE(SUM(size_bytes), 0) FROM storage_objects WHERE client_id = c.id),
 		CASE WHEN c.storage_quota_until > NOW(3) THEN c.storage_quota_mb ELSE 0 END,
 		CASE WHEN c.storage_quota_until > NOW(3) THEN c.storage_quota_until ELSE NULL END
@@ -111,6 +116,7 @@ func storageQuotaIn(ctx context.Context, q rowQuerier, clientID int64, freeMB in
 	if err != nil {
 		return StorageQuota{}, err
 	}
+	out.FreeMB = freeMB
 	out.LimitBytes = int64(freeMB+out.ExtraMB) * BytesPerMB
 	if until.Valid {
 		out.Until = &until.Time
@@ -120,11 +126,7 @@ func storageQuotaIn(ctx context.Context, q rowQuerier, clientID int64, freeMB in
 
 // StorageQuotaOf returns what a client stores now and what it may store.
 func (s *Store) StorageQuotaOf(ctx context.Context, clientID int64) (StorageQuota, error) {
-	freeMB, _, err := s.GetStorageAllowance(ctx)
-	if err != nil {
-		return StorageQuota{}, err
-	}
-	return storageQuotaIn(ctx, s.db, clientID, freeMB)
+	return storageQuotaIn(ctx, s.db, clientID)
 }
 
 // BuyStoragePack buys quantity packs of one kind, paid from the wallet, for the current month. It returns the cost in rupiah.
@@ -250,15 +252,11 @@ func (s *Store) renewStorageQuota(ctx context.Context, clientID int64) (bool, er
 // the object after this returns, and calls ForgetPicture if the upload fails. The record exists before the object does,
 // so the lock is never held during the network upload.
 func (s *Store) ReservePicture(ctx context.Context, clientID int64, key string, size int64, replacing string) error {
-	freeMB, _, err := s.GetStorageAllowance(ctx)
-	if err != nil {
-		return err
-	}
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		if _, _, err := lockClient(ctx, tx, clientID); err != nil {
 			return err
 		}
-		q, err := storageQuotaIn(ctx, tx, clientID, freeMB)
+		q, err := storageQuotaIn(ctx, tx, clientID)
 		if err != nil {
 			return err
 		}
