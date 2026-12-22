@@ -109,3 +109,8 @@
   .dash-stats .ui3-card__titles h2,
   .dash-stats .ui3-stat__hint > span { white-space: normal; overflow: visible; text-overflow: clip; }
 }
+
+/* Sidebar menu: taller rows, larger text and icons, so the menu is not cramped. Console only; the kit is shared with the dashboard. */
+.ui3-sidebar .ui3-nav a { height: 40px; font-size: 14px; }
+.ui3-sidebar .ui3-nav__icon { width: 32px; height: 32px; }
+.ui3-sidebar .ui3-nav__group { gap: 4px; }
