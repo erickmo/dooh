@@ -198,7 +198,7 @@
   @media (prefers-reduced-motion: reduce) { .ui3-robot, .ui3-robot__eye, .ui3-robot__light { animation: none; } }
   .ui3-nav { @apply grid gap-5; }
   .ui3-nav__group { @apply grid gap-0.5; }
-  .ui3-nav__label { @apply px-1.5 pb-1 text-[11px] leading-4 font-semibold uppercase tracking-[0.06em] text-muted; }
+  .ui3-nav__label { @apply px-1.5 pb-1 text-[11px] leading-4 font-semibold uppercase tracking-[0.06em] text-muted truncate; }
   .ui3-nav a {
     @apply relative flex h-9 items-center gap-2.5 rounded-lg px-1.5 font-medium no-underline transition-colors;
     color: var(--ui3-sidebar-text);
@@ -217,6 +217,7 @@
     @apply text-white; border-color: transparent; background: var(--ui3-sidebar-active);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 3px 8px -2px color-mix(in srgb, var(--ui3-sidebar-active) 50%, transparent);
   }
+  .ui3-nav a > span:not(.ui3-nav__icon) { @apply min-w-0 truncate; }
   .ui3-sidebar__foot { @apply mt-auto grid gap-2 border-t border-line pt-3; }
   .ui3-sidebar__user { @apply flex items-center gap-2.5 px-1.5; }
   .ui3-sidebar__user-meta { @apply grid min-w-0 leading-tight; }
