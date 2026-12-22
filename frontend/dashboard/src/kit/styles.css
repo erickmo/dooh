@@ -180,7 +180,7 @@
     box-shadow: 1px 0 0 rgb(255 255 255 / 0.8) inset, 4px 0 16px -12px rgb(15 23 42 / 0.12);
   }
   .ui3-brand { @apply flex items-center gap-2.5 px-2 text-sm font-semibold text-ink; }
-  .ui3-sidebar .ui3-brand { @apply -mx-3 -mt-4 h-14 border-b border-line px-[18px] py-0; box-sizing: border-box; } /* same height as the top bar, so the two lines meet */
+  .ui3-sidebar .ui3-brand { @apply -mx-3 -mt-4 h-14 border-b border-line px-5 py-0; box-sizing: border-box; } /* same height as the top bar, so the two lines meet */
   .ui3-brand__text { @apply grid leading-tight; }
   .ui3-brand__text small { @apply text-[11px] font-medium text-muted; }
   .ui3-brand--dark, .ui3-brand--light { @apply p-0 text-ink; }
@@ -198,7 +198,7 @@
   @media (prefers-reduced-motion: reduce) { .ui3-robot, .ui3-robot__eye, .ui3-robot__light { animation: none; } }
   .ui3-nav { @apply grid gap-5; }
   .ui3-nav__group { @apply grid gap-0.5; }
-  .ui3-nav__label { @apply px-1.5 pb-1 text-[11px] leading-4 font-semibold uppercase tracking-[0.06em] text-muted truncate; }
+  .ui3-nav__label { @apply px-2.5 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-400; }
   .ui3-nav a {
     @apply relative flex h-9 items-center gap-2.5 rounded-lg px-1.5 font-medium no-underline transition-colors;
     color: var(--ui3-sidebar-text);
@@ -207,7 +207,7 @@
     @apply grid size-7 shrink-0 place-items-center rounded-md border border-line bg-white text-muted transition-colors;
     box-shadow: 0 1px 1px rgb(15 23 42 / 0.04);
   }
-  .ui3-nav a:hover { @apply bg-slate-100 text-ink; }
+  .ui3-nav a:hover { @apply bg-sunken text-ink; }
   .ui3-nav a:hover .ui3-nav__icon { @apply border-slate-300 text-ink; }
   .ui3-nav a[aria-current='page'] { @apply font-semibold; color: var(--ui3-sidebar-active); background: color-mix(in srgb, var(--ui3-sidebar-active) 7%, transparent); }
   .ui3-nav a[aria-current='page']::before {
@@ -217,9 +217,6 @@
     @apply text-white; border-color: transparent; background: var(--ui3-sidebar-active);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 3px 8px -2px color-mix(in srgb, var(--ui3-sidebar-active) 50%, transparent);
   }
-  .ui3-nav a > span:not(.ui3-nav__icon) { @apply min-w-0 truncate; }
-  .ui3-sidebar__help { @apply flex items-center gap-1.5 px-1.5 pb-0.5 text-[11px] text-muted; }
-  .ui3-sidebar__version { @apply ml-auto rounded border border-line bg-white px-1.5 text-[10px] font-medium tabular-nums; }
   .ui3-main { @apply flex min-w-0 flex-col; }
   .ui3-topbar {
     @apply sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-line px-8;
@@ -271,7 +268,6 @@
   .ui3-sidebar--drawer { @apply static h-full w-full overflow-visible border-0 p-0; box-shadow: none; }
   .ui3-sidebar--drawer .ui3-brand { @apply hidden; }
   .ui3-sidebar--drawer .ui3-nav a[aria-current='page']::before { content: none; }
-.ui3-sidebar--drawer .ui3-nav a { @apply h-10; }
 
   /* KPI cards: label, value, change */
   .ui3-stat { @apply mt-auto grid gap-3; }
@@ -1085,15 +1081,12 @@
 /* Folded sidebar: a narrow strip of icons. Only the wide-screen sidebar folds, not the phone drawer. */
 .ui3-shell--collapsed { grid-template-columns: 72px minmax(0, 1fr); }
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) { @apply items-center px-2; }
-.ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-brand { @apply -mx-2 justify-center self-stretch px-0; }
+.ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-brand { @apply justify-center px-0; }
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-brand__text,
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav__label,
-.ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav a > span:not(.ui3-nav__icon),
-.ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-sidebar__help { @apply hidden; }
+.ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav a > span:not(.ui3-nav__icon) { @apply hidden; }
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav a { @apply w-10 justify-center px-0; }
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav { @apply gap-3; }
-.ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav__group + .ui3-nav__group { @apply border-t border-line pt-3; }
-.ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav a[aria-current='page']::before { content: none; }
 /* Reports table: stays a real table on phones (three short columns fit). */
 @media (max-width: 1023px) {
   .ui3-table.ui3-report__table { display: table; width: 100%; }
