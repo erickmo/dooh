@@ -11,7 +11,7 @@ function problems(d: Draft): Problems {
   const next: Problems = {};
   if (!/^[A-Za-z0-9.-]{1,255}$/.test(d.host)) next.host = 'Use the host name only, for example smtp.example.com.';
   const port = Number(d.port);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) next.port = 'Use a number from 1 to 65535. Usually 587.';
+  if (!Number.isInteger(port) || port < 1 || port > 65535) next.port = 'Use a number from 1 to 65535. Usually 587 or 465.';
   if (d.username.length > 255) next.username = 'Use 255 characters or fewer.';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.from) || d.from.length > 255) next.from = 'Enter a valid address, for example noreply@example.com.';
   if (d.password.length > 256 || /[\r\n]/.test(d.password)) next.password = 'Use 256 characters or fewer, on one line.';
@@ -83,7 +83,7 @@ export default function MailSettingsDialog({ settings, onSaved, onClose }: { set
         <FormField id="mail-host" label="Server" required span={2} error={errors.host} help="The host name of the mail server, for example smtp.example.com.">
           <TextInput id="mail-host" autoComplete="off" value={draft.host} onChange={(e) => set('host', e.target.value)} />
         </FormField>
-        <FormField id="mail-port" label="Port" required error={errors.port} help="Usually 587.">
+        <FormField id="mail-port" label="Port" required error={errors.port} help="Usually 587 or 465.">
           <TextInput id="mail-port" inputMode="numeric" autoComplete="off" value={draft.port} onChange={(e) => set('port', e.target.value)} />
         </FormField>
         <FormField id="mail-username" label="User name" error={errors.username} help="Leave empty if the server needs no sign-in.">

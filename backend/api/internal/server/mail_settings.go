@@ -97,7 +97,7 @@ func checkMail(host string, port int, username, from, password string) string {
 	case !mailHost.MatchString(host):
 		return "The mail server must be a host name, for example smtp.example.com."
 	case port < 1 || port > 65535:
-		return "The port must be a number from 1 to 65535. Usually 587."
+		return "The port must be a number from 1 to 65535. Usually 587 or 465."
 	case len(username) > 255 || strings.ContainsAny(username, "\r\n"):
 		return "The user name must be 255 characters or fewer, on one line."
 	case len(from) > 255 || !mail.ValidAddress(from):

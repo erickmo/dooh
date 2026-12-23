@@ -4,6 +4,7 @@ package mail
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -20,16 +21,20 @@ type Sender interface {
 	Send(ctx context.Context, to, subject, body string) error
 }
 
-// SMTP sends mail through an SMTP server that offers STARTTLS (normally port 587).
+// SMTP sends mail through an SMTP server, always encrypted. Port 465 is encrypted from the first byte; any other port
+// (normally 587) starts plain and must offer STARTTLS.
 type SMTP struct {
 	Host     string
 	Port     int
 	User     string // empty when the server needs no login
 	Password string
 	From     string
+
+	tlsFirst bool           // tests only: treat the port like 465
+	roots    *x509.CertPool // tests only: trust the test server; nil means the system's list
 }
 
-// Send sends one email. The connection must upgrade to TLS before any login or message is sent.
+// Send sends one email. The connection must be encrypted before any login or message is sent.
 func (m SMTP) Send(ctx context.Context, to, subject, body string) error {
 	if !ValidAddress(to) {
 		return errors.New("mail: bad recipient address")
@@ -41,17 +46,24 @@ func (m SMTP) Send(ctx context.Context, to, subject, body string) error {
 	}
 	// One deadline covers the whole conversation, so a stuck server cannot hold the request.
 	conn.SetDeadline(time.Now().Add(30 * time.Second))
+	conf := &tls.Config{ServerName: m.Host, MinVersion: tls.VersionTLS12, RootCAs: m.roots}
+	tlsFirst := m.Port == 465 || m.tlsFirst
+	if tlsFirst {
+		conn = tls.Client(conn, conf)
+	}
 	c, err := smtp.NewClient(conn, m.Host)
 	if err != nil {
 		conn.Close()
 		return err
 	}
 	defer c.Close()
-	if ok, _ := c.Extension("STARTTLS"); !ok {
-		return errors.New("mail: server does not offer STARTTLS")
-	}
-	if err := c.StartTLS(&tls.Config{ServerName: m.Host, MinVersion: tls.VersionTLS12}); err != nil {
-		return err
+	if !tlsFirst {
+		if ok, _ := c.Extension("STARTTLS"); !ok {
+			return errors.New("mail: server does not offer STARTTLS")
+		}
+		if err := c.StartTLS(conf); err != nil {
+			return err
+		}
 	}
 	if m.User != "" {
 		if err := c.Auth(smtp.PlainAuth("", m.User, m.Password, m.Host)); err != nil {
