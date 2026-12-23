@@ -22,6 +22,10 @@
     const price = num(form.price.value) || lastPrice, old = num(form.old.value), tall = value('shape') === 'tall';
     lastPrice = price; // an empty price box keeps the last price on the TV, so it never shows Rp 0
     box.classList.toggle('is-tall', tall);
+    // the phone beside the TV shows the same promo
+    $('hp-name').textContent = form.product.value.trim() || 'Nama produk Anda';
+    $('hp-price').textContent = 'Rp ' + dots(price);
+    if ($('hp-photo').getAttribute('src') !== picture) $('hp-photo').src = picture;
     if (!ready) return;
     tv.contentWindow.postMessage({
       config: { template: value('look'), width: tall ? 1080 : 1920, height: tall ? 1920 : 1080 },
@@ -73,12 +77,18 @@
 
   const hello = () => { ready = true; send(); };
   window.addEventListener('message', (e) => { if (e.origin === location.origin && e.source === tv.contentWindow && e.data === 'tv-ready') hello(); });
-  load('kopi');
+  load('kopi'); send();
   tv.src = 'tv.html'; // set here, so the page is ready to answer before the TV asks
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     timer = setInterval(() => { if (!document.hidden) play(); }, 7000);
     $('pause').hidden = false;
   }
+
+  // the sign-up bar at the bottom comes in once the button at the top is out of sight
+  new IntersectionObserver(([e]) => {
+    const on = !e.isIntersecting && e.boundingClientRect.top < 0;
+    $('stick').classList.toggle('on', on); $('stick').inert = !on;
+  }, { rootMargin: '-80px 0px 0px' }).observe($('herobtn'));
 
   // how many screens are free is a setting of the server
   fetch('/api/register/status').then((r) => r.json()).then((s) => {

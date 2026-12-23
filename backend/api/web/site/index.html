@@ -12,27 +12,30 @@
 <meta property="og:description" content="Ubah TV biasa menjadi layar promo. Mulai gratis, tanpa kartu kredit.">
 <meta property="og:image" content="https://tampilno.com/img/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#5f1fd1">
+<meta name="theme-color" content="#dccdfb">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
 <a class="skip" href="#isi">Langsung ke isi</a>
+<header class="bar"><div class="nav wrap">
+  <a href="#coba" aria-label="TAMPILNO"><img src="logo.svg" alt="TAMPILNO" width="197" height="26"></a>
+  <nav aria-label="Menu utama"><a href="#gaya">Gaya</a><a href="#cara">Cara kerja</a><a href="#harga">Harga</a><a href="#tanya">Tanya jawab</a></nav>
+  <div class="nav-act"><a href="/login">Masuk</a><a class="btn small flash" href="/register?ref=web">Daftar sekarang</a></div>
+</div></header>
 <div class="top" id="coba">
-  <header class="nav wrap">
-    <a href="#coba" aria-label="TAMPILNO"><img src="logo-light.svg" alt="TAMPILNO" width="197" height="26"></a>
-    <nav aria-label="Menu utama"><a href="#gaya">Gaya</a><a href="#cara">Cara kerja</a><a href="#harga">Harga</a><a href="#tanya">Tanya jawab</a></nav>
-    <div class="nav-act"><a href="/login">Masuk</a><a class="btn small" href="/register?ref=web">Buat akun gratis</a></div>
-  </header>
   <main id="isi" class="hero wrap">
     <div class="say">
-      <h1>Ganti promo di semua layar, cukup dari HP.</h1>
-      <p>TAMPILNO mengubah TV di toko, kafe, atau kantor Anda menjadi layar promo. Tulis nama dan harga, pilih gaya, dan layarnya berubah sendiri.</p>
-      <a class="btn" href="/register?ref=web">Buat akun gratis</a>
-      <small><span data-free>1</span> layar gratis. Tanpa kartu kredit.</small>
+      <h1>Ganti promo di semua layar, <em>cukup dari HP.</em></h1>
+      <p>Tulis nama dan harga, pilih gaya, dan TV di toko, kafe, atau kantor Anda berubah sendiri.</p>
+      <div class="go"><a class="btn big flash" id="herobtn" href="/register?ref=web">Daftar sekarang</a><a class="btn big line" href="#try">Coba dulu</a></div>
+      <ul class="facts"><li><span data-free>1</span> layar gratis</li><li>Tanpa kartu kredit</li><li>Tanpa alat khusus</li></ul>
     </div>
-    <div class="tv" id="tvbox"><div class="tv-screen"><iframe id="tv" title="Contoh layar promo" tabindex="-1"></iframe></div><div class="tv-leg"></div><div class="tv-foot"></div></div>
+    <div class="stage">
+      <div class="tv" id="tvbox"><div class="tv-screen"><iframe id="tv" title="Contoh layar promo" tabindex="-1"></iframe></div><div class="tv-leg"></div><div class="tv-foot"></div></div>
+      <div class="hp" aria-hidden="true"><div class="hp-in"><b>Ubah promo</b><img id="hp-photo" src="img/kopi.webp" alt=""><small>Nama</small><span id="hp-name"></span><small>Harga</small><span id="hp-price"></span><em>Simpan</em></div></div>
+    </div>
   </main>
   <form class="try wrap" id="try" autocomplete="off">
     <h2>Coba dengan promo Anda <span>TV ini memakai layar TAMPILNO yang asli.</span><button type="button" id="pause" hidden>Hentikan pergantian contoh</button></h2>
@@ -68,6 +71,7 @@
         <button type="button" class="scr wide" data-look="lookbook" data-shape="wide"><img src="img/look-lookbook.webp" alt="" width="800" height="450" loading="lazy"><span>Lookbook<i>Coba di TV</i></span></button>
       </div>
   </div>
+  <div class="wrap cta"><p>Sudah ada gaya yang cocok? Pakai di TV Anda.</p><a class="btn big flash" href="/register?ref=web">Daftar sekarang</a></div>
 </section>
 
 <section id="cara" class="cara wrap">
@@ -77,6 +81,7 @@
     <li><div class="pic p2"><img src="img/kopi.webp" alt="" width="120" height="120" loading="lazy"><div><b>Kopi Susu Gula Aren</b><span>Harga <strong>Rp 22.000</strong></span><span>Harga lama <s>Rp 28.000</s></span><span>Tayang <strong>Sen sampai Jum</strong></span></div></div><h3>Tambah slide promo</h3><p>Isi foto, nama, harga, dan diskon. Anda bisa melakukannya dari HP.</p></li>
     <li><div class="pic p3"><div class="code" aria-hidden="true"><b>4</b><b>8</b><b>2</b><b>9</b><b>1</b><b>3</b></div></div><h3>Ketik kode di TV</h3><p>Buka halaman TAMPILNO di browser TV dan ketik kode 6 angka. Setelah itu, setiap perubahan tampil sendiri.</p></li>
   </ol>
+  <div class="cta"><p>Tiga langkah, dan promo Anda tayang.</p><a class="btn big flash" href="/register?ref=web">Daftar sekarang</a></div>
 </section>
 
 <section class="fitur wrap">
@@ -90,7 +95,7 @@
   <div class="wrap">
     <h2>Mulai dengan <span><span data-free>1</span> layar gratis</span></h2>
     <div class="plan"><p><b>Gratis</b>Semua gaya dan jadwal tayang bisa Anda pakai. Ruang untuk foto terbatas dan bisa ditambah. Tidak perlu kartu kredit.</p><p><b>Tambah layar</b>Layar berikutnya dibayar per layar, per bulan. Harganya tertulis di dasbor sebelum Anda membayar.</p></div>
-    <a class="btn" href="/register?ref=web">Buat akun gratis</a>
+    <a class="btn big flash" href="/register?ref=web">Daftar sekarang</a>
   </div>
 </section>
 
@@ -99,11 +104,14 @@
   <div><details><summary>Apakah saya perlu alat khusus?</summary><p>Tidak. Anda perlu TV atau layar yang punya browser web dan internet. TV tanpa browser bisa memakai komputer yang tersambung ke TV itu.</p></details><details><summary>Apakah ada aplikasi yang harus dipasang di TV?</summary><p>Tidak ada. Buka halaman TAMPILNO di browser TV, lalu ketik kode 6 angka dari dasbor Anda.</p></details><details><summary>Bagaimana jika internet putus?</summary><p>Promo yang sudah tampil tetap berjalan selama halaman di TV tidak ditutup. Perubahan baru masuk saat internet kembali.</p></details><details><summary>Bisakah layar dipasang tegak?</summary><p>Bisa. Setiap gaya punya bentuk melebar dan tegak. Anda memilih ukuran layar saat menambahkannya.</p></details><details><summary>Bisakah sistem kasir kami mengirim promo sendiri?</summary><p>Bisa. Ada API, yaitu pintu bagi sistem lain untuk menambah dan mengubah promo. <a href="/docs/api">Baca panduan API</a>.</p></details></div>
 </section>
 
+<section class="akhir"><div class="wrap"><h2>TV Anda sudah ada. Tinggal isi promonya.</h2><a class="btn big flash" href="/register?ref=web">Daftar sekarang</a></div></section>
+
 <footer>
   <div class="wrap"><img src="logo-light.svg" alt="TAMPILNO" width="197" height="26" loading="lazy">
-  <nav aria-label="Menu bawah"><a href="/register?ref=web">Buat akun</a><a href="/login">Masuk</a><a href="/tv">Buka di TV</a><a href="/docs/api">Panduan API</a></nav>
+  <nav aria-label="Menu bawah"><a href="/register?ref=web">Daftar sekarang</a><a href="/login">Masuk</a><a href="/tv">Buka di TV</a><a href="/docs/api">Panduan API</a></nav>
   <small>© 2026 TAMPILNO</small></div>
 </footer>
+<div class="stick" id="stick" inert><div class="wrap"><p><b><span data-free>1</span> layar gratis</b> <span class="more">Tanpa kartu kredit, tanpa alat khusus.</span></p><a class="btn flash" href="/register?ref=web">Daftar sekarang</a></div></div>
 <script src="site.js"></script>
 </body>
 </html>
