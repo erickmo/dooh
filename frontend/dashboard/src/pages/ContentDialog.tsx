@@ -152,7 +152,7 @@ export default function ContentDialog({
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraft((d) => ({ ...d, [key]: value }))
     setFormError(undefined)
-    if (key === priceError?.key) setPriceError(undefined)
+    if (key === priceError?.key || key === 'kind') setPriceError(undefined)
   }
 
   // A price like 65.50 is not guessed: the box marks itself invalid, and the message shows under it.

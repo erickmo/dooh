@@ -94,8 +94,10 @@ export function NumberInput({ value, onChange, size, invalid, group = true, deci
       const tooLong = isUnclear(text.replace(/\./g, ''), decimals);
       // Deleting a digit from 1.500 leaves 1.50. That is not a typed dot, so it is regrouped to 150 as usual.
       if (asTyped !== null ? unclear || text.endsWith('.') : dotTyped || tooLong || (pasted && unclear)) {
-        setDraft({ text, plain: next });
-        onChange(next);
+        // the caller gets an empty value for an unclear price, so a guess can never be saved, even if this box is taken away
+        const safe = unclear ? '' : next;
+        setDraft({ text, plain: safe });
+        onChange(safe);
         return;
       }
       setDraft(null);
