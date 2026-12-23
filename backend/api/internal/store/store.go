@@ -160,7 +160,7 @@ type Content struct {
 	ShowFrom        int    // minutes after midnight it starts to show, in the client's zone
 	ShowUntil       int    // minutes after midnight it stops showing; DayMinutes for the end of the day
 	PictureKey      string
-	PictureIsVideo  bool   // the picture is an MP4 or WebM video (a promo only)
+	PictureIsVideo  bool   // the picture is an MP4 or WebM video
 	YouTubeID       string // the video ID of a YouTube link that plays in place of the picture; "" for none
 	CreatedAt       time.Time
 	UpdatedAt       time.Time

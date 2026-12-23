@@ -1429,6 +1429,7 @@ type contentDTO struct {
 	ShowFrom        string    `json:"show_from"`         // HH:MM in the client's zone
 	ShowUntil       string    `json:"show_until"`        // HH:MM in the client's zone; 24:00 is the end of the day
 	Picture         string    `json:"picture,omitempty"` // only in a screen's promo list: the picture path on that screen's address
+	HasPicture      bool      `json:"has_picture"`       // a picture or video is saved; a banner may have none
 	Video           bool      `json:"video"`             // the picture is a video (MP4 or WebM), not an image
 	YouTubeID       string    `json:"youtube_id"`        // the video ID of the YouTube link, "" for none; it plays in place of the picture
 	CreatedAt       time.Time `json:"created_at"`
@@ -1442,9 +1443,10 @@ func toContentDTO(c store.Content) contentDTO {
 		PromoStart: dateTimeText(c.PromoStart), PromoEnd: dateTimeText(c.PromoEnd), ShowTime: c.ShowTime, TimeZone: c.TimeZone,
 		DiscountPercent: c.DiscountPercent, BannerFormat: c.BannerFormat, BannerPosition: c.BannerPosition,
 		ShowDays: daysText(c.ShowDays), ShowFrom: clockText(c.ShowFrom), ShowUntil: clockText(c.ShowUntil),
-		Video:     c.PictureIsVideo,
-		YouTubeID: c.YouTubeID,
-		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+		HasPicture: c.PictureKey != "",
+		Video:      c.PictureIsVideo,
+		YouTubeID:  c.YouTubeID,
+		CreatedAt:  c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
 }
 
@@ -1454,7 +1456,7 @@ func toPromoDTOs(list []store.Content, screenKey string) []contentDTO {
 	for _, c := range list {
 		dto := toContentDTO(c)
 		// the time in the address changes with each save, so a new picture is fetched and not the old one from the cache
-		if c.Kind == "promo" {
+		if c.Kind == "promo" || c.PictureKey != "" {
 			dto.Picture = "/screen/" + screenKey + "/picture/" + strconv.FormatInt(c.ID, 10) + "?v=" + strconv.FormatInt(c.UpdatedAt.Unix(), 10)
 		}
 		out = append(out, dto)
@@ -1531,7 +1533,7 @@ func (s *Server) createContent(w http.ResponseWriter, r *http.Request) {
 	if !s.sectionFits(w, r, g.ID, c.SectionID) {
 		return
 	}
-	videoLimit, err := s.contentVideoLimit(r.Context(), c.Kind)
+	videoLimit, err := s.contentVideoLimit(r.Context())
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -1540,8 +1542,8 @@ func (s *Server) createContent(w http.ResponseWriter, r *http.Request) {
 	if msg == "" && data == nil && c.Kind == "promo" {
 		msg = "picture is required. Send the file in the picture field."
 	}
-	if msg == "" && data != nil && c.Kind == "banner" {
-		msg = "A banner has no picture. Leave out the picture field."
+	if msg == "" && data == nil {
+		msg = emptyBanner(c)
 	}
 	if msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
@@ -1575,14 +1577,33 @@ func (s *Server) updateContent(w http.ResponseWriter, r *http.Request) {
 	if !s.sectionFits(w, r, c.GroupID, c.SectionID) {
 		return
 	}
-	videoLimit, err := s.contentVideoLimit(r.Context(), c.Kind)
+	videoLimit, err := s.contentVideoLimit(r.Context())
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
 	data, ctype, msg := readMedia(r, videoLimit)
+	// a banner may go back to text only; a promo always keeps a picture
+	removePicture := data == nil && c.Kind == "banner" && r.FormValue("remove_picture") == "true"
+	if removePicture {
+		c.PictureKey = ""
+	}
+	if msg == "" && data == nil {
+		msg = emptyBanner(c)
+	}
 	if msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	if removePicture {
+		// nothing to upload: the empty picture clears the saved one
+		oldKey, err := s.store.SaveContent(r.Context(), &c, &store.Picture{})
+		if err != nil {
+			s.pictureError(w, err)
+			return
+		}
+		s.dropPicture(r.Context(), oldKey)
+		s.reloadContent(w, r, c.ID, http.StatusOK)
 		return
 	}
 	oldKey, err := s.saveContent(r.Context(), &c, clientID(r), ctype, data)
@@ -1681,12 +1702,16 @@ func readMedia(r *http.Request, videoLimit int64) ([]byte, string, string) {
 	return data, ctype, ""
 }
 
-// contentVideoLimit is the largest video a content of this kind may hold, in bytes: 0 for a banner (no picture),
-// else the video cap the developer set, never more than maxVideo.
-func (s *Server) contentVideoLimit(ctx context.Context, kind string) (int64, error) {
-	if kind != "promo" {
-		return 0, nil
+// emptyBanner refuses a banner with nothing to show: no label, no picture or video, and no YouTube link.
+func emptyBanner(c store.Content) string {
+	if c.Kind == "banner" && c.Name == "" && c.PictureKey == "" && c.YouTubeID == "" {
+		return "A banner needs a label, a picture, a video or a YouTube link."
 	}
+	return ""
+}
+
+// contentVideoLimit is the largest video a slide may hold, in bytes: the video cap the developer set, never more than maxVideo.
+func (s *Server) contentVideoLimit(ctx context.Context) (int64, error) {
 	_, videoMB, err := s.store.GetStorageAllowance(ctx)
 	if err != nil {
 		return 0, err
@@ -1721,7 +1746,8 @@ func readContentForm(c *store.Content, form url.Values, create bool) string {
 	if v, ok := sent("name"); ok {
 		c.Name = v
 	}
-	if n := utf8.RuneCountInString(c.Name); n < 1 || n > 100 {
+	// a banner with a picture or a video may go without a label (see emptyBanner)
+	if n := utf8.RuneCountInString(c.Name); (n < 1 && c.Kind != "banner") || n > 100 {
 		return "name must be 1 to 100 characters."
 	}
 	if v, ok := sent("promo_title"); ok {
@@ -1811,16 +1837,13 @@ func readContentForm(c *store.Content, form url.Values, create bool) string {
 		}
 		c.DiscountPercent = p
 	}
-	// a YouTube link plays in place of the picture, for a promo only. The link is checked and only its video ID is kept.
+	// a YouTube link plays in place of the picture. The link is checked and only its video ID is kept.
 	if v, ok := sent("youtube_url"); ok {
 		id, msg := youtubeID(v)
 		if msg != "" {
 			return msg
 		}
 		c.YouTubeID = id
-	}
-	if c.Kind == "banner" && c.YouTubeID != "" {
-		return "A banner has no YouTube link. Leave out youtube_url."
 	}
 	if v, ok := sent("show_time"); ok {
 		switch v {

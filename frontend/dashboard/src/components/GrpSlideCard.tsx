@@ -3,7 +3,7 @@ import { CalendarDays, Clock, ImageOff, Monitor } from 'lucide-react'
 import { money } from '../format'
 import type { Content } from '../types'
 import { BnScreenPreview } from './BnBannerFields'
-import { bnPlaceText, bnZoneShort } from './BnBanner'
+import { bnPlaceText, bnZoneShort, youtubePicture } from './BnBanner'
 import '../styles/grp-detail.css'
 import { lang, t } from '../i18n'
 
@@ -60,13 +60,13 @@ export default function GrpSlideCard({
   const drag = { draggable: true, className: `grp-slide${dragging ? ' is-dragging' : ''}`, onDragStart, onDragEnd, onClick: onOpen }
   if (c.kind === 'banner') {
     return (
-      <button type="button" {...drag} aria-label={t('Edit banner {name}', { name: c.name })}>
+      <button type="button" {...drag} aria-label={t('Edit banner {name}', { name: c.name || t('Banner') })}>
         <span className="grp-slide-thumb">
-          <BnScreenPreview label={c.name} caption={c.caption} format={c.banner_format} position={c.banner_position} compact />
+          <BnScreenPreview label={c.name} caption={c.caption} format={c.banner_format} position={c.banner_position} media={c.youtube_id ? youtubePicture(c.youtube_id) : c.has_picture ? picture : undefined} video={c.video && !c.youtube_id} compact />
         </span>
         <span className="grp-slide-body">
           <span className="ui3-badge ui3-badge--neutral grp-slide-kind">{t('Banner')}</span>
-          <span className="grp-slide-name">{c.name}</span>
+          <span className="grp-slide-name">{c.name || t('No label')}</span>
           <span className={`grp-slide-title${c.caption ? '' : ' grp-slide-empty'}`}>{c.caption || t('No caption')}</span>
           <span className="grp-slide-meta">
             <span>

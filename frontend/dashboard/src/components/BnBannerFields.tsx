@@ -5,12 +5,13 @@ import { t } from '../i18n'
 
 // A small drawing of a wide (16:9) screen with the banner box in its place and size.
 // The box is full width at the top, bottom or middle, and full height on the left or right.
-export function BnScreenPreview({ label, caption, format, position, compact = false }: { label: string; caption: string; format: string; position: string; compact?: boolean }) {
+export function BnScreenPreview({ label, caption, format, position, media, video, compact = false }: { label: string; caption: string; format: string; position: string; media?: string; video?: boolean; compact?: boolean }) {
   return (
     <span className={`bn-screen${compact ? ' is-compact' : ''}`} aria-hidden="true">
       <span className="bn-screen-rest" />
-      <span className="bn-box" data-format={format || 'full'} data-position={format === 'full' ? 'full' : position || 'bottom'}>
-        <span className="bn-box-label">{label || t('Your label')}</span>
+      <span className={`bn-box${media ? ' has-media' : ''}`} data-format={format || 'full'} data-position={format === 'full' ? 'full' : position || 'bottom'}>
+        {media && (video ? <video key={media} src={`${media}#t=0.1`} muted playsInline preload="metadata" /> : <img key={media} src={media} alt="" />)}
+        {(label || !media) && <span className="bn-box-label">{label || t('Your label')}</span>}
         {!compact && caption && <span className="bn-box-caption">{caption}</span>}
       </span>
     </span>
@@ -23,6 +24,8 @@ export default function BnBannerFields({
   caption,
   format,
   position,
+  media,
+  video,
   onFormat,
   onPosition,
 }: {
@@ -30,6 +33,8 @@ export default function BnBannerFields({
   caption: string
   format: BannerFormat
   position: BannerPosition
+  media?: string // the address of the banner's picture or video, for the drawing
+  video?: boolean
   onFormat: (v: BannerFormat) => void
   onPosition: (v: BannerPosition) => void
 }) {
@@ -67,7 +72,7 @@ export default function BnBannerFields({
       </div>
 
       <figure className="bn-preview">
-        <BnScreenPreview label={label} caption={caption} format={format} position={position} />
+        <BnScreenPreview label={label} caption={caption} format={format} position={position} media={media} video={video} />
         <figcaption className="bn-preview-text">
           <strong>{t('Preview:')}</strong> {bnPlaceText(format, position)}
         </figcaption>

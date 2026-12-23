@@ -5,7 +5,7 @@ import { setToken } from '../auth';
 import FingerprintButton from '../components/FingerprintButton';
 import Logo from '../components/Logo';
 import { fingerprintSignIn } from '../passkey';
-import { Button, FormField, Icon, TextInput } from '../kit';
+import { Button, FormField, Icon, PartOf, TextInput } from '../kit';
 
 // Dev quick login: shown only in a build that sets VITE_QUICK_LOGIN_EMAIL and VITE_QUICK_LOGIN_PWD at build time.
 const QUICK_EMAIL = import.meta.env.VITE_QUICK_LOGIN_EMAIL as string | undefined;
@@ -89,7 +89,7 @@ export default function Login() {
       </div>
       <p className="ui3-login__foot">
         <Icon name="shield" size={13} />
-        Secure sign-in · © {YEAR} TAMPILNO
+        Secure sign-in · © {YEAR} TAMPILNO · <PartOf />
       </p>
     </main>
   );

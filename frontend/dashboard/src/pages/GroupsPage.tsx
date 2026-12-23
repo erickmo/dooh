@@ -56,13 +56,13 @@ export default function GroupsPage() {
 
   const detailPane = selected ? (
     <>
-      <Link to="/groups" className="ui3-link mb-3 inline-block text-sm">
+      <Link to="/groups" className="ui3-link mt-6 ml-8 inline-block text-sm max-lg:m-0 max-lg:mb-3">
         {t('← All groups')}
       </Link>
       <Outlet context={{ reloadGroups: groups.reload } satisfies GroupsContext} />
     </>
   ) : (
-    <div className="ui3-split__empty">
+    <div className="ui3-split__empty m-8 max-lg:m-0">
       <p>{t('Pick a screen group on the left to see and edit it.')}</p>
       <Button variant="secondary" onClick={() => open('new-group')}>
         {t('New group')}
@@ -72,7 +72,7 @@ export default function GroupsPage() {
 
   return (
     <>
-      <SplitPanes list={listPane} detail={detailPane} listLabel={t('Screen groups')} detailLabel={t('Group')} fill />
+      <SplitPanes list={listPane} detail={detailPane} listLabel={t('Screen groups')} detailLabel={t('Group')} />
       {dialog === 'new-group' && (
         <GroupDialog
           onSaved={(g) => {

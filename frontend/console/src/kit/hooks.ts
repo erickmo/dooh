@@ -13,16 +13,20 @@ export function useMediaQuery(query: string): boolean {
   return matches;
 }
 
+// How many overlays are open. The page behind may scroll again only when the last one closes, in whatever order they close.
+let openOverlays = 0;
+
 // Keeps Escape and body scroll rules for an open overlay.
 export function useOverlayBehaviour(open: boolean, onClose: () => void) {
   useEffect(() => {
     if (!open) return;
-    const prev = document.body.style.overflow;
+    openOverlays += 1;
     document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => {
-      document.body.style.overflow = prev;
+      openOverlays -= 1;
+      if (openOverlays === 0) document.body.style.overflow = '';
       window.removeEventListener('keydown', onKey);
     };
   }, [open, onClose]);

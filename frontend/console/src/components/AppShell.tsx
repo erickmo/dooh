@@ -53,7 +53,7 @@ export default function ConsoleShell({ children }: { children: ReactNode }) {
                 openDialog('change-password');
               }}
             >
-              <Icon name="lock" size={14} />
+              <Icon name="lock" size={18} />
               Change password
             </button>
             <button
@@ -64,7 +64,7 @@ export default function ConsoleShell({ children }: { children: ReactNode }) {
                 openDialog('fingerprint');
               }}
             >
-              <Fingerprint size={14} aria-hidden="true" />
+              <Fingerprint aria-hidden="true" />
               Fingerprint sign-in
             </button>
           </>

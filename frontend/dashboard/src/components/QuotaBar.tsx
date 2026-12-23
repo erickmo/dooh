@@ -1,17 +1,17 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router'
-import { HardDrive, Monitor, Plus } from 'lucide-react'
+import { HardDrive, Monitor, Plus, Wallet } from 'lucide-react'
 import { getRole } from '../auth'
 import { useLoad } from '../data/useLoad'
 import { announceBillingChanged, useBillingChanged } from '../data/billingChanged'
 import { useDialogUrl } from '../data/dialogUrl'
+import { money } from '../format'
 import { t } from '../i18n'
 import { BuyDialog, type BuyBilling } from './BuyDialog'
 
 // What the top bar needs from GET /admin/billing.
 type QuotaBilling = BuyBilling & {
-  balance: number
   screens: number
   billed: boolean
   storage_used_bytes: number
@@ -25,8 +25,9 @@ function megabytes(bytes: number): string {
   return (bytes / MB).toFixed(2).replace(/\.?0+$/, '')
 }
 
-// QuotaBar: storage and screens in the top bar. The + next to storage buys storage; the + next to screens pays for screens,
-// and shows when there is a screen to pay for. Each dialog has its own address (?dialog=buy-storage, ?dialog=buy-screens),
+// QuotaBar: storage, screens and the wallet in the top bar. The + next to storage buys storage; the + next to screens pays for
+// screens, and shows when there is a screen to pay for; the + next to the wallet tops it up. Each dialog has its own address
+// (?dialog=buy-storage, ?dialog=buy-screens, ?dialog=top-up),
 // so browser Back closes it and any page can open it with a link. Only the owner of the account can pay.
 // The purchase dialog is drawn on the page body (a portal), not inside the top bar. The bar's background filter would hold its overlay to the bar.
 // The numbers reload when the page changes.
@@ -37,7 +38,7 @@ export default function QuotaBar() {
   const { pathname } = useLocation()
   const seen = useRef(pathname)
   const { dialog, open: openDialog, close } = useDialogUrl()
-  const buying = dialog === 'buy-storage' ? 'storage' : dialog === 'buy-screens' ? 'screens' : undefined
+  const buying = dialog === 'buy-storage' ? 'storage' : dialog === 'top-up' ? 'topup' : dialog === 'buy-screens' ? 'screens' : undefined
   const owner = getRole() === 'owner'
   const b = billing.data
 
@@ -63,6 +64,11 @@ export default function QuotaBar() {
         addLabel={t('Pay for screens')}
         onAdd={owner && b?.billed && b.billable_screens > 0 ? () => openDialog('buy-screens') : undefined}
       />
+      {b?.billed && (
+        <span className="hidden 2xl:contents">
+          <QuotaChip icon={<Wallet size={16} aria-hidden="true" />} label={t('Wallet')} value={money(b.balance, 'IDR')} addLabel={t('Top up')} onAdd={owner ? () => openDialog('top-up') : undefined} />
+        </span>
+      )}
       {b &&
         buying &&
         createPortal(

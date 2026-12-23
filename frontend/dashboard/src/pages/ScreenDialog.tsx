@@ -7,6 +7,8 @@ import { LoadMessage } from '../components/LoadMessage'
 import { api, ApiError, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
 import { sectionsOf } from '../data/sections'
+import { priceFor, type PriceTier } from '../data/prices'
+import { money } from '../format'
 import type { Group, Screen, Template } from '../types'
 import { Button, Dialog, FormField, NumberInput, TextInput } from '../kit'
 import { t } from '../i18n'
@@ -102,6 +104,10 @@ function ScreenForm({
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string>()
   const [busy, setBusy] = useState(false)
+  // A new screen above the free ones stays off until it is paid for: said here, before it is made.
+  const billing = useLoad<{ billed: boolean; screens: number; billable_screens: number; default_free_screens: number; client_free_screens: number; price_tiers: PriceTier[] }>(screen ? null : '/admin/billing')
+  const b = billing.data
+  const needsPay = !!b?.billed && b.screens >= b.default_free_screens + b.client_free_screens
   const selectedGroup = groups.find((g) => String(g.id) === draft.group_id)
 
   // Typing clears the old error, so the message does not stay after the fix.
@@ -196,6 +202,15 @@ function ScreenForm({
       }
     >
       <p className="ui3-muted mb-5">{t('Fill in what the screen needs. Fields marked * are needed.')}</p>
+      {needsPay && (
+        <div className="mb-5">
+          {warning(
+            priceFor(b.price_tiers, b.billable_screens + 1)
+              ? t('Your free screens are all in use. This screen costs {price} a month and turns on after you pay for it.', { price: money(priceFor(b.price_tiers, b.billable_screens + 1), 'IDR') })
+              : t('Your free screens are all in use. This screen turns on after you pay for it.'),
+          )}
+        </div>
+      )}
       <form id="screen-form" className="grid gap-5" onSubmit={onSubmit} noValidate>
         {section(<Monitor size={16} />, t('The screen'),
           <div className={grid}>

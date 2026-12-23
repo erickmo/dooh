@@ -275,16 +275,25 @@
   .ui3-user__meta { @apply grid text-left leading-tight; }
   .ui3-user__meta strong { @apply text-xs font-semibold text-ink; }
   .ui3-user__meta span { @apply text-[length:var(--text-xs)] text-muted; }
+  /* The account menu: 44px rows with room around them. .ui3-user__row is a line that is not one button (language, wallet). */
   .ui3-user__menu {
-    @apply absolute top-[calc(100%+8px)] right-0 z-20 grid w-56 rounded-lg border border-line bg-white p-1;
+    @apply absolute top-[calc(100%+8px)] right-0 z-20 grid w-[300px] gap-0.5 rounded-xl border border-line bg-white p-2;
     box-shadow: 0 12px 32px -8px rgb(15 23 42 / 0.18), 0 2px 6px rgb(15 23 42 / 0.06);
     animation: ui3-pop 0.14s ease-out;
   }
-  .ui3-user__menu-head { @apply mb-1 grid border-b border-line px-2.5 pt-1.5 pb-2.5 leading-tight; }
-  .ui3-user__menu-head strong { @apply text-xs font-semibold text-ink; }
-  .ui3-user__menu-head span { @apply text-[length:var(--text-xs)] text-muted; }
-  .ui3-user__menu button { all: unset; @apply flex h-8 cursor-pointer items-center gap-2 rounded-md px-2.5 text-[length:var(--text-sm)] text-body hover:bg-sunken hover:text-ink; }
-  .ui3-user__menu button:focus-visible { outline: 2px solid var(--ui3-primary); }
+  .ui3-user__menu-head { @apply mb-1.5 flex items-center gap-3 border-b border-line px-3 pt-2 pb-3.5; }
+  .ui3-user__menu-head > div { @apply grid gap-1 leading-tight; }
+  .ui3-user__menu-head strong { @apply text-[length:var(--text-base)] font-semibold text-ink; }
+  .ui3-user__menu-head div span { @apply text-[length:var(--text-xs)] text-muted; }
+  .ui3-avatar.ui3-avatar--big { @apply size-10 text-[length:var(--text-base)]; }
+  .ui3-user__menu hr { @apply mx-1 my-1.5 border-0 border-t border-line; }
+  .ui3-user__menu > button, .ui3-user__row { all: unset; box-sizing: border-box; @apply flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-[length:var(--text-sm)] font-medium text-body; }
+  .ui3-user__menu > button { @apply cursor-pointer hover:bg-sunken hover:text-ink; }
+  .ui3-user__menu > button > svg, .ui3-user__row > svg { @apply shrink-0 text-muted; width: 18px; height: 18px; }
+  .ui3-user__row > :last-child:not(:first-child) { margin-left: auto; }
+  .ui3-user__menu-foot { @apply mt-1.5 border-t border-line px-3 pt-3 pb-1 text-[length:var(--text-xs)] text-muted; }
+  .ui3-partof a { @apply font-semibold underline underline-offset-2; color: inherit; }
+  .ui3-user__menu > button:focus-visible { outline: 2px solid var(--ui3-primary); }
   .ui3-avatar {
     @apply grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold text-brand;
     background: linear-gradient(145deg, color-mix(in srgb, var(--ui3-primary) 9%, white), color-mix(in srgb, var(--ui3-primary) 20%, white)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui3-primary) 18%, transparent);

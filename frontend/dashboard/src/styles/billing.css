@@ -1,0 +1,23 @@
+/* Billing page (pages/Billing.tsx) */
+.bill-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.bill-tile { display: grid; gap: 6px; padding: 16px 18px; border-radius: 12px; background: #f4f6fa; color: #526077; }
+.bill-tile strong { color: #0f172a; font-size: 24px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.bill-tile.is-alert { background: #fff4ed; }
+.bill-tile.is-alert strong, .bill-tile.is-alert small { color: #b4380f; }
+.bill-lead { margin-top: 20px; line-height: 1.65; }
+.bill-lead svg { display: inline; vertical-align: -3px; color: var(--ui3-primary); }
+.bill-prices { width: 100%; margin-top: 14px; border-collapse: collapse; }
+.bill-prices th, .bill-prices td { padding: 10px 12px; border-bottom: 1px solid #e3e8ef; text-align: left; }
+.bill-prices th { color: #526077; font-weight: 500; }
+.bill-prices :is(th, td):last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.bill-prices .is-now { background: color-mix(in srgb, var(--ui3-primary) 7%, white); font-weight: 600; }
+.bill-steps { display: grid; gap: 8px; margin: 20px 0 0; padding-left: 20px; list-style: decimal; line-height: 1.55; }
+.bill-steps li::marker { color: var(--ui3-primary); font-weight: 700; }
+.bill-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+.bill-balance { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 12px; background: color-mix(in srgb, var(--ui3-primary) 7%, white); }
+.bill-balance > svg { flex: none; color: var(--ui3-primary); }
+.bill-balance > div { display: grid; gap: 4px; margin-right: auto; color: #526077; }
+.bill-balance strong { color: #0f172a; font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.bill-note { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: #fff4ed; color: #8f2f0e; line-height: 1.5; }
+.bill-sub { margin: 24px 0 8px; font-size: var(--text-sm); font-weight: 600; }
+@media (max-width: 520px) { .bill-tiles { grid-template-columns: 1fr; } .bill-balance { flex-wrap: wrap; } }

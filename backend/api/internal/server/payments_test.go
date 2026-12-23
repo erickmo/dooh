@@ -361,3 +361,37 @@ func onePack(t *testing.T, env *testServer) map[string]any {
 	}
 	return map[string]any{"pack_id": packs[0].ID, "pack_qty": 1}
 }
+
+// A top-up puts exactly the paid amount in the wallet, once, and buys nothing.
+func TestWalletTopUp(t *testing.T) {
+	_, client, _, _, env := billingSetup(t)
+	site, ts := newPaySite(t)
+	env.srv.pay = midtrans.New("sb-test-key", ts.URL)
+	env.srv.payPollGap = 0
+	for _, body := range []map[string]any{
+		{"top_up": 9999}, {"top_up": -50000}, {"top_up": 10000001}, {"top_up": 50000, "months": 1}, {"top_up": 50000, "pack_id": 1, "pack_qty": 1},
+	} {
+		if code, out := call(t, env.ts, "POST", "/api/admin/payments", client, body); code != http.StatusUnprocessableEntity {
+			t.Errorf("top up %v: status %d, %v; want 422", body, code, out)
+		}
+	}
+	_, before := call(t, env.ts, "GET", "/api/admin/billing", client, nil)
+	code, out := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"top_up": 50000})
+	if code != http.StatusCreated || out["amount"] != float64(50000) {
+		t.Fatalf("top up: status %d, %v", code, out)
+	}
+	path := fmt.Sprintf("/api/admin/payments/%v", out["id"])
+	site.setStatus("settlement")
+	for range 2 {
+		if code, out := call(t, env.ts, "GET", path, client, nil); code != http.StatusOK || out["status"] != "done" {
+			t.Fatalf("after paying: status %d, %v; want done", code, out)
+		}
+	}
+	_, after := call(t, env.ts, "GET", "/api/admin/billing", client, nil)
+	if after["balance"].(float64)-before["balance"].(float64) != 50000 {
+		t.Errorf("balance %v to %v; want 50000 more", before["balance"], after["balance"])
+	}
+	if after["next_end"] != before["next_end"] {
+		t.Error("a top-up bought screen months")
+	}
+}

@@ -34,7 +34,7 @@ func (s *Server) buyStorageQuota(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusUnprocessableEntity, "That storage pack is not for sale.")
 	case errors.Is(err, store.ErrNotEnoughCredit):
-		writeError(w, http.StatusPaymentRequired, "Not enough credit. Ask your provider to add credit first.")
+		writeError(w, http.StatusPaymentRequired, "Not enough credit. Top up your wallet first.")
 	case err != nil:
 		s.fail(w, err)
 	default:

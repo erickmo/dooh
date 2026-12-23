@@ -173,3 +173,118 @@ func TestUnbilledClientIsNeverTurnedOff(t *testing.T) {
 		t.Fatalf("unbilled client was charged %d times", n)
 	}
 }
+
+// A client who adds a screen pays for that screen only. When every screen is on, a purchase adds time to all of them.
+func TestBuyPaysForTheScreensThatAreOffFirst(t *testing.T) {
+	s := openTest(t)
+	pinDefaultFree(t, s, 1)
+	ctx := context.Background()
+	if err := s.SetPriceTiers(ctx, []PriceTier{{FromScreens: 1, PricePerMonth: 50000}}); err != nil {
+		t.Fatal(err)
+	}
+	id := billedClient(t, s, 3) // one free, two paid
+	if err := s.AddCredit(ctx, id, 1000000, "test", false); err != nil {
+		t.Fatal(err)
+	}
+	buy := func(name string, months int, want int64) {
+		t.Helper()
+		q, err := s.QuotePurchase(ctx, id, 0, 0, months)
+		if err != nil || q.ScreensCost != want {
+			t.Fatalf("%s: quote %+v, %v; want %d", name, q, err, want)
+		}
+		if cost, err := s.Buy(ctx, id, months); err != nil || cost != want {
+			t.Fatalf("%s: cost %d, %v; want %d", name, cost, err, want)
+		}
+	}
+	buy("both off", 1, 100000)
+	until := func(name string) time.Time {
+		t.Helper()
+		var at time.Time
+		if err := s.db.QueryRowContext(ctx, `SELECT paid_until FROM screens WHERE client_id = ? AND name = ?`, id, name).Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+	paid := until("screen 1")
+
+	// one of them runs out: only that one is paid for, and the other keeps its date
+	if _, err := s.db.ExecContext(ctx, `UPDATE screens SET paid_until = NULL WHERE client_id = ? AND name = 'screen 2'`, id); err != nil {
+		t.Fatal(err)
+	}
+	buy("one off", 2, 100000)
+	if !until("screen 1").Equal(paid) {
+		t.Error("a screen that was on got more months")
+	}
+	if b, _ := s.BillingFor(ctx, id); b.Off != 0 {
+		t.Errorf("%d screens off after buying; want 0", b.Off)
+	}
+	buy("all on", 1, 100000)
+	if !until("screen 1").After(paid) {
+		t.Error("with every screen on, a purchase must add time to all of them")
+	}
+}
+
+// A paid order never takes more from the wallet than was paid for it, even when the screens changed in between.
+func TestAPaidOrderNeverSpendsMoreThanItsAmount(t *testing.T) {
+	s := openTest(t)
+	pinDefaultFree(t, s, 0)
+	ctx := context.Background()
+	// two price steps: with 3 screens each one costs 50000, not the 80000 of a single screen
+	if err := s.SetPriceTiers(ctx, []PriceTier{{FromScreens: 1, PricePerMonth: 80000}, {FromScreens: 3, PricePerMonth: 50000}}); err != nil {
+		t.Fatal(err)
+	}
+	id := billedClient(t, s, 3)
+	off := func(names ...string) {
+		t.Helper()
+		for _, n := range names {
+			if _, err := s.db.ExecContext(ctx, `UPDATE screens SET paid_until = NULL WHERE client_id = ? AND name = ?`, id, n); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := s.AddCredit(ctx, id, 150000, "test", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Buy(ctx, id, 1); err != nil {
+		t.Fatal(err)
+	}
+	off("screen 0")
+	q, err := s.QuotePurchase(ctx, id, 0, 0, 1)
+	if err != nil || q.Total != 50000 {
+		t.Fatalf("quote for the one screen that is off: %+v, %v; want 50000", q, err)
+	}
+	p := Payment{ClientID: id, OrderID: uniq("order"), Amount: q.Total, Months: 1}
+	if err := s.CreatePayment(ctx, &p); err != nil {
+		t.Fatal(err)
+	}
+	// before the money lands a second screen goes off, and the wallet has plenty
+	off("screen 1")
+	if err := s.AddCredit(ctx, id, 300000, "test", false); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.SettleOrder(ctx, p.OrderID, "settlement", "tx")
+	if err != nil || got.Status != PaymentPaid || got.Note == "" {
+		t.Fatalf("settle: %+v, %v; want paid with a note", got, err)
+	}
+	if b, _ := s.BillingFor(ctx, id); b.Balance != 350000 || b.Off != 2 {
+		t.Fatalf("balance %d, off %d; want all 350000 kept and nothing bought", b.Balance, b.Off)
+	}
+	// every screen on again: the retry must not buy for all three
+	if _, err := s.db.ExecContext(ctx, `UPDATE screens SET paid_until = DATE_ADD(NOW(3), INTERVAL 1 MONTH) WHERE client_id = ?`, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RetryPaidOrders(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := s.BillingFor(ctx, id); b.Balance != 350000 {
+		t.Fatalf("balance %d after the retry; want 350000", b.Balance)
+	}
+	// back to the state that was ordered: now it goes through, for the approved amount
+	off("screen 0")
+	if err := s.RetryPaidOrders(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := s.BillingFor(ctx, id); b.Balance != 300000 || b.Off != 0 {
+		t.Fatalf("balance %d, off %d; want 300000 and none off", b.Balance, b.Off)
+	}
+}

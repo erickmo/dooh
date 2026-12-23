@@ -69,5 +69,5 @@
   color-scheme: light;
   font-family: var(--font-sans);
   color: var(--ink);
-  background: var(--page);
+  background: #f4f6f9; /* the body color, also below the first window height */
 }

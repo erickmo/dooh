@@ -80,11 +80,22 @@
     if (p.banner_position === 'center') return t === 50 ? [25, 25, 50, 50] : [0, 50 - t / 2, 100, t];
     return [0, 0, 100, t];
   };
+  // A banner may have a picture, a video or a YouTube video behind its words. It stays on the screen, so its video plays
+  // muted, again and again. The YouTube video lies over the picture; a video that cannot play leaves the picture.
+  const bannerMedia = (p) => {
+    const pic = !p.picture ? '' : p.video
+      ? '<video src="' + esc(p.picture) + '" autoplay muted loop playsinline onerror="if(!this.dataset.retry){this.dataset.retry=1;this.load()}else{this.remove()}"></video>'
+      : '<img src="' + esc(p.picture) + '" alt="" onerror="this.remove()">';
+    const yt = !p.youtube_id ? '' : '<iframe src="https://www.youtube-nocookie.com/embed/' + esc(p.youtube_id) + '?autoplay=1&mute=1&loop=1&playlist=' + esc(p.youtube_id) +
+      '&controls=0&rel=0&playsinline=1&disablekb=1&iv_load_policy=3" allow="autoplay; encrypted-media" tabindex="-1" title=""></iframe>';
+    return pic + yt;
+  };
   const bannerHTML = (p) => {
     const [l, t, w, h] = bannerBox(p);
-    return '<div class="bn-box" style="left:' + l + '%;top:' + t + '%;width:' + w + '%;height:' + h + '%">' +
-      '<div class="bn-label">' + esc(p.name) + '</div>' +
-      (p.caption ? '<div class="bn-caption">' + esc(p.caption) + '</div>' : '') + '</div>';
+    const media = bannerMedia(p);
+    const words = (p.name ? '<div class="bn-label">' + esc(p.name) + '</div>' : '') + (p.caption ? '<div class="bn-caption">' + esc(p.caption) + '</div>' : '');
+    return '<div class="bn-box' + (media ? ' has-media' : '') + '" style="left:' + l + '%;top:' + t + '%;width:' + w + '%;height:' + h + '%">' +
+      (media ? '<div class="bn-media">' + media + '</div>' + (words ? '<div class="bn-words">' + words + '</div>' : '') : words) + '</div>';
   };
 
   // Rows and columns for n cards in a box of this shape (width / height): the split closest to it, with no empty cells.

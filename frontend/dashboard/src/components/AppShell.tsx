@@ -2,9 +2,11 @@ import { type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { clearToken, getRole } from '../auth'
 import { useDialogUrl } from '../data/dialogUrl'
+import { useLoad } from '../data/useLoad'
+import { money } from '../format'
 import { t } from '../i18n'
-import { Fingerprint } from 'lucide-react'
-import { AppShell, Icon, type ShellCrumb, type ShellNavItem } from '../kit'
+import { Fingerprint, Languages, Wallet } from 'lucide-react'
+import { AppShell, Button, Icon, type ShellCrumb, type ShellNavItem } from '../kit'
 import { appConfig } from '../config/app.config'
 import Logo from './Logo'
 import LangSwitch from './LangSwitch'
@@ -14,7 +16,7 @@ import FingerprintDialog from './FingerprintDialog'
 import { NAV_GROUPS } from './navGroups'
 
 // The client area's page frame: the UI3 kit AppShell with the TAMPILNO logo, the "Jump to page" search, the storage and
-// screens chips, and the account menu (language, Change password, Fingerprint sign-in, Log out).
+// screens chips, and the account menu (wallet, language, Change password, Fingerprint sign-in, Log out).
 // Labels here are already translated (navGroups.ts translates when it loads), so they are not translated again.
 const DASHBOARD: ShellNavItem = { to: '/dashboard', label: t('Dashboard'), icon: 'home', group: t('Overview') }
 // Not in the menu: reached from the account menu, and found by "Jump to page".
@@ -31,6 +33,23 @@ function menuItems(): ShellNavItem[] {
 
 function navActive(to: string, pathname: string) {
   return pathname === to || pathname.startsWith(`${to}/`)
+}
+
+// The wallet line of the account menu. It loads when the menu opens, and is left out while billing is off for the client.
+function WalletRow({ onTopUp }: { onTopUp: () => void }) {
+  const { data } = useLoad<{ billed: boolean; balance: number }>('/admin/billing')
+  if (!data?.billed) return null
+  return (
+    <div className="ui3-user__row" role="none">
+      <Wallet aria-hidden="true" />
+      <span>
+        {t('Wallet')} <strong className="ml-1 text-ink">{money(data.balance, 'IDR')}</strong>
+      </span>
+      <Button size="small" onClick={onTopUp}>
+        {t('Top up')}
+      </Button>
+    </div>
+  )
 }
 
 export default function ClientShell({ children }: { children: ReactNode }) {
@@ -60,7 +79,17 @@ export default function ClientShell({ children }: { children: ReactNode }) {
         topbarExtra={<QuotaBar />}
         userMenuItems={(close) => (
           <>
-            <div className="dropdown-lang" role="none">
+            {getRole() === 'owner' && (
+              <WalletRow
+                onTopUp={() => {
+                  close()
+                  openDialog('top-up')
+                }}
+              />
+            )}
+            <div className="ui3-user__row" role="none">
+              <Languages aria-hidden="true" />
+              <span>{t('Language')}</span>
               <LangSwitch />
             </div>
             <button
@@ -71,7 +100,7 @@ export default function ClientShell({ children }: { children: ReactNode }) {
                 openDialog('change-password')
               }}
             >
-              <Icon name="lock" size={14} />
+              <Icon name="lock" size={18} />
               {t('Change password')}
             </button>
             <button
@@ -82,7 +111,7 @@ export default function ClientShell({ children }: { children: ReactNode }) {
                 openDialog('fingerprint')
               }}
             >
-              <Fingerprint size={14} aria-hidden="true" />
+              <Fingerprint aria-hidden="true" />
               {t('Fingerprint sign-in')}
             </button>
           </>

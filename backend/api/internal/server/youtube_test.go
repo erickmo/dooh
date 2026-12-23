@@ -43,7 +43,7 @@ func TestYouTubeID(t *testing.T) {
 	}
 }
 
-// TestReadContentFormYouTube: a promo keeps only the video ID of its link, a banner refuses a link, and a bad link gives a message.
+// TestReadContentFormYouTube: a promo and a banner keep only the video ID of the link, and a bad link gives a message.
 func TestReadContentFormYouTube(t *testing.T) {
 	form := func(link string) url.Values {
 		return url.Values{"name": {"Latte"}, "price": {"65000"}, "youtube_url": {link}}
@@ -56,8 +56,8 @@ func TestReadContentFormYouTube(t *testing.T) {
 	banner := store.Content{Kind: "banner"}
 	bannerForm := form("https://youtu.be/dQw4w9WgXcQ")
 	bannerForm.Set("kind", "banner")
-	if msg := readContentForm(&banner, bannerForm, true); msg == "" {
-		t.Fatal("banner with a YouTube link: want a message, got none")
+	if msg := readContentForm(&banner, bannerForm, true); msg != "" || banner.YouTubeID != "dQw4w9WgXcQ" {
+		t.Fatalf("banner: msg %q, YouTubeID %q; want no message and dQw4w9WgXcQ", msg, banner.YouTubeID)
 	}
 	bad := store.Content{Kind: "promo"}
 	if msg := readContentForm(&bad, form("https://example.com/video"), true); msg == "" || bad.YouTubeID != "" {

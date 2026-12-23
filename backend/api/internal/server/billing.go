@@ -164,7 +164,7 @@ func (s *Server) addCredit(w http.ResponseWriter, r *http.Request) {
 	s.replyBilling(w, r, id)
 }
 
-// clientBilling is the client's own view: its billing, and whether it can pay online now.
+// clientBilling is the client's own view: its billing, the prices, and whether it can pay online now.
 func (s *Server) clientBilling(w http.ResponseWriter, r *http.Request) {
 	b, err := s.store.BillingFor(r.Context(), clientID(r))
 	if err != nil {
@@ -175,10 +175,16 @@ func (s *Server) clientBilling(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.log.Error("payment settings could not be read", "error", err) // the billing page still opens
 	}
+	tiers, err := s.store.PriceTiers(r.Context())
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, struct {
 		store.Billing
-		OnlinePayment bool `json:"online_payment"`
-	}{b, pay != nil})
+		OnlinePayment bool              `json:"online_payment"`
+		PriceTiers    []store.PriceTier `json:"price_tiers"` // what a screen costs, before there is one to pay for
+	}{b, pay != nil, tiers})
 }
 
 func (s *Server) buyMonths(w http.ResponseWriter, r *http.Request) {
@@ -203,7 +209,7 @@ func (s *Server) buyMonths(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, store.ErrNoPricing):
 		writeError(w, http.StatusUnprocessableEntity, "Prices are not set yet. Ask your provider.")
 	case errors.Is(err, store.ErrNotEnoughCredit):
-		writeError(w, http.StatusPaymentRequired, "Not enough credit. Ask your provider to add credit first.")
+		writeError(w, http.StatusPaymentRequired, "Not enough credit. Top up your wallet first.")
 	case err != nil:
 		s.fail(w, err)
 	default:

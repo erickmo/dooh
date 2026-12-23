@@ -1,11 +1,11 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { CalendarDays, ImageIcon, LayoutGrid, Megaphone, Monitor, ShoppingBag, Play, Tag, Type } from 'lucide-react'
 import FileDropzone from '../components/FileDropzone'
 import CdDateTimeField from '../components/CdDateTimeField'
 import Switch from '../components/Switch'
 import Pick from '../components/Pick'
 import BnBannerFields from '../components/BnBannerFields'
-import { BN_ZONES } from '../components/BnBanner'
+import { BN_ZONES, youtubeIdOf, youtubePicture } from '../components/BnBanner'
 import { api, errorText } from '../api'
 import { useLoad } from '../data/useLoad'
 import type { BannerFormat, BannerPosition, Content, ContentKind, Section, Screen, TimeZone } from '../types'
@@ -16,7 +16,7 @@ import { t } from '../i18n'
 // The picture limit and types match the server: JPEG, PNG or WebP, 5 MB or less. The server checks the file again.
 const MAX_PICTURE = 5 * 1024 * 1024
 const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
-// A promo slide may also hold a video: MP4 or WebM, 90 MB or less. A banner never does. The server checks it again.
+// A slide or a banner may also hold a video: MP4 or WebM, 90 MB or less. The server checks it again.
 const MAX_VIDEO = 90 * 1024 * 1024
 const VIDEO_TYPES = ['video/mp4', 'video/webm']
 
@@ -39,7 +39,7 @@ type Draft = {
   caption: string
   banner_format: BannerFormat
   banner_position: BannerPosition
-  youtube_url: string // a YouTube link: the video plays in place of the picture (promo only)
+  youtube_url: string // a YouTube link: the video plays in place of the picture
 }
 
 // The days of the week, in the order the server reads them (Monday first).
@@ -115,7 +115,7 @@ function startDraft(c: Content | undefined): Draft {
 
 const KINDS: { value: ContentKind; label: string; sub: string; icon: ReactNode }[] = [
   { value: 'promo', label: t('Product promo'), sub: t('A product with its picture, price and offer days.'), icon: <ShoppingBag size={20} /> },
-  { value: 'banner', label: t('Banner'), sub: t('A label and a caption, in the size and place you pick.'), icon: <Megaphone size={20} /> },
+  { value: 'banner', label: t('Banner'), sub: t('A picture, a video or text over the slides, in the size and place you pick.'), icon: <Megaphone size={20} /> },
 ]
 
 // New or edit slide of a group: a product promo or a banner. The kind is picked on create and fixed after that.
@@ -138,15 +138,26 @@ export default function ContentDialog({
 }) {
   const [draft, setDraft] = useState(() => startDraft(content))
   const [picture, setPicture] = useState<File>()
+  const [removePicture, setRemovePicture] = useState(false) // a banner only: take out the saved picture
   const [formError, setFormError] = useState<string>()
   const [priceError, setPriceError] = useState<{ key: 'price' | 'old_price'; text: string }>()
   const [busy, setBusy] = useState(false)
   // The admin list has no picture address, so an edit borrows one of the group's screens: /screen/{key}/picture/{id}.
   // The ?v= part changes with each save, so the browser does not show an old cached picture.
   const banner = draft.kind === 'banner'
-  const screens = useLoad<Screen[]>(content && !banner ? '/admin/screens' : null)
+  const screens = useLoad<Screen[]>(content?.has_picture ? '/admin/screens' : null)
   const screen = content && screens.data?.find((s) => s.group_id === content.group_id)
   const savedPicture = content && screen ? `/screen/${screen.screen_key}/picture/${content.id}?v=${Math.floor(Date.parse(content.updated_at) / 1000)}` : undefined
+
+  // what the banner shows behind its words, for the drawing: the YouTube video first, as on the screen
+  const picked = useMemo(() => (picture ? URL.createObjectURL(picture) : undefined), [picture])
+  useEffect(() => () => {
+    if (picked) URL.revokeObjectURL(picked)
+  }, [picked])
+  const youtube = youtubeIdOf(draft.youtube_url)
+  const keepsSaved = !!content?.has_picture && !removePicture
+  const bannerMedia = youtube ? youtubePicture(youtube) : (picked ?? (keepsSaved ? savedPicture : undefined))
+  const bannerIsVideo = !youtube && (picture ? VIDEO_TYPES.includes(picture.type) : !!content?.video)
 
   // Typing clears the old error, so the message does not stay after the fix.
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
@@ -167,8 +178,8 @@ export default function ContentDialog({
     const isVideo = VIDEO_TYPES.includes(file?.type ?? '')
     if (!file) {
       setPicture(undefined)
-    } else if (!PICTURE_TYPES.includes(file.type) && !(isVideo && !banner)) {
-      setFormError(banner ? t('The picture must be a JPEG, PNG or WebP image.') : t('The picture must be a JPEG, PNG or WebP image, or an MP4 or WebM video.'))
+    } else if (!PICTURE_TYPES.includes(file.type) && !isVideo) {
+      setFormError(t('The picture must be a JPEG, PNG or WebP image, or an MP4 or WebM video.'))
       setPicture(undefined)
     } else if (isVideo && file.size > MAX_VIDEO) {
       setFormError(t('The video must be {size} or less.', { size: '90 MB' }))
@@ -183,8 +194,8 @@ export default function ContentDialog({
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
-    if (banner && !draft.name.trim()) {
-      setFormError(t('Write a label for the banner.'))
+    if (banner && !draft.name.trim() && !picture && !keepsSaved && !draft.youtube_url.trim()) {
+      setFormError(t('Add a picture, a video, a YouTube link or a label.'))
       return
     }
     if (!banner && !content && !picture) {
@@ -213,6 +224,7 @@ export default function ContentDialog({
       form.set('caption', draft.caption.trim())
       form.set('banner_format', draft.banner_format)
       form.set('banner_position', draft.banner_position)
+      if (removePicture && !picture) form.set('remove_picture', 'true')
     } else {
       form.set('section_id', draft.section_id)
       form.set('promo_title', draft.promo_title.trim())
@@ -227,9 +239,9 @@ export default function ContentDialog({
       form.set('show_from', draft.show_from || '00:00')
       form.set('show_until', draft.show_until || '24:00')
       form.set('discount_percent', draft.discount_percent.trim())
-      form.set('youtube_url', draft.youtube_url.trim())
-      if (picture) form.set('picture', picture)
     }
+    form.set('youtube_url', draft.youtube_url.trim())
+    if (picture) form.set('picture', picture)
     try {
       const saved = content
         ? await api<Content>('PUT', `/admin/contents/${content.id}`, form)
@@ -254,6 +266,48 @@ export default function ContentDialog({
     </fieldset>
   )
   const grid = 'grid gap-4 md:grid-cols-2'
+  // The picture or video, and the YouTube link: the same two parts for a promo and a banner.
+  const mediaSections = (
+    <>
+      {section(
+        <ImageIcon size={16} />,
+        banner ? t('Picture or video (optional)') : t('Slide picture'),
+        <>
+          {!content && !banner && <span className="text-xs text-red-600" aria-hidden="true">*</span>}
+          <FileDropzone
+            label={t('Slide picture')}
+            file={picture}
+            onFile={pickPicture}
+            onReject={setFormError}
+            accept={[...PICTURE_TYPES, ...VIDEO_TYPES]}
+            acceptLabel={t('a JPEG, PNG or WebP image, or an MP4 or WebM video')}
+            maxBytes={MAX_PICTURE}
+            maxLabel="5 MB"
+            maxVideoBytes={MAX_VIDEO}
+            maxVideoLabel="90 MB"
+            hint={keepsSaved ? t('JPEG, PNG or WebP, 5 MB or less. Or MP4 or WebM video, 90 MB or less. Leave it as it is to keep this picture.') : t('JPEG, PNG or WebP, 5 MB or less. Or MP4 or WebM video, 90 MB or less.')}
+            currentUrl={keepsSaved ? savedPicture : undefined}
+            currentIsVideo={content?.video}
+            currentLabel={keepsSaved ? t('Picture in use now') : undefined}
+          />
+          {banner && keepsSaved && !picture && (
+            <div>
+              <Button variant="secondary" size="small" data-dirty onClick={() => setRemovePicture(true)}>
+                {t('Take out this picture')}
+              </Button>
+            </div>
+          )}
+        </>,
+      )}
+      {section(<Play size={16} />, t('YouTube video (optional)'),
+        <div className={grid}>
+          <FormField id="ct-youtube" label={t('YouTube link')} span={2} help={banner ? t('Paste a YouTube video link. The video plays in the banner without sound, again and again.') : t('Paste a YouTube video link. The video plays on the screen in place of the picture, from start to end. If it cannot play, the picture shows. Leave empty to show the picture only.')}>
+            <TextInput id="ct-youtube" type="url" inputMode="url" placeholder="https://www.youtube.com/watch?v=" value={draft.youtube_url} onChange={(e) => set('youtube_url', e.target.value)} />
+          </FormField>
+        </div>,
+      )}
+    </>
+  )
 
   return (
     <Dialog
@@ -309,9 +363,10 @@ export default function ContentDialog({
 
         {banner ? (
           <>
+            {mediaSections}
             {section(<Type size={16} />, t('What the banner says'),
               <div className={grid}>
-                <FormField id="ct-label" label={t('Label')} required help={t('The big text of the banner. 1 to 100 characters.')}>
+                <FormField id="ct-label" label={t('Label')} help={t('The big text of the banner. Leave it empty to show only the picture or video.')}>
                   <TextInput id="ct-label" value={draft.name} maxLength={100} placeholder={t('For example Free parking for members')} onChange={(e) => set('name', e.target.value)} />
                 </FormField>
                 <FormField id="ct-caption" label={t('Caption')} help={t('Smaller text under the label. Up to 200 characters. Leave empty if there is none.')}>
@@ -326,6 +381,8 @@ export default function ContentDialog({
                 caption={draft.caption.trim()}
                 format={draft.banner_format}
                 position={draft.banner_position}
+                media={bannerMedia}
+                video={bannerIsVideo}
                 onFormat={(v) => set('banner_format', v)}
                 onPosition={(v) => set('banner_position', v)}
               />,
@@ -431,39 +488,7 @@ export default function ContentDialog({
               </div>,
             )}
 
-            {section(
-              <ImageIcon size={16} />,
-              t('Slide picture'),
-              <>
-                {!content && <span className="text-xs text-red-600" aria-hidden="true">*</span>}
-                <FileDropzone
-                  label={t('Slide picture')}
-                  file={picture}
-                  onFile={pickPicture}
-                  onReject={setFormError}
-                  accept={banner ? PICTURE_TYPES : [...PICTURE_TYPES, ...VIDEO_TYPES]}
-                  acceptLabel={banner ? t('a JPEG, PNG or WebP image') : t('a JPEG, PNG or WebP image, or an MP4 or WebM video')}
-                  maxBytes={MAX_PICTURE}
-                  maxLabel="5 MB"
-                  maxVideoBytes={banner ? undefined : MAX_VIDEO}
-                  maxVideoLabel="90 MB"
-                  hint={banner
-                    ? (content ? t('JPEG, PNG or WebP, 5 MB or less. Leave it as it is to keep this picture.') : t('JPEG, PNG or WebP, 5 MB or less.'))
-                    : (content ? t('JPEG, PNG or WebP, 5 MB or less. Or MP4 or WebM video, 90 MB or less. Leave it as it is to keep this picture.') : t('JPEG, PNG or WebP, 5 MB or less. Or MP4 or WebM video, 90 MB or less.'))}
-                  currentUrl={savedPicture}
-                  currentIsVideo={content?.video}
-                  currentLabel={content ? t('Picture in use now') : undefined}
-                />
-              </>,
-            )}
-
-            {section(<Play size={16} />, t('YouTube video (optional)'),
-              <div className={grid}>
-                <FormField id="ct-youtube" label={t('YouTube link')} span={2} help={t('Paste a YouTube video link. The video plays on the screen in place of the picture, from start to end. If it cannot play, the picture shows. Leave empty to show the picture only.')}>
-                  <TextInput id="ct-youtube" type="url" inputMode="url" placeholder="https://www.youtube.com/watch?v=" value={draft.youtube_url} onChange={(e) => set('youtube_url', e.target.value)} />
-                </FormField>
-              </div>,
-            )}
+            {mediaSections}
           </>
         )}
 

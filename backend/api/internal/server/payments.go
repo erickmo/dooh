@@ -15,7 +15,8 @@ import (
 	"promodisplay/internal/store"
 )
 
-// Online payment by QR code, through Midtrans (QRIS). One order is storage packs and/or months for the client's paid screens. The price is
+// Online payment by QR code, through Midtrans (QRIS). One order is storage packs and/or months for the client's paid
+// screens, or a top-up of the wallet. The price is
 // worked out here, never taken from the browser. The client sees the QR code, and this server asks Midtrans, with the
 // server key, whether it was paid. A background check does the same for orders the client left behind.
 
@@ -25,11 +26,13 @@ const (
 	noPaymentCloseAfter = time.Hour // an order Midtrans has never heard of is closed after this long
 )
 
-// paymentIn is what the buy dialog sends: a storage pack with how many, or months for the paid screens, or both.
+// paymentIn is what the buy dialog sends: a storage pack with how many, or months for the paid screens, or both; or
+// top_up alone, the rupiah to put in the wallet.
 type paymentIn struct {
 	PackID  int64 `json:"pack_id"`
 	PackQty int   `json:"pack_qty"`
 	Months  int   `json:"months"`
+	TopUp   int64 `json:"top_up"`
 }
 
 // paymentView is what the dialog shows of an order. qr_image is set only while the order waits for payment.
@@ -63,6 +66,12 @@ func viewOf(p store.Payment) paymentView {
 // checkPurchase returns the message for a purchase the server will not sell, or "" when it is fine.
 func checkPurchase(in paymentIn) string {
 	switch {
+	case in.TopUp != 0 && (in.PackQty != 0 || in.Months != 0):
+		return "Top up the wallet on its own, without storage or months."
+	case in.TopUp != 0 && (in.TopUp < store.MinTopUp || in.TopUp > store.MaxTopUp):
+		return "Top up from Rp 10.000 to Rp 10.000.000 at a time."
+	case in.TopUp != 0:
+		return ""
 	case in.Months < 0 || in.Months > 12:
 		return "Choose from 1 to 12 months."
 	case in.PackQty < 0 || in.PackQty > 20 || (in.PackQty == 0 && in.Months == 0):
@@ -108,6 +117,7 @@ func (s *Server) quotePayment(w http.ResponseWriter, r *http.Request) {
 	if s.quoteFailed(w, err) {
 		return
 	}
+	q.Total += in.TopUp
 	writeJSON(w, http.StatusOK, q)
 }
 
@@ -140,6 +150,7 @@ func (s *Server) createPayment(w http.ResponseWriter, r *http.Request) {
 	if s.quoteFailed(w, err) {
 		return
 	}
+	q.Total += in.TopUp
 	if q.Total <= 0 {
 		writeError(w, http.StatusUnprocessableEntity, "Prices are not set yet. Ask your provider.")
 		return

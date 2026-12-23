@@ -11,8 +11,8 @@ import (
 // Online payment by QR code. One order is storage packs and/or months for the client's paid screens. Its price is worked out here, from the
 // current prices; the browser sends only what it wants. When the payment comes through, the amount goes into the wallet
 // once. The purchase is then made from the wallet in one transaction with the order row locked: either all of it goes
-// through, or none of it does. A refused purchase (a pack was removed, a price went up, the wallet is short) leaves the
-// order paid with a note, and the sweep tries again for a week.
+// through, or none of it does. A refused purchase (a pack was removed, it now costs more than was paid, the wallet is
+// short) leaves the order paid with a note, and the sweep tries again for a week. The money is in the wallet meanwhile.
 
 // Payment status. pending: waiting for the QR payment. paid: the money is in the wallet and the purchase is not all made
 // yet. done: paid and bought. failed: expired, cancelled, denied, or it could not start. review: the paid amount did not
@@ -27,6 +27,9 @@ const (
 
 // ErrTooManyOpen means the client already has as many orders waiting for payment as it may have.
 var ErrTooManyOpen = errors.New("too many orders waiting for payment")
+
+// ErrPriceChanged means a paid order would now cost more than was paid for it.
+var ErrPriceChanged = errors.New("the order now costs more than was paid")
 
 // Payment is one order.
 type Payment struct {
@@ -49,10 +52,16 @@ type Payment struct {
 // Quote is the price of a purchase at today's prices, in rupiah.
 type Quote struct {
 	StorageCost int64 `json:"storage_cost"`
-	Screens     int   `json:"screens"` // paid screens the months are for
+	Screens     int   `json:"screens"` // screens the months are for (see buyTargets)
 	ScreensCost int64 `json:"screens_cost"`
 	Total       int64 `json:"total"`
 }
+
+// The smallest and largest wallet top-up, in rupiah. A QRIS code cannot take more than 10 million.
+const (
+	MinTopUp = 10_000
+	MaxTopUp = 10_000_000
+)
 
 // QuotePurchase prices packQty packs of storage pack packID, and months more months for the client's paid screens, at
 // today's prices. Months are refused the way Buy refuses them: billing off, no screens, only free screens, no price.
@@ -73,7 +82,10 @@ func (s *Store) QuotePurchase(ctx context.Context, clientID, packID int64, packQ
 			return q, ErrNoPricing
 		}
 		q.Screens = b.BillableScreens
-		q.ScreensCost = b.PricePerMonth * int64(b.BillableScreens) * int64(months)
+		if b.Off > 0 {
+			q.Screens = b.Off // as buyTargets: the screens that are off come first
+		}
+		q.ScreensCost = b.PricePerMonth * int64(q.Screens) * int64(months)
 	}
 	if packQty > 0 {
 		var price int64
@@ -303,24 +315,34 @@ func (s *Store) fulfil(ctx context.Context, orderID string) (Payment, error) {
 		if _, _, err := lockClient(ctx, tx, p.ClientID); err != nil {
 			return err
 		}
+		var spent int64
 		if p.PackQty > 0 {
-			if _, err := s.buyStoragePackTx(ctx, tx, p.ClientID, p.PackID, p.PackQty); err != nil {
+			cost, err := s.buyStoragePackTx(ctx, tx, p.ClientID, p.PackID, p.PackQty)
+			if err != nil {
 				if isRefusal(err) {
 					return refusal{"storage pack", err}
 				}
 				return err
 			}
+			spent += cost
 		}
 		if p.Months > 0 {
-			if _, err := buyMonthsTx(ctx, tx, p.ClientID, p.Months); err != nil {
+			cost, err := buyMonthsTx(ctx, tx, p.ClientID, p.Months)
+			if err != nil {
 				if isRefusal(err) {
 					return refusal{"screen months", err}
 				}
 				return err
 			}
+			spent += cost
 		}
-		// An old order may be for screen slots, with no pack. Those are no longer sold, so nothing is bought for it:
-		// its money is already in the wallet.
+		// Prices, and which screens are off, may have changed since the client saw the price. An order never takes more from
+		// the wallet than was paid for it: the money then stays there, for the client to use.
+		if (p.PackQty > 0 || p.Months > 0) && spent > p.Amount {
+			return refusal{"the price has changed since you ordered", ErrPriceChanged}
+		}
+		// A top-up asks for nothing: its money is already in the wallet. (So is that of an old order for screen slots,
+		// which are no longer sold.)
 		if _, err := tx.ExecContext(ctx, `UPDATE payments SET status = 'done', note = '' WHERE id = ?`, p.ID); err != nil {
 			return err
 		}

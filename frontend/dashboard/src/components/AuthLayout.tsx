@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Icon } from '../kit'
+import { Icon, PartOf } from '../kit'
 import { t } from '../i18n'
 import Logo from './Logo'
 
@@ -29,7 +29,7 @@ export default function AuthLayout({ title, subtitle, lead, children }: { title:
       </div>
       <p className="ui3-login__foot">
         <Icon name="shield" size={13} />
-        {t('Secure sign-in')} · © {new Date().getFullYear()} TAMPILNO
+        {t('Secure sign-in')} · © {new Date().getFullYear()} TAMPILNO · <PartOf />
       </p>
     </main>
   )

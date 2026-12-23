@@ -151,7 +151,7 @@ export default function DashboardPage() {
         />
         <StatCard
           label={t('Wallet balance')}
-          hint={t('Credit for storage and screens. Add more with the + on the top bar.')}
+          hint={t('Credit for storage and screens. Top it up on the Billing page.')}
           icon="invoice"
           span={6}
           to="/billing"

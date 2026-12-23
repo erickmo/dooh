@@ -140,4 +140,19 @@ describe('dialog and browser Back', () => {
     expect(nameField()).toBeNull();
     expect(question()).toBeNull();
   });
+
+  it('Escape asks, a second Escape keeps the form, and Discard gives the page its scroll back', async () => {
+    const escape = () => act(async () => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+    await mount();
+    await typeInto(nameField()!, 'Budi');
+    await escape();
+    expect(question()).not.toBeNull();
+    await escape();
+    expect(question()).toBeNull();
+    expect(nameField()!.value).toBe('Budi');
+    await escape();
+    await click(t('Discard'));
+    expect(nameField()).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+  });
 });

@@ -8,10 +8,11 @@ export interface OverlayProps {
   labelId: string;
   side?: 'center' | 'left' | 'right';
   wide?: boolean;
+  role?: 'dialog' | 'alertdialog';
   children: ReactNode;
 }
 
-export function Overlay({ open, onClose, labelId, side = 'center', wide, children }: OverlayProps) {
+export function Overlay({ open, onClose, labelId, side = 'center', wide, role = 'dialog', children }: OverlayProps) {
   const panel = useRef<HTMLDivElement>(null);
   useOverlayBehaviour(open, onClose);
 
@@ -28,7 +29,7 @@ export function Overlay({ open, onClose, labelId, side = 'center', wide, childre
     <div className={`ui3-overlay ui3-overlay--${side}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={panel}
-        role="dialog"
+        role={role}
         aria-modal="true"
         aria-labelledby={labelId}
         className={isDrawer ? 'ui3-drawer' : `ui3-dialog${wide ? ' ui3-dialog--wide' : ''}`}

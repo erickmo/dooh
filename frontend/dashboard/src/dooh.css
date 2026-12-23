@@ -14,3 +14,12 @@
   object-position: left center;
 }
 
+
+/* Language toggle (components/LangSwitch.tsx) */
+.lang-toggle { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 99px; background: var(--color-sunken, #eef1f6); }
+.lang-toggle::before { content: ''; position: absolute; inset: 3px 50% 3px 3px; border-radius: 99px; background: var(--ui3-primary); transition: transform 0.18s ease-out; }
+.lang-toggle[data-lang='en']::before { transform: translateX(100%); }
+.lang-toggle button { all: unset; position: relative; box-sizing: border-box; min-width: 40px; padding: 5px 10px; border-radius: 99px; color: #526077; font-size: 12px; font-weight: 700; line-height: 16px; text-align: center; cursor: pointer; }
+.lang-toggle button[aria-pressed='true'] { color: #fff; }
+.lang-toggle button:focus-visible { outline: 2px solid var(--ui3-primary); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .lang-toggle::before { transition: none; } }

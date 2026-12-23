@@ -1156,7 +1156,7 @@ func TestBannersAndTimeSettings(t *testing.T) {
 		field   string
 	}{
 		{"unknown kind", map[string]string{"kind": "video", "name": "x"}, nil, "kind"},
-		{"banner with a picture", map[string]string{"kind": "banner", "name": "x"}, testPNG, "picture"},
+		{"banner with nothing to show", map[string]string{"kind": "banner"}, nil, "banner"},
 		{"banner size", map[string]string{"kind": "banner", "name": "x", "banner_format": "huge"}, nil, "banner_format"},
 		{"banner position", map[string]string{"kind": "banner", "name": "x", "banner_position": "middle"}, nil, "banner_position"},
 		{"banner caption too long", map[string]string{"kind": "banner", "name": "x", "caption": strings.Repeat("a", 201)}, nil, "caption"},

@@ -237,3 +237,12 @@ Every address below also works with `/station/` in place of `/screen/`. Screens 
 
 - Served by the Go server at `/admin/`. Any path under `/admin/` returns the dashboard page, so the browser can reload any screen.
 - Pages: `/groups`, `/screens`, `/templates`, `/api-access`.
+
+## Wallet, screens and banners (2026-12-24)
+
+- **Wallet top-up:** `POST /api/admin/payments` with `{"top_up": rupiah}` alone, from 10.000 to 10.000.000. The paid amount goes into the wallet and buys nothing.
+- **Months go to screens that are off first** (`buyTargets` in `store/billing.go`): a client who adds one screen pays for that one only. When every paid screen is on, the months are added to all of them. The price step still counts all paid screens.
+- **A paid order never takes more than its paid amount** from the wallet. If prices or screens changed in between and it would cost more, nothing is bought and the money stays in the wallet.
+- **Renewal:** once a minute, `RenewDue` charges one month for paid screens whose month has ended, when the wallet covers all of them. If not, they are off and it tries again every minute. A screen that was never paid for is not charged by itself.
+- **Banner media:** a banner may hold a picture, a video or a YouTube link, with or without a label. `remove_picture=true` takes the picture out. Videos in a banner play muted in a loop.
+- **Preview:** the group page shows the real player in a dialog, on a chosen screen's address with `?preview=1`.

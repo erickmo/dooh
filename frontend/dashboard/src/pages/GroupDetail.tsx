@@ -1,8 +1,9 @@
 import { useState, type DragEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useGroupsContext } from '../data/groupsContext'
-import { Clock, Images, LayoutTemplate, Monitor, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { Clock, Eye, Images, LayoutTemplate, Monitor, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import ConfirmDialog from '../components/ConfirmDialog'
+import GroupPreviewDialog from '../components/GroupPreviewDialog'
 import GrpPaged from '../components/GrpPaged'
 import GrpSlideCard from '../components/GrpSlideCard'
 import ScreenGroupInfo from '../components/ScreenGroupInfo'
@@ -236,6 +237,9 @@ export default function GroupDetail() {
         </div>
         {g && (
           <div className="ui3-page-head__actions">
+            <Button variant="secondary" onClick={() => open('preview')}>
+              <Eye size={14} aria-hidden="true" /> {t('Preview')}
+            </Button>
             <Button onClick={() => open('edit-group')}>
               <Pencil size={14} aria-hidden="true" /> {t('Edit group')}
             </Button>
@@ -395,6 +399,7 @@ export default function GroupDetail() {
         </>
       )}
 
+      {dialog === 'preview' && g && screens.data && <GroupPreviewDialog name={g.name} screens={groupScreens} onAddScreen={() => open('new-screen')} onClose={close} />}
       {dialog === 'edit-group' && g && (
         <GroupDialog
           group={g}

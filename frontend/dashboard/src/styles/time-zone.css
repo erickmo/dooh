@@ -1,0 +1,17 @@
+/* Time zone page (pages/TimeZone.tsx) */
+.tz-panel { max-width: 860px; padding: 32px; }
+.tz { display: grid; gap: 32px; }
+.tz-now { display: grid; gap: 6px; padding: 24px 28px; border-radius: 14px; background: color-mix(in srgb, var(--ui3-primary) 7%, white); color: #526077; }
+.tz-now strong { color: var(--ui3-primary); font-size: 40px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tz-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; border: 0; }
+.tz-cards legend { margin-bottom: 12px; padding: 0; color: #0f172a; font-weight: 600; }
+.tz-card { position: relative; display: grid; align-content: start; gap: 8px; padding: 18px; border: 1px solid #d8dee8; border-radius: 12px; cursor: pointer; transition: border-color 0.15s; }
+.tz-card:hover { border-color: var(--ui3-primary); }
+.tz-card:has(:checked) { border-color: var(--ui3-primary); box-shadow: inset 0 0 0 1px var(--ui3-primary); background: color-mix(in srgb, var(--ui3-primary) 4%, white); }
+.tz-card:has(:focus-visible) { outline: 2px solid var(--ui3-primary); outline-offset: 2px; }
+.tz-card input { position: absolute; opacity: 0; }
+.tz-card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: #526077; font-variant-numeric: tabular-nums; }
+.tz-card-top strong { color: #0f172a; font-size: 18px; }
+.tz-card-where { color: #526077; line-height: 1.5; }
+.tz-end { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+@media (max-width: 719px) { .tz-panel { padding: 20px; } .tz-cards { grid-template-columns: 1fr; } }

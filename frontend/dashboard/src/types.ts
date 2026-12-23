@@ -101,9 +101,10 @@ export type Content = {
   show_days: string
   show_from: string
   show_until: string
-  // promo only: the picture is a video (MP4 or WebM), not an image
+  has_picture: boolean // a picture or video is saved; a banner may have none
+  // the picture is a video (MP4 or WebM), not an image
   video: boolean
-  youtube_id: string // the video ID of the promo's YouTube link, "" for none
+  youtube_id: string // the video ID of the YouTube link, "" for none
   // banner only: the text under the label (the label is name)
   caption: string
   banner_format: BannerFormat | ''

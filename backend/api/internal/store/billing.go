@@ -180,7 +180,7 @@ func (s *Store) BillingFor(ctx context.Context, clientID int64) (Billing, error)
 		}
 		b.PricePerMonth = price
 		if b.Billed {
-			err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM screens WHERE id IN (`+marks+`) AND (paid_until IS NULL OR paid_until <= NOW(3)) AND (grace_until IS NULL OR grace_until <= NOW(3))`, args...).Scan(&b.Off)
+			err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM screens WHERE id IN (`+marks+`) AND `+screenOffSQL, args...).Scan(&b.Off)
 			if err != nil {
 				return b, err
 			}
@@ -257,8 +257,34 @@ func (s *Store) upcomingCharges(ctx context.Context, clientID int64, billed bool
 	return out, nil
 }
 
-// Buy gives every billable screen (every screen above the free ones) `months` more months, paid from the wallet.
-// Free screens are never charged. It returns the cost in rupiah.
+// screenOffSQL is true for a billable screen that has no paid month and no grace left.
+const screenOffSQL = `(paid_until IS NULL OR paid_until <= NOW(3)) AND (grace_until IS NULL OR grace_until <= NOW(3))`
+
+// buyTargets picks the screens a purchase of months is for: the ones that are off, when there are any, so a client who
+// adds one screen pays for that one only. When every screen is on, the months are added to all of them.
+func buyTargets(ctx context.Context, tx *sql.Tx, billable []int64) ([]int64, error) {
+	marks, args := idList(billable)
+	rows, err := tx.QueryContext(ctx, `SELECT id FROM screens WHERE id IN (`+marks+`) AND `+screenOffSQL+` ORDER BY id`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var off []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		off = append(off, id)
+	}
+	if err := rows.Err(); err != nil || len(off) == 0 {
+		return billable, err
+	}
+	return off, nil
+}
+
+// Buy gives `months` more months, paid from the wallet, to the billable screens (the ones above the free ones) that
+// buyTargets picks. Free screens are never charged. It returns the cost in rupiah.
 func (s *Store) Buy(ctx context.Context, clientID int64, months int) (int64, error) {
 	var cost int64
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
@@ -301,17 +327,21 @@ func buyMonthsTx(ctx context.Context, tx *sql.Tx, clientID int64, months int) (i
 	if err != nil {
 		return 0, err
 	}
-	cost := price * int64(n) * int64(months)
+	targets, err := buyTargets(ctx, tx, billable)
+	if err != nil {
+		return 0, err
+	}
+	cost := price * int64(len(targets)) * int64(months)
 	if balance < cost {
 		return 0, ErrNotEnoughCredit
 	}
-	if err := move(ctx, tx, clientID, -cost, "purchase", fmt.Sprintf("%d screens for %d months", n, months)); err != nil {
+	if err := move(ctx, tx, clientID, -cost, "purchase", fmt.Sprintf("%d screens for %d months", len(targets), months)); err != nil {
 		return 0, err
 	}
 	// a month is added to the later of now and the screen's current paid-until date. paid_amount is the new money plus the
 	// unused part of the old, counted from now, so a refund gives back what was really paid. It is set first, because
 	// MariaDB sets columns left to right and the unused part needs the old dates.
-	marks, ids := idList(billable)
+	marks, ids := idList(targets)
 	args := append([]any{price * int64(months), price, months}, ids...)
 	args = append(args, clientID)
 	_, err = tx.ExecContext(ctx, `UPDATE screens SET paid_amount = ? + `+unusedPaidSQL+`, paid_from = NOW(3), paid_until = DATE_ADD(IF(paid_until IS NULL OR paid_until <= NOW(3), NOW(3), paid_until), INTERVAL ? MONTH) WHERE id IN (`+marks+`) AND client_id = ?`, args...)

@@ -6,7 +6,7 @@ import FingerprintButton from '../components/FingerprintButton'
 import LangSwitch from '../components/LangSwitch'
 import Logo from '../components/Logo'
 import PasswordInput from '../components/PasswordInput'
-import { Button, ButtonLink, FormField, Icon, TextInput } from '../kit'
+import { Button, ButtonLink, FormField, Icon, PartOf, TextInput } from '../kit'
 import { t } from '../i18n'
 import { fingerprintSignIn } from '../passkey'
 import './login.css'
@@ -85,7 +85,7 @@ export default function Login() {
         </div>
         <p className="login-foot">
           <Icon name="shield" size={13} />
-          {t('Secure sign-in')} · © {YEAR} TAMPILNO
+          {t('Secure sign-in')} · © {YEAR} TAMPILNO · <PartOf />
         </p>
       </aside>
       <main className="login-main">

@@ -18,6 +18,7 @@ export { SplitPanes } from './SplitPanes';
 export { DockedMenu, type DockedMenuProps, type MenuEntry, type MenuRow, type MenuGroup } from './DockedMenu';
 export { PageHeader } from './PageHeader';
 export { Card } from './Card';
+export { PartOf } from './PartOf';
 export { Icon } from './Icon';
 export { AppShell, useCrumbLabel, useShellCrumbs, type AppShellProps, type ShellCrumb, type ShellNavItem } from './AppShell';
 export { DetailList, type DetailItem } from './DetailList';

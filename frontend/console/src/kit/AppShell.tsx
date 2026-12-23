@@ -5,6 +5,7 @@ import { Button } from './Button';
 import { Drawer } from './Drawer';
 import { Icon } from './Icon';
 import { JumpSearch } from './JumpSearch';
+import { PartOf } from './PartOf';
 import { useMediaQuery } from './hooks';
 
 // Page frame: sidebar on wide screens, a menu drawer on small screens.
@@ -259,14 +260,23 @@ function UserMenu({ userName, initial, onLogout, userMenuItems }: { userName: st
       {open && (
         <div className="ui3-user__menu" role="menu">
           <div className="ui3-user__menu-head">
-            <strong>{userName}</strong>
-            <span>{t('Signed in')}</span>
+            <span className="ui3-avatar ui3-avatar--big" aria-hidden="true">
+              {initial}
+            </span>
+            <div>
+              <strong>{userName}</strong>
+              <span>{t('Signed in')}</span>
+            </div>
           </div>
           {userMenuItems?.(() => setOpen(false))}
+          <hr />
           <button type="button" role="menuitem" onClick={onLogout}>
-            <Icon name="logout" size={14} />
+            <Icon name="logout" size={18} />
             {t('Log out')}
           </button>
+          <p className="ui3-user__menu-foot">
+            <PartOf />
+          </p>
         </div>
       )}
     </div>

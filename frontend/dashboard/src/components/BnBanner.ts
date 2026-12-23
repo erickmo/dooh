@@ -31,3 +31,9 @@ export function bnPlaceText(format: string, position: string): string {
 
 // "WIB" for Asia/Jakarta; WIB when the zone is missing or unknown.
 export const bnZoneShort = (zone: string | undefined) => BN_ZONES.find((z) => z.value === zone)?.short ?? 'WIB'
+
+// YouTube's own still picture of a video.
+export const youtubePicture = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
+
+// The video ID in a YouTube link, or "" when there is none yet. For the drawing only: the server checks the link.
+export const youtubeIdOf = (link: string) => /(?:youtu\.be\/|[?&]v=|\/(?:embed|shorts|live)\/)([\w-]{11})/.exec(link)?.[1] ?? ''

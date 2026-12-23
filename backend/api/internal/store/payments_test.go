@@ -171,26 +171,39 @@ func TestUpcomingChargesCoverTheNext30Days(t *testing.T) {
 	}
 }
 
-// A purchase refused part way rolls back the part that went through: the order stays paid, the storage is not bought,
-// and the retry buys both once the wallet can pay, with one debit each even when several retries run at once.
+// A pack whose price went up after the payment is not bought, also not with other money in the wallet: the client approved
+// the old price. Once the price fits again the retry buys it, with one debit even when several retries run at once.
 func TestRefusedPartPurchaseRollsBackAndRetryBuysOnce(t *testing.T) {
 	s := openTest(t)
 	ctx, id, pack := paymentSetup(t, s)
-	// the pack costs 20000, but only 10000 is paid in, so the purchase is refused
-	p := Payment{ClientID: id, OrderID: uniq("DOOH-partial"), Amount: 10000, PackID: pack, PackQty: 1}
+	setPrice := func(rupiah int64) {
+		t.Helper()
+		if _, err := s.db.ExecContext(ctx, `UPDATE storage_packs SET price_per_month = ? WHERE id = ?`, rupiah, pack); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := Payment{ClientID: id, OrderID: uniq("DOOH-partial"), Amount: 20000, PackID: pack, PackQty: 1}
 	if err := s.CreatePayment(ctx, &p); err != nil {
 		t.Fatal(err)
 	}
+	setPrice(30000)
 	got, err := s.SettleOrder(ctx, p.OrderID, "settlement", "tx-3")
 	if err != nil || got.Status != PaymentPaid || got.Note == "" {
 		t.Fatalf("settle: %+v, %v; want paid with a note", got, err)
 	}
-	if b, err := s.BillingFor(ctx, id); err != nil || b.Balance != 10000 || b.StorageExtraMB != 0 {
-		t.Fatalf("after refusal: balance %d, storage extra %d MB, err %v; want 10000, 0", b.Balance, b.StorageExtraMB, err)
+	if b, err := s.BillingFor(ctx, id); err != nil || b.Balance != 20000 || b.StorageExtraMB != 0 {
+		t.Fatalf("after refusal: balance %d, storage extra %d MB, err %v; want 20000, 0", b.Balance, b.StorageExtraMB, err)
 	}
 	if err := s.AddCredit(ctx, id, 50000, "test", false); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.RetryPaidOrders(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := s.BillingFor(ctx, id); err != nil || b.Balance != 70000 || b.StorageExtraMB != 0 {
+		t.Fatalf("a retry at the higher price: balance %d, storage extra %d MB, err %v; want 70000, 0", b.Balance, b.StorageExtraMB, err)
+	}
+	setPrice(20000)
 	var wg sync.WaitGroup
 	for i := 0; i < 5; i++ {
 		wg.Add(1)
@@ -204,8 +217,8 @@ func TestRefusedPartPurchaseRollsBackAndRetryBuysOnce(t *testing.T) {
 	if err != nil || done.Status != PaymentDone {
 		t.Fatalf("retry: %+v, %v; want done", done, err)
 	}
-	if b, err := s.BillingFor(ctx, id); err != nil || b.Balance != 40000 || b.StorageExtraMB != 100 {
-		t.Fatalf("after retry: balance %d, storage extra %d MB, err %v; want 40000 (10000 + 50000 - 20000), 100", b.Balance, b.StorageExtraMB, err)
+	if b, err := s.BillingFor(ctx, id); err != nil || b.Balance != 50000 || b.StorageExtraMB != 100 {
+		t.Fatalf("after retry: balance %d, storage extra %d MB, err %v; want 50000 (20000 + 50000 - 20000), 100", b.Balance, b.StorageExtraMB, err)
 	}
 	var debits int
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wallet_entries WHERE client_id = ? AND kind = 'storage quota'`, id).Scan(&debits); err != nil || debits != 1 {

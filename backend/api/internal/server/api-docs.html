@@ -78,7 +78,7 @@ th { background: #f6f7fb; }
 <tr><th>Request</th><th>What it does</th><th>Success</th></tr>
 <tr><td><span class="method">GET</span> <code>/api/v1/groups/{group_id}/sections</code></td><td>List the sections of a group, oldest first. Use an <code>id</code> here as <code>section_id</code> on a promo slide.</td><td>200, a list of section objects</td></tr>
 <tr><td><span class="method">GET</span> <code>/api/v1/groups/{group_id}/contents</code></td><td>List the promo slides of a group, oldest first.</td><td>200, a list of promo slide objects</td></tr>
-<tr><td><span class="method">POST</span> <code>/api/v1/groups/{group_id}/contents</code></td><td>Add a promo slide or a banner to a group. Send multipart form data. A promo needs a <code>picture</code> file. A banner has no picture: leave it out.</td><td>201, the new promo slide or banner object</td></tr>
+<tr><td><span class="method">POST</span> <code>/api/v1/groups/{group_id}/contents</code></td><td>Add a promo slide or a banner to a group. Send multipart form data. A promo needs a <code>picture</code> file. A banner may have one: a picture, a video or a YouTube link, or only text.</td><td>201, the new promo slide or banner object</td></tr>
 <tr><td><span class="method">PUT</span> <code>/api/v1/contents/{id}</code></td><td>Change a promo slide. Send multipart form data. Only the fields you send change. A <code>picture</code> you send replaces the old one.</td><td>200, the changed promo slide object</td></tr>
 <tr><td><span class="method">DELETE</span> <code>/api/v1/contents/{id}</code></td><td>Delete a promo slide and its picture.</td><td>204, no body</td></tr>
 </table>
@@ -91,7 +91,7 @@ th { background: #f6f7fb; }
 <tr><th>Field</th><th>Needed</th><th>Rule</th></tr>
 <tr><td><code>section_id</code></td><td>No</td><td>The <code>id</code> of a section of the same group. Use 0 or leave out for no section.</td></tr>
 <tr><td><code>kind</code></td><td>No</td><td><code>promo</code> (a product on sale) or <code>banner</code> (a label and caption drawn over the slides). Default: <code>promo</code>. Set it on create only.</td></tr>
-<tr><td><code>name</code></td><td>Yes on create</td><td>1 to 100 characters. For a banner, this is the label.</td></tr>
+<tr><td><code>name</code></td><td>Yes on create</td><td>1 to 100 characters. For a banner, this is the label; a banner with a picture, a video or a YouTube link may leave it empty.</td></tr>
 <tr><td><code>caption</code></td><td>No</td><td>Up to 200 characters. Shown under the label of a banner. Not shown for a promo.</td></tr>
 <tr><td><code>promo_title</code></td><td>No</td><td>Up to 200 characters.</td></tr>
 <tr><td><code>price</code></td><td>Yes on create for a promo</td><td>A number from 0 to 999999999.99. Example: <code>150000</code>.</td></tr>
@@ -100,7 +100,7 @@ th { background: #f6f7fb; }
 <tr><td><code>promo_start</code></td><td>No</td><td>A date and time, <code>YYYY-MM-DDTHH:MM</code>, for example <code>2026-12-20T10:00</code>. Or only a date, <code>YYYY-MM-DD</code>, which means midnight.</td></tr>
 <tr><td><code>promo_end</code></td><td>No</td><td>Same format as <code>promo_start</code>. Not before <code>promo_start</code>.</td></tr>
 <tr><td><code>discount_percent</code></td><td>No</td><td>A number from 0 to 100. Use 0 or leave out when there is no discount.</td></tr>
-<tr><td><code>youtube_url</code></td><td>No</td><td>A YouTube video link that starts with <code>https://</code>, for example <code>https://www.youtube.com/watch?v=...</code>. The screen plays the video in place of the picture, from start to end. The picture is still needed: it shows if the video cannot play. Use an empty value or leave out for none. Not for a banner.</td></tr>
+<tr><td><code>youtube_url</code></td><td>No</td><td>A YouTube video link that starts with <code>https://</code>, for example <code>https://www.youtube.com/watch?v=...</code>. The screen plays the video in place of the picture, from start to end. The picture is still needed: it shows if the video cannot play. Use an empty value or leave out for none. In a banner the video plays muted, again and again, and no picture is needed.</td></tr>
 <tr><td><code>show_time</code></td><td>No</td><td><code>true</code> or <code>false</code>. Default: <code>false</code>. When <code>true</code>, the screen shows the time after the day, for example <code>20 Dec 2026, 10:00</code>.</td></tr>
 <tr><td><code>show_days</code></td><td>No</td><td><code>all</code> (default), or a list of days such as <code>mon,tue,wed,thu,fri</code>. Days are <code>mon</code>, <code>tue</code>, <code>wed</code>, <code>thu</code>, <code>fri</code>, <code>sat</code>, <code>sun</code>. The content shows only on these days, in the client's time zone.</td></tr>
 <tr><td><code>show_from</code></td><td>No</td><td>Clock time <code>HH:MM</code>, for example <code>09:00</code>. Default: <code>00:00</code>. The content shows from this time.</td></tr>
@@ -108,10 +108,11 @@ th { background: #f6f7fb; }
 <tr><td><code>time_zone</code></td><td>No</td><td><code>Asia/Jakarta</code> (WIB, the default), <code>Asia/Makassar</code> (WITA) or <code>Asia/Jayapura</code> (WIT). The screen never shows the time zone. The times you send are kept as typed; they are not changed to another zone.</td></tr>
 <tr><td><code>banner_format</code></td><td>Banner only</td><td><code>full</code> (the whole screen), <code>half</code> (half the screen) or <code>strip</code> (a third of the screen). Default: <code>half</code>.</td></tr>
 <tr><td><code>banner_position</code></td><td>Banner only</td><td><code>top</code>, <code>bottom</code>, <code>left</code>, <code>right</code> or <code>center</code>. Default: <code>top</code>. Not used with <code>full</code>.</td></tr>
-<tr><td><code>picture</code></td><td>Yes on create for a promo. Leave it out for a banner. Optional on change.</td><td>A file of type JPEG, PNG or WebP. At most 5 MB. For a promo, an MP4 or WebM video is also allowed, at most 90 MB; it loops muted on the screen while its slide shows. The type is checked from the file itself, not from the name or the sent type.</td></tr>
+<tr><td><code>remove_picture</code></td><td>Banner only, on change</td><td><code>true</code> takes the picture or video out of the banner.</td></tr>
+<tr><td><code>picture</code></td><td>Yes on create for a promo. Optional for a banner and on change.</td><td>A file of type JPEG, PNG or WebP. At most 5 MB. An MP4 or WebM video is also allowed, at most 90 MB; it loops muted on the screen while its slide or banner shows. The type is checked from the file itself, not from the name or the sent type.</td></tr>
 </table>
 
-<p>For a banner, leave out <code>price</code>, <code>old_price</code>, <code>discount_percent</code>, <code>section_id</code>, the dates and the picture. The screen does not use them for a banner.</p>
+<p>For a banner, leave out <code>price</code>, <code>old_price</code>, <code>discount_percent</code>, <code>section_id</code> and the dates. The screen does not use them for a banner.</p>
 
 <h2 id="object">Promo slide or banner object</h2>
 <pre>{
@@ -135,6 +136,9 @@ th { background: #f6f7fb; }
   "time_zone": "Asia/Jakarta",
   "banner_format": "",
   "banner_position": "",
+  "has_picture": true,
+  "video": false,
+  "youtube_id": "",
   "created_at": "2026-12-15T10:00:00Z",
   "updated_at": "2026-12-15T10:00:00Z"
 }</pre>
@@ -197,5 +201,6 @@ th { background: #f6f7fb; }
 </ul>
 
 </main>
+<footer style="max-width:900px;margin:32px auto;padding:16px;border-top:1px solid #ddd;font-size:14px">© 2026 TAMPILNO · Part of <a href="https://vernon.id">VernonCorp</a></footer>
 </body>
 </html>

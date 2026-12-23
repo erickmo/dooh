@@ -125,6 +125,14 @@ html, body { margin:0; height:100%; background:#000; overflow:hidden; font-famil
   gap:2.5cqmin; padding:4cqmin; text-align:center; background:var(--accent, #e4572e); color:#fff; }
 .bn-label { font-size:14cqmin; font-weight:800; line-height:1.1; }
 .bn-caption { font-size:6cqmin; font-weight:500; line-height:1.3; opacity:.92; }
+/* a banner with a picture or a video: it fills the box, and the words sit at the bottom on a dark fade so they can be read */
+.bn-box.has-media { padding:0; background:#000; }
+.bn-media { position:absolute; inset:0; overflow:hidden; container-type:size; }
+.bn-media img, .bn-media video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+/* a YouTube frame is always 16:9; this makes it cover the box like a picture does */
+.bn-media iframe { position:absolute; left:50%; top:50%; width:max(100cqw, 177.78cqh); height:max(100cqh, 56.25cqw); transform:translate(-50%, -50%); border:0; }
+.bn-words { position:absolute; left:0; right:0; bottom:0; display:grid; gap:2cqmin; padding:14cqmin 5cqmin 5cqmin; background:linear-gradient(transparent, rgba(0,0,0,.72)); }
+.bn-words .bn-label { font-size:11cqmin; }
 
 /* footer: the group's logo and news ticker along the bottom. The slides and the progress bar stop above it (--foot). */
 .stage.has-foot { --foot:4.8cqw; }
