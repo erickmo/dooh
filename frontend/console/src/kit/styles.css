@@ -19,15 +19,15 @@
   --color-body: #334155;
   --color-muted: #526077;
   --color-line: #e3e8ef;
-  --color-brand: #6b4580;
-  --color-brand-soft: #f3ebf8;
+  --color-brand: var(--ui3-primary);
+  --color-brand-soft: color-mix(in srgb, var(--ui3-primary) 9%, white);
   --color-sunken: #f8fafc;
 }
 
 :root {
-  --ui3-primary: #6b4580;
+  --ui3-primary: #5f1fd1;
   --ui3-primary-text: #ffffff;
-  --ui3-accent: #6b4580;
+  --ui3-accent: #5f1fd1;
   --ui3-bg: #f4f6f9;
   --ui3-surface: #ffffff;
   --ui3-text: #0f172a;
@@ -37,7 +37,7 @@
   --ui3-danger: #dc2626;
   --ui3-sidebar-bg: #ffffff;
   --ui3-sidebar-text: #475569;
-  --ui3-sidebar-active: #6b4580;
+  --ui3-sidebar-active: #5f1fd1;
   --ui3-sidebar: 240px;
   /* Sizes come from config/app.config.ts (sizes). kit/theme.ts sets them before the first draw:
      --ui3-font (font family), --ui3-fs (normal text) and --ui3-weight (its thickness), --ui3-control-h and --ui3-control-h-sm (buttons and inputs, default and small), --ui3-topbar-h,
@@ -64,7 +64,7 @@
   h2 { @apply text-sm leading-[1.45] font-semibold; }
   p { @apply m-0; }
   :focus-visible { outline: 2px solid var(--ui3-primary); outline-offset: 1px; border-radius: 4px; }
-  ::selection { background: rgb(107 69 128 / 0.18); }
+  ::selection { background: color-mix(in srgb, var(--ui3-primary) 18%, transparent); }
   /* Thin grey scrollbars everywhere */
   * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
   ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -85,7 +85,7 @@
   }
   /* One icon size in every button, whatever size the caller passes. */
   .ui3-btn svg { @apply size-3.5 shrink-0; }
-  .ui3-btn:hover { background: #563866; }
+  .ui3-btn:hover { background: color-mix(in srgb, var(--ui3-primary) 80%, black); }
   .ui3-btn:disabled { @apply opacity-50 cursor-not-allowed; }
   .ui3-btn:focus-visible { outline-offset: 2px; border-radius: 6px; }
   .ui3-btn:not(:disabled):active { transform: translateY(0.5px); }
@@ -176,7 +176,7 @@
   /* Dashboard welcome strip: greeting, date and quick actions */
   .ui3-welcome {
     @apply relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-xl border border-line bg-white px-6 py-5;
-    background-image: radial-gradient(120% 140% at 100% 0%, rgb(107 69 128 / 0.07), transparent 55%);
+    background-image: radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--ui3-primary) 7%, transparent), transparent 55%);
     box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 2px 6px -2px rgb(15 23 42 / 0.04);
   }
   .ui3-welcome::before { content: ''; @apply absolute inset-y-0 left-0 w-[3px]; background: var(--ui3-primary); }
@@ -262,7 +262,7 @@
     height: var(--ui3-control-h-sm);
   }
   .ui3-topsearch:hover { @apply border-slate-300; }
-  .ui3-topsearch:focus-within { @apply border-brand bg-white; box-shadow: 0 0 0 3px rgb(107 69 128 / 0.15); }
+  .ui3-topsearch:focus-within { @apply border-brand bg-white; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui3-primary) 15%, transparent); }
   .ui3-topsearch input { @apply h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[length:var(--text-sm)] text-ink outline-none placeholder:text-muted/80; font: inherit; }
   .ui3-topsearch kbd { @apply rounded border border-line bg-white px-1.5 text-[length:var(--text-xs)] leading-4 font-medium text-muted; font-family: inherit; box-shadow: 0 1px 0 #e3e8ef; }
   /* Below 1440px the search is narrower, so the page title keeps some room. */
@@ -287,7 +287,7 @@
   .ui3-user__menu button:focus-visible { outline: 2px solid var(--ui3-primary); }
   .ui3-avatar {
     @apply grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold text-brand;
-    background: linear-gradient(145deg, #f3ebf8, #e6d6f0); box-shadow: inset 0 0 0 1px rgb(107 69 128 / 0.18);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--ui3-primary) 9%, white), color-mix(in srgb, var(--ui3-primary) 20%, white)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui3-primary) 18%, transparent);
   }
   .ui3-sidebar--drawer { @apply static h-full w-full overflow-visible border-0 p-0; box-shadow: none; }
   .ui3-sidebar--drawer .ui3-brand { @apply hidden; }
@@ -299,7 +299,7 @@
   .ui3-stat__body { @apply flex items-end justify-between gap-3; }
   .ui3-stat__icon {
     @apply grid size-7 place-items-center rounded-lg text-brand;
-    background: linear-gradient(145deg, #f3ebf8, #e6d6f0); box-shadow: inset 0 0 0 1px rgb(107 69 128 / 0.14);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--ui3-primary) 9%, white), color-mix(in srgb, var(--ui3-primary) 20%, white)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui3-primary) 14%, transparent);
   }
   .ui3-stat__value { @apply truncate text-[length:var(--text-display)] leading-[1.25] font-semibold tabular-nums text-ink; }
   .ui3-stat__hint { @apply flex min-w-0 items-center gap-2 border-t border-line pt-3 text-xs text-muted; }
@@ -340,7 +340,7 @@
   }
   .ui3-input::placeholder { @apply text-muted/70; }
   .ui3-input:hover { @apply border-slate-300; }
-  .ui3-input:focus { @apply outline-none border-brand; box-shadow: 0 0 0 3px rgb(107 69 128 / 0.15); }
+  .ui3-input:focus { @apply outline-none border-brand; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui3-primary) 15%, transparent); }
   .ui3-input[aria-invalid='true'] { @apply border-red-500 bg-red-50/30; }
   .ui3-input[aria-invalid='true']:focus { box-shadow: 0 0 0 3px rgb(220 38 38 / 0.14); }
   textarea.ui3-input { @apply h-auto min-h-24 py-2 resize-y; }
@@ -371,7 +371,7 @@
   .ui3-form-section__head { @apply flex items-start gap-3; }
   .ui3-form-section__num {
     @apply grid size-6 shrink-0 place-items-center rounded-md text-[length:var(--text-xs)] font-semibold tabular-nums text-brand;
-    background: linear-gradient(145deg, #f3ebf8, #e6d6f0); box-shadow: inset 0 0 0 1px rgb(107 69 128 / 0.16);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--ui3-primary) 9%, white), color-mix(in srgb, var(--ui3-primary) 20%, white)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui3-primary) 16%, transparent);
   }
   .ui3-form-section__head h2 { @apply text-[length:var(--text-base)] leading-[1.45] font-semibold text-ink; }
   .ui3-form-section__head p { @apply text-xs text-muted; }
@@ -397,13 +397,13 @@
   .ui3-select__dropdown-indicator, .ui3-select__clear-indicator { padding: 4px !important; color: #94a3b8 !important; border-radius: 4px; }
   .ui3-select__dropdown-indicator:hover, .ui3-select__clear-indicator:hover { color: #0f172a !important; background: #f1f5f9; }
   .ui3-select__control:hover { border-color: #cbd5e1 !important; }
-  .ui3-select__control--is-focused, .ui3-select__control--is-focused:hover { border-color: #6b4580 !important; box-shadow: 0 0 0 3px rgb(107 69 128 / 0.15) !important; }
-  .ui3-select__control--menu-is-open .ui3-select__dropdown-indicator { color: #6b4580 !important; transform: rotate(180deg); }
+  .ui3-select__control--is-focused, .ui3-select__control--is-focused:hover { border-color: var(--ui3-primary) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui3-primary) 15%, transparent) !important; }
+  .ui3-select__control--menu-is-open .ui3-select__dropdown-indicator { color: var(--ui3-primary) !important; transform: rotate(180deg); }
   .ui3-select--invalid .ui3-select__control { border-color: #ef4444 !important; background: rgb(254 242 242 / 0.3) !important; }
-  .ui3-select__multi-value { margin: 0 !important; border-radius: 4px !important; background: #f3ebf8 !important; box-shadow: inset 0 0 0 1px rgb(107 69 128 / 0.18); }
-  .ui3-select__multi-value__label { color: #563866 !important; font-size: var(--text-xs) !important; font-weight: 500; padding: 2px 4px 2px 7px !important; }
-  .ui3-select__multi-value__remove { color: #a88bc0 !important; border-radius: 0 4px 4px 0 !important; }
-  .ui3-select__multi-value__remove:hover { color: #563866 !important; background: #e6d6f0 !important; }
+  .ui3-select__multi-value { margin: 0 !important; border-radius: 4px !important; background: color-mix(in srgb, var(--ui3-primary) 9%, white) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui3-primary) 18%, transparent); }
+  .ui3-select__multi-value__label { color: color-mix(in srgb, var(--ui3-primary) 80%, black) !important; font-size: var(--text-xs) !important; font-weight: 500; padding: 2px 4px 2px 7px !important; }
+  .ui3-select__multi-value__remove { color: color-mix(in srgb, var(--ui3-primary) 55%, white) !important; border-radius: 0 4px 4px 0 !important; }
+  .ui3-select__multi-value__remove:hover { color: color-mix(in srgb, var(--ui3-primary) 80%, black) !important; background: color-mix(in srgb, var(--ui3-primary) 20%, white) !important; }
   .ui3-select__menu {
     margin-top: 6px !important; border-radius: 8px !important; border: 1px solid #e3e8ef; overflow: hidden;
     box-shadow: 0 12px 32px -8px rgb(15 23 42 / 0.18), 0 2px 6px rgb(15 23 42 / 0.06) !important; animation: ui3-pop 0.12s ease-out;
@@ -411,7 +411,7 @@
   .ui3-select__menu-list { padding: 4px !important; }
   .ui3-select__option { font-size: var(--text-sm) !important; padding: 7px 10px !important; border-radius: 5px; color: #334155 !important; cursor: pointer !important; }
   .ui3-select__option--is-focused { background: #f1f5f9 !important; color: #0f172a !important; }
-  .ui3-select__option--is-selected { background: #f3ebf8 !important; color: #563866 !important; font-weight: 600; }
+  .ui3-select__option--is-selected { background: color-mix(in srgb, var(--ui3-primary) 9%, white) !important; color: color-mix(in srgb, var(--ui3-primary) 80%, black) !important; font-weight: 600; }
   .ui3-select__option--is-selected::after { content: '✓'; float: right; font-weight: 600; }
   .ui3-select__menu-notice { font-size: var(--text-xs) !important; color: #526077 !important; }
   .ui3-select__menu-portal { z-index: 1200 !important; }
@@ -423,7 +423,7 @@
   .ui3-slider__value {
     @apply absolute top-0 rounded-md px-2 py-0.5 text-[length:var(--text-xs)] font-semibold whitespace-nowrap tabular-nums text-white;
     left: calc(8px + (100% - 16px) * var(--p)); transform: translateX(calc(var(--p) * -100%));
-    background: var(--ui3-primary); box-shadow: 0 3px 8px -3px rgb(107 69 128 / 0.6);
+    background: var(--ui3-primary); box-shadow: 0 3px 8px -3px color-mix(in srgb, var(--ui3-primary) 60%, transparent);
   }
   .ui3-slider input[type='range'] {
     @apply m-0 block h-5 w-full cursor-pointer appearance-none bg-transparent;
@@ -441,10 +441,10 @@
   .ui3-slider input[type='range']::-moz-range-thumb {
     @apply size-3 rounded-full border-2 border-solid bg-white; border-color: var(--ui3-primary); box-shadow: 0 1px 3px rgb(15 23 42 / 0.2);
   }
-  .ui3-slider input[type='range']:hover::-webkit-slider-thumb { box-shadow: 0 0 0 5px rgb(107 69 128 / 0.12), 0 1px 3px rgb(15 23 42 / 0.2); }
+  .ui3-slider input[type='range']:hover::-webkit-slider-thumb { box-shadow: 0 0 0 5px color-mix(in srgb, var(--ui3-primary) 12%, transparent), 0 1px 3px rgb(15 23 42 / 0.2); }
   .ui3-slider input[type='range']:focus-visible { outline: none; }
-  .ui3-slider input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgb(107 69 128 / 0.25); }
-  .ui3-slider input[type='range']:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px rgb(107 69 128 / 0.25); }
+  .ui3-slider input[type='range']:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--ui3-primary) 25%, transparent); }
+  .ui3-slider input[type='range']:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--ui3-primary) 25%, transparent); }
   .ui3-slider__row.ui3-field__help { @apply tabular-nums; }
 
   /* Status badges: soft colour with text. Easy to scan in tables. */
@@ -489,7 +489,7 @@
   .ui3-table td[data-kind='number'] { @apply font-medium text-ink; }
   .ui3-table [data-kind='actions'] { @apply w-px text-right; }
   .ui3-table tbody tr { @apply transition-colors; }
-  .ui3-table tr.ui3-table__row-link:hover { background: rgb(107 69 128 / 0.04); }
+  .ui3-table tr.ui3-table__row-link:hover { background: color-mix(in srgb, var(--ui3-primary) 4%, transparent); }
   .ui3-table tbody tr:hover td[data-primary='true'] strong { color: var(--ui3-primary); }
   .ui3-table tbody tr:last-child td { @apply border-b-0; }
   .ui3-table td[data-primary='true'] { @apply font-medium text-ink; }
@@ -537,13 +537,13 @@
   /* Record page: header card, then facts on the left and a summary on the right */
   .ui3-record-head {
     @apply relative flex flex-wrap items-center gap-4 overflow-hidden rounded-xl border border-line bg-white px-6 py-5;
-    background-image: radial-gradient(120% 140% at 100% 0%, rgb(107 69 128 / 0.06), transparent 55%);
+    background-image: radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--ui3-primary) 6%, transparent), transparent 55%);
     box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 2px 6px -2px rgb(15 23 42 / 0.04);
   }
   .ui3-record-head::before { content: ''; @apply absolute inset-y-0 left-0 w-[3px]; background: var(--ui3-primary); }
   .ui3-record-head__icon {
     @apply grid size-9 shrink-0 place-items-center rounded-lg text-brand;
-    background: linear-gradient(145deg, #f3ebf8, #e6d6f0); box-shadow: inset 0 0 0 1px rgb(107 69 128 / 0.14);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--ui3-primary) 9%, white), color-mix(in srgb, var(--ui3-primary) 20%, white)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui3-primary) 14%, transparent);
   }
   .ui3-record-head__text { @apply grid min-w-0 flex-1 gap-0.5; }
   .ui3-record-head__kind { @apply text-[length:var(--text-xs)] font-semibold uppercase tracking-[0.08em] text-muted; }
@@ -593,7 +593,7 @@
   .ui3-confirm { @apply flex items-start gap-4 px-6 pt-6 pb-5; }
   .ui3-confirm__icon { @apply grid size-10 shrink-0 place-items-center rounded-xl; }
   .ui3-confirm--danger .ui3-confirm__icon { @apply bg-red-50 text-red-600; box-shadow: inset 0 0 0 1px rgb(220 38 38 / 0.16), 0 0 0 4px rgb(254 242 242 / 0.6); }
-  .ui3-confirm--primary .ui3-confirm__icon { @apply text-brand; background: linear-gradient(145deg, #f3ebf8, #e6d6f0); box-shadow: inset 0 0 0 1px rgb(107 69 128 / 0.16), 0 0 0 4px rgb(243 235 248 / 0.6); }
+  .ui3-confirm--primary .ui3-confirm__icon { @apply text-brand; background: linear-gradient(145deg, color-mix(in srgb, var(--ui3-primary) 9%, white), color-mix(in srgb, var(--ui3-primary) 20%, white)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui3-primary) 16%, transparent), 0 0 0 4px rgb(243 235 248 / 0.6); }
   .ui3-confirm__text { @apply grid min-w-0 gap-1.5 pt-0.5; }
   .ui3-confirm__text h2 { @apply text-[length:var(--text-base)] leading-[1.45] font-semibold text-ink; }
   .ui3-confirm__text p { @apply text-[length:var(--text-sm)] leading-[1.45] text-muted; }
@@ -640,7 +640,7 @@
   .ui3-auth__brand {
     @apply relative flex flex-col justify-between gap-10 overflow-hidden p-12 text-white;
     background:
-      radial-gradient(70% 50% at 0% 100%, rgb(107 69 128 / 0.35), transparent 70%),
+      radial-gradient(70% 50% at 0% 100%, color-mix(in srgb, var(--ui3-primary) 35%, transparent), transparent 70%),
       radial-gradient(60% 40% at 100% 0%, rgb(56 189 248 / 0.12), transparent 70%),
       #0b1324;
   }
@@ -668,14 +668,14 @@
   .ui3-auth__features strong { @apply block text-[length:var(--text-sm)] font-semibold text-white; }
   .ui3-auth__tile {
     @apply grid size-9 shrink-0 place-items-center rounded-lg border border-white/10 text-sky-300;
-    background: linear-gradient(145deg, rgb(107 69 128 / 0.45), rgb(107 69 128 / 0.15));
+    background: linear-gradient(145deg, color-mix(in srgb, var(--ui3-primary) 45%, transparent), color-mix(in srgb, var(--ui3-primary) 15%, transparent));
   }
   .ui3-auth__foot { @apply flex items-center justify-between gap-4 border-t border-white/10 pt-5 text-xs text-slate-500; }
   .ui3-auth__foot span { @apply inline-flex items-center gap-1.5; }
   .ui3-auth__dots { @apply hidden; }
   .ui3-auth__panel {
     @apply grid place-items-center bg-page px-8 py-10;
-    background-image: radial-gradient(60% 50% at 50% 0%, rgb(107 69 128 / 0.06), transparent 70%);
+    background-image: radial-gradient(60% 50% at 50% 0%, color-mix(in srgb, var(--ui3-primary) 6%, transparent), transparent 70%);
   }
   .ui3-auth__form {
     @apply grid w-[min(420px,100%)] gap-5 rounded-2xl border border-line bg-white p-9;
@@ -769,10 +769,10 @@
   .react-datepicker__day { @apply m-0.5 w-8 rounded-md leading-[1.35] text-body tabular-nums transition-colors; }
   .react-datepicker__day:hover { @apply rounded-md bg-sunken text-ink; }
   .react-datepicker__day--outside-month { @apply text-slate-300; }
-  .react-datepicker__day--today { @apply font-semibold text-brand; box-shadow: inset 0 0 0 1px rgb(107 69 128 / 0.35); }
+  .react-datepicker__day--today { @apply font-semibold text-brand; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui3-primary) 35%, transparent); }
   .react-datepicker__day--keyboard-selected { @apply bg-sunken text-ink; }
   .react-datepicker__day--selected, .react-datepicker__day--selected:hover {
-    @apply font-semibold text-white; background: var(--ui3-primary) !important; box-shadow: 0 3px 8px -3px rgb(107 69 128 / 0.6);
+    @apply font-semibold text-white; background: var(--ui3-primary) !important; box-shadow: 0 3px 8px -3px color-mix(in srgb, var(--ui3-primary) 60%, transparent);
   }
   .react-datepicker__day--disabled { @apply cursor-not-allowed text-slate-300 hover:bg-transparent; }
   .react-datepicker__time-container { @apply w-[92px] border-l border-line; }
@@ -1052,16 +1052,16 @@
 .ui3-chat__msg:hover .ui3-chat__more, .ui3-chat__more:focus-visible { @apply grid; }
 @media (max-width: 1023px) { .ui3-chat__more { @apply grid; } }
 .ui3-chatpane__composer { @apply relative grid gap-2 border-t border-line bg-white px-4 py-3; }
-.ui3-chat__bar { @apply flex items-center justify-between gap-3 rounded-lg bg-[#f1ecf6] px-3 py-1.5 text-[length:var(--text-compact)]; }
+.ui3-chat__bar { @apply flex items-center justify-between gap-3 rounded-lg bg-brand-soft px-3 py-1.5 text-[length:var(--text-compact)]; }
 .ui3-chat__bar span { @apply truncate; }
 .ui3-chat__chips { @apply m-0 flex list-none flex-wrap gap-2 p-0; }
 .ui3-chat__chips li { @apply inline-flex items-center gap-2 rounded-lg border border-line px-2.5 py-1 text-[length:var(--text-xs)]; }
-.ui3-chatpane__drop { @apply pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-xl border-2 border-dashed text-[length:var(--text-sm)] font-semibold; color: var(--ui3-primary); background: rgb(107 69 128 / 0.08); border-color: var(--ui3-primary); }
+.ui3-chatpane__drop { @apply pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-xl border-2 border-dashed text-[length:var(--text-sm)] font-semibold; color: var(--ui3-primary); background: color-mix(in srgb, var(--ui3-primary) 8%, transparent); border-color: var(--ui3-primary); }
 .ui3-ctx__backdrop { @apply fixed inset-0 z-40; }
 .ui3-ctx { @apply fixed z-50 grid min-w-[160px] gap-0.5 rounded-lg border border-line bg-white p-1 shadow-lg; }
 .ui3-ctx button { @apply flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[length:var(--text-sm)] text-ink hover:bg-line/50; }
 .ui3-chat__note { @apply m-0 text-[length:var(--text-xs)] text-muted; }
-.ui3-chat__notice { @apply mx-3 mb-3 grid gap-2 rounded-lg border border-line bg-[#f1ecf6] p-3 text-[length:var(--text-compact)]; }
+.ui3-chat__notice { @apply mx-3 mb-3 grid gap-2 rounded-lg border border-line bg-brand-soft p-3 text-[length:var(--text-compact)]; }
 .ui3-chat__notice p { @apply m-0 flex items-center gap-1.5 text-ink; }
 .ui3-chat__quick { @apply flex flex-wrap gap-1.5; }
 .ui3-chat__unread { @apply font-bold; }
@@ -1111,13 +1111,13 @@
 .ui3-login {
   @apply grid min-h-dvh place-items-center gap-5 px-4 py-10;
   background:
-    radial-gradient(900px 500px at 15% -10%, rgb(107 69 128 / 0.18), transparent 60%),
-    radial-gradient(700px 480px at 110% 110%, rgb(168 139 192 / 0.22), transparent 60%),
-    #f6f4fa;
+    radial-gradient(900px 500px at 15% -10%, color-mix(in srgb, var(--ui3-primary) 18%, transparent), transparent 60%),
+    radial-gradient(700px 480px at 110% 110%, color-mix(in srgb, var(--ui3-primary) 14%, transparent), transparent 60%),
+    color-mix(in srgb, var(--ui3-primary) 4%, white);
 }
-.ui3-login__card { @apply grid w-[min(420px,100%)] gap-6 rounded-2xl border border-line bg-white px-8 py-9; box-shadow: 0 30px 60px -30px rgb(107 69 128 / 0.35), 0 1px 2px rgb(15 23 42 / 0.05); }
+.ui3-login__card { @apply grid w-[min(420px,100%)] gap-6 rounded-2xl border border-line bg-white px-8 py-9; box-shadow: 0 30px 60px -30px color-mix(in srgb, var(--ui3-primary) 35%, transparent), 0 1px 2px rgb(15 23 42 / 0.05); }
 .ui3-login__brand { @apply grid justify-items-center gap-2 text-center; }
-.ui3-login__mark { @apply grid size-14 place-items-center rounded-2xl text-white; background: linear-gradient(145deg, var(--ui3-primary), #4a2f5c); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 10px 24px -8px rgb(107 69 128 / 0.6); }
+.ui3-login__mark { @apply grid size-14 place-items-center rounded-2xl text-white; background: linear-gradient(145deg, var(--ui3-primary), color-mix(in srgb, var(--ui3-primary) 65%, black)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 10px 24px -8px color-mix(in srgb, var(--ui3-primary) 60%, transparent); }
 .ui3-login__name { @apply text-[length:var(--text-title)] font-semibold text-ink; }
 .ui3-login__tag { @apply text-[length:var(--text-sm)] text-muted; }
 .ui3-login__head h1 { @apply text-[length:var(--text-title)] leading-[1.35] font-semibold text-ink; }

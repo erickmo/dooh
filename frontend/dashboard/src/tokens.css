@@ -1,11 +1,11 @@
 /* Colour and size tokens for the bespoke drawings (styles/*.css: group slides, banners, flow, templates).
    Values copied from the old client stylesheet, so those drawings look the same. Page chrome uses the UI3 kit. */
 :root {
-  --brand: #9060a8;
-  --brand-dark: #654077;
-  --brand-mid: #a881bb;
-  --brand-light: #d4b5e3;
-  --brand-soft: #f4eef6;
+  --brand: #5f1fd1;
+  --brand-dark: #4a16a8;
+  --brand-mid: #9a6bf2;
+  --brand-light: #c9b2f7;
+  --brand-soft: #f3eefd;
   --page: #f3f4f3;
   --surface: #ffffff;
   --ink: #161a18;

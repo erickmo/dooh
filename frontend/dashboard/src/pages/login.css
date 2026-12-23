@@ -12,7 +12,7 @@
   gap: 40px;
   padding: 48px;
   color: #fff;
-  background: linear-gradient(160deg, #3f2a52 0%, #654077 35%, #9060a8 70%, #a881bb 100%);
+  background: linear-gradient(160deg, #2c0d66 0%, #4a16a8 35%, #5f1fd1 70%, #7a3fe0 100%);
 }
 
 .login-kicker {
@@ -64,7 +64,7 @@
   padding: 0 22px;
   border-radius: 10px;
   background: #fff;
-  color: #4a2f5c;
+  color: #4a16a8;
   font-size: var(--text-base);
   font-weight: 700;
   text-decoration: none;
