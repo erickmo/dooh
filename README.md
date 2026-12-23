@@ -46,7 +46,7 @@ Optional settings: `LISTEN_ADDR` (default `:8080`), `CACHE_TTL` (default `5m`). 
 
 - Each client has one sign-in: an email and a password. Developers create clients and set their passwords. There is no public sign-up.
 - Passwords are stored scrambled. Ten wrong tries in ten minutes from one address blocks that address for the ten minutes.
-- A client can change its own password on the Password page, by typing the current one first.
+- A client changes its own password in the dashboard, and a developer changes theirs in the console: account menu, Change password. The current password comes first. Other devices are signed out.
 - A turned-off client cannot sign in. Its screens show the waiting message.
 - When `CONSOLE_HOST` is set, the console address only lets developers in, and every other address only lets clients in. A sign-in from the wrong address is refused, with a message that says which address to use. With `CONSOLE_HOST` empty, this check is off.
 

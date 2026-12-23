@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Check, CircleCheck, Eye, EyeOff, KeyRound } from 'lucide-react'
 import { api, errorText } from '../api'
+import { setToken } from '../auth'
 import { Button, Dialog, FormField, Icon, TextInput } from '../kit'
 import { t } from '../i18n'
 
@@ -37,7 +38,9 @@ export default function PasswordDialog({ onClose }: { onClose: () => void }) {
     setBusy(true)
     setErrors({})
     try {
-      await api('POST', '/account/password', { current, password })
+      // the change ends every older sign-in; the new token keeps this device signed in
+      const { token } = await api<{ token: string }>('POST', '/account/password', { current, password })
+      setToken(token)
       setDone(true)
     } catch (err) {
       setErrors({ form: errorText(err) })

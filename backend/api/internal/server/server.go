@@ -216,6 +216,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/password/forgot", s.forgotPassword)
 	mux.HandleFunc("POST /api/password/reset", s.resetPassword)
 	mux.HandleFunc("POST /api/account/password", s.client(s.changePassword))
+	mux.HandleFunc("POST /api/console/account/password", s.developer(s.changePassword))
 
 	// public API guide: no data, no secrets
 	mux.HandleFunc("GET /docs/api", s.apiDocs)
@@ -581,7 +582,8 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"token": token, "expires_at": exp, "role": u.Role, "client_role": u.ClientRole})
 }
 
-// changePassword lets a signed-in client set a new password. The current password must be right first.
+// changePassword lets a signed-in user, client or developer, set a new password. The current password must be right first.
+// Every older sign-in stops working; the answer carries a new token, so only this device stays signed in.
 func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Current  string `json:"current"`
@@ -612,7 +614,8 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	token, exp := s.tokens.Issue(u.ID)
+	writeJSON(w, http.StatusOK, map[string]any{"token": token, "expires_at": exp})
 }
 
 func (s *Server) listTemplates(w http.ResponseWriter, r *http.Request) {

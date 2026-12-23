@@ -115,7 +115,7 @@ The app becomes a service for many clients. Each client manages its own screen g
 1. Developers create client accounts. No public sign-up.
 2. One login per client for now. More users per client come later.
 3. No billing and no limit on screens.
-4. The developer sets a client's password. Clients can also change their own password, after typing the current one.
+4. The developer sets a client's password. Clients can also change their own password, after typing the current one (`POST /api/account/password`), and so can a developer in the console (`POST /api/console/account/password`). The change ends every older sign-in; the answer carries a new token for this device.
 5. Existing test data moves to a first client named "Test client".
 6. The console and the client dashboard each get their own subdomain. Both use the ui1 design. Names: `tampilno-console.vernon.id` and `tampilno-dashboard.vernon.id`.
 

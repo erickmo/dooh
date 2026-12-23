@@ -44,6 +44,7 @@ const dict: Record<string, string> = {
   'Cancel': 'Batal',
   'Cannot reach the server. Check the connection and try again.': 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.',
   'Change password': 'Ubah kata sandi',
+  'Your current password is not right.': 'Kata sandi saat ini tidak benar.',
   'Choose one for each screen that does not use group settings.': 'Pilih satu untuk setiap layar yang tidak memakai pengaturan grup.',
   'Choose what each screen shows and add its promos.': 'Pilih apa yang tampil di setiap layar dan tambah promonya.',
   'Company name': 'Nama perusahaan',

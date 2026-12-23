@@ -514,14 +514,57 @@ func TestClientChangesOwnPassword(t *testing.T) {
 	if code, _ := call(t, ts, "POST", "/api/account/password", tok, map[string]string{"current": "old-password-1", "password": "short"}); code != 422 {
 		t.Fatalf("short new password: status %d, want 422", code)
 	}
-	if code, _ := call(t, ts, "POST", "/api/account/password", tok, map[string]string{"current": "old-password-1", "password": "new-password-1"}); code != 204 {
-		t.Fatalf("change password: status %d, want 204", code)
+	if code, _ := call(t, ts, "POST", "/api/account/password", tok, map[string]string{"current": "old-password-1", "password": "new-password-1"}); code != 200 {
+		t.Fatalf("change password: status %d, want 200", code)
 	}
 	if code, _ := call(t, ts, "POST", "/api/login", "", map[string]string{"email": email, "password": "old-password-1"}); code != 401 {
 		t.Fatalf("old password after change: status %d, want 401", code)
 	}
 	if code, _ := call(t, ts, "POST", "/api/login", "", map[string]string{"email": email, "password": "new-password-1"}); code != 200 {
 		t.Fatalf("new password after change: status %d, want 200", code)
+	}
+}
+
+// A developer changes the console password. This device stays signed in, an older sign-in stops, and the two routes do not mix.
+func TestDeveloperChangesOwnPassword(t *testing.T) {
+	env := newTestServer(t, false)
+	email := uniqEmail("devpw")
+	old := developerToken(t, env, email)
+	path := "/api/console/account/password"
+	time.Sleep(5 * time.Millisecond)
+
+	for _, c := range []struct {
+		name, path, token, current, password string
+		want                                 int
+	}{
+		{"no sign-in", path, "", "correct-horse", "new-password-1", 401},
+		{"client route", "/api/account/password", old, "correct-horse", "new-password-1", 403},
+		{"wrong current password", path, old, "wrong-one", "new-password-1", 422},
+		{"short new password", path, old, "correct-horse", "short", 422},
+	} {
+		if code, _ := call(t, env.ts, "POST", c.path, c.token, map[string]string{"current": c.current, "password": c.password}); code != c.want {
+			t.Errorf("%s: status %d, want %d", c.name, code, c.want)
+		}
+	}
+	client, _ := clientToken(t, env, "Password client", uniqEmail("pwclient"))
+	if code, _ := call(t, env.ts, "POST", path, client, map[string]string{"current": "correct-horse", "password": "new-password-1"}); code != 403 {
+		t.Errorf("a client on the console route: status %d, want 403", code)
+	}
+
+	code, out := call(t, env.ts, "POST", path, old, map[string]string{"current": "correct-horse", "password": "new-password-1"})
+	fresh, _ := out["token"].(string)
+	if code != 200 || fresh == "" {
+		t.Fatalf("change password: status %d, token %q", code, fresh)
+	}
+	if code, _ := call(t, env.ts, "GET", "/api/console/clients", fresh, nil); code != 200 {
+		t.Errorf("this device after the change: status %d, want 200", code)
+	}
+	if code, _ := call(t, env.ts, "GET", "/api/console/clients", old, nil); code != 401 {
+		t.Errorf("an older sign-in after the change: status %d, want 401", code)
+	}
+	st, err := env.st.UserByEmail(context.Background(), email)
+	if err != nil || !auth.CheckPassword("new-password-1", st.PasswordHash) || auth.CheckPassword("correct-horse", st.PasswordHash) {
+		t.Errorf("the new password was not saved: %v", err)
 	}
 }
 

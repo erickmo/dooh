@@ -407,8 +407,8 @@ func TestPasswordChangeSignsOutOldSession(t *testing.T) {
 	}
 	oldToken := tokenFor(t, env.st, env.tk, "session@test.test")
 	time.Sleep(5 * time.Millisecond)
-	if code, _ := call(t, env.ts, "POST", "/api/account/password", oldToken, map[string]string{"current": "old-password-1", "password": "new-password-2"}); code != http.StatusNoContent {
-		t.Fatalf("change password: status %d, want 204", code)
+	if code, _ := call(t, env.ts, "POST", "/api/account/password", oldToken, map[string]string{"current": "old-password-1", "password": "new-password-2"}); code != http.StatusOK {
+		t.Fatalf("change password: status %d, want 200", code)
 	}
 	if code, _ := call(t, env.ts, "GET", "/api/admin/time-zone", oldToken, nil); code != http.StatusUnauthorized {
 		t.Fatalf("old session after password change: status %d, want 401", code)
