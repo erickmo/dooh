@@ -9,7 +9,7 @@ export const appConfig: AppConfig = {
     background: '#f4f6f9',
     surface: '#ffffff',
     text: '#0f172a',
-    muted: '#64748b',
+    muted: '#526077',
     border: '#e3e8ef',
     radius: '8px',
     sidebar: '#ffffff',
@@ -18,6 +18,7 @@ export const appConfig: AppConfig = {
   },
   sizes: {
     text: 11,
+    weight: 400,
     control: 32,
     controlSmall: 28,
     topbar: 48,

@@ -24,9 +24,10 @@ export interface AppConfig {
     sidebarText: string;
     sidebarActive: string;
   };
-  // In px. Every shared component reads these, so one change here shows on every page.
+  // In px, except weight. Every shared component reads these, so one change here shows on every page.
   sizes: {
     text: number; // normal text; all other text sizes are a share of it (kit/styles.css)
+    weight: number; // thickness of normal text: 300 thin, 400 regular. Titles and labels are 500 or 600
     control: number; // buttons, inputs, selects (40 on phones)
     controlSmall: number; // small buttons, the top bar's buttons and search, the pager
     topbar: number; // top bar, and the logo row beside it

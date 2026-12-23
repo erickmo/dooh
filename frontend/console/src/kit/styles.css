@@ -17,7 +17,7 @@
   --color-page: #f4f6f9;
   --color-ink: #0f172a;
   --color-body: #334155;
-  --color-muted: #64748b;
+  --color-muted: #526077;
   --color-line: #e3e8ef;
   --color-brand: #6b4580;
   --color-brand-soft: #f3ebf8;
@@ -31,7 +31,7 @@
   --ui3-bg: #f4f6f9;
   --ui3-surface: #ffffff;
   --ui3-text: #0f172a;
-  --ui3-muted: #64748b;
+  --ui3-muted: #526077;
   --ui3-border: #e3e8ef;
   --ui3-radius: 8px;
   --ui3-danger: #dc2626;
@@ -40,7 +40,7 @@
   --ui3-sidebar-active: #6b4580;
   --ui3-sidebar: 240px;
   /* Sizes come from config/app.config.ts (sizes). kit/theme.ts sets them before the first draw:
-     --ui3-fs (normal text), --ui3-control-h and --ui3-control-h-sm (buttons and inputs, default and small), --ui3-topbar-h,
+     --ui3-fs (normal text) and --ui3-weight (its thickness), --ui3-control-h and --ui3-control-h-sm (buttons and inputs, default and small), --ui3-topbar-h,
      --ui3-logo-h, --ui3-row-h and --ui3-head-h (table rows). No rule holds its own copy of these numbers. */
   /* Pager buttons and its rows box: small on desktop, full height on phones (easier to tap). */
   --ui3-pager-h: var(--ui3-control-h-sm);
@@ -55,7 +55,7 @@
     font-family: var(--font-sans);
     font-size: var(--text-sm);
     line-height: 1.5;
-    font-weight: 300;
+    font-weight: var(--ui3-weight);
   }
   h1, h2, h3 { @apply m-0 tracking-tight; }
   strong, b { font-weight: 600; }
@@ -213,7 +213,7 @@
   .ui3-nav__group { @apply grid gap-1; }
   /* A group name is a button that folds its group. "all: unset" removes the button look, so the focus ring is added back. */
   .ui3-nav__label {
-    all: unset; @apply box-border flex h-7 w-full cursor-pointer items-center justify-between rounded-md px-2.5 text-[length:var(--text-xs)] font-semibold uppercase tracking-[0.08em] text-slate-400;
+    all: unset; @apply box-border flex h-7 w-full cursor-pointer items-center justify-between rounded-md px-2.5 text-[length:var(--text-xs)] font-semibold uppercase tracking-[0.08em] text-muted;
   }
   .ui3-nav__label:hover { @apply bg-sunken text-ink; }
   .ui3-nav__label:focus-visible { outline: 2px solid var(--ui3-primary); outline-offset: -2px; }
@@ -390,7 +390,7 @@
   .ui3-select__input-container { padding: 0 !important; }
   .ui3-select__dropdown-indicator svg, .ui3-select__clear-indicator svg { width: 14px; height: 14px; }
   .ui3-select__input-container, .ui3-select__single-value { font-size: var(--text-sm) !important; color: #0f172a !important; margin: 0 !important; }
-  .ui3-select__placeholder { font-size: var(--text-sm) !important; color: rgb(100 116 139 / 0.7) !important; margin: 0 !important; }
+  .ui3-select__placeholder { font-size: var(--text-sm) !important; color: rgb(82 96 119 / 0.7) !important; margin: 0 !important; }
   .ui3-select__indicator-separator { display: none; }
   .ui3-select__indicators { padding-right: 4px; }
   .ui3-select__dropdown-indicator, .ui3-select__clear-indicator { padding: 4px !important; color: #94a3b8 !important; border-radius: 4px; }
@@ -412,7 +412,7 @@
   .ui3-select__option--is-focused { background: #f1f5f9 !important; color: #0f172a !important; }
   .ui3-select__option--is-selected { background: #f3ebf8 !important; color: #563866 !important; font-weight: 600; }
   .ui3-select__option--is-selected::after { content: '✓'; float: right; font-weight: 600; }
-  .ui3-select__menu-notice { font-size: var(--text-xs) !important; color: #64748b !important; }
+  .ui3-select__menu-notice { font-size: var(--text-xs) !important; color: #526077 !important; }
   .ui3-select__menu-portal { z-index: 1200 !important; }
 
   /* Range slider: filled blue track, value bubble that follows the thumb, min and max under it */
@@ -1027,7 +1027,7 @@
 
 /* Docked pane: the left pane of a split view. DockedMenu draws the rows. Light, the same in both apps. */
 .ui3-docked__head { border-bottom: 1px solid #e3e8ef; padding: 16px 20px; font-size: var(--text-sm); font-weight: 600; color: #0f172a; }
-.ui3-docked__empty { padding: 12px 20px; font-size: var(--text-sm); color: #64748b; }
+.ui3-docked__empty { padding: 12px 20px; font-size: var(--text-sm); color: #526077; }
 .ui3-divlist__meta { @apply shrink-0 text-xs tabular-nums text-muted; }
 .ui3-chatpane { @apply relative flex min-h-0 w-full flex-1 flex-col; }
 .ui3-chatpane__head { @apply border-b border-line bg-white px-5 py-3; }

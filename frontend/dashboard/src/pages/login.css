@@ -143,7 +143,7 @@
   padding-top: 18px;
   border-top: 1px solid #e2e8f0;
   font-size: var(--text-sm);
-  color: #64748b;
+  color: var(--ui3-muted);
 }
 
 .login-new .ui3-btn {
@@ -154,7 +154,7 @@
 .login-help {
   margin-top: 16px;
   font-size: var(--text-sm);
-  color: #64748b;
+  color: var(--ui3-muted);
 }
 
 @media (max-width: 899px) {
