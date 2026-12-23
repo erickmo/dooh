@@ -53,7 +53,7 @@ function ClientSections({ id, name, active }: { id: string; name: string; active
         {name.trim().charAt(0).toUpperCase() || '?'}
       </span>
       <div className="grid min-w-0 gap-1">
-        <h2 className="text-[20px] leading-7">{name}</h2>
+        <h2 className="text-base">{name}</h2>
         {active !== undefined && <StatusBadge label={active ? 'On' : 'Turned off'} tone={active ? 'success' : 'danger'} />}
       </div>
     </div>

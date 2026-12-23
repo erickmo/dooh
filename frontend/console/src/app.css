@@ -19,7 +19,7 @@
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 8px 20px;
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .kv dt {
@@ -44,7 +44,7 @@
 /* Result lines: a saved or passed check, and a warning box above a page. */
 .test-ok {
   color: #15803d;
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .warn-box {
@@ -53,7 +53,7 @@
   border-radius: var(--ui3-radius);
   background: #fffbeb;
   color: #92400e;
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 /* Clients list: the open arrow is quiet, and turns brand colour with the name on hover. */
@@ -83,13 +83,11 @@
 .narrow-page > .ui3-card,
 .narrow-page > .warn-box { max-width: 720px; width: 100%; box-sizing: border-box; }
 
-/* Clients list and pricing: a focus ring on a table row stays inside the row; subtitle lines are kept short. */
+/* Clients list and pricing: a focus ring on a table row stays inside the row. */
 .clients-page .ui3-table__row-link:focus-visible { outline-offset: -2px; }
 @media (max-width: 719px) {
   .clients-page .ui3-table__row-link:focus-visible { border-radius: 12px; }
 }
-.clients-page .ui3-page-head p,
-.pricing-page .ui3-page-head p { max-width: 70ch; }
 /* Dashboard on a phone: number cards two per row; the last card (Screens) takes the full row so no gap is left. */
 @media (max-width: 639px) {
   .dash-stats { gap: 12px; }

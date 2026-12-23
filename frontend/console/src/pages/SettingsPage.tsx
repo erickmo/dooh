@@ -36,7 +36,7 @@ export default function SettingsPage() {
   // The left pane is the shared DockedMenu, the same as the client page, so both panes look alike.
   const head = (
     <div className="grid min-w-0 gap-1">
-      <h2 className="text-[20px] leading-7">Settings</h2>
+      <h2 className="text-base">Settings</h2>
     </div>
   );
   const row = (s: { key: string; label: string }) => ({ key: s.key, label: s.label, active: s.key === current.key, onSelect: () => pick(s.key) });

@@ -30,7 +30,7 @@ export default function GroupsPage() {
     <div className="grid gap-3">
       <div className="flex items-center justify-between gap-3">
         <div className="grid min-w-0 gap-1">
-          <h2 className="text-[20px] leading-7">{t('Screen groups')}</h2>
+          <h2 className="text-base">{t('Screen groups')}</h2>
           {groups.data && <span className="ui3-muted text-sm">{count(groups.data.length, 'group', 'groups')}</span>}
         </div>
         <Button onClick={() => open('new-group')}>
