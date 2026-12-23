@@ -61,6 +61,7 @@ function SummaryReport() {
             <DetailList
               look="rows"
               items={[
+                { label: 'Paying clients', value: 'Clients who paid you real money and have a paid screen or storage now. Income a month is what those cost.' },
                 { label: 'Money in', value: 'What clients paid you. Gifts and test payments do not count.' },
                 { label: 'Earned', value: 'What clients spent from their wallets on screens and storage, less refunds.' },
                 { label: 'Still in the wallets', value: `${rupiah(now.wallet_owed)}. You owe this to clients until they spend it.` },

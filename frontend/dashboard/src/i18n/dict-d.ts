@@ -31,6 +31,9 @@ const dict: Record<string, string> = {
   'Buy months': 'Beli bulan',
   'Pay for screens': 'Bayar layar',
   'Online payment is not set up yet. Ask your provider.': 'Pembayaran online belum disiapkan. Hubungi penyedia Anda.',
+  'Payment needs a check': 'Pembayaran perlu dicek',
+  'We got your payment, but the amount does not match the order. Do not pay again. Ask your provider to check it, and give this order number: {order}.':
+    'Pembayaran Anda sudah masuk, tetapi jumlahnya tidak sesuai dengan pesanan. Jangan bayar lagi. Minta penyedia Anda mengeceknya, dan berikan nomor pesanan ini: {order}.',
   'Pay from wallet': 'Bayar dari dompet',
   'Pick how many months. Then pay with a QR code.': 'Pilih jumlah bulan. Lalu bayar dengan kode QR.',
   'Scan this code with any app that supports QRIS. Your screens turn on when the payment comes through.': 'Pindai kode ini dengan aplikasi apa pun yang mendukung QRIS. Layar Anda menyala setelah pembayaran masuk.',

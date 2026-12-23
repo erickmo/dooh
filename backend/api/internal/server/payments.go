@@ -54,9 +54,8 @@ func viewOf(p store.Payment) paymentView {
 			v.QRImage = qrImage(p.QRString)
 		}
 	case store.PaymentReview:
-		// the dialog shows a set-aside order as failed; a person looks at it
-		v.Status = store.PaymentFailed
-		v.Note = "The paid amount did not match the order. Nothing was added to your wallet. Ask your provider."
+		// the money did arrive, so the dialog must not look like a failed payment or offer to pay again
+		v.Note = "" // the saved note is for the developer
 	}
 	return v
 }

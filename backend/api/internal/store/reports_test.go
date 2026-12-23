@@ -205,3 +205,41 @@ func TestRupiah(t *testing.T) {
 		}
 	}
 }
+
+// A client that only ever used gifts or test payments is not a paying client, whatever screens it has on.
+func TestOnlyRealMoneyMakesAPayingClient(t *testing.T) {
+	d := statsOf([]*ClientReport{
+		{Screens: 3, Paid: 2, MonthlySpend: 100000, CashIn: 100000, Balance: 5},
+		{Screens: 3, Paid: 2, MonthlySpend: 100000, Balance: 7}, // paid with a test payment
+		{Screens: 1, CashIn: 50000},                             // paid once, has nothing paid now
+	})
+	if d.PayingClients != 1 || d.PaidScreens != 2 || d.RunRate != 100000 || d.WalletOwed != 12 || d.Screens != 7 {
+		t.Fatalf("numbers = %+v", d)
+	}
+	r := stepsOf([]*ClientReport{{SelfSigned: true, Bought: true, CreatedAt: time.Now()}})
+	if r.Total.Bought != 0 || r.Sources[0].Bought != 0 {
+		t.Fatalf("a test purchase counts as bought: %+v", r)
+	}
+}
+
+// A later test order must not hide a real order that went wrong.
+func TestATestOrderDoesNotHideAFailedOrder(t *testing.T) {
+	s := openTest(t)
+	ctx := context.Background()
+	id, err := s.CreateClient(ctx, "Failed order", uniq("fail")+"@example.com", "hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := func(status string, sandbox bool) {
+		exec(t, s, `INSERT INTO payments (client_id, order_id, amount, months, status, sandbox) VALUES (?, ?, 50000, 1, ?, ?)`, id, uniq("DOOH"), status, sandbox)
+	}
+	add(PaymentFailed, false)
+	add(PaymentDone, true)
+	if r := reasonsOf(t, s, id); r[CallStuckPayment] == "" {
+		t.Fatalf("the failed order is not on the call list: %v", r)
+	}
+	add(PaymentDone, false) // paid for real
+	if r := reasonsOf(t, s, id); r[CallStuckPayment] != "" {
+		t.Fatalf("still on the call list after paying: %v", r)
+	}
+}

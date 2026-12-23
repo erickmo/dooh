@@ -227,12 +227,12 @@ func TestWrongAmountIsSetAsideNotCredited(t *testing.T) {
 	site.setGross(49999)
 	site.setStatus("settlement")
 	code, out = call(t, env.ts, "GET", path, client, nil)
-	if code != http.StatusOK || out["status"] != "failed" || out["note"] == "" {
-		t.Fatalf("wrong amount: status %d, %v; want failed with a note", code, out)
+	if code != http.StatusOK || out["status"] != "review" {
+		t.Fatalf("wrong amount: status %d, %v; want review, so the client is not told to pay again", code, out)
 	}
 	// a look after that still credits nothing
-	if code, out := call(t, env.ts, "GET", path, client, nil); code != http.StatusOK || out["status"] != "failed" {
-		t.Fatalf("second look: status %d, %v; want failed", code, out)
+	if code, out := call(t, env.ts, "GET", path, client, nil); code != http.StatusOK || out["status"] != "review" {
+		t.Fatalf("second look: status %d, %v; want review", code, out)
 	}
 	if code, out := call(t, env.ts, "GET", "/api/admin/billing", client, nil); code != http.StatusOK || out["balance"] != float64(0) {
 		t.Fatalf("billing after wrong amount: status %d, %v; want balance 0", code, out)

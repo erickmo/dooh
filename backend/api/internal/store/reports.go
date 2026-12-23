@@ -245,14 +245,18 @@ type DayStats struct {
 	Day           string `json:"day"`
 	Clients       int    `json:"clients"`
 	LiveClients   int    `json:"live_clients"`   // a screen seen in the last 7 days
-	PayingClients int    `json:"paying_clients"` // a screen inside a paid month
+	PayingClients int    `json:"paying_clients"` // see paying
 	Screens       int    `json:"screens"`
 	PaidScreens   int    `json:"paid_screens"`
 	SeenScreens   int    `json:"seen_screens"` // seen in the last 24 hours
-	RunRate       int64  `json:"run_rate"`     // what the paid screens and storage packs cost a month
+	RunRate       int64  `json:"run_rate"`     // what the paying clients' screens and storage packs cost a month
 	WalletOwed    int64  `json:"wallet_owed"`
 	StorageBytes  int64  `json:"storage_bytes"`
 }
+
+// paying reports whether the client pays us: something it has now is paid by the month, and it once paid real money.
+// Screens bought only with gifts or test payments bring nothing in, so they do not count.
+func (c *ClientReport) paying() bool { return c.MonthlySpend > 0 && c.CashIn > 0 }
 
 func statsOf(list []*ClientReport) DayStats {
 	var d DayStats
@@ -261,13 +265,13 @@ func statsOf(list []*ClientReport) DayStats {
 		if c.Seen7d > 0 {
 			d.LiveClients++
 		}
-		if c.Paid > 0 {
+		if c.paying() {
 			d.PayingClients++
+			d.PaidScreens += c.Paid
+			d.RunRate += c.MonthlySpend
 		}
 		d.Screens += c.Screens
-		d.PaidScreens += c.Paid
 		d.SeenScreens += c.Seen24h
-		d.RunRate += c.MonthlySpend
 		d.WalletOwed += c.Balance
 		d.StorageBytes += c.StorageBytes
 	}
@@ -473,7 +477,7 @@ func stepsOf(list []*ClientReport) StepsReport {
 				n       *int
 			}{
 				{c.Verified, &st.Verified}, {c.Contents > 0, &st.Content}, {c.Screens > 0, &st.Screen},
-				{c.LastSeenAt != nil, &st.Seen}, {c.CashIn > 0, &st.ToppedUp}, {c.Bought, &st.Bought},
+				{c.LastSeenAt != nil, &st.Seen}, {c.CashIn > 0, &st.ToppedUp}, {c.Bought && c.CashIn > 0, &st.Bought},
 			} {
 				if step.reached {
 					*step.n++
@@ -483,7 +487,7 @@ func stepsOf(list []*ClientReport) StepsReport {
 		if c.LastSeenAt != nil {
 			from.Seen++
 		}
-		if c.Bought {
+		if c.Bought && c.CashIn > 0 {
 			from.Bought++
 		}
 	}
@@ -662,7 +666,7 @@ func rupiah(n int64) string {
 // purchase did not go through, or the client did not finish paying and has not paid since. Test orders do not count.
 const problemPayment = `p.sandbox = 0 AND p.created_at > DATE_SUB(NOW(3), INTERVAL 30 DAY) AND (p.status = 'review' OR (p.status = 'paid' AND p.paid_at < DATE_SUB(NOW(3), INTERVAL 1 HOUR))
 	OR ((p.status = 'failed' OR (p.status = 'pending' AND p.created_at < DATE_SUB(NOW(3), INTERVAL 1 HOUR)))
-		AND NOT EXISTS (SELECT 1 FROM payments n WHERE n.client_id = p.client_id AND n.id > p.id AND n.status IN ('paid', 'done'))))`
+		AND NOT EXISTS (SELECT 1 FROM payments n WHERE n.client_id = p.client_id AND n.id > p.id AND n.sandbox = 0 AND n.status IN ('paid', 'done'))))`
 
 // stuckPayments says, for each client, what is wrong with its newest problem order.
 func (s *Store) stuckPayments(ctx context.Context) (map[int64]string, error) {

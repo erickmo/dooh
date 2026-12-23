@@ -24,7 +24,7 @@ type Quote = { storage_cost: number; screens: number; screens_cost: number; tota
 type Order = {
   id: number
   order_id: string
-  status: 'pending' | 'paid' | 'done' | 'failed'
+  status: 'pending' | 'paid' | 'done' | 'failed' | 'review' // review: paid, but not the right amount
   amount: number
   pack_qty: number
   months: number
@@ -141,10 +141,10 @@ export function BuyDialog({ kind, billing, onClose, onDone }: { kind: keyof type
       <Dialog
         key="order"
         open
-        title={order.status === 'done' || order.status === 'paid' ? t('Payment received') : t('Pay with QR code')}
+        title={order.status === 'done' || order.status === 'paid' ? t('Payment received') : order.status === 'review' ? t('Payment needs a check') : t('Pay with QR code')}
         onClose={onClose}
         footer={
-          order.status === 'pending' ? (
+          order.status === 'pending' || order.status === 'review' ? (
             <Button variant="secondary" onClick={onClose}>
               {t('Close')}
             </Button>
@@ -182,6 +182,11 @@ export function BuyDialog({ kind, billing, onClose, onDone }: { kind: keyof type
           {order.status === 'paid' && (
             <p role="status">
               {t('Paid. {note}', { note: order.note })}
+            </p>
+          )}
+          {order.status === 'review' && (
+            <p className="ui3-error-box" role="alert">
+              {t('We got your payment, but the amount does not match the order. Do not pay again. Ask your provider to check it, and give this order number: {order}.', { order: order.order_id })}
             </p>
           )}
           {order.status === 'failed' && (
