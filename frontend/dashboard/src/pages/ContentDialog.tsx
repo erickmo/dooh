@@ -139,6 +139,7 @@ export default function ContentDialog({
   const [draft, setDraft] = useState(() => startDraft(content))
   const [picture, setPicture] = useState<File>()
   const [formError, setFormError] = useState<string>()
+  const [priceError, setPriceError] = useState<{ key: 'price' | 'old_price'; text: string }>()
   const [busy, setBusy] = useState(false)
   // The admin list has no picture address, so an edit borrows one of the group's screens: /screen/{key}/picture/{id}.
   // The ?v= part changes with each save, so the browser does not show an old cached picture.
@@ -151,6 +152,14 @@ export default function ContentDialog({
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraft((d) => ({ ...d, [key]: value }))
     setFormError(undefined)
+    if (key === priceError?.key) setPriceError(undefined)
+  }
+
+  // A price like 65.50 is not guessed: the box marks itself invalid, and the message shows under it.
+  const checkPrice = (key: 'price' | 'old_price', box: HTMLInputElement | null) => {
+    if (!box?.validationMessage) return true
+    setPriceError({ key, text: box.validationMessage })
+    return false
   }
 
   function pickPicture(file: File | undefined) {
@@ -185,6 +194,15 @@ export default function ContentDialog({
     if (!banner && draft.show_until && draft.show_until <= (draft.show_from || '00:00')) {
       setFormError(t('The end time must be after the start time.'))
       return
+    }
+    if (!banner) {
+      for (const [key, id] of [['price', 'ct-price'], ['old_price', 'ct-old-price']] as const) {
+        const box = document.getElementById(id) as HTMLInputElement | null
+        if (!checkPrice(key, box)) {
+          box?.focus()
+          return
+        }
+      }
     }
     setBusy(true)
     setFormError(undefined)
@@ -342,11 +360,11 @@ export default function ContentDialog({
 
             {section(<Tag size={16} />, t('Price'),
               <div className={grid}>
-                <FormField id="ct-price" label={t('Price now')} required help={t('What the customer pays. Numbers only, for example 65.000 or 12,50.')}>
-                  <NumberInput id="ct-price" decimals={2} stepper={false} value={draft.price} onChange={(v) => set('price', v)} />
+                <FormField id="ct-price" label={t('Price now')} required help={t('What the customer pays. Numbers only, for example 65.000 or 12,50.')} error={priceError?.key === 'price' ? priceError.text : undefined}>
+                  <NumberInput id="ct-price" decimals={2} stepper={false} invalid={priceError?.key === 'price'} value={draft.price} onChange={(v) => set('price', v)} onBlur={(e) => checkPrice('price', e.target)} />
                 </FormField>
-                <FormField id="ct-old-price" label={t('Price before the sale')} help={t('Shown crossed out. Leave empty if there is none.')}>
-                  <NumberInput id="ct-old-price" decimals={2} stepper={false} value={draft.old_price} onChange={(v) => set('old_price', v)} />
+                <FormField id="ct-old-price" label={t('Price before the sale')} help={t('Shown crossed out. Leave empty if there is none.')} error={priceError?.key === 'old_price' ? priceError.text : undefined}>
+                  <NumberInput id="ct-old-price" decimals={2} stepper={false} invalid={priceError?.key === 'old_price'} value={draft.old_price} onChange={(v) => set('old_price', v)} onBlur={(e) => checkPrice('old_price', e.target)} />
                 </FormField>
                 <FormField id="ct-currency" label={t('Currency')} help={t('Three capital letters, for example IDR for rupiah.')}>
                   <TextInput id="ct-currency" maxLength={3} value={draft.currency} onChange={(e) => set('currency', e.target.value)} />

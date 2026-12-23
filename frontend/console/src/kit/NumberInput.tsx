@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, type ChangeEvent, type InputHTMLAttributes, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type InputHTMLAttributes, type KeyboardEvent } from 'react';
+import { t } from '../i18n';
 import { NumberSteps, TextInput } from './TextInput';
 
 // A number box that shows dots between thousands (150.000) and a comma before decimals (12,5).
@@ -13,13 +14,24 @@ export function formatNumber(plain: string, group: boolean): string {
 }
 
 // Text the user typed to the plain value. Dots are thousand marks and are dropped. The first comma is the decimal sign.
+// A whole-number box has no decimal sign, so it reads every digit: 1,500,000 is 1500000. Only pasted cents
+// (1.500.000,00 or 1,500,000.00) are cut off, so they do not make the number a hundred times bigger.
 export function readNumber(text: string, decimals: number): string {
+  if (decimals === 0) return text.trim().replace(/(,\d{2}|(,\d{3})\.\d{2})$/, '$2').replace(/\D/g, '');
   const [whole = '', ...rest] = text.replace(/\./g, '').split(',');
   const int = whole.replace(/\D/g, '');
-  if (rest.length === 0 || decimals === 0) return int;
+  if (rest.length === 0) return int;
   const frac = rest.join('').replace(/\D/g, '').slice(0, decimals);
   if (!int && !frac) return '';
   return `${int}.${frac}`; // "12." while the decimal part is still being typed
+}
+
+// True when the marks in a price do not fit "dot for thousands, comma for decimals", so a guess could save a wrong price:
+// 65.50 (dot as decimal sign) or 65,000 (comma as thousand mark). A dot at the end is fine: 65.000 is still being typed.
+export function isUnclear(text: string, decimals: number): boolean {
+  const [whole, ...rest] = text.replace(/[^\d.,]/g, '').split(',');
+  const dotsOk = !whole.includes('.') || /^\d{1,3}(\.\d{3})+$/.test(whole) || (rest.length === 0 && /^\d{1,3}(\.\d{3})*\.$/.test(whole));
+  return !dotsOk || rest.join(',').length > decimals;
 }
 
 // The caret goes after the same number of digits and commas, so it does not jump when dots are added or removed.
@@ -49,7 +61,16 @@ export function NumberInput({ value, onChange, size, invalid, group = true, deci
   const box = useRef<HTMLInputElement | null>(null);
   const caret = useRef<number | null>(null);
   const plain = String(value);
-  const shown = formatNumber(plain, group);
+  // Price boxes only: the text as typed while its marks are not settled (a dot just typed, or an unclear price). It is shown
+  // as it is, not regrouped, so 65.50 never turns into 6.550. It counts only while the caller still holds the value it gave.
+  const [draft, setDraft] = useState<{ text: string; plain: string } | null>(null);
+  const asTyped = draft && draft.plain === plain ? draft.text : null;
+  const shown = asTyped ?? formatNumber(plain, group);
+
+  // An unclear price makes the box invalid. The form reads validationMessage before it saves.
+  useLayoutEffect(() => {
+    box.current?.setCustomValidity(asTyped !== null && isUnclear(asTyped, decimals) ? t('Use a dot for thousands and a comma for decimals, for example 65.000 or 65,50.') : '');
+  });
 
   // After a change, put the caret back where the user typed, once the new text is shown.
   useLayoutEffect(() => {
@@ -63,8 +84,24 @@ export function NumberInput({ value, onChange, size, invalid, group = true, deci
 
   const onType = (e: ChangeEvent<HTMLInputElement>) => {
     const node = e.target;
-    caret.current = node.value.slice(0, node.selectionStart ?? node.value.length).replace(/[^\d,]/g, '').length;
-    onChange(readNumber(node.value, decimals));
+    const text = node.value;
+    const next = readNumber(text, decimals);
+    if (decimals > 0) {
+      const dots = (s: string) => s.split('.').length;
+      const dotTyped = dots(text) > dots(shown) && text.replace(/\D/g, '') === shown.replace(/\D/g, '');
+      const pasted = /Paste|Drop/.test((e.nativeEvent as InputEvent).inputType ?? '');
+      const unclear = isUnclear(text, decimals);
+      const tooLong = isUnclear(text.replace(/\./g, ''), decimals);
+      // Deleting a digit from 1.500 leaves 1.50. That is not a typed dot, so it is regrouped to 150 as usual.
+      if (asTyped !== null ? unclear || text.endsWith('.') : dotTyped || tooLong || (pasted && unclear)) {
+        setDraft({ text, plain: next });
+        onChange(next);
+        return;
+      }
+      setDraft(null);
+    }
+    caret.current = text.slice(0, node.selectionStart ?? text.length).replace(decimals > 0 ? /[^\d,]/g : /\D/g, '').length;
+    onChange(next);
   };
 
   // An empty box goes to min first. The result stays inside min and max.

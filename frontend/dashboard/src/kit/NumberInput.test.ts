@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { formatNumber, readNumber } from './NumberInput';
+import { formatNumber, isUnclear, readNumber } from './NumberInput';
 
 describe('number box text', () => {
   it('shows dots between thousands', () => {
@@ -23,8 +23,23 @@ describe('number box text', () => {
     expect(readNumber('12,5', 2)).toBe('12.5');
     expect(readNumber('12,', 2)).toBe('12.');
     expect(readNumber('12,599', 2)).toBe('12.59');
-    expect(readNumber('12,5', 0)).toBe('12');
     expect(readNumber('', 0)).toBe('');
     expect(readNumber(',', 2)).toBe('');
+  });
+
+  it('reads every digit in a whole-number box, whatever the thousand mark', () => {
+    expect(readNumber('1,500,000', 0)).toBe('1500000');
+    expect(readNumber('Rp 1.500.000', 0)).toBe('1500000');
+    expect(readNumber('1.50', 0)).toBe('150'); // a digit deleted from 1.500
+  });
+
+  it('cuts pasted cents off a whole-number box', () => {
+    expect(readNumber('1.500.000,00', 0)).toBe('1500000');
+    expect(readNumber('1,500,000.00', 0)).toBe('1500000');
+  });
+
+  it('knows a price it must not guess', () => {
+    for (const s of ['65.50', '65.5', '1.500.50', '1.5,00', '65,000', '1,500.50', '1,500,000']) expect(isUnclear(s, 2), s).toBe(true);
+    for (const s of ['', '65', '65.', '65.000', '1.500.', '65,', '65,50', '1.500.000,5', 'Rp 65.000']) expect(isUnclear(s, 2), s).toBe(false);
   });
 });

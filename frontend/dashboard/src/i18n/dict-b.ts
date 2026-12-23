@@ -85,6 +85,7 @@ const dict: Record<string, string> = {
   'Price': 'Harga',
   'Price now': 'Harga sekarang',
   'What the customer pays. Numbers only, for example 65.000 or 12,50.': 'Yang dibayar pelanggan. Hanya angka, misalnya 65.000 atau 12,50.',
+  'Use a dot for thousands and a comma for decimals, for example 65.000 or 65,50.': 'Pakai titik untuk ribuan dan koma untuk desimal, misalnya 65.000 atau 65,50.',
   'Price before the sale': 'Harga sebelum diskon',
   'Shown crossed out. Leave empty if there is none.': 'Tampil dicoret. Kosongkan jika tidak ada.',
   'Currency': 'Mata uang',
