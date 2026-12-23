@@ -207,6 +207,30 @@ const dict: Record<string, string> = {
   "One promo as a vintage travel poster in flat colors from the promo's own hue.": 'Satu promo sebagai poster wisata jadul dengan warna datar dari rona promo itu sendiri.',
   'Two sections as the two pages of a printed menu, with dotted lines leading to each price.': 'Dua bagian sebagai dua halaman menu cetak, dengan garis titik-titik menuju tiap harga.',
   'Two sections as the two pages of an open spiral notebook, written as a list.': 'Dua bagian sebagai dua halaman buku catatan spiral yang terbuka, ditulis sebagai daftar.',
+  'One promo like the end of a TV spot: the full picture, with a bar that builds from the left for the name and the price.':
+    'Satu promo seperti akhir iklan TV: gambar penuh, dengan bilah nama dan harga yang muncul dari kiri.',
+  'One promo in the calm style of Korean beauty ads: warm white, one big soft picture and light, large type.':
+    'Satu promo bergaya tenang seperti iklan kecantikan Korea: putih hangat, satu gambar besar, dan huruf besar yang tipis.',
+  'One promo in flat blocks like Japanese store ads, with a very big price.':
+    'Satu promo dalam blok warna seperti iklan toko di Jepang, dengan harga yang sangat besar.',
+  'One promo cut fast like a street screen: the picture drops in as five strips, then the name runs across the screen.':
+    'Satu promo dengan gerak cepat seperti layar jalanan: gambar masuk dalam lima potongan, lalu nama melintas di layar.',
+  'One promo for big shopping days: thick 3D discount numbers, moving rays, confetti and the picture on a stage.':
+    'Satu promo untuk hari belanja besar: angka diskon 3D yang tebal, sinar bergerak, konfeti, dan gambar di atas panggung.',
+  'One promo in quiet luxury: near black, thin gold lines, classic type and a slow light over the picture.':
+    'Satu promo bernuansa mewah: hampir hitam, garis emas tipis, huruf klasik, dan cahaya pelan di atas gambar.',
+  'One promo for food: the picture as a huge plate on a warm color, with the price on a red sticker.':
+    'Satu promo untuk makanan: gambar sebagai piring besar di atas warna hangat, dengan harga di stiker merah.',
+  'One promo like a K-pop poster: moving soft colors, the name running behind, and the picture in a lit card.':
+    'Satu promo seperti poster K-pop: warna lembut yang bergerak, nama berjalan di belakang, dan gambar dalam kartu bercahaya.',
+  'One promo like a fashion page: the picture whole and in two close-ups, with tall black letters.':
+    'Satu promo seperti halaman mode: gambar utuh dan dua potongan dekat, dengan huruf hitam yang tinggi.',
+  'One promo in modern Indonesian style: a kawung batik ground, a gate-shaped window, terracotta and gold.':
+    'Satu promo bergaya Indonesia modern: latar batik kawung, jendela berbentuk gapura, terakota dan emas.',
+  'One promo like a product launch: a dark hall, a very large name, and the picture rising from below.':
+    'Satu promo seperti peluncuran produk: ruang gelap, nama yang sangat besar, dan gambar yang naik dari bawah.',
+  'One promo like the 3D corner screens in Seoul and Tokyo: two lit walls, and the picture comes out towards you.':
+    'Satu promo seperti layar sudut 3D di Seoul dan Tokyo: dua dinding bercahaya, dan gambar keluar ke arah Anda.',
   'Two grids. The screen is split in two, one grid for each section the group picks.': 'Dua kotak. Layar dibagi dua, satu kotak untuk tiap bagian yang dipilih grup.',
   'Two grids side by side, the same size. Each grid shows one section the group picks.': 'Dua kotak berdampingan, ukurannya sama. Tiap kotak menampilkan satu bagian yang dipilih grup.',
   'Two grids side by side. The left grid is bigger.': 'Dua kotak berdampingan. Kotak kiri lebih besar.',

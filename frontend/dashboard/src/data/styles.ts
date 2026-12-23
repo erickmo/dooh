@@ -26,6 +26,9 @@ const STYLE_OF: Record<string, Style> = {
   'gradient-photo': 'photo',
   sale: 'color', pinboard: 'color', 'travel-poster': 'color',
   'neo-brutal': 'color', tilt: 'color',
+  // advertising looks
+  'prime-time': 'photo', seoul: 'light', tokyo: 'color', shibuya: 'photo', 'mega-sale': 'color', 'gold-reserve': 'dark',
+  'fresh-table': 'color', 'idol-stage': 'color', lookbook: 'light', nusantara: 'dark', keynote: 'dark', 'led-corner': 'dark',
 }
 
 export const styleOf = (id: string): Style | undefined => STYLE_OF[id]

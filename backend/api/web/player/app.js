@@ -130,6 +130,29 @@
   const pgShape = (w, h) => (cfg.width * w) / (cfg.height * h);
   const pgWide = () => cfg.width >= cfg.height;
 
+  // Helpers for the advertising looks (prefix ad). A TV ad is read from far away, so the price is a small currency and a
+  // big number, and long names and long prices get smaller by themselves: --nk and --pk scale the look's own sizes.
+  const adScale = (p) => {
+    const n = String(p.name || '').length;
+    const digits = money(p.price, p.currency).replace(/^\D+/, '').length;
+    return '--nk:' + (n <= 12 ? 1 : n <= 24 ? 0.84 : n <= 40 ? 0.68 : n <= 55 ? 0.54 : 0.46) + ';--pk:' + Math.min(1, 6 / Math.max(1, digits)).toFixed(2) + ';--hue:' + hueOf(p.id);
+  };
+  const adWrap = (id, p, html) => '<div class="ad ad-' + id + '" style="' + adScale(p) + '">' + html + '</div>';
+  const adPrice = (p) => {
+    const m = money(p.price, p.currency);
+    const at = m.search(/\d/);
+    return '<div class="ad-price"><small>' + esc(m.slice(0, at).trim()) + '</small><b>' + esc(m.slice(at)) + '</b></div>';
+  };
+  // "25" and "%", so a look can size them apart; "" when the promo has no discount
+  const adOff = (p, cls) => (p.discount_percent > 0 ? '<div class="ad-off ' + (cls || '') + '"><b>' + Math.round(p.discount_percent) + '</b><i>%<em>OFF</em></i></div>' : '');
+  // A second copy of the picture, for looks that show it more than once. A video plays only in the first one.
+  const adCopy = (p, cls) => '<div class="nt-pic ' + cls + '" style="--hue:' + hueOf(p.id) + '">' +
+    (p.picture && !p.video && !p.youtube_id ? '<img src="' + esc(p.picture) + '" alt="" onerror="this.style.display=\'none\'">' : '') + '</div>';
+  const adTitle = (p) => ntTxt('ad-title', p.promo_title);
+  const adName = (p) => ntTxt('ad-name', p.name);
+  const adWas = (p) => ntWas(p, 'ad-was');
+  const adDates = (p) => ntTxt('ad-dates', dates(p));
+  // End of the advertising helpers
   // A grid of cards for a list of promos, sized for a box of this shape.
   const cards = (list, shape) => {
     const [cols, rows] = gridSplit(list.length, shape);
@@ -254,6 +277,42 @@
       '<div class="tp-band"><span class="tp-now">' + ntNow(p) + '</span>' + ntWas(p, 'tp-was') +
       (off ? '<span class="tp-off">Save ' + esc(off.slice(1)) + '</span>' : '') + ntTxt('tp-dates', dates(p)) + '</div></div></div>';
   },
+  // Advertising looks (one promo each), in the style of modern Asian TV and city-screen ads. Each one plays like a spot:
+  // the picture comes in, the name lands, the price hits, and the end frame stays readable. Styles: "Advertising looks" in app.css.
+  'prime-time': ([p]) => adWrap('prime', p, ntPic(p, 'ad-pic') + '<div class="pt-shade"></div>' +
+    '<div class="pt-bar">' + '<div class="pt-name">' + adTitle(p) + adName(p) + adDates(p) + '</div>' +
+    '<div class="pt-buy">' + adOff(p) + adPrice(p) + adWas(p) + '</div></div>'),
+  'seoul': ([p]) => adWrap('seoul', p, '<div class="se-blush"></div><div class="se-frame">' + ntPic(p, 'ad-pic') + '</div>' + adOff(p) +
+    '<div class="se-text">' + adTitle(p) + adName(p) + '<div class="se-row">' + adPrice(p) + adWas(p) + '</div>' + adDates(p) + '</div>'),
+  'tokyo': ([p]) => adWrap('tokyo', p, '<div class="tk2-pic">' + ntPic(p, 'ad-pic') + '</div>' +
+    '<div class="tk2-off">' + (adOff(p) || '<b class="tk2-word">' + esc(p.promo_title || 'PROMO') + '</b>') + '</div>' +
+    '<div class="tk2-name">' + adTitle(p) + adName(p) + adDates(p) + '</div><div class="tk2-buy">' + adPrice(p) + adWas(p) + '</div>'),
+  'shibuya': ([p]) => adWrap('shibuya', p, '<div class="sb-slats">' + [0, 1, 2, 3, 4].map((k) => '<div class="sb-slat" style="--k:' + k + '"><div>' +
+      (k ? adCopy(p, 'ad-pic') : ntPic(p, 'ad-pic')) + '</div></div>').join('') + '</div><div class="sb-shade"></div>' +
+    '<div class="sb-text">' + adTitle(p) + adName(p) + '</div><div class="sb-buy">' + adPrice(p) + '<div>' + adOff(p) + adWas(p) + '</div></div>' + adDates(p)),
+  'mega-sale': ([p]) => adWrap('mega', p, '<div class="ms-rays"></div><div class="ms-bits">' + '<i></i>'.repeat(14) + '</div>' +
+    '<div class="ms-stage"><i></i><i></i></div><div class="ms-card">' + ntPic(p, 'ad-pic') + '</div>' +
+    '<div class="ms-text">' + (adOff(p) || '<div class="ms-word">' + esc(p.promo_title || 'PROMO') + '</div>') + (p.discount_percent > 0 ? adTitle(p) : '') + adName(p) +
+    '<div class="ms-buy">' + adPrice(p) + adWas(p) + '</div>' + adDates(p) + '</div>'),
+  'gold-reserve': ([p]) => adWrap('gold', p, '<div class="gr-frame"></div><div class="gr-pic">' + ntPic(p, 'ad-pic') + '<i></i></div>' +
+    '<div class="gr-text">' + adTitle(p) + adName(p) + '<hr>' + adPrice(p) + '<div class="gr-row">' + adWas(p) + adOff(p) + '</div>' + adDates(p) + '</div>'),
+  'fresh-table': ([p]) => adWrap('fresh', p, '<div class="fr-ring"></div><div class="fr-plate">' + ntPic(p, 'ad-pic') + '</div>' +
+    '<div class="fr-text">' + adTitle(p) + adName(p) + adDates(p) + '</div><div class="fr-seal"><div>' + adPrice(p) + adWas(p) + '</div></div>' + adOff(p)),
+  'idol-stage': ([p]) => adWrap('idol', p, '<div class="id-holo"></div><div class="id-run">' + [0, 1, 2].map((k) => '<div class="id-line' + (k % 2 ? ' id-back' : '') + '"><span>' +
+      esc((String(p.name || '').slice(0, 40) + ' ').repeat(4)) + '</span><span>' + esc((String(p.name || '').slice(0, 40) + ' ').repeat(4)) + '</span></div>').join('') + '</div>' +
+    '<div class="id-card">' + ntPic(p, 'ad-pic') + '</div>' + adOff(p) +
+    '<div class="id-text">' + adTitle(p) + adName(p) + '</div><div class="id-buy">' + adPrice(p) + adWas(p) + adDates(p) + '</div>'),
+  'lookbook': ([p]) => adWrap('look', p, '<div class="lb-main">' + ntPic(p, 'ad-pic') + '</div><div class="lb-a">' + adCopy(p, 'ad-pic') + '</div><div class="lb-b">' + adCopy(p, 'ad-pic') + '</div>' +
+    '<div class="lb-name">' + adTitle(p) + adName(p) + '</div><div class="lb-buy">' + adPrice(p) + adWas(p) + adOff(p) + adDates(p) + '</div>'),
+  'nusantara': ([p]) => adWrap('nusa', p, '<div class="nu-kawung"></div><div class="nu-arch">' + ntPic(p, 'ad-pic') + '</div>' +
+    '<div class="nu-text">' + adTitle(p) + adName(p) + '<div class="nu-buy">' + adPrice(p) + adWas(p) + '</div>' + adDates(p) + '</div>' + adOff(p)),
+  'keynote': ([p]) => adWrap('key', p, '<div class="ky-light"></div><div class="ky-pic">' + ntPic(p, 'ad-pic') + '</div>' +
+    '<div class="ky-text">' + adTitle(p) + adName(p) + '</div><div class="ky-buy">' + adPrice(p) + adWas(p) + adOff(p) + adDates(p) + '</div>'),
+  'led-corner': ([p]) => adWrap('led', p, '<div class="lc-city"></div><div class="lc-box"><div class="lc-l">' + adCopy(p, 'ad-pic') + '<div>' + adTitle(p) + adName(p) + '</div></div>' +
+    '<div class="lc-r">' + adCopy(p, 'ad-pic') + '<div>' + adPrice(p) + adWas(p) + adDates(p) + '</div></div></div>' +
+    '<div class="lc-cap">' + adTitle(p) + adName(p) + '</div><div class="lc-pop">' + ntPic(p, 'ad-pic') + adOff(p) + '</div>' +
+    '<div class="lc-buy">' + adPrice(p) + adWas(p) + adDates(p) + '</div>'), // the last two texts are for tall screens, where the faces are too narrow
+  // End of the advertising looks
   // Modern looks (one promo each): clean type, rounded shapes and soft depth. They use the helpers above.
   'glass': (list) => {
     const p = list[0];
@@ -356,7 +415,7 @@
       return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 < 140 ? '#ffffff' : '#1d1d1f';
     };
     const plain = cfg.template === 'classic' || cfg.template === 'grid' || isMulti(cfg.template);
-    const look = (cfg.accent ? '--accent:' + cfg.accent + ';' : '') +
+    const look = (cfg.accent ? '--accent:' + cfg.accent + ';--on-accent:' + readableOn(cfg.accent) + ';--accent-ink:' + (readableOn(cfg.accent) === '#ffffff' ? cfg.accent : '#111111') + ';' : '') +
       (cfg.footer_text ? '--foot-text:' + cfg.footer_text + ';' : '') +
       (cfg.background && plain ? 'background:' + cfg.background + ';color:' + readableOn(cfg.background) + ';' : '');
     // the group's QR code, when it has one: the look places it (see .qr in app.css), above the slides and banners

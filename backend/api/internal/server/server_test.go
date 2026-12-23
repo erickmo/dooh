@@ -470,14 +470,15 @@ func TestTemplatesReplaceDesignsAndConnectionsAreGone(t *testing.T) {
 	tok := tokenFor(t, st, tk, email)
 
 	code, list := rawList(t, ts, "/api/admin/templates", tok)
-	if code != 200 || len(list) != 37 {
-		t.Fatalf("templates: status %d, %d items; want 37", code, len(list))
+	if code != 200 || len(list) != 49 {
+		t.Fatalf("templates: status %d, %d items; want 49", code, len(list))
 	}
-	sections := []float64{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3}
+	sections := []float64{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3}
 	for i, id := range []string{"classic", "bold", "grid", "hero", "sale", "banner",
 		"spotlight", "ticket", "hang-tag", "pinboard", "ribbon", "neon", "doorway", "caution-tape",
 		"travel-poster",
 		"glass", "bento", "neo-brutal", "minimal", "gradient-photo", "tilt", "stripe-split",
+		"prime-time", "seoul", "tokyo", "shibuya", "mega-sale", "gold-reserve", "fresh-table", "idol-stage", "lookbook", "nusantara", "keynote", "led-corner",
 		"split",
 		"two-side", "two-side-left", "two-side-right", "two-stack", "two-stack-top", "two-stack-bottom",
 		"menu-board", "notebook",
