@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { clearToken, getRole } from '../auth'
 import { useDialogUrl } from '../data/dialogUrl'
 import { t } from '../i18n'
 import { AppShell, Icon, type ShellCrumb, type ShellNavItem } from '../kit'
+import { appConfig } from '../config/app.config'
 import Logo from './Logo'
 import LangSwitch from './LangSwitch'
 import QuotaBar from './QuotaBar'
@@ -48,12 +49,12 @@ export default function ClientShell({ children }: { children: ReactNode }) {
     <>
       <AppShell
         brandName={t('TAMPILNO')}
-        brand={<Logo height={24} />}
+        brand={<Logo height={appConfig.sizes.logo} />}
         nav={nav}
         crumbs={crumbs}
         userName={t('Your account')}
         onLogout={onLogout}
-        search={<JumpSearch pages={pages} />}
+        searchPages={pages}
         topbarExtra={<QuotaBar />}
         userMenuItems={(close) => (
           <>
@@ -78,48 +79,5 @@ export default function ClientShell({ children }: { children: ReactNode }) {
       </AppShell>
       {dialog === 'change-password' && <PasswordDialog onClose={closeDialog} />}
     </>
-  )
-}
-
-// "Jump to page": type a page name, press Enter to open the first match.
-function JumpSearch({ pages }: { pages: ShellNavItem[] }) {
-  const navigate = useNavigate()
-  const [query, setQuery] = useState('')
-  const q = query.trim().toLowerCase()
-  const matches = q ? pages.filter((p) => p.label.toLowerCase().includes(q)) : []
-
-  function jump(to: string) {
-    setQuery('')
-    navigate(to)
-  }
-
-  return (
-    <div className="jump">
-      <label className="ui3-topsearch">
-        <Icon name="search" size={14} />
-        <span className="ui3-sr-only">{t('Jump to page')}</span>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && matches[0]) jump(matches[0].to)
-            if (e.key === 'Escape') setQuery('')
-          }}
-          placeholder={t('Jump to page')}
-        />
-      </label>
-      {matches.length > 0 && (
-        <ul className="ui3-user__menu jump-list" role="menu">
-          {matches.map((p) => (
-            <li key={p.to}>
-              <button type="button" role="menuitem" onClick={() => jump(p.to)}>
-                {p.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   )
 }

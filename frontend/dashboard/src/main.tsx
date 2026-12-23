@@ -9,7 +9,7 @@ import { applyTheme } from './kit/theme'
 import { appConfig } from './config/app.config'
 import App from './App.tsx'
 
-applyTheme(appConfig.theme)
+applyTheme(appConfig)
 
 // A data router, so an open dialog can hold browser Back (see kit/Dialog.tsx). Addresses are unchanged.
 const router = createBrowserRouter([{ path: '*', element: <App /> }], {

@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { clearToken } from '../auth';
-import { AppShell, Icon, type ShellCrumb, type ShellNavItem } from '../kit';
+import { AppShell, type ShellCrumb, type ShellNavItem } from '../kit';
+import { appConfig } from '../config/app.config';
 import Logo from './Logo';
 
 // The developer console's page frame: the UI3 kit AppShell with the TAMPILNO logo, the "Jump to page" search and the account menu.
@@ -29,57 +30,13 @@ export default function ConsoleShell({ children }: { children: ReactNode }) {
   return (
     <AppShell
       brandName="TAMPILNO"
-      brand={<Logo height={24} />}
+      brand={<Logo height={appConfig.sizes.logo} />}
       nav={NAV}
       crumbs={crumbs}
       userName="Developer"
       onLogout={onLogout}
-      search={<JumpSearch />}
     >
       {children}
     </AppShell>
-  );
-}
-
-// "Jump to page": type a menu name, press Enter to open the first match.
-function JumpSearch() {
-  const navigate = useNavigate();
-  const [query, setQuery] = useState('');
-  const q = query.trim().toLowerCase();
-  const matches = q ? NAV.filter((p) => p.label.toLowerCase().includes(q)) : [];
-
-  function jump(to: string) {
-    setQuery('');
-    navigate(to);
-  }
-
-  return (
-    <div className="jump">
-      <label className="ui3-topsearch">
-        <Icon name="search" size={14} />
-        <span className="ui3-sr-only">Jump to page</span>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && matches[0]) jump(matches[0].to);
-            if (e.key === 'Escape') setQuery('');
-          }}
-          placeholder="Jump to page"
-        />
-      </label>
-      {matches.length > 0 && (
-        <ul className="ui3-user__menu jump-list" role="menu">
-          {matches.map((p) => (
-            <li key={p.to}>
-              <button type="button" role="menuitem" onClick={() => jump(p.to)}>
-                {p.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }

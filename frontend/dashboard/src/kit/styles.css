@@ -4,14 +4,16 @@
 
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  /* Text sizes for the whole app: five steps. Kit rules and the Tailwind classes (text-xs, text-sm, text-base) both read them.
+  /* Text sizes for the whole app. All follow one number: sizes.text in config/app.config.ts (normal text, 11px).
+     Kit rules and the Tailwind classes (text-xs, text-sm, text-base) both read them.
      xs: labels, help, badges. compact: small buttons, table headers, card subtitles. sm: normal text, inputs, buttons.
-     base: card and dialog titles. title: page titles. Change them here only. */
-  --text-xs: 12px;
-  --text-compact: 13px;
-  --text-sm: 14px;
-  --text-base: 16px;
-  --text-title: 24px;
+     base: card and dialog titles. title: page titles. display: big numbers. Change only the shares here, never a size in a rule. */
+  --text-xs: calc(var(--ui3-fs) * 10 / 11);
+  --text-compact: calc(var(--ui3-fs) * 10.5 / 11);
+  --text-sm: var(--ui3-fs);
+  --text-base: calc(var(--ui3-fs) * 13 / 11);
+  --text-title: calc(var(--ui3-fs) * 18 / 11);
+  --text-display: calc(var(--ui3-fs) * 22 / 11);
   --color-page: #f4f6f9;
   --color-ink: #0f172a;
   --color-body: #334155;
@@ -37,16 +39,12 @@
   --ui3-sidebar-text: #475569;
   --ui3-sidebar-active: #6b4580;
   --ui3-sidebar: 240px;
-  /* Two heights. Default (40px): every text input, select, dropdown, search box and button. Small (32px): top bar and compact spots.
-     Change them here only. */
-  --ui3-control-h: 40px;
-  --ui3-control-h-sm: 32px;
+  /* Sizes come from config/app.config.ts (sizes). kit/theme.ts sets them before the first draw:
+     --ui3-fs (normal text), --ui3-control-h and --ui3-control-h-sm (buttons and inputs, default and small), --ui3-topbar-h,
+     --ui3-logo-h, --ui3-row-h and --ui3-head-h (table rows). No rule holds its own copy of these numbers. */
   /* Pager buttons and its rows box: small on desktop, full height on phones (easier to tap). */
   --ui3-pager-h: var(--ui3-control-h-sm);
-  /* Table body rows: every table (DataTable, docs and report tables). */
-  --ui3-row-h: 60px;
-  /* Table header height and the side space in each cell. */
-  --ui3-head-h: 44px;
+  --ui3-tabs-h: 48px;
   --ui3-cell-x: 16px;
 }
 
@@ -56,13 +54,13 @@
     @apply m-0 bg-page text-ink antialiased;
     font-family: var(--font-sans);
     font-size: var(--text-sm);
-    line-height: 20px;
+    line-height: 1.5;
     font-weight: 300;
   }
   h1, h2, h3 { @apply m-0 tracking-tight; }
   strong, b { font-weight: 600; }
-  h1 { @apply text-[length:var(--text-title)] leading-8 font-semibold; }
-  h2 { @apply text-sm leading-5 font-semibold; }
+  h1 { @apply text-[length:var(--text-title)] leading-[1.35] font-semibold; }
+  h2 { @apply text-sm leading-[1.45] font-semibold; }
   p { @apply m-0; }
   :focus-visible { outline: 2px solid var(--ui3-primary); outline-offset: 1px; border-radius: 4px; }
   ::selection { background: rgb(107 69 128 / 0.18); }
@@ -81,11 +79,11 @@
 
   /* Buttons: blue is the main action, white with a border is secondary */
   .ui3-btn {
-    @apply inline-flex h-[var(--ui3-control-h)] items-center justify-center gap-2 whitespace-nowrap rounded-md border border-transparent px-4 text-[length:var(--text-sm)] font-medium no-underline cursor-pointer transition-colors;
+    @apply inline-flex h-[var(--ui3-control-h)] items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-3 text-[length:var(--text-sm)] font-medium no-underline cursor-pointer transition-colors;
     background: var(--ui3-primary); color: var(--ui3-primary-text);
   }
   /* One icon size in every button, whatever size the caller passes. */
-  .ui3-btn svg { @apply size-4 shrink-0; }
+  .ui3-btn svg { @apply size-3.5 shrink-0; }
   .ui3-btn:hover { background: #563866; }
   .ui3-btn:disabled { @apply opacity-50 cursor-not-allowed; }
   .ui3-btn:focus-visible { outline-offset: 2px; border-radius: 6px; }
@@ -103,7 +101,7 @@
   .ui3-btn--ghost:hover { @apply bg-sunken text-ink; }
   .ui3-btn--danger { @apply text-[color:var(--ui3-danger)] border-line; background: var(--ui3-surface); }
   .ui3-btn--danger:hover { @apply bg-red-50; }
-  .ui3-btn--small { @apply h-[var(--ui3-control-h-sm)] gap-1.5 px-3 text-[length:var(--text-compact)]; --ui3-btn-h: var(--ui3-control-h-sm); }
+  .ui3-btn--small { @apply h-[var(--ui3-control-h-sm)] gap-1 px-2.5 text-[length:var(--text-compact)]; --ui3-btn-h: var(--ui3-control-h-sm); }
   .ui3-btn--icon { @apply px-0; width: var(--ui3-btn-h, var(--ui3-control-h)); }
   .ui3-btn--block { @apply w-full; }
   .ui3-btn--light { @apply bg-white text-ink; }
@@ -115,15 +113,16 @@
   /* Split view: list left, record right. Stacks on narrow screens. */
   /* Desktop: the list is docked against the main sidebar, full height, and scrolls on its own. */
   .ui3-split { @apply grid w-full items-start gap-0; grid-template-columns: 250px minmax(0, 1fr); }
-  .ui3-split__list { @apply sticky grid min-w-0 overflow-y-auto border-r border-line bg-white; top: 56px; height: calc(100dvh - 56px); align-content: start; }
-  /* Desktop: the left pane starts 1px up and sits above the top bar, so it covers the top bar's bottom border. No seam or gap between them. */
-  @media (min-width: 1024px) { .ui3-split__list { margin-top: -1px; top: 55px; z-index: 11; } }
+  .ui3-split__list { @apply sticky grid min-w-0 overflow-y-auto border-r border-line bg-white; top: var(--ui3-topbar-h); height: calc(100dvh - var(--ui3-topbar-h)); align-content: start; }
+  /* Desktop: the left pane reaches 1px under the top bar, and the top bar (z-index 10) stays above it. So the top bar's bottom
+     line always shows over the pane, and no gap can open between them when the browser is zoomed. */
+  @media (min-width: 1024px) { .ui3-split__list { margin-top: -1px; top: calc(var(--ui3-topbar-h) - 1px); height: calc(100dvh - var(--ui3-topbar-h) + 1px); z-index: 1; } }
   .ui3-split__list .ui3-card { @apply rounded-none border-0 shadow-none; }
   .ui3-split__list .ui3-page { padding: 20px 0; }
   .ui3-split__list .ui3-page-head { padding-inline: 16px; }
   .ui3-split__actions { @apply mt-3 flex gap-2; }
   /* The list pane is a full-height column: only its rows scroll, so the pager stays at the bottom. */
-  .ui3-split__list { display: flex; flex-direction: column; height: calc(100dvh - 56px); overflow: hidden; }
+  .ui3-split__list { display: flex; flex-direction: column; overflow: hidden; }
   .ui3-split__list .ui3-page { @apply min-h-0 flex-1; display: flex; flex-direction: column; }
   .ui3-split__list .ui3-card { @apply min-h-0 flex-1; display: flex; flex-direction: column; }
   .ui3-split__list .ui3-card--flush .ui3-pager { flex-wrap: wrap; gap: 8px; padding-inline: 16px; justify-content: flex-start; }
@@ -134,7 +133,7 @@
   /* Divider list used by split view: one row per record, a line between rows. */
   .ui3-divlist { @apply m-0 grid list-none p-0; }
   .ui3-divlist li + li { @apply border-t border-line; }
-  .ui3-divlist__item { @apply flex w-full items-center justify-between gap-3 px-5 py-3 text-left transition-colors; }
+  .ui3-divlist__item { @apply flex w-full items-center justify-between gap-3 px-5 py-2.5 text-left transition-colors; }
   .ui3-divlist__item:hover { background: color-mix(in srgb, var(--ui3-primary) 4%, white); }
   .ui3-divlist__item[aria-current='true'] { background: color-mix(in srgb, var(--ui3-primary) 8%, white); box-shadow: inset 3px 0 0 var(--ui3-primary); }
   .ui3-divlist__main { @apply grid min-w-0 gap-0.5; }
@@ -149,7 +148,7 @@
   .ui3-page-head__actions { @apply flex flex-wrap gap-2; }
   .ui3-page-head h1 { @apply flex items-center gap-2.5; }
   .ui3-count {
-    @apply inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full border border-line bg-white px-2 text-xs font-semibold tabular-nums text-body;
+    @apply inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full border border-line bg-white px-1.5 text-xs font-semibold tabular-nums text-body;
     box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
   }
   .ui3-card {
@@ -161,7 +160,7 @@
   /* The title keeps at least 180px. When the buttons do not fit beside it, they go to the next line. A 32px icon always stays beside it. */
   .ui3-card__head { @apply mb-4 flex flex-wrap items-start justify-between gap-3; }
   .ui3-card__titles { @apply grid min-w-0 gap-0.5; flex: 1 1 min(180px, 100% - 48px); }
-  .ui3-card__titles h2 { @apply truncate text-[length:var(--text-base)] leading-6 font-semibold text-ink; }
+  .ui3-card__titles h2 { @apply truncate text-[length:var(--text-base)] leading-[1.45] font-semibold text-ink; }
   .ui3-card__titles p { @apply text-[length:var(--text-compact)] text-muted; }
   .ui3-card__extra { @apply flex max-w-full shrink-0 items-center gap-2; }
   .ui3-card__link {
@@ -182,7 +181,7 @@
   .ui3-welcome::before { content: ''; @apply absolute inset-y-0 left-0 w-[3px]; background: var(--ui3-primary); }
   .ui3-welcome__text { @apply grid min-w-0 gap-1; }
   .ui3-welcome__date { @apply text-[length:var(--text-xs)] font-semibold uppercase tracking-[0.08em] text-brand; }
-  .ui3-welcome h1 { @apply text-[length:var(--text-title)] leading-8; }
+  .ui3-welcome h1 { @apply text-[length:var(--text-title)] leading-[1.35]; }
   .ui3-welcome__actions { @apply flex flex-wrap items-center gap-2; }
   .ui3-demo-grid { @apply grid items-start gap-5; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); }
 
@@ -194,7 +193,7 @@
     box-shadow: 1px 0 0 rgb(255 255 255 / 0.8) inset, 4px 0 16px -12px rgb(15 23 42 / 0.12);
   }
   .ui3-brand { @apply flex items-center gap-2.5 px-2 text-sm font-semibold text-ink; }
-  .ui3-sidebar .ui3-brand { @apply -mx-3 -mt-4 h-14 border-b border-line px-5 py-0; box-sizing: border-box; } /* same height as the top bar, so the two lines meet */
+  .ui3-sidebar .ui3-brand { @apply -mx-3 -mt-4 h-[var(--ui3-topbar-h)] shrink-0 border-b border-line px-5 py-0; box-sizing: border-box; } /* same height as the top bar, so the two lines meet */
   .ui3-brand__text { @apply grid leading-tight; }
   .ui3-brand__text small { @apply text-[length:var(--text-xs)] font-medium text-muted; }
   .ui3-brand--dark, .ui3-brand--light { @apply p-0 text-ink; }
@@ -223,11 +222,11 @@
   .ui3-nav__items { @apply grid gap-2; }
   .ui3-nav__items[hidden] { display: none; }
   .ui3-nav a {
-    @apply relative flex min-h-12 items-center gap-2.5 rounded-lg px-1.5 py-2 font-medium text-[length:var(--text-sm)] no-underline transition-colors;
+    @apply relative flex min-h-[38px] items-center gap-2.5 rounded-lg px-1.5 py-1.5 font-medium text-[length:var(--text-sm)] no-underline transition-colors;
     color: var(--ui3-sidebar-text);
   }
   .ui3-nav__icon {
-    @apply grid size-8 shrink-0 place-items-center rounded-md border border-line bg-white text-muted transition-colors;
+    @apply grid size-[26px] shrink-0 place-items-center rounded-md border border-line bg-white text-muted transition-colors;
     box-shadow: 0 1px 1px rgb(15 23 42 / 0.04);
   }
   .ui3-nav a:hover { @apply bg-sunken text-ink; }
@@ -242,7 +241,7 @@
   }
   .ui3-main { @apply flex min-w-0 flex-col; }
   .ui3-topbar {
-    @apply sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-line px-8;
+    @apply sticky top-0 z-10 flex h-[var(--ui3-topbar-h)] items-center justify-between gap-3 border-b border-line px-8;
     background: rgb(255 255 255 / 0.86); backdrop-filter: saturate(1.4) blur(10px);
   }
   .ui3-topbar__left { @apply flex min-w-0 items-center gap-3; }
@@ -286,7 +285,7 @@
   .ui3-user__menu button { all: unset; @apply flex h-8 cursor-pointer items-center gap-2 rounded-md px-2.5 text-[length:var(--text-sm)] text-body hover:bg-sunken hover:text-ink; }
   .ui3-user__menu button:focus-visible { outline: 2px solid var(--ui3-primary); }
   .ui3-avatar {
-    @apply grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold text-brand;
+    @apply grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold text-brand;
     background: linear-gradient(145deg, #f3ebf8, #e6d6f0); box-shadow: inset 0 0 0 1px rgb(107 69 128 / 0.18);
   }
   .ui3-sidebar--drawer { @apply static h-full w-full overflow-visible border-0 p-0; box-shadow: none; }
@@ -298,10 +297,10 @@
   .ui3-stat__top { @apply flex items-center justify-between; }
   .ui3-stat__body { @apply flex items-end justify-between gap-3; }
   .ui3-stat__icon {
-    @apply grid size-8 place-items-center rounded-lg text-brand;
+    @apply grid size-7 place-items-center rounded-lg text-brand;
     background: linear-gradient(145deg, #f3ebf8, #e6d6f0); box-shadow: inset 0 0 0 1px rgb(107 69 128 / 0.14);
   }
-  .ui3-stat__value { @apply truncate text-[28px] leading-9 font-semibold tracking-[-0.02em] tabular-nums text-ink; }
+  .ui3-stat__value { @apply truncate text-[length:var(--text-display)] leading-[1.25] font-semibold tracking-[-0.02em] tabular-nums text-ink; }
   .ui3-stat__hint { @apply flex min-w-0 items-center gap-2 border-t border-line pt-3 text-xs text-muted; }
   .ui3-stat__hint > span:last-child { @apply truncate; }
   .ui3-spark { @apply mb-1 shrink-0; }
@@ -316,8 +315,8 @@
   .ui3-chart-fill > * { @apply absolute! inset-0; }
   .ui3-chart-sum > div { @apply grid gap-0.5; }
   .ui3-chart-sum span { @apply text-[length:var(--text-xs)] font-medium text-muted; }
-  .ui3-chart-sum strong { @apply text-base leading-6 font-semibold tracking-tight tabular-nums text-ink; }
-  .ui3-chart-sum > div:first-child strong { @apply text-lg; }
+  .ui3-chart-sum strong { @apply text-base leading-[1.45] font-semibold tracking-tight tabular-nums text-ink; }
+  .ui3-chart-sum > div:first-child strong { @apply text-[length:var(--text-title)]; }
   .ui3-tip {
     @apply grid gap-0.5 rounded-lg border border-line bg-white px-3 py-2 text-xs;
     box-shadow: 0 10px 28px -8px rgb(15 23 42 / 0.2), 0 2px 4px rgb(15 23 42 / 0.05);
@@ -335,7 +334,7 @@
   .ui3-field__error { @apply flex items-center gap-1 text-[length:var(--text-xs)] leading-4 font-medium text-[color:var(--ui3-danger)]; }
   .ui3-field__error svg { @apply shrink-0; }
   .ui3-input {
-    @apply w-full rounded-md border border-line bg-white px-3.5 text-[length:var(--text-sm)] text-ink transition-[border-color,box-shadow];
+    @apply w-full rounded-md border border-line bg-white px-3 text-[length:var(--text-sm)] text-ink transition-[border-color,box-shadow];
     font: inherit; height: var(--ui3-control-h); box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
   }
   .ui3-input::placeholder { @apply text-muted/70; }
@@ -364,7 +363,7 @@
   /* Form page: one card split into numbered sections, then a sticky save bar */
   .ui3-form-card { @apply p-0; }
   /* Form page fills the screen, so the save bar sits on the bottom edge when the form is short */
-  .ui3-page--form { @apply flex flex-col pb-0; min-height: calc(100dvh - 56px); }
+  .ui3-page--form { @apply flex flex-col pb-0; min-height: calc(100dvh - var(--ui3-topbar-h)); }
   .ui3-page--form > .ui3-form-card { @apply flex flex-1 flex-col; }
   .ui3-page--form > .ui3-form-card > .ui3-form-bar { margin-top: auto; }
   .ui3-form-section { @apply grid gap-5 border-b border-line px-6 py-6; }
@@ -373,7 +372,7 @@
     @apply grid size-6 shrink-0 place-items-center rounded-md text-[length:var(--text-xs)] font-semibold tabular-nums text-brand;
     background: linear-gradient(145deg, #f3ebf8, #e6d6f0); box-shadow: inset 0 0 0 1px rgb(107 69 128 / 0.16);
   }
-  .ui3-form-section__head h2 { @apply text-[length:var(--text-base)] leading-6 font-semibold text-ink; }
+  .ui3-form-section__head h2 { @apply text-[length:var(--text-base)] leading-[1.45] font-semibold text-ink; }
   .ui3-form-section__head p { @apply text-xs text-muted; }
   .ui3-form-bar {
     @apply sticky bottom-0 z-[2] flex flex-wrap items-center justify-between gap-3 rounded-b-xl px-6 py-3;
@@ -387,7 +386,9 @@
 
   /* Searchable select (react-select, prefix ui3-select). Looks like .ui3-input. */
   .ui3-select__control { min-height: var(--ui3-control-h) !important; border-radius: 6px !important; border-color: #e3e8ef !important; box-shadow: 0 1px 2px rgb(15 23 42 / 0.04) !important; font-size: var(--text-sm) !important; transition: border-color 0.15s, box-shadow 0.15s !important; }
-  .ui3-select__value-container { padding: 2px 10px !important; gap: 4px; }
+  .ui3-select__value-container { padding: 0 10px !important; gap: 4px; }
+  .ui3-select__input-container { padding: 0 !important; }
+  .ui3-select__dropdown-indicator svg, .ui3-select__clear-indicator svg { width: 14px; height: 14px; }
   .ui3-select__input-container, .ui3-select__single-value { font-size: var(--text-sm) !important; color: #0f172a !important; margin: 0 !important; }
   .ui3-select__placeholder { font-size: var(--text-sm) !important; color: rgb(100 116 139 / 0.7) !important; margin: 0 !important; }
   .ui3-select__indicator-separator { display: none; }
@@ -446,7 +447,7 @@
   .ui3-slider__row.ui3-field__help { @apply tabular-nums; }
 
   /* Status badges: soft colour with text. Easy to scan in tables. */
-  .ui3-badge { @apply inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded px-2 py-1 text-[length:var(--text-xs)] leading-4 font-semibold bg-slate-100 text-slate-700; }
+  .ui3-badge { @apply inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded px-2 py-0.5 text-[length:var(--text-xs)] leading-4 font-semibold bg-slate-100 text-slate-700; }
   .ui3-badge::before { content: ''; @apply size-1.5 rounded-full bg-current; }
   .ui3-badge--neutral { @apply bg-slate-100 text-slate-600; }
   .ui3-badge--success { @apply bg-emerald-50 text-emerald-700; }
@@ -491,7 +492,7 @@
   .ui3-table tbody tr:hover td[data-primary='true'] strong { color: var(--ui3-primary); }
   .ui3-table tbody tr:last-child td { @apply border-b-0; }
   .ui3-table td[data-primary='true'] { @apply font-medium text-ink; }
-  .ui3-cell-main { @apply grid leading-5; }
+  .ui3-cell-main { @apply grid leading-[1.45]; }
   .ui3-cell-main strong { @apply truncate text-[length:var(--text-sm)] font-semibold text-ink transition-colors; }
   .ui3-cell-main small { @apply truncate text-[length:var(--text-xs)] font-normal text-muted; }
   .ui3-table__row-link { @apply cursor-pointer; }
@@ -539,25 +540,26 @@
   }
   .ui3-record-head::before { content: ''; @apply absolute inset-y-0 left-0 w-[3px]; background: var(--ui3-primary); }
   .ui3-record-head__icon {
-    @apply grid size-11 shrink-0 place-items-center rounded-xl text-brand;
+    @apply grid size-9 shrink-0 place-items-center rounded-lg text-brand;
     background: linear-gradient(145deg, #f3ebf8, #e6d6f0); box-shadow: inset 0 0 0 1px rgb(107 69 128 / 0.14);
   }
   .ui3-record-head__text { @apply grid min-w-0 flex-1 gap-0.5; }
   .ui3-record-head__kind { @apply text-[length:var(--text-xs)] font-semibold uppercase tracking-[0.08em] text-muted; }
-  .ui3-record-head h1 { @apply flex flex-wrap items-center gap-2.5 text-[length:var(--text-title)] leading-8; }
+  .ui3-record-head h1 { @apply flex flex-wrap items-center gap-2.5 text-[length:var(--text-title)] leading-[1.35]; }
   .ui3-record-head p { @apply text-muted; white-space: pre-wrap; }
   .ui3-record-head__actions { @apply flex flex-wrap gap-2; }
   .ui3-detail { @apply grid items-start gap-5; grid-template-columns: minmax(0, 1fr); }
   .ui3-detail__side { @apply grid gap-5; }
-  .ui3-keys { @apply -mt-1 grid; }
-  .ui3-keys > div { @apply flex min-h-10 items-center justify-between gap-3 border-b border-line py-2 last:border-b-0; }
-  .ui3-keys > div > span:first-child { @apply text-[length:var(--text-compact)] text-muted; }
+  .ui3-keys { @apply m-0 -mt-1 grid; }
+  .ui3-keys > div { @apply flex min-h-9 items-center justify-between gap-3 border-b border-line py-2 last:border-b-0; }
+  .ui3-keys dt { @apply text-[length:var(--text-compact)] text-muted; }
+  .ui3-keys dd { @apply m-0 min-w-0 text-right text-ink [overflow-wrap:anywhere]; }
   .ui3-keys strong { @apply text-[length:var(--text-base)] font-semibold tracking-tight tabular-nums text-ink; }
   .ui3-keys code { @apply rounded border border-line bg-sunken px-1.5 py-px text-[length:var(--text-xs)] text-body; }
   .ui3-timeline { @apply m-0 grid list-none gap-3 p-0; }
   .ui3-timeline li { @apply flex items-start gap-3; }
   .ui3-timeline__dot { @apply grid size-7 shrink-0 place-items-center rounded-full border border-line bg-sunken text-muted; }
-  .ui3-timeline li > div { @apply grid leading-[18px]; }
+  .ui3-timeline li > div { @apply grid leading-[1.5]; }
   .ui3-timeline strong { @apply text-[length:var(--text-sm)] font-semibold text-ink; }
   .ui3-timeline li > div > span { @apply text-xs tabular-nums text-muted; }
 
@@ -570,7 +572,7 @@
   .ui3-dialog--wide { @apply w-[min(800px,calc(100vw-32px))]; }
   .ui3-dialog:has(.ui3-confirm) { @apply w-[min(460px,calc(100vw-32px))]; }
   .ui3-overlay__head { @apply flex items-center justify-between gap-3 border-b border-line px-5 py-3.5; }
-  .ui3-overlay__head h2 { @apply text-[length:var(--text-base)] leading-6 font-semibold text-ink; }
+  .ui3-overlay__head h2 { @apply text-[length:var(--text-base)] leading-[1.45] font-semibold text-ink; }
   .ui3-overlay__head .ui3-btn--icon { @apply -mr-1.5 size-7; }
   .ui3-overlay__body { @apply grid gap-4 overflow-auto p-5; }
   .ui3-overlay__foot { @apply flex flex-wrap justify-end gap-2 border-t border-line bg-sunken px-5 py-3; }
@@ -578,7 +580,7 @@
     @apply flex h-full w-[min(400px,100vw)] flex-col bg-white;
     box-shadow: 0 0 0 1px rgb(15 23 42 / 0.06), 0 24px 60px -12px rgb(15 23 42 / 0.3);
   }
-  .ui3-drawer .ui3-overlay__head { @apply h-14 py-0; }
+  .ui3-drawer .ui3-overlay__head { @apply h-[var(--ui3-topbar-h)] py-0; }
   .ui3-drawer__body { @apply flex-1 content-start; }
   .ui3-overlay--left .ui3-drawer { @apply rounded-r-xl; }
   .ui3-overlay--right .ui3-drawer { @apply rounded-l-xl; }
@@ -591,8 +593,8 @@
   .ui3-confirm--danger .ui3-confirm__icon { @apply bg-red-50 text-red-600; box-shadow: inset 0 0 0 1px rgb(220 38 38 / 0.16), 0 0 0 4px rgb(254 242 242 / 0.6); }
   .ui3-confirm--primary .ui3-confirm__icon { @apply text-brand; background: linear-gradient(145deg, #f3ebf8, #e6d6f0); box-shadow: inset 0 0 0 1px rgb(107 69 128 / 0.16), 0 0 0 4px rgb(243 235 248 / 0.6); }
   .ui3-confirm__text { @apply grid min-w-0 gap-1.5 pt-0.5; }
-  .ui3-confirm__text h2 { @apply text-[length:var(--text-base)] leading-6 font-semibold text-ink; }
-  .ui3-confirm__text p { @apply text-[length:var(--text-sm)] leading-5 text-muted; }
+  .ui3-confirm__text h2 { @apply text-[length:var(--text-base)] leading-[1.45] font-semibold text-ink; }
+  .ui3-confirm__text p { @apply text-[length:var(--text-sm)] leading-[1.45] text-muted; }
   .ui3-confirm + .ui3-overlay__foot .ui3-btn--danger { @apply border-transparent text-white; background: var(--ui3-danger); box-shadow: 0 1px 2px rgb(220 38 38 / 0.3); }
   .ui3-confirm + .ui3-overlay__foot .ui3-btn--danger:hover { @apply bg-red-700; }
 
@@ -612,7 +614,7 @@
     @apply -mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-inherit no-underline border-b border-line last:border-b-0 transition-colors hover:bg-sunken;
   }
   .ui3-list__item > span:first-child { @apply min-w-0 truncate font-medium; }
-  .ui3-list__main { @apply grid min-w-0 leading-[18px]; }
+  .ui3-list__main { @apply grid min-w-0 leading-[1.5]; }
   .ui3-list__main strong { @apply truncate text-[length:var(--text-sm)] font-semibold text-ink; }
   .ui3-list__main small { @apply truncate text-[length:var(--text-xs)] font-normal text-muted; }
   .ui3-list__side { @apply flex shrink-0 items-center gap-3; }
@@ -622,7 +624,7 @@
   .ui3-donut { @apply grid gap-4; }
   .ui3-donut__chart { @apply relative; }
   .ui3-donut__center { @apply pointer-events-none absolute inset-0 grid place-content-center text-center leading-tight; }
-  .ui3-donut__center strong { @apply text-[length:var(--text-title)] leading-7 font-semibold tracking-tight tabular-nums text-ink; }
+  .ui3-donut__center strong { @apply text-[length:var(--text-title)] leading-[1.35] font-semibold tracking-tight tabular-nums text-ink; }
   .ui3-donut__center span { @apply text-[length:var(--text-xs)] text-muted; }
   .ui3-legend { @apply m-0 grid list-none gap-0 p-0; }
   .ui3-legend li { @apply grid grid-cols-[8px_1fr_auto_32px] items-center gap-2.5 border-b border-line py-1.5 text-[length:var(--text-compact)] text-body last:border-b-0; }
@@ -654,7 +656,7 @@
     @apply mb-4 inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[length:var(--text-xs)] font-semibold uppercase tracking-[0.08em] text-sky-200;
   }
   .ui3-auth__eyebrow::before { content: ''; @apply size-1.5 rounded-full bg-sky-400; box-shadow: 0 0 0 3px rgb(56 189 248 / 0.2); }
-  .ui3-auth__pitch { @apply max-w-[24ch] text-[30px] leading-[38px] font-semibold tracking-tight text-white; }
+  .ui3-auth__pitch { @apply max-w-[24ch] text-[length:var(--text-display)] leading-[1.25] font-semibold tracking-tight text-white; }
   .ui3-auth__sub { @apply mt-3 text-sm text-slate-400; }
   .ui3-auth__features { @apply m-0 mt-9 grid list-none gap-3 p-0; }
   .ui3-auth__features li {
@@ -677,13 +679,13 @@
     @apply grid w-[min(420px,100%)] gap-5 rounded-2xl border border-line bg-white p-9;
     box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 24px 48px -24px rgb(15 23 42 / 0.18);
   }
-  .ui3-auth__form h1 { @apply text-[length:var(--text-title)] leading-7; }
+  .ui3-auth__form h1 { @apply text-[length:var(--text-title)] leading-[1.35]; }
   .ui3-auth__form > div:nth-child(2) p { @apply mt-1 text-muted; }
   .ui3-auth__form .ui3-btn--block { @apply mt-1; }
   .ui3-auth__mobile-brand { @apply hidden; }
   .ui3-auth__row { @apply -mt-1 flex flex-wrap items-center justify-between gap-2 text-xs; }
   .ui3-auth__hint {
-    @apply flex items-start gap-2 rounded-lg border border-blue-100 bg-brand-soft px-3 py-2.5 text-xs leading-[18px] text-blue-900;
+    @apply flex items-start gap-2 rounded-lg border border-blue-100 bg-brand-soft px-3 py-2.5 text-xs leading-[1.5] text-blue-900;
   }
   .ui3-auth__hint svg { @apply mt-px shrink-0 text-brand; }
   .ui3-auth__hint strong { @apply font-semibold; }
@@ -706,7 +708,7 @@
   .ui3-toasts { @apply fixed right-6 bottom-6 z-[1300] grid w-[min(360px,calc(100vw-32px))] gap-2; }
   .ui3-toast {
     --tone: var(--ui3-primary);
-    @apply relative flex items-start gap-3 overflow-hidden rounded-lg border border-line bg-white py-3 pr-3 pl-4 text-[length:var(--text-sm)] leading-5 text-ink;
+    @apply relative flex items-start gap-3 overflow-hidden rounded-lg border border-line bg-white py-3 pr-3 pl-4 text-[length:var(--text-sm)] leading-[1.45] text-ink;
     box-shadow: 0 16px 36px -12px rgb(15 23 42 / 0.25), 0 2px 6px rgb(15 23 42 / 0.06);
   }
   .ui3-toast::before { content: ''; @apply absolute inset-y-0 left-0 w-[3px]; background: var(--tone); }
@@ -722,6 +724,7 @@
   .ui3-dl { @apply m-0 grid grid-cols-1; }
   .ui3-dl > div { @apply grid min-w-0 content-start gap-1 border-t border-line py-3; }
   .ui3-dl dt { @apply text-[length:var(--text-xs)] font-semibold uppercase tracking-[0.05em] text-muted; }
+  .ui3-dl dt svg { display: inline; vertical-align: -2px; }
   .ui3-dl dd { @apply m-0 min-w-0 break-words text-[length:var(--text-sm)] text-ink; }
   .ui3-input--computed { @apply bg-sunken font-medium tabular-nums text-body; box-shadow: none; }
   .ui3-input--computed:hover, .ui3-input--computed:focus { @apply border-line; box-shadow: none; }
@@ -759,9 +762,9 @@
   .react-datepicker__navigation-icon::before { @apply border-muted; border-width: 2px 2px 0 0; height: 7px; width: 7px; }
   .react-datepicker__navigation:hover .react-datepicker__navigation-icon::before { border-color: var(--ui3-primary); }
   .react-datepicker__day-names { @apply border-b border-line pb-1; }
-  .react-datepicker__day-name { @apply m-0.5 w-8 text-[length:var(--text-xs)] leading-6 font-semibold uppercase text-muted; }
+  .react-datepicker__day-name { @apply m-0.5 w-8 text-[length:var(--text-xs)] leading-[1.45] font-semibold uppercase text-muted; }
   .react-datepicker__month { @apply m-0 pt-1; }
-  .react-datepicker__day { @apply m-0.5 w-8 rounded-md leading-8 text-body tabular-nums transition-colors; }
+  .react-datepicker__day { @apply m-0.5 w-8 rounded-md leading-[1.35] text-body tabular-nums transition-colors; }
   .react-datepicker__day:hover { @apply rounded-md bg-sunken text-ink; }
   .react-datepicker__day--outside-month { @apply text-slate-300; }
   .react-datepicker__day--today { @apply font-semibold text-brand; box-shadow: inset 0 0 0 1px rgb(107 69 128 / 0.35); }
@@ -834,10 +837,9 @@
   .ui3-crumbs > :not(:last-child) { display: none; }
   .ui3-user__btn > svg { display: none; }
   .ui3-widget { grid-column: span 12 !important; }
-  .ui3-stat__value { @apply text-[24px] leading-8; }
   .ui3-welcome { @apply px-5 py-4; }
-  :root { --text-title: 20px; }
-  h1, .ui3-welcome h1, .ui3-record-head h1 { @apply leading-7; }
+  :root { --text-title: calc(var(--ui3-fs) * 16 / 11); }
+  h1, .ui3-welcome h1, .ui3-record-head h1 { @apply leading-[1.35]; }
   .ui3-welcome__actions { @apply w-full; }
   .ui3-welcome__actions > * { @apply flex-1; }
   .ui3-chart-sum { @apply gap-x-5; }
@@ -867,7 +869,8 @@
   .ui3-cell-main strong { @apply text-sm; }
   .ui3-chips { @apply px-4; }
   .ui3-card--flush .ui3-pager { @apply px-4; }
-  :root { --ui3-pager-h: var(--ui3-control-h); }
+  /* Fingers need more room: default buttons, inputs and the pager are 40px high on phones. Set on body, because the config sets its sizes on the root. */
+  body { --ui3-control-h: 40px; --ui3-pager-h: 40px; }
   .ui3-pager__info { @apply w-full text-center; }
   .ui3-pager__pages { @apply w-full flex-wrap justify-center; }
   .ui3-record-head { @apply px-5 py-4; }
@@ -966,10 +969,10 @@
 /* API docs: endpoint blocks and code examples. */
 .ui3-docs__endpoint { @apply mt-8 border-t border-line pt-6 first:mt-6 first:border-t-0 first:pt-0; }
 .ui3-docs__sub { @apply mb-2 mt-5 text-[length:var(--text-sm)] font-semibold text-ink; }
-.ui3-docs__lead { @apply mt-2 flex flex-wrap items-center gap-2 text-[length:var(--text-sm)] leading-6 text-body; }
+.ui3-docs__lead { @apply mt-2 flex flex-wrap items-center gap-2 text-[length:var(--text-sm)] leading-[1.45] text-body; }
 .ui3-docs__method { @apply rounded px-1.5 py-0.5 text-[length:var(--text-xs)] font-semibold text-white; background: var(--ui3-primary); }
-.ui3-docs__code { @apply mt-1 overflow-x-auto rounded-lg bg-[#0f172a] p-4 text-[length:var(--text-compact)] leading-5 text-slate-100; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; }
-.ui3-docs__list { @apply m-0 grid gap-1.5 pl-5 text-[length:var(--text-sm)] leading-6 text-body; }
+.ui3-docs__code { @apply mt-1 overflow-x-auto rounded-lg bg-[#0f172a] p-4 text-[length:var(--text-compact)] leading-[1.45] text-slate-100; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; }
+.ui3-docs__list { @apply m-0 grid gap-1.5 pl-5 text-[length:var(--text-sm)] leading-[1.45] text-body; }
 
 /* Reports: group labels in the left list and the filter bar above the result. */
 .ui3-docs__group { @apply px-5 pb-1 pt-4 text-[length:var(--text-xs)] font-semibold uppercase tracking-[0.08em] text-muted; }
@@ -980,10 +983,10 @@
 /* Two panes. Computer: side by side. Phone: two full pages, swipe or tap a tab. */
 .ui3-split__tabs { display: none; }
 @media (max-width: 1023px) {
-  .ui3-split__tabs { @apply sticky top-0 z-10 flex gap-2 border-b border-line bg-white px-4 py-2; }
-  .ui3-split__tabs button { @apply flex-1 rounded-lg border border-line bg-white px-3 py-1.5 text-[length:var(--text-sm)] font-semibold text-muted; }
+  .ui3-split__tabs { @apply sticky top-0 z-10 box-border flex gap-2 border-b border-line bg-white px-4 py-2; height: var(--ui3-tabs-h); }
+  .ui3-split__tabs button { @apply flex-1 rounded-lg border border-line bg-white px-3 text-[length:var(--text-sm)] font-semibold text-muted; }
   .ui3-split__tabs button[aria-selected='true'] { @apply text-white; background: var(--ui3-primary); border-color: var(--ui3-primary); }
-  .ui3-split { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; height: calc(100dvh - 56px - 53px); padding: 0; gap: 0; }
+  .ui3-split { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; height: calc(100dvh - var(--ui3-topbar-h) - var(--ui3-tabs-h)); padding: 0; gap: 0; }
   .ui3-split::-webkit-scrollbar { display: none; }
   .ui3-split__list, .ui3-split__detail { flex: 0 0 100%; width: 100%; min-width: 0; height: 100%; overflow-y: auto; scroll-snap-align: start; scroll-snap-stop: always; padding: 16px; background: transparent; border: 0; box-sizing: border-box; display: block; }
   .ui3-split__list .ui3-docs__nav { padding: 0; }
@@ -1014,13 +1017,13 @@
 .ui3-gauge { @apply grid grid-cols-[120px_1fr] items-center gap-4; }
 .ui3-gauge svg { @apply w-full; }
 .ui3-gauge__text { @apply grid gap-0.5; }
-.ui3-gauge__text strong { @apply text-[length:var(--text-title)] leading-7 font-semibold tabular-nums text-ink; }
+.ui3-gauge__text strong { @apply text-[length:var(--text-title)] leading-[1.35] font-semibold tabular-nums text-ink; }
 .ui3-gauge__text span { @apply text-[length:var(--text-xs)] text-muted; }
 
 /* Chat page: full-height pane, log scrolls, composer stays at the bottom. */
-.ui3-split--fill { height: calc(100dvh - 56px); align-items: stretch; }
+.ui3-split--fill { height: calc(100dvh - var(--ui3-topbar-h)); align-items: stretch; }
 .ui3-split--fill > .ui3-split__detail { display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 0; }
-@media (max-width: 1023px) { .ui3-split--fill { height: calc(100dvh - 56px - 53px); } }
+@media (max-width: 1023px) { .ui3-split--fill { height: calc(100dvh - var(--ui3-topbar-h) - var(--ui3-tabs-h)); } }
 
 /* Docked pane: the left pane of a split view. DockedMenu draws the rows. Light, the same in both apps. */
 .ui3-docked__head { border-bottom: 1px solid #e3e8ef; padding: 16px 20px; font-size: var(--text-sm); font-weight: 600; color: #0f172a; }
@@ -1085,7 +1088,7 @@
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-brand__text,
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav__label,
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav a > span:not(.ui3-nav__icon) { @apply hidden; }
-.ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav a { @apply w-10 min-h-10 justify-center px-0 py-0; }
+.ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav a { @apply w-[38px] min-h-[38px] justify-center px-0 py-0; }
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-nav { @apply gap-4; }
 /* Reports table: stays a real table on phones (three short columns fit). */
 @media (max-width: 1023px) {
@@ -1113,8 +1116,11 @@
 .ui3-login__card { @apply grid w-[min(420px,100%)] gap-6 rounded-2xl border border-line bg-white px-8 py-9; box-shadow: 0 30px 60px -30px rgb(107 69 128 / 0.35), 0 1px 2px rgb(15 23 42 / 0.05); }
 .ui3-login__brand { @apply grid justify-items-center gap-2 text-center; }
 .ui3-login__mark { @apply grid size-14 place-items-center rounded-2xl text-white; background: linear-gradient(145deg, var(--ui3-primary), #4a2f5c); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 10px 24px -8px rgb(107 69 128 / 0.6); }
-.ui3-login__name { @apply text-lg font-semibold text-ink; }
+.ui3-login__name { @apply text-[length:var(--text-title)] font-semibold text-ink; }
 .ui3-login__tag { @apply text-[length:var(--text-sm)] text-muted; }
-.ui3-login__head h1 { @apply text-[length:var(--text-title)] leading-7 font-semibold text-ink; }
+.ui3-login__head h1 { @apply text-[length:var(--text-title)] leading-[1.35] font-semibold text-ink; }
 .ui3-login__head p { @apply mt-1; }
 .ui3-login__foot { @apply m-0 inline-flex items-center gap-1.5 text-xs text-muted; }
+
+/* "Jump to page" in the top bar (JumpSearch): the list of matches opens under the box. */
+.ui3-jump { position: relative; }

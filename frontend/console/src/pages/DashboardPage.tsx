@@ -1,43 +1,11 @@
 import { Link } from 'react-router';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
-import { Button, ButtonLink, Icon, StatusBadge } from '../kit';
+import { Button, ButtonLink, Icon, StatusBadge, StatCard } from '../kit';
 import { useDialogUrl } from '../data/dialogUrl';
 import { useLoad } from '../data/useLoad';
 import type { Client, DashboardAddress } from '../types';
 import DashboardAddressDialog from './DashboardAddressDialog';
-
-// One number card, drawn as the UI3 stat card (title, icon, number, hint). The number is a link to the clients list.
-function Stat({ label, value, hint, icon, span, to }: { label: string; value: number | undefined; hint: string; icon: string; span: number; to: string }) {
-  return (
-    <section className="ui3-widget" style={{ gridColumn: `span ${span}` }} aria-label={label}>
-      <div className="ui3-card">
-        <div className="ui3-card__head">
-          <div className="ui3-card__titles">
-            <h2>{label}</h2>
-          </div>
-          <div className="ui3-card__extra">
-            <span className="ui3-stat__icon">
-              <Icon name={icon} size={16} />
-            </span>
-          </div>
-        </div>
-        <div className="ui3-stat">
-          <div className="ui3-stat__body">
-            <div className="ui3-stat__value">
-              <Link to={to} className="text-ink no-underline">
-                {value ?? '—'}
-              </Link>
-            </div>
-          </div>
-          <p className="ui3-stat__hint">
-            <span>{hint}</span>
-          </p>
-        </div>
-      </div>
-    </section>
-  );
-}
 
 // Overview for the developer: how many clients there are, how many can sign in, and the newest clients.
 export default function DashboardPage() {
@@ -71,11 +39,11 @@ export default function DashboardPage() {
         </div>
       </section>
       <div className="ui3-grid dash-stats">
-        <Stat label="Clients" value={clients.data && list.length} hint="All clients on record" icon="users" span={4} to="/clients" />
-        <Stat label="Can sign in" value={clients.data && on} hint="Active, with a sign-in email" icon="check" span={4} to="/clients" />
-        <Stat label="Turned off" value={clients.data && off} hint="Clients that cannot sign in" icon="x" span={4} to="/clients" />
-        <Stat label="Screen groups" value={clients.data && sum((c) => c.group_count)} hint="Across all clients" icon="components" span={6} to="/clients" />
-        <Stat label="Screens" value={clients.data && sum((c) => c.screen_count)} hint="Across all clients" icon="layout" span={6} to="/clients" />
+        <StatCard label="Clients" value={clients.data && list.length} hint="All clients on record" icon="users" span={4} to="/clients" />
+        <StatCard label="Can sign in" value={clients.data && on} hint="Active, with a sign-in email" icon="check" span={4} to="/clients" />
+        <StatCard label="Turned off" value={clients.data && off} hint="Clients that cannot sign in" icon="x" span={4} to="/clients" />
+        <StatCard label="Screen groups" value={clients.data && sum((c) => c.group_count)} hint="Across all clients" icon="components" span={6} to="/clients" />
+        <StatCard label="Screens" value={clients.data && sum((c) => c.screen_count)} hint="Across all clients" icon="layout" span={6} to="/clients" />
       </div>
       {clients.error && <LoadMessage state={clients} failText="Could not load the dashboard." />}
       {clients.data && list.length === 0 && (

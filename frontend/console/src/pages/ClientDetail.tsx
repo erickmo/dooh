@@ -7,7 +7,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
 import MoneyInput from '../components/MoneyInput';
-import { Button, Dialog, DockedMenu, FormField, Icon, NumberInput, type MenuEntry, SelectInput, StatusBadge, TextInput } from '../kit';
+import { Button, Dialog, DockedMenu, FormField, Icon, NumberInput, type MenuEntry, SelectInput, StatusBadge, TextInput, DetailList } from '../kit';
 import { SplitPanes } from '../kit/SplitPanes';
 import { useDialogUrl } from '../data/dialogUrl';
 import { useLoad } from '../data/useLoad';
@@ -194,67 +194,31 @@ export function ClientOverview() {
           </Button>
         }
       >
-        <dl className="ui3-dl">
-          <div>
-            <dt>Name</dt>
-            <dd>{client.name}</dd>
-          </div>
-          <div>
-            <dt>Status</dt>
-            <dd>
-              <StatusBadge label={client.active ? 'On' : 'Turned off'} tone={client.active ? 'success' : 'danger'} />
-            </dd>
-          </div>
-          <div>
-            <dt>Time zone</dt>
-            <dd>{dash(client.time_zone)}</dd>
-          </div>
-          <div className="ui3-span-2">
-            <dt>Sign-in email</dt>
-            <dd>{dash(client.email)}</dd>
-          </div>
-          <div>
-            <dt>Screen groups</dt>
-            <dd>{client.group_count}</dd>
-          </div>
-          <div>
-            <dt>Screens</dt>
-            <dd>{client.screen_count}</dd>
-          </div>
-          <div>
-            <dt>Created</dt>
-            <dd>{when(client.created_at)}</dd>
-          </div>
-          <div>
-            <dt>Last changed</dt>
-            <dd>{when(client.updated_at)}</dd>
-          </div>
-        </dl>
+        <DetailList
+          items={[
+            { label: 'Name', value: client.name },
+            { label: 'Status', value: <StatusBadge label={client.active ? 'On' : 'Turned off'} tone={client.active ? 'success' : 'danger'} /> },
+            { label: 'Time zone', value: dash(client.time_zone) },
+            { label: 'Sign-in email', value: dash(client.email), wide: true },
+            { label: 'Screen groups', value: client.group_count },
+            { label: 'Screens', value: client.screen_count },
+            { label: 'Created', value: when(client.created_at) },
+            { label: 'Last changed', value: when(client.updated_at) },
+          ]}
+        />
       </Panel>
       <AsyncPanel title="Promos" state={promos} failText="Could not load the promos.">
         {(p) => (
-          <div className="ui3-keys">
-            <div>
-              <span>All promo slides</span>
-              <strong>{p.total}</strong>
-            </div>
-            <div>
-              <span>Running now</span>
-              <strong>{p.running}</strong>
-            </div>
-            <div>
-              <span>Starting in the next 14 days</span>
-              <strong>{p.starting_soon}</strong>
-            </div>
-            <div>
-              <span>Ended</span>
-              <strong>{p.ended}</strong>
-            </div>
-            <div>
-              <span>Newest promo added</span>
-              <span>{p.newest_at ? when(p.newest_at) : 'No promos yet'}</span>
-            </div>
-          </div>
+          <DetailList
+            look="rows"
+            items={[
+              { label: 'All promo slides', value: p.total },
+              { label: 'Running now', value: p.running },
+              { label: 'Starting in the next 14 days', value: p.starting_soon },
+              { label: 'Ended', value: p.ended },
+              { label: 'Newest promo added', value: p.newest_at ? when(p.newest_at) : 'No promos yet' },
+            ]}
+          />
         )}
       </AsyncPanel>
       <AsyncPanel
@@ -265,33 +229,32 @@ export function ClientOverview() {
         emptyText="No screen groups yet."
       >
         {(list) => (
-          <div className="ui3-keys">
-            {list.map((g) => (
-              <div key={g.id}>
-                <span>{g.name}</span>
+          <DetailList
+            look="rows"
+            items={list.map((g) => ({
+              key: g.id,
+              label: g.name,
+              value: (
                 <span className="ui3-list__side">
                   <span>{count(g.screen_count, 'screen', 'screens')}</span>
                   {g.screen_count === 0 && <StatusBadge label="No screens" tone="danger" />}
                 </span>
-              </div>
-            ))}
-          </div>
+              ),
+            }))}
+          />
         )}
       </AsyncPanel>
       <AsyncPanel title="API tokens" state={tokens} failText="Could not load the API tokens.">
         {(list) => {
           const lastUsed = list.reduce<string | null>((latest, t) => (t.last_used_at && (!latest || t.last_used_at > latest) ? t.last_used_at : latest), null);
           return (
-            <div className="ui3-keys">
-              <div>
-                <span>Tokens</span>
-                <strong>{list.length}</strong>
-              </div>
-              <div>
-                <span>Last used</span>
-                <span>{lastUsed ? when(lastUsed) : 'Never'}</span>
-              </div>
-            </div>
+            <DetailList
+              look="rows"
+              items={[
+                { label: 'Tokens', value: list.length },
+                { label: 'Last used', value: lastUsed ? when(lastUsed) : 'Never' },
+              ]}
+            />
           );
         }}
       </AsyncPanel>
@@ -311,12 +274,11 @@ export function ClientAccess() {
           </Button>
         }
       >
-        <dl className="ui3-dl">
-          <div className="ui3-span-2">
-            <dt>Sign-in email</dt>
-            <dd>{dash(client.email)}</dd>
-          </div>
-        </dl>
+        <DetailList
+          items={[
+            { label: 'Sign-in email', value: dash(client.email), wide: true },
+          ]}
+        />
         <p className="ui3-muted mt-3">Changing the sign-in sets a new password. The client's old password stops working.</p>
       </Panel>
       <Panel
@@ -400,20 +362,14 @@ function ClientFreeCard({ clientId, b, onSaved }: { clientId: number; b: Billing
 
   return (
     <Panel title="Free screens and storage" subtitle="Extra free numbers for this client only. They add to the default for every client. Nothing is charged for them.">
-      <div className="ui3-keys">
-        <div>
-          <span>Free screens now</span>
-          <strong>{b.free_screens}</strong>
-        </div>
-        <div>
-          <span>Screens paid monthly</span>
-          <strong>{b.billable_screens}</strong>
-        </div>
-        <div>
-          <span>Storage packs bought</span>
-          <strong>{b.storage_extra_mb} MB</strong>
-        </div>
-      </div>
+      <DetailList
+        look="rows"
+        items={[
+          { label: 'Free screens now', value: b.free_screens },
+          { label: 'Screens paid monthly', value: b.billable_screens },
+          { label: 'Storage packs bought', value: <>{b.storage_extra_mb} MB</>, strong: true },
+        ]}
+      />
       <form id="client-free-form" onSubmit={onSubmit} noValidate className="ui3-stack">
         <FormField id="client-free-screens" label="Extra free screens" help={`On top of the default ${b.default_free_screens}. Blank means 0.`}>
           <NumberInput id="client-free-screens" min={0} max={1000} value={screensShown} onChange={(v) => { setScreensDraft(v); setError(undefined); }} />
@@ -495,32 +451,17 @@ export function ClientBilling() {
               </Button>
             }
           >
-            <div className="ui3-keys">
-              <div>
-                <span>Charging</span>
-                <StatusBadge label={b.billed ? 'On' : 'Off'} tone={b.billed ? 'success' : 'neutral'} />
-              </div>
-              <div>
-                <span>Wallet balance</span>
-                <strong>IDR {b.balance.toLocaleString('en-US')}</strong>
-              </div>
-              <div>
-                <span>Price per paid screen a month</span>
-                {b.price_per_month ? <strong>IDR {b.price_per_month.toLocaleString('en-US')}</strong> : <span>No price set</span>}
-              </div>
-              <div>
-                <span>Screens</span>
-                <strong>{count(b.screens, 'screen', 'screens')}</strong>
-              </div>
-              <div>
-                <span>Screens off now</span>
-                <strong>{b.off}</strong>
-              </div>
-              <div>
-                <span>Next paid month ends</span>
-                <span>{b.next_end ? when(b.next_end) : '—'}</span>
-              </div>
-            </div>
+            <DetailList
+              look="rows"
+              items={[
+                { label: 'Charging', value: <StatusBadge label={b.billed ? 'On' : 'Off'} tone={b.billed ? 'success' : 'neutral'} /> },
+                { label: 'Wallet balance', value: <>IDR {b.balance.toLocaleString('en-US')}</>, strong: true },
+                { label: 'Price per paid screen a month', value: b.price_per_month ? <strong>IDR {b.price_per_month.toLocaleString('en-US')}</strong> : <span>No price set</span> },
+                { label: 'Screens', value: count(b.screens, 'screen', 'screens'), strong: true },
+                { label: 'Screens off now', value: b.off },
+                { label: 'Next paid month ends', value: b.next_end ? when(b.next_end) : '—' },
+              ]}
+            />
             {error && (
               <p role="alert" className="ui3-error-box mt-4">
                 {error}

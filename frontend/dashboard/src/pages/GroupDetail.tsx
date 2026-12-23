@@ -16,7 +16,7 @@ import { sectionsOf } from '../data/sections'
 import { EVENTS } from '../data/events'
 import { count, dash } from '../format'
 import type { Content, Group, Section, Screen, Template } from '../types'
-import { Button, Card, type Column } from '../kit'
+import { Button, Card, type Column, DetailList } from '../kit'
 import ContentDialog from './ContentDialog'
 import GroupDialog from './GroupDialog'
 import SectionDialog from './SectionDialog'
@@ -251,30 +251,14 @@ export default function GroupDetail() {
         <>
           <div className="grid items-start gap-5 xl:grid-cols-2">
             <Panel title={t('Layout and timing')} subtitle={t('Screens that use group settings show these.')}>
-              <dl className="ui3-dl">
-                <div>
-                  <dt>{t('Template')}</dt>
-                  <dd>{templateName(g.template)}</dd>
-                </div>
-                <div>
-                  <dt>
-                    <Clock size={14} aria-hidden="true" /> {t('Each slide shows for')}
-                  </dt>
-                  <dd>{t('{n} seconds', { n: g.slide_seconds })}</dd>
-                </div>
-                <div>
-                  <dt>
-                    <RefreshCw size={14} aria-hidden="true" /> {t('Screens check for changes every')}
-                  </dt>
-                  <dd>{t('{n} seconds', { n: g.refresh_seconds })}</dd>
-                </div>
-                {g.template === 'grid' && (
-                  <div>
-                    <dt>{t('Slides on each page')}</dt>
-                    <dd>{g.items_per_page}</dd>
-                  </div>
-                )}
-              </dl>
+              <DetailList
+                items={[
+                  { label: t('Template'), value: templateName(g.template) },
+                  { label: <><Clock size={14} aria-hidden="true" /> {t('Each slide shows for')}</>, value: t('{n} seconds', { n: g.slide_seconds }) },
+                  { label: <><RefreshCw size={14} aria-hidden="true" /> {t('Screens check for changes every')}</>, value: t('{n} seconds', { n: g.refresh_seconds }) },
+                  g.template === 'grid' && { label: t('Slides on each page'), value: g.items_per_page },
+                ]}
+              />
             </Panel>
             <Panel title={t('Branding')} subtitle={t('The logo and news show on every screen in this group, whatever the screen’s settings. The background colour shows on Classic, Grid and Two grids only.')}>
               <div className="grp-swatches">
@@ -288,40 +272,16 @@ export default function GroupDetail() {
                   </div>
                 ))}
               </div>
-              <dl className="ui3-dl mt-4">
-                <div>
-                  <dt>{t('Logo')}</dt>
-                  <dd>{g.logo ? (g.logo_side === 'right' ? t('On, at the right of the footer') : t('On, at the left of the footer')) : t('Off')}</dd>
-                </div>
-                <div>
-                  <dt>{t('QR code')}</dt>
-                  <dd>{g.qr_enabled ? t('On. It opens {url}', { url: g.qr_url }) : t('Off')}</dd>
-                </div>
-                <div>
-                  <dt>{t('Special event')}</dt>
-                  <dd>{EVENTS.find((e) => e.value === g.event)?.label ?? t('None')}</dd>
-                </div>
-                <div>
-                  <dt>{t('News')}</dt>
-                  <dd>
-                    {news.length === 0 ? (
-                      '—'
-                    ) : (
-                      <ul className="grid gap-1">
-                        {news.map((line, i) => (
-                          <li key={i}>{line}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </dd>
-                </div>
-                {gridSections > 1 && (
-                  <div>
-                    <dt>{t('Grid sections')}</dt>
-                    <dd>{[g.split_left, g.split_right, g.split_third].slice(0, gridSections).map((sid) => sectionName(sid)).join(', ')}</dd>
-                  </div>
-                )}
-              </dl>
+              <DetailList
+                className="mt-4"
+                items={[
+                  { label: t('Logo'), value: g.logo ? (g.logo_side === 'right' ? t('On, at the right of the footer') : t('On, at the left of the footer')) : t('Off') },
+                  { label: t('QR code'), value: g.qr_enabled ? t('On. It opens {url}', { url: g.qr_url }) : t('Off') },
+                  { label: t('Special event'), value: EVENTS.find((e) => e.value === g.event)?.label ?? t('None') },
+                  { label: t('News'), value: news.length === 0 ? '—' : <ul className="grid gap-1">{news.map((line, i) => <li key={i}>{line}</li>)}</ul> },
+                  gridSections > 1 && { label: t('Grid sections'), value: [g.split_left, g.split_right, g.split_third].slice(0, gridSections).map((sid) => sectionName(sid)).join(', ') },
+                ]}
+              />
             </Panel>
           </div>
 

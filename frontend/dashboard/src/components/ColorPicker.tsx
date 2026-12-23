@@ -39,7 +39,7 @@ export default function ColorPicker({ label, value, options, onChange, hint, err
           )
         })}
         <label
-          className={`relative grid size-7 cursor-pointer place-items-center overflow-hidden rounded-full border border-dashed border-slate-400 text-[10px] text-muted ${custom ? 'ring-2 ring-brand ring-offset-2' : ''}`}
+          className={`relative grid size-7 cursor-pointer place-items-center overflow-hidden rounded-full border border-dashed border-slate-400 text-xs text-muted ${custom ? 'ring-2 ring-brand ring-offset-2' : ''}`}
           title={t('Any color')}
           style={custom ? { background: value } : undefined}
         >

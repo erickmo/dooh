@@ -7,7 +7,7 @@ import { Panel } from '../components/Panel'
 import Pick from '../components/Pick'
 import ConnectionBadge from '../components/ConnectionBadge'
 import TvCode from '../components/TvCode'
-import { Button, ButtonLink, Card } from '../kit'
+import { Button, ButtonLink, Card, DetailList } from '../kit'
 import { api, errorText } from '../api'
 import { getRole } from '../auth'
 import { useDialogUrl } from '../data/dialogUrl'
@@ -156,22 +156,14 @@ export default function ScreenDetail() {
               </p>
               {/* a viewer cannot make a code (the server refuses), so the block is not shown to one */}
               {getRole() !== 'viewer' && <TvCode key={s.id} screenId={s.id} />}
-              <dl className="ui3-dl mt-4">
-                <div>
-                  <dt>{t('Screen key')}</dt>
-                  <dd>{dash(s.screen_key)}</dd>
-                </div>
-                <div>
-                  <dt>{t('Connection')}</dt>
-                  <dd>
-                    <ConnectionBadge connection={s.connection} />
-                  </dd>
-                </div>
-                <div>
-                  <dt>{t('Last seen')}</dt>
-                  <dd>{dateTime(s.last_seen_at)}</dd>
-                </div>
-              </dl>
+              <DetailList
+                className="mt-4"
+                items={[
+                  { label: t('Screen key'), value: dash(s.screen_key) },
+                  { label: t('Connection'), value: <ConnectionBadge connection={s.connection} /> },
+                  { label: t('Last seen'), value: dateTime(s.last_seen_at) },
+                ]}
+              />
             </Panel>
             <Panel title={t('Show on this screen')} subtitle={t('A screen shows every section of its group, or just one of them.')}>
               {sections.error && <LoadMessage state={sections} failText={t('Could not load the sections.')} />}
@@ -213,36 +205,15 @@ export default function ScreenDetail() {
                 : t('These are this screen’s own settings. Logo, colours and news always come from the group.')
             }
           >
-            <dl className="ui3-dl">
-              <div>
-                <dt>{t('Template')}</dt>
-                <dd>{templateName}</dd>
-              </div>
-              <div>
-                <dt>{t('Screen size')}</dt>
-                <dd>
-                  {s.width} × {s.height}
-                </dd>
-              </div>
-              <div>
-                <dt>
-                  <Clock size={14} aria-hidden="true" /> {t('Each slide shows for')}
-                </dt>
-                <dd>{t('{n} seconds', { n: s.slide_seconds })}</dd>
-              </div>
-              <div>
-                <dt>
-                  <RefreshCw size={14} aria-hidden="true" /> {t('Screen checks for changes every')}
-                </dt>
-                <dd>{t('{n} seconds', { n: s.refresh_seconds })}</dd>
-              </div>
-              {s.template === 'grid' && (
-                <div>
-                  <dt>{t('Slides on each page')}</dt>
-                  <dd>{s.items_per_page}</dd>
-                </div>
-              )}
-            </dl>
+            <DetailList
+              items={[
+                { label: t('Template'), value: templateName },
+                { label: t('Screen size'), value: <>{s.width} × {s.height}</> },
+                { label: <><Clock size={14} aria-hidden="true" /> {t('Each slide shows for')}</>, value: t('{n} seconds', { n: s.slide_seconds }) },
+                { label: <><RefreshCw size={14} aria-hidden="true" /> {t('Screen checks for changes every')}</>, value: t('{n} seconds', { n: s.refresh_seconds }) },
+                s.template === 'grid' && { label: t('Slides on each page'), value: s.items_per_page },
+              ]}
+            />
           </Panel>
 
           <Panel

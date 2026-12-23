@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
-import { Button, PageHeader } from '../kit';
+import { Button, PageHeader, DetailList } from '../kit';
 import { api, errorText } from '../api';
 import { useDialogUrl } from '../data/dialogUrl';
 import { useLoad } from '../data/useLoad';
@@ -52,18 +52,16 @@ export default function MailSettingsPage() {
       {s && !s.configured && <p className="warn-box">Sign-up stays closed until the mail server is set up. Use Change mail server, then Send test email.</p>}
       {s && (
         <Panel title="Mail server">
-          <dl className="kv">
-            <dt>Server</dt>
-            <dd>{dash(s.host)}</dd>
-            <dt>Port</dt>
-            <dd>{s.configured ? s.port : dash('')}</dd>
-            <dt>User name</dt>
-            <dd>{dash(s.username)}</dd>
-            <dt>Sender address</dt>
-            <dd>{dash(s.from)}</dd>
-            <dt>Password</dt>
-            <dd>{s.password_saved ? 'Saved' : 'Not saved'}</dd>
-          </dl>
+          <DetailList
+            look="rows"
+            items={[
+              { label: 'Server', value: dash(s.host) },
+              { label: 'Port', value: s.configured ? s.port : dash('') },
+              { label: 'User name', value: dash(s.username) },
+              { label: 'Sender address', value: dash(s.from) },
+              { label: 'Password', value: s.password_saved ? 'Saved' : 'Not saved' },
+            ]}
+          />
           <div className="mt-4 flex flex-wrap gap-2">
             <Button variant="secondary" busy={testing} disabled={!s.configured} onClick={runTest}>
               Send test email

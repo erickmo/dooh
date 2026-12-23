@@ -1,7 +1,7 @@
 import type { AppConfig } from '../config/types';
 
-// Copies the theme from the app config into CSS variables. Call once at start.
-export function applyTheme(theme: AppConfig['theme']) {
+// Copies the colours and sizes from the app config into CSS variables. Call once, before the first draw.
+export function applyTheme({ theme, sizes }: AppConfig) {
   const root = document.documentElement.style;
   root.setProperty('--ui3-primary', theme.primary);
   root.setProperty('--ui3-primary-text', theme.primaryText);
@@ -15,4 +15,11 @@ export function applyTheme(theme: AppConfig['theme']) {
   root.setProperty('--ui3-sidebar-bg', theme.sidebar);
   root.setProperty('--ui3-sidebar-text', theme.sidebarText);
   root.setProperty('--ui3-sidebar-active', theme.sidebarActive);
+  root.setProperty('--ui3-fs', `${sizes.text}px`);
+  root.setProperty('--ui3-control-h', `${sizes.control}px`);
+  root.setProperty('--ui3-control-h-sm', `${sizes.controlSmall}px`);
+  root.setProperty('--ui3-topbar-h', `${sizes.topbar}px`);
+  root.setProperty('--ui3-logo-h', `${sizes.logo}px`);
+  root.setProperty('--ui3-head-h', `${sizes.tableHead}px`);
+  root.setProperty('--ui3-row-h', `${sizes.tableRow}px`);
 }

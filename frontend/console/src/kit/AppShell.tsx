@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import { Button } from './Button';
 import { Drawer } from './Drawer';
 import { Icon } from './Icon';
+import { JumpSearch } from './JumpSearch';
 import { useMediaQuery } from './hooks';
 
 // Page frame: sidebar on wide screens, a menu drawer on small screens.
@@ -28,8 +29,8 @@ export interface AppShellProps {
   crumbs: ShellCrumb[];
   userName: string;
   onLogout: () => void;
-  // Local: the app's own search. Default: the UI3 search, which does nothing yet.
-  search?: ReactNode;
+  // Local: the pages "Jump to page" can find. Default: the menu.
+  searchPages?: ShellNavItem[];
   // Local: extra chips in the top bar, before the bell.
   topbarExtra?: ReactNode;
   // Local: extra items in the account menu, above Log out. Gets a close function.
@@ -97,7 +98,7 @@ function readClosed(): string[] {
   }
 }
 
-export function AppShell({ brandName, brand, nav, crumbs, userName, onLogout, search, topbarExtra, userMenuItems, children }: AppShellProps) {
+export function AppShell({ brandName, brand, nav, crumbs, userName, onLogout, searchPages, topbarExtra, userMenuItems, children }: AppShellProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [crumbLabel, setCrumbLabel] = useState<CrumbLabel>();
   const [pageCrumbs, setPageCrumbs] = useState<PageCrumbs>();
@@ -213,15 +214,7 @@ export function AppShell({ brandName, brand, nav, crumbs, userName, onLogout, se
             </nav>
           </div>
           <div className="ui3-topbar__right">
-            {search ?? (
-              // The UI3 default search. It does nothing yet.
-              <label className="ui3-topsearch">
-                <Icon name="search" size={14} />
-                <span className="ui3-sr-only">{t('Search anything')}</span>
-                <input type="search" placeholder={t('Search anything')} />
-                <kbd>/</kbd>
-              </label>
-            )}
+            <JumpSearch pages={searchPages ?? nav} />
             {topbarExtra}
             <Button variant="secondary" size="small" iconOnly aria-label={t('Notifications')}>
               <Icon name="bell" size={16} />

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
-import { Button, PageHeader } from '../kit';
+import { Button, PageHeader, DetailList } from '../kit';
 import { api, errorText } from '../api';
 import { useDialogUrl } from '../data/dialogUrl';
 import { useLoad } from '../data/useLoad';
@@ -51,18 +51,16 @@ export default function StoragePage() {
       {s && !s.configured && <p className="warn-box">Pictures cannot be uploaded until storage is set up. Use Change storage, then Test connection.</p>}
       {s && (
         <Panel title="Space">
-          <dl className="kv">
-            <dt>Endpoint</dt>
-            <dd>{dash(s.endpoint)}</dd>
-            <dt>Region</dt>
-            <dd>{dash(s.region)}</dd>
-            <dt>Bucket</dt>
-            <dd>{dash(s.bucket)}</dd>
-            <dt>Access key</dt>
-            <dd>{dash(s.access_key)}</dd>
-            <dt>Secret key</dt>
-            <dd>{s.secret_saved ? 'Saved' : 'Not saved'}</dd>
-          </dl>
+          <DetailList
+            look="rows"
+            items={[
+              { label: 'Endpoint', value: dash(s.endpoint) },
+              { label: 'Region', value: dash(s.region) },
+              { label: 'Bucket', value: dash(s.bucket) },
+              { label: 'Access key', value: dash(s.access_key) },
+              { label: 'Secret key', value: s.secret_saved ? 'Saved' : 'Not saved' },
+            ]}
+          />
           <div className="mt-4 flex flex-wrap gap-2">
             <Button variant="secondary" busy={testing} disabled={!s.configured} onClick={runTest}>
               Test connection

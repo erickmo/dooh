@@ -6,7 +6,7 @@ import { Panel } from '../components/Panel'
 import { announceBillingChanged, useBillingChanged } from '../data/billingChanged'
 import { useLoad } from '../data/useLoad'
 import { dateTime, money } from '../format'
-import { Button, FormField, PageHeader, SelectInput } from '../kit'
+import { Button, FormField, PageHeader, SelectInput, DetailList } from '../kit'
 import { t } from '../i18n'
 
 type Billing = {
@@ -60,47 +60,27 @@ export default function BillingPage() {
       {b && (
         <div className="grid items-start gap-5 xl:grid-cols-2">
           <Panel title={t('Screens')}>
-            <dl className="ui3-dl">
-              <div>
-                <dt>{t('Screens you have')}</dt>
-                <dd>{b.screens}</dd>
-              </div>
-              <div>
-                <dt>{t('Free screens, no charge')}</dt>
-                <dd>{b.free_screens}</dd>
-              </div>
-              <div>
-                <dt>{t('Screens paid monthly')}</dt>
-                <dd>{b.billable_screens}</dd>
-              </div>
-            </dl>
+            <DetailList
+              items={[
+                { label: t('Screens you have'), value: b.screens },
+                { label: t('Free screens, no charge'), value: b.free_screens },
+                { label: t('Screens paid monthly'), value: b.billable_screens },
+              ]}
+            />
             <p className="ui3-muted mt-4">{t('Your oldest screens are free. Other screens need a paid month.')}</p>
           </Panel>
           {b.billed && (
             <>
               <Panel title={t('Wallet')}>
-                <dl className="ui3-dl">
-                  <div>
-                    <dt>{t('Balance')}</dt>
-                    <dd>{money(b.balance, 'IDR')}</dd>
-                  </div>
-                  <div>
-                    <dt>{t('Price per screen a month')}</dt>
-                    <dd>{b.price_per_month ? money(b.price_per_month, 'IDR') : t('Not set yet')}</dd>
-                  </div>
-                  <div>
-                    <dt>{t('Screens')}</dt>
-                    <dd>{b.screens}</dd>
-                  </div>
-                  <div>
-                    <dt>{t('Screens with no paid month')}</dt>
-                    <dd>{b.off}</dd>
-                  </div>
-                  <div>
-                    <dt>{t('Next paid month ends')}</dt>
-                    <dd>{dateTime(b.next_end)}</dd>
-                  </div>
-                </dl>
+                <DetailList
+                  items={[
+                    { label: t('Balance'), value: money(b.balance, 'IDR') },
+                    { label: t('Price per screen a month'), value: b.price_per_month ? money(b.price_per_month, 'IDR') : t('Not set yet') },
+                    { label: t('Screens'), value: b.screens },
+                    { label: t('Screens with no paid month'), value: b.off },
+                    { label: t('Next paid month ends'), value: dateTime(b.next_end) },
+                  ]}
+                />
                 <p className="ui3-muted mt-4">{t('A screen turns off when its paid month ends. If the wallet has enough credit, the month renews by itself.')}</p>
               </Panel>
               <Panel title={t('Buy months')}>

@@ -20,3 +20,5 @@ export { PageHeader } from './PageHeader';
 export { Card } from './Card';
 export { Icon } from './Icon';
 export { AppShell, useCrumbLabel, useShellCrumbs, type AppShellProps, type ShellCrumb, type ShellNavItem } from './AppShell';
+export { DetailList, type DetailItem } from './DetailList';
+export { StatCard, type StatCardProps } from './StatCard';

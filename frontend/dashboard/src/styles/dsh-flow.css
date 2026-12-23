@@ -135,25 +135,25 @@ a.dsh-flow-node:focus-visible {
   border-radius: var(--radius-pill);
   background: var(--page);
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 700;
 }
 
 .dsh-flow-title {
   font-weight: 700;
-  font-size: 15px;
+  font-size: var(--text-base);
 }
 
 .dsh-flow-note {
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: var(--text-sm);
   line-height: 1.35;
 }
 
 .dsh-flow-open,
 .dsh-flow-outside {
   margin-top: auto;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 700;
 }
 
@@ -185,7 +185,7 @@ a.dsh-flow-node:focus-visible {
 .dsh-flow-hint {
   margin: 0;
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 @media (max-width: 640px) {

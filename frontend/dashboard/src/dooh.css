@@ -9,7 +9,7 @@
 }
 
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-brand .logo {
-  width: 30px;
+  width: var(--ui3-logo-h);
   object-fit: cover;
   object-position: left center;
 }

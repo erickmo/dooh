@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { api, errorText } from '../api';
 import { LoadMessage } from '../components/LoadMessage';
-import { Button, Dialog, FormField, TextInput } from '../kit';
+import { Button, Dialog, FormField, TextInput, DetailList } from '../kit';
 import { useLoad } from '../data/useLoad';
 import type { Client, DashboardAddress } from '../types';
 
@@ -57,12 +57,13 @@ export default function NewClientDialog({ onCreated, onClose }: { onCreated: (c:
         footer={<Button onClick={() => onCreated(done.client)}>Open client</Button>}
       >
         <p>Send these sign-in details to {done.client.name}.</p>
-        <dl className="kv">
-          <dt>Sign-in email</dt>
-          <dd>{done.client.email}</dd>
-          <dt>Starting password</dt>
-          <dd>{done.password}</dd>
-        </dl>
+        <DetailList
+          look="rows"
+          items={[
+            { label: 'Sign-in email', value: done.client.email },
+            { label: 'Starting password', value: done.password },
+          ]}
+        />
         {address.error && <LoadMessage state={address} failText="Could not load the dashboard address." />}
         {address.data !== undefined &&
           (savedAddress ? (

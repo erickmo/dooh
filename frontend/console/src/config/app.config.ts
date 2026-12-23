@@ -1,6 +1,6 @@
 import type { AppConfig } from './types';
 
-// Colours for the Promo Display developer console (UI3 standard). The purple matches the client area.
+// Colours and sizes for the Promo Display developer console (UI3 standard). The purple matches the client area.
 export const appConfig: AppConfig = {
   theme: {
     primary: '#6b4580',
@@ -15,5 +15,14 @@ export const appConfig: AppConfig = {
     sidebar: '#ffffff',
     sidebarText: '#475569',
     sidebarActive: '#6b4580',
+  },
+  sizes: {
+    text: 11,
+    control: 32,
+    controlSmall: 28,
+    topbar: 48,
+    logo: 18,
+    tableHead: 36,
+    tableRow: 48,
   },
 };

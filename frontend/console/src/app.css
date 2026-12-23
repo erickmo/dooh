@@ -9,27 +9,9 @@
 }
 
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-brand .logo {
-  width: 30px;
+  width: var(--ui3-logo-h);
   object-fit: cover;
   object-position: left center;
-}
-
-/* Detail lists: label on the left, value on the right. */
-.kv {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 8px 20px;
-  font-size: var(--text-sm);
-}
-
-.kv dt {
-  color: var(--ui3-muted);
-}
-
-.kv dd {
-  margin: 0;
-  color: var(--ui3-text);
-  overflow-wrap: anywhere;
 }
 
 .pane-main {

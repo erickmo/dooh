@@ -11,7 +11,7 @@ import { api } from '../api'
 import { useLoad } from '../data/useLoad'
 import { dash, dateTime, money } from '../format'
 import type { Group, Screen, Template } from '../types'
-import { Button, ButtonLink, Card, type Column, Icon } from '../kit'
+import { Button, ButtonLink, Card, type Column, Icon, StatCard } from '../kit'
 import { lang, t } from '../i18n'
 
 // What the overview needs from GET /admin/billing: the wallet, and what the renewals due in the next 30 days will cost.
@@ -30,46 +30,6 @@ function upcomingHint(b?: BillingSummary): string {
   return b.balance >= b.upcoming_total
     ? t('{when} The wallet covers it.', { when })
     : t('{when} The wallet is {amount} short.', { when, amount: money(b.upcoming_total - b.balance, 'IDR') })
-}
-
-// One number card, drawn as the UI3 stat card (title, icon, number, hint). The number links to the list.
-// A failed load shows Try again.
-function Stat({ label, value, hint, icon, span, to, error, onRetry }: { label: string; value?: number | string; hint: string; icon: string; span: number; to: string; error?: string; onRetry: () => void }) {
-  return (
-    <section className="ui3-widget" style={{ gridColumn: `span ${span}` }} aria-label={label}>
-      <div className="ui3-card">
-        <div className="ui3-card__head">
-          <div className="ui3-card__titles">
-            <h2>{label}</h2>
-          </div>
-          <div className="ui3-card__extra">
-            <span className="ui3-stat__icon">
-              <Icon name={icon} size={16} />
-            </span>
-          </div>
-        </div>
-        <div className="ui3-stat">
-          <div className="ui3-stat__body">
-            <div className="ui3-stat__value">
-              <Link to={to} className="text-ink no-underline">
-                {value ?? (error ? '—' : '…')}
-              </Link>
-            </div>
-          </div>
-          <p className="ui3-stat__hint">
-            <span>{error ? t('Could not load.') : hint}</span>
-          </p>
-          {error && (
-            <div>
-              <Button variant="secondary" size="small" onClick={onRetry}>
-                {t('Try again')}
-              </Button>
-            </div>
-          )}
-        </div>
-      </div>
-    </section>
-  )
 }
 
 // Overview of this client's data: how many screen groups, screens and templates, and the newest screens.
@@ -175,9 +135,9 @@ export default function DashboardPage() {
         </div>
       </section>
       <div className="ui3-grid">
-        <Stat label={t('Screen groups')} hint={t('Groups that hold your screens.')} icon="components" span={4} to="/groups" value={groups.data?.length} error={groups.error} onRetry={groups.reload} />
-        <Stat label={t('Screens')} hint={t('Screens that show promos.')} icon="eye" span={4} to="/screens" value={screens.data?.length} error={screens.error} onRetry={screens.reload} />
-        <Stat
+        <StatCard label={t('Screen groups')} hint={t('Groups that hold your screens.')} icon="components" span={4} to="/groups" value={groups.data?.length} error={groups.error} onRetry={groups.reload} />
+        <StatCard label={t('Screens')} hint={t('Screens that show promos.')} icon="eye" span={4} to="/screens" value={screens.data?.length} error={screens.error} onRetry={screens.reload} />
+        <StatCard
           label={t('Looks to pick from')}
           hint={t('Choose one for each screen that does not use group settings.')}
           icon="layout"
@@ -187,7 +147,7 @@ export default function DashboardPage() {
           error={templates.error}
           onRetry={templates.reload}
         />
-        <Stat
+        <StatCard
           label={t('Wallet balance')}
           hint={t('Credit for storage and screens. Add more with the + on the top bar.')}
           icon="invoice"
@@ -197,7 +157,7 @@ export default function DashboardPage() {
           error={billing.error}
           onRetry={billing.reload}
         />
-        <Stat
+        <StatCard
           label={t('Upcoming charge')}
           hint={upcomingHint(billing.data)}
           icon="clock"

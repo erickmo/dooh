@@ -43,7 +43,7 @@ function Thumb({ src, video }: { src?: string; video: boolean }) {
       <span className="relative block h-16 w-24 shrink-0 overflow-hidden rounded-md bg-sunken">
         {/* the first frame is the preview; #t= makes some browsers draw it */}
         <video src={`${src}#t=0.1`} muted playsInline preload="metadata" className="size-full object-cover" onError={() => setBroken(true)} />
-        <span className="absolute bottom-1 left-1 inline-flex items-center gap-1 rounded bg-ink/70 px-1.5 py-0.5 text-[11px] text-white"><Film size={12} /> {t('Video')}</span>
+        <span className="absolute bottom-1 left-1 inline-flex items-center gap-1 rounded bg-ink/70 px-1.5 py-0.5 text-xs text-white"><Film size={12} /> {t('Video')}</span>
       </span>
     )
   }
