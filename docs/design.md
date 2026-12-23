@@ -115,7 +115,7 @@ The app becomes a service for many clients. Each client manages its own screen g
 1. Developers create client accounts. No public sign-up.
 2. One login per client for now. More users per client come later.
 3. No billing and no limit on screens.
-4. The developer sets a client's password. Clients can also change their own password, after typing the current one (`POST /api/account/password`), and so can a developer in the console (`POST /api/console/account/password`). The change ends every older sign-in; the answer carries a new token for this device.
+4. The developer sets a client's password. Clients can also change their own password, after typing the current one (`POST /api/account/password`), and so can a developer in the console (`POST /api/console/account/password`). The change ends every older sign-in; the answer carries a new token for this device. Fingerprint sign-in uses passkeys (WebAuthn, table `passkeys`, `passkeys.go`): the server keeps a public key only, a key works on the one web address where it was added, adding one needs the current password, and any new password or email deletes them. Routes: `POST /api/passkey/login/start` and `/finish`; `GET`, `POST .../start`, `POST .../finish` and `DELETE .../{id}` under `/api/account/passkeys` and `/api/console/account/passkeys`.
 5. Existing test data moves to a first client named "Test client".
 6. The console and the client dashboard each get their own subdomain. Both use the ui1 design. Names: `tampilno-console.vernon.id` and `tampilno-dashboard.vernon.id`.
 

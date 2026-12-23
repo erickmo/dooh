@@ -39,7 +39,7 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
   } catch {
     throw new ApiError(0, 'Cannot reach the server. Check the connection and try again.')
   }
-  if (res.status === 401 && path !== '/login') {
+  if (res.status === 401 && path !== '/login' && !path.startsWith('/passkey/')) {
     clearToken()
     window.location.assign('/login')
     throw new ApiError(401, 'Your session has ended. Sign in again.')

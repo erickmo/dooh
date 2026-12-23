@@ -25,8 +25,13 @@ func (s *Store) AddPasswordReset(ctx context.Context, userID int64, linkHash str
 	return err
 }
 
-// closePasswordResets uses up every open reset link of one sign-in. It runs whenever the sign-in's password is set.
+// closePasswordResets ends the other ways into one sign-in: every open reset link is used up, and every fingerprint
+// device is removed. It runs whenever the sign-in's password or email is set. So a new password locks out everyone who
+// got in before, also someone who added their own device.
 func closePasswordResets(ctx context.Context, ex execer, userID int64) error {
+	if _, err := ex.ExecContext(ctx, `DELETE FROM passkeys WHERE user_id = ?`, userID); err != nil {
+		return err
+	}
 	_, err := ex.ExecContext(ctx, `UPDATE password_resets SET used_at = NOW(3) WHERE user_id = ? AND used_at IS NULL`, userID)
 	return err
 }

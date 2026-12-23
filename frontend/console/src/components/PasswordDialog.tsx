@@ -54,7 +54,7 @@ export default function PasswordDialog({ onClose }: { onClose: () => void }) {
       <Dialog key="done" open title="Password changed" onClose={onClose} footer={<Button onClick={onClose}>Done</Button>}>
         <div className="grid justify-items-center gap-3 py-4 text-center">
           <CircleCheck size={40} aria-hidden="true" className="text-emerald-600" />
-          <p>Use the new password the next time you sign in.</p>
+          <p>Use the new password the next time you sign in. If you sign in with a fingerprint, add your devices again.</p>
         </div>
       </Dialog>
     )

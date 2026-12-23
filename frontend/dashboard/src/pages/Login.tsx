@@ -2,14 +2,18 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, errorText } from '../api'
 import { setRole, setToken } from '../auth'
+import FingerprintButton from '../components/FingerprintButton'
 import LangSwitch from '../components/LangSwitch'
 import Logo from '../components/Logo'
 import PasswordInput from '../components/PasswordInput'
 import { Button, ButtonLink, FormField, Icon, TextInput } from '../kit'
 import { t } from '../i18n'
+import { fingerprintSignIn } from '../passkey'
 import './login.css'
 
 const YEAR = new Date().getFullYear()
+
+type Reply = { token: string; role: string; client_role: string }
 
 // Clients sign in here with their email and password. Developers use the developer console instead.
 // Split layout: brand panel on the left (the purple overview gradient), sign-in card on the right. Stacks on small screens.
@@ -30,10 +34,15 @@ export default function Login() {
       setError(t('Enter your email and password.'))
       return
     }
+    await signIn(() => api<Reply>('POST', '/login', { email: email.trim(), password }))
+  }
+
+  // way is the password or the fingerprint: both end with the same reply
+  async function signIn(way: () => Promise<Reply>) {
     setBusy(true)
     setError(undefined)
     try {
-      const reply = await api<{ token: string; role: string; client_role: string }>('POST', '/login', { email: email.trim(), password })
+      const reply = await way()
       if (reply.role !== 'client') {
         setError(t('This sign-in is for the developer console. Use the console address instead.'))
         setBusy(false)
@@ -105,6 +114,7 @@ export default function Login() {
               {t('Sign in')}
             </Button>
           </form>
+          <FingerprintButton disabled={busy} onClick={() => signIn(() => fingerprintSignIn<Reply>())} />
           <p className="login-help">
             <Link to="/forgot" className="ui3-link">{t('Forgot your password?')}</Link>
           </p>

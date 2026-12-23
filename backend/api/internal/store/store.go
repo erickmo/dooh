@@ -533,6 +533,20 @@ var schema = []string{
 		KEY ix_password_reset_expires (expires_at),
 		CONSTRAINT fk_password_reset_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	// devices that sign in with a fingerprint, each tied to one web address (see passkeys.go)
+	`CREATE TABLE IF NOT EXISTS passkeys (
+		id BIGINT AUTO_INCREMENT PRIMARY KEY,
+		user_id BIGINT NOT NULL,
+		host VARCHAR(190) NOT NULL,
+		credential_id VARBINARY(1023) NOT NULL,
+		name VARCHAR(60) NOT NULL,
+		data MEDIUMTEXT NOT NULL,
+		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+		last_used_at DATETIME(3) NULL,
+		UNIQUE KEY uq_passkey_credential (credential_id),
+		KEY ix_passkey_user (user_id, host),
+		CONSTRAINT fk_passkey_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 	// a short code that stands in for a screen's link while a TV is set up (see tv_code.go)
 	`CREATE TABLE IF NOT EXISTS tv_codes (
 		code CHAR(6) NOT NULL PRIMARY KEY,

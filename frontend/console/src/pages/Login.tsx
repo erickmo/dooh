@@ -2,13 +2,18 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { api, errorText } from '../api';
 import { setToken } from '../auth';
+import FingerprintButton from '../components/FingerprintButton';
 import Logo from '../components/Logo';
+import { fingerprintSignIn } from '../passkey';
 import { Button, FormField, Icon, TextInput } from '../kit';
 
 // Dev quick login: shown only in a build that sets VITE_QUICK_LOGIN_EMAIL and VITE_QUICK_LOGIN_PWD at build time.
 const QUICK_EMAIL = import.meta.env.VITE_QUICK_LOGIN_EMAIL as string | undefined;
 const QUICK_PWD = import.meta.env.VITE_QUICK_LOGIN_PWD as string | undefined;
 const YEAR = new Date().getFullYear();
+
+type Reply = { token: string; role: string };
+const withPassword = (email: string, password: string) => api<Reply>('POST', '/login', { email, password });
 
 // Developers sign in here with their email and password. Clients use the client dashboard instead.
 // The UI3 sign-in card: brand, title, the form, then a footer line.
@@ -19,11 +24,12 @@ export default function Login() {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
-  async function signIn(email: string, password: string) {
+  // way is the password or the fingerprint: both end with the same reply
+  async function signIn(way: () => Promise<Reply>) {
     setBusy(true);
     setError(undefined);
     try {
-      const reply = await api<{ token: string; role: string }>('POST', '/login', { email, password });
+      const reply = await way();
       if (reply.role !== 'developer') {
         setError('This sign-in is for clients. Use the client dashboard address instead.');
         setBusy(false);
@@ -43,7 +49,7 @@ export default function Login() {
       setError('Enter your email and password.');
       return;
     }
-    await signIn(email.trim(), password);
+    await signIn(() => withPassword(email.trim(), password));
   }
 
   return (
@@ -74,8 +80,9 @@ export default function Login() {
             Sign in
           </Button>
         </form>
+        <FingerprintButton disabled={busy} onClick={() => signIn(() => fingerprintSignIn<Reply>())} />
         {QUICK_EMAIL && QUICK_PWD && (
-          <Button variant="secondary" className="ui3-btn--block mt-3" disabled={busy} onClick={() => signIn(QUICK_EMAIL, QUICK_PWD)}>
+          <Button variant="secondary" className="ui3-btn--block mt-3" disabled={busy} onClick={() => signIn(() => withPassword(QUICK_EMAIL, QUICK_PWD))}>
             Quick login
           </Button>
         )}

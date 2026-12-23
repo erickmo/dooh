@@ -2,13 +2,15 @@ import { type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { clearToken } from '../auth';
 import { useDialogUrl } from '../data/dialogUrl';
+import { Fingerprint } from 'lucide-react';
 import { AppShell, Icon, type ShellCrumb, type ShellNavItem } from '../kit';
 import { appConfig } from '../config/app.config';
 import Logo from './Logo';
 import PasswordDialog from './PasswordDialog';
+import FingerprintDialog from './FingerprintDialog';
 
 // The developer console's page frame: the UI3 kit AppShell with the TAMPILNO logo, the "Jump to page" search and the account menu
-// (Change password, Log out).
+// (Change password, Fingerprint sign-in, Log out).
 const NAV: ShellNavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: 'home', group: 'Overview' },
   { to: '/reports', label: 'Reports', icon: 'invoice', group: 'Overview' },
@@ -42,22 +44,36 @@ export default function ConsoleShell({ children }: { children: ReactNode }) {
         userName="Developer"
         onLogout={onLogout}
         userMenuItems={(close) => (
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              close();
-              openDialog('change-password');
-            }}
-          >
-            <Icon name="lock" size={14} />
-            Change password
-          </button>
+          <>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                close();
+                openDialog('change-password');
+              }}
+            >
+              <Icon name="lock" size={14} />
+              Change password
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                close();
+                openDialog('fingerprint');
+              }}
+            >
+              <Fingerprint size={14} aria-hidden="true" />
+              Fingerprint sign-in
+            </button>
+          </>
         )}
       >
         {children}
       </AppShell>
       {dialog === 'change-password' && <PasswordDialog onClose={closeDialog} />}
+      {dialog === 'fingerprint' && <FingerprintDialog onClose={closeDialog} />}
     </>
   );
 }

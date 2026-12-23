@@ -79,6 +79,7 @@ type Server struct {
 	resetLimiter                      *auth.Limiter    // counts "forgot password" requests per visitor address
 	resetMailLimiter                  *auth.Limiter    // counts reset emails per email address
 	resetTryLimiter                   *auth.Limiter    // counts new-password tries per visitor address
+	usedChallenges                    usedChallenges   // fingerprint challenges that already gave a sign-in
 	jobs                              jobOrder         // sign-up jobs still running, in order per address
 	mailWG                            sync.WaitGroup   // background sign-up jobs still running; tests wait on it
 }
@@ -110,6 +111,7 @@ func New(o Options) (*Server, error) {
 		paySandboxBase: midtrans.Sandbox, payProductionBase: midtrans.Production,
 		orderLimiter:     auth.NewLimiter(ordersPerHour, time.Hour),
 		payPollGap:       10 * time.Second,
+		usedChallenges:   usedChallenges{seen: map[string]time.Time{}},
 		jobs:             jobOrder{last: map[string]chan struct{}{}},
 		signUpLimiter:    auth.NewLimiter(signUpAttemptsPerHour, time.Hour),
 		recipientLimiter: auth.NewLimiter(mailsPerRecipientPerHour, time.Hour),
@@ -209,6 +211,8 @@ func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("POST /api/login", s.login)
+	mux.HandleFunc("POST /api/passkey/login/start", s.passkeyLoginStart)
+	mux.HandleFunc("POST /api/passkey/login/finish", s.passkeyLoginFinish)
 	mux.HandleFunc("GET /api/register/status", s.signUpStatus)
 	mux.HandleFunc("POST /api/register", s.register)
 	mux.HandleFunc("POST /api/register/resend", s.resendSignUp)
@@ -217,6 +221,12 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/password/reset", s.resetPassword)
 	mux.HandleFunc("POST /api/account/password", s.client(s.changePassword))
 	mux.HandleFunc("POST /api/console/account/password", s.developer(s.changePassword))
+	for base, only := range map[string]func(http.HandlerFunc) http.HandlerFunc{"/api/account": s.client, "/api/console/account": s.developer} {
+		mux.HandleFunc("GET "+base+"/passkeys", only(s.listPasskeys))
+		mux.HandleFunc("POST "+base+"/passkeys/start", only(s.addPasskeyStart))
+		mux.HandleFunc("POST "+base+"/passkeys/finish", only(s.addPasskeyFinish))
+		mux.HandleFunc("DELETE "+base+"/passkeys/{id}", only(s.deletePasskey))
+	}
 
 	// public API guide: no data, no secrets
 	mux.HandleFunc("GET /docs/api", s.apiDocs)
@@ -567,6 +577,11 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.limiter.Reset(ip)
+	s.finishLogin(w, r, u)
+}
+
+// finishLogin answers a sign-in whose password or fingerprint was right: the last checks, then the token.
+func (s *Server) finishLogin(w http.ResponseWriter, r *http.Request, u store.User) {
 	if u.Role == "client" && !u.ClientActive {
 		writeError(w, http.StatusForbidden, "This client is turned off. Ask your developer.")
 		return
