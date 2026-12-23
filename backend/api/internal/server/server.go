@@ -12,6 +12,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
@@ -1820,8 +1821,8 @@ func readContentForm(c *store.Content, form url.Values, create bool) string {
 		}
 		c.PromoEnd = d
 	}
-	if c.PromoStart.Valid && c.PromoEnd.Valid && c.PromoEnd.Time.Before(c.PromoStart.Time) {
-		return "promo_end must not be before promo_start."
+	if c.PromoStart.Valid && c.PromoEnd.Valid && !store.EndsAt(c.PromoEnd).Time.After(c.PromoStart.Time) {
+		return "promo_end must be after promo_start."
 	}
 	if v, ok := sent("section_id"); ok || create {
 		n, err := strconv.ParseInt(zeroIfEmpty(v), 10, 64)
@@ -2036,20 +2037,18 @@ func (s *Server) screenPromos(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	// slides show by their dates in the client's own zone: a slide is hidden before its start date and after its end date
 	zone, err := clientLocation(st.ClientTimeZone)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
 	now := time.Now()
-	day := todayIn(zone, now)
 	// a look with sections shows its picked sections; other looks show the screen's one section, or all
 	var kept []store.Content
 	picks := sectionPicks(st.Template, st.SplitLeft, st.SplitRight, st.SplitThird)
 	for _, c := range list {
-		// the day and the time of day in the client's zone: a content shows only on its days and between its times
-		if !store.RunningOn(c, day) || !store.ShowsAt(c, zone, now) {
+		// to the minute, on the client's own clock: its first and last date and time, its days and its hours
+		if !store.ShowsAt(c, zone, now) {
 			continue
 		}
 		switch {
@@ -2063,9 +2062,10 @@ func (s *Server) screenPromos(w http.ResponseWriter, r *http.Request) {
 			kept = append(kept, c)
 		}
 	}
-	list = kept
+	// the player reads again at the next start or end, so a slide does not wait for the refresh time
+	wait := int(math.Ceil(store.NextChange(list, zone, now).Sub(now).Seconds()))
 	noStore(w)
-	writeJSON(w, http.StatusOK, map[string]any{"updated_at": time.Now().UTC(), "promos": toPromoDTOs(list, st.Key)})
+	writeJSON(w, http.StatusOK, map[string]any{"updated_at": time.Now().UTC(), "next_change_in": wait, "promos": toPromoDTOs(kept, st.Key)})
 }
 
 // screenPicture sends the player to a short signed link to the picture in the Space. The link is never cached.

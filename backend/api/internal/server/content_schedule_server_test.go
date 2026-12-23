@@ -70,13 +70,40 @@ func TestScheduledPromoShowsOnlyInItsTimes(t *testing.T) {
 	makePromo("Off today", map[string]string{"show_days": strings.Join(otherDays, ",")})
 	makePromo("Now", map[string]string{"show_from": clock(minute), "show_until": clock(until)})
 
+	// to the minute: one that started a minute ago, one that ended this minute, one that starts later
+	day := func(m time.Time) string { return m.Format("2006-01-02T15:04") }
+	makePromo("Just started", map[string]string{"promo_start": day(now.Add(-time.Minute))})
+	makePromo("Just ended", map[string]string{"promo_start": "2026-01-01", "promo_end": endText(now)})
+	makePromo("Later", map[string]string{"promo_start": day(now.Add(30 * time.Minute))})
+	// a banner follows the same schedule
+	if code, out := upload(t, ts, "POST", fmt.Sprintf("/api/v1/groups/%d/contents", gid), api,
+		map[string]string{"kind": "banner", "name": "Banner off today", "show_days": strings.Join(otherDays, ",")}, nil); code != 201 {
+		t.Fatalf("create banner: status %d, body %v", code, out)
+	}
+	if code, out := upload(t, ts, "POST", fmt.Sprintf("/api/v1/groups/%d/contents", gid), api,
+		map[string]string{"name": "x", "price": "1", "promo_start": "2026-12-01T10:00", "promo_end": "2026-12-01T10:00"}, testPNG); code != 400 {
+		t.Fatalf("an end equal to the start: status %d, body %v; want 400", code, out)
+	}
+
 	_, promos := getRawJSON(t, ts, "/screen/"+key+"/promos")
 	list, _ := promos["promos"].([]any)
 	var names []string
 	for _, p := range list {
 		names = append(names, fmt.Sprint(p.(map[string]any)["name"]))
 	}
-	if strings.Join(names, ",") != "Always,Now" {
-		t.Fatalf("screen shows %v; want Always and Now, not Off today", names)
+	if strings.Join(names, ",") != "Always,Now,Just started" {
+		t.Fatalf("screen shows %v; want Always, Now and Just started", names)
 	}
+	// the wait for the next start or end is at most the 30 minutes until "Later" starts
+	if wait, _ := promos["next_change_in"].(float64); wait <= 0 || wait > 30*60 {
+		t.Fatalf("next_change_in = %v, want 1 to 1800", promos["next_change_in"])
+	}
+}
+
+// endText is now as an end time. At 00:00 an end means the whole day, so the test then uses one minute before.
+func endText(now time.Time) string {
+	if now.Hour() == 0 && now.Minute() == 0 {
+		now = now.Add(-time.Minute)
+	}
+	return now.Format("2006-01-02T15:04")
 }

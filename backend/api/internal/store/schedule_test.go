@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"testing"
 	"time"
 )
@@ -20,6 +21,14 @@ func TestShowsAt(t *testing.T) {
 	work := Content{ShowDays: AllDays, ShowFrom: 9 * 60, ShowUntil: 17 * 60}
 	weekdays := Content{ShowDays: 0b0011111, ShowFrom: 0, ShowUntil: DayMinutes} // Monday to Friday, all day
 
+	typed := func(day, hour, min int) sql.NullTime { // as the database gives it: no zone
+		return sql.NullTime{Time: time.Date(2026, 12, day, hour, min, 0, 0, time.UTC), Valid: true}
+	}
+	dated := func(start, end sql.NullTime) Content {
+		return Content{ShowDays: AllDays, ShowUntil: DayMinutes, PromoStart: start, PromoEnd: end}
+	}
+	none := sql.NullTime{}
+
 	cases := []struct {
 		name string
 		c    Content
@@ -38,6 +47,13 @@ func TestShowsAt(t *testing.T) {
 		{"time is taken in the client zone, not UTC", work, time.Date(2026, 12, 21, 2, 0, 0, 0, time.UTC), true},
 		{"UTC 09:00 is 16:00 in Jakarta, still in", work, time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC), true},
 		{"UTC 10:30 is 17:30 in Jakarta, out", work, time.Date(2026, 12, 21, 10, 30, 0, 0, time.UTC), false},
+		{"one minute before the first date and time", dated(typed(21, 9, 30), none), at(21, 9, 29), false},
+		{"on the first minute", dated(typed(21, 9, 30), none), at(21, 9, 30), true},
+		{"on the last minute", dated(none, typed(21, 18, 45)), at(21, 18, 44), true},
+		{"stops at the end minute", dated(none, typed(21, 18, 45)), at(21, 18, 45), false},
+		{"an end with only a date keeps that whole day", dated(none, typed(21, 0, 0)), at(21, 23, 59), true},
+		{"an end with only a date stops at midnight", dated(none, typed(21, 0, 0)), at(22, 0, 0), false},
+		{"inside the dates but outside the hours", Content{ShowDays: AllDays, ShowFrom: 540, ShowUntil: 1020, PromoStart: typed(20, 0, 0)}, at(21, 8, 0), false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -45,5 +61,35 @@ func TestShowsAt(t *testing.T) {
 				t.Fatalf("ShowsAt = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestNextChange(t *testing.T) {
+	jakarta, err := time.LoadLocation("Asia/Jakarta")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(day, hour, min int) time.Time { return time.Date(2026, 12, day, hour, min, 0, 0, jakarta) }
+	typed := func(day, hour, min int) sql.NullTime {
+		return sql.NullTime{Time: time.Date(2026, 12, day, hour, min, 0, 0, time.UTC), Valid: true}
+	}
+	list := []Content{
+		{ShowDays: AllDays, ShowFrom: 9*60 + 5, ShowUntil: 17 * 60},
+		{ShowDays: AllDays, ShowUntil: DayMinutes, PromoStart: typed(21, 11, 20), PromoEnd: typed(21, 18, 45)},
+		{ShowDays: AllDays, ShowUntil: DayMinutes, PromoStart: typed(25, 8, 0)},
+	}
+	for _, c := range []struct{ now, want time.Time }{
+		{at(21, 8, 0), at(21, 9, 5)},
+		{at(21, 9, 5), at(21, 11, 20)},
+		{at(21, 12, 0), at(21, 17, 0)},
+		{at(21, 17, 0), at(21, 18, 45)},
+		{at(21, 20, 0), at(22, 0, 0)}, // nothing more today: midnight
+	} {
+		if got := NextChange(list, jakarta, c.now); !got.Equal(c.want) {
+			t.Errorf("NextChange at %s = %s, want %s", c.now, got, c.want)
+		}
+	}
+	if got := NextChange(nil, jakarta, at(21, 20, 0)); !got.Equal(at(22, 0, 0)) {
+		t.Errorf("NextChange with no contents = %s, want midnight", got)
 	}
 }

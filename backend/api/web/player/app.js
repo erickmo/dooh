@@ -669,6 +669,7 @@
   };
 
   // Reads the settings and the promos. When either changed, the screen shows the new version with a fade. Otherwise nothing moves.
+  let change = null;
   const refresh = async () => {
     try {
       const fresh = await getJSON(base + '/config' + preview);
@@ -681,6 +682,9 @@
         list = data.promos;
         render(list);
       }
+      // a slide starts or stops at a set minute: read again just after it. Up to 2 seconds later, so screens do not all ask at once.
+      clearTimeout(change);
+      if (data.next_change_in > 0) change = setTimeout(refresh, data.next_change_in * 1000 + Math.random() * 2000);
     } catch (e) {
       // keep the last good list on screen. Show the waiting message when nothing is on screen yet,
       // or at once when the client is turned off (403).

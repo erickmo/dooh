@@ -6,6 +6,7 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import GroupPreviewDialog from '../components/GroupPreviewDialog'
 import GrpPaged from '../components/GrpPaged'
 import GrpSlideCard from '../components/GrpSlideCard'
+import ScheduleTimeline, { useZoneNow } from '../components/ScheduleTimeline'
 import ScreenGroupInfo from '../components/ScreenGroupInfo'
 import { LoadMessage } from '../components/LoadMessage'
 import { Panel } from '../components/Panel'
@@ -61,6 +62,8 @@ export default function GroupDetail() {
   const [moveError, setMoveError] = useState<string>()
   const [screenStart, setScreenStart] = useState(0)
   const [screenPageLength, setScreenPageLength] = useState(10)
+
+  const now = useZoneNow()
 
   const g = group.data
   const groupScreens = (screens.data ?? []).filter((s) => s.group_id === Number(id))
@@ -142,7 +145,6 @@ export default function GroupDetail() {
   // Pictures come through a screen of this group, so there is none to show until the group has a screen.
   const pictureKey = groupScreens[0]?.screen_key
   const pictureOf = (c: Content) => (pictureKey ? `/screen/${encodeURIComponent(pictureKey)}/picture/${c.id}` : '')
-  const [today] = useState(() => new Date().toLocaleDateString('en-CA')) // "YYYY-MM-DD" in local time, read once
   // A section (or No section) accepts a dropped slide. It lights up while a slide is over it.
   const dropOn = (sectionID: number) => ({
     onDragOver: (e: DragEvent<HTMLElement>) => {
@@ -189,7 +191,7 @@ export default function GroupDetail() {
               content={c}
               picture={pictureOf(c)}
               seconds={g?.slide_seconds ?? 0}
-              today={today}
+              now={now}
               onOpen={() => open('edit-content', c.id)}
               dragging={dragId === c.id}
               {...dragSlide(c)}
@@ -357,6 +359,14 @@ export default function GroupDetail() {
               </>
             )}
           </Panel>
+
+          {allContents.length > 0 && (
+            <Panel title={t('Schedule')} subtitle={t('When each slide and banner shows, to the minute. Click a row to change its times.')}>
+              <GrpPaged rows={allContents}>
+                {(page) => <ScheduleTimeline rows={page.map((c) => ({ ...c, name: c.name || t('Banner') }))} onOpen={(cid) => open('edit-content', cid)} />}
+              </GrpPaged>
+            </Panel>
+          )}
 
           {screens.data === undefined ? (
             <Card>

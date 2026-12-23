@@ -95,7 +95,7 @@ export type Content = {
   discount_percent: number
   // promo only: the screen shows the time as well as the day
   show_time: boolean
-  // the zone of promo_start and promo_end; shown in the admin only, never on the screen
+  // a label from older versions, not used: every time is on the client's own clock
   time_zone: TimeZone
   // when it shows, in the client's zone: "all" or the days picked (mon,tue,...); HH:MM from and until, 24:00 is midnight
   show_days: string

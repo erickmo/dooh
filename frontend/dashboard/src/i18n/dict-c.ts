@@ -59,9 +59,6 @@ const dict: Record<string, string> = {
   'in the middle': 'di tengah',
   'on the right': 'di kanan',
   'at the bottom': 'di bawah',
-  'WIB (Jakarta, western Indonesia)': 'WIB (Jakarta, Indonesia barat)',
-  'WITA (Makassar, central Indonesia)': 'WITA (Makassar, Indonesia tengah)',
-  'WIT (Jayapura, eastern Indonesia)': 'WIT (Jayapura, Indonesia timur)',
   // Filters, menu
   All: 'Semua',
   'Filter templates by sections': 'Saring tampilan menurut jumlah bagian',

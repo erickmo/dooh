@@ -39,3 +39,16 @@ export function dateTime(value: string | null | undefined): string {
   const d = new Date(value)
   return Number.isNaN(d.getTime()) ? value : d.toLocaleString(lang() === 'id' ? 'id-ID' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: displayZone })
 }
+
+// This minute on the client's clock, kept as if it were UTC (see data/schedule.ts).
+export function zoneNow(): number {
+  return Date.parse(new Date().toLocaleString('sv-SE', { timeZone: displayZone }).replace(' ', 'T') + 'Z')
+}
+
+const ZONE_NAMES: Record<string, string> = { 'Asia/Jakarta': 'WIB', 'Asia/Makassar': 'WITA', 'Asia/Jayapura': 'WIT' }
+
+// "WIB", or the zone's own name such as Asia/Singapore.
+export function zoneName(): string {
+  const zone = displayZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+  return ZONE_NAMES[zone] ?? zone.replaceAll('_', ' ')
+}

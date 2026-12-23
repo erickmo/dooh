@@ -15,13 +15,7 @@ type promoSummaryDTO struct {
 	NewestAt     *time.Time `json:"newest_at"`
 }
 
-// todayIn returns the calendar day of now in zone, at midnight. Promo dates are days in the client's zone.
-func todayIn(zone *time.Location, now time.Time) time.Time {
-	n := now.In(zone)
-	return time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, zone)
-}
-
-// promoSummary counts a client's promo slides by their dates, on the day in the client's own zone.
+// promoSummary counts a client's promo slides by their dates and times, on the client's own clock.
 func (s *Server) promoSummary(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -36,7 +30,7 @@ func (s *Server) promoSummary(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	sum, err := s.store.PromoSummary(r.Context(), id, todayIn(zone, time.Now()))
+	sum, err := s.store.PromoSummary(r.Context(), id, time.Now().In(zone))
 	if err != nil {
 		s.fail(w, err)
 		return
