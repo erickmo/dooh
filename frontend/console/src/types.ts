@@ -64,3 +64,92 @@ export type MailSettings = {
   password_saved: boolean
   configured: boolean
 }
+
+// Online payment through Midtrans. The keys are never sent back, only whether each one is saved.
+export type PaymentSettings = {
+  mode: 'off' | 'sandbox' | 'production'
+  sandbox_key_saved: boolean
+  production_key_saved: boolean
+  from_server_file: boolean // nothing saved here yet; the server's own settings file decides
+}
+
+// One client in the reports. What each number means is written in backend/api/internal/store/reports.go.
+export type ClientReport = {
+  id: number
+  name: string
+  email: string
+  active: boolean
+  self_signed: boolean
+  source: string
+  created_at: string
+  verified: boolean
+  last_login_at: string | null
+  billed: boolean
+  balance: number
+  screens: number
+  free_limit: number
+  free_screens: number
+  billable_screens: number
+  paid_screens: number
+  off: number
+  next_end: string | null
+  monthly_spend: number
+  cash_in: number
+  seen_24h: number
+  seen_7d: number
+  last_seen_at: string | null
+  contents: number
+  last_content_at: string | null
+  bought: boolean
+  storage_bytes: number
+}
+
+export type DayStats = {
+  day: string
+  clients: number
+  live_clients: number
+  paying_clients: number
+  screens: number
+  paid_screens: number
+  seen_screens: number
+  run_rate: number
+  wallet_owed: number
+}
+
+export type Money = {
+  month: string
+  opening: number
+  cash_online: number
+  cash_hand: number
+  gifts: number
+  screens: number
+  storage: number
+  refunds: number
+  closing: number
+}
+
+export type Summary = { now: DayStats; week_ago: DayStats | null; new_week: number; month: Money; last_month: Money; calls: number }
+export type MoneyReport = { months: Money[]; balanced: boolean; entries_total: number; wallets_total: number }
+
+export type Call = { client_id: number; name: string; email: string; reason: string; detail: string; last_note: string }
+
+export type Steps = { month: string; joined: number; verified: number; content: number; screen: number; seen: number; topped_up: number; bought: number }
+export type SourceCount = { source: string; joined: number; seen: number; bought: number }
+export type StepsReport = { total: Steps; months: Steps[]; sources: SourceCount[] }
+
+export type PaymentRow = {
+  id: number
+  client_id: number
+  client: string
+  order_id: string
+  amount: number
+  months: number
+  pack_qty: number
+  status: 'pending' | 'paid' | 'done' | 'failed' | 'review'
+  test: boolean
+  problem: boolean
+  note: string
+  created_at: string
+  paid_at: string | null
+}
+export type PaymentsReport = { opened: number; paid: number; paid_amount: number; unfinished: number; review: number; orders: PaymentRow[] }

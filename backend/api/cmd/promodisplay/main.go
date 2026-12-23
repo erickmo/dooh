@@ -72,13 +72,11 @@ func run(log *slog.Logger) error {
 	if cfg.RegisterLogLinks {
 		log.Warn("REGISTER_LOG_LINKS is on: sign-up confirm links go to the log when no mail server is saved in the console. Never use this on live.")
 	}
-	// online QR payments through Midtrans: sandbox unless MIDTRANS_PRODUCTION is "true"; off with no server key
+	// online QR payments through Midtrans: set in the console (Settings, Online payment). Until something is saved there, the
+	// environment key applies: sandbox unless MIDTRANS_PRODUCTION is "true"
 	midtransBase := midtrans.Sandbox
 	if cfg.MidtransProduction {
 		midtransBase = midtrans.Production
-	}
-	if cfg.MidtransServerKey == "" {
-		log.Warn("MIDTRANS_SERVER_KEY is not set: online QR payment is off")
 	}
 	// Sign-up needs a saved mail server and dashboard address in the console. Until then sign-up stays closed.
 	srv, err := server.New(server.Options{
@@ -90,6 +88,7 @@ func run(log *slog.Logger) error {
 		Log:              log,
 		RegisterLogLinks: cfg.RegisterLogLinks,
 		Midtrans:         midtrans.New(cfg.MidtransServerKey, midtransBase),
+		MidtransSandbox:  !cfg.MidtransProduction,
 	})
 	if err != nil {
 		return err
@@ -118,6 +117,15 @@ func run(log *slog.Logger) error {
 				log.Error("payment check failed", "err", err)
 			}
 			cancel()
+		}
+	}()
+
+	// reports: today's row of the daily numbers, at start and then every hour
+	go func() {
+		for ; ; time.Sleep(time.Hour) {
+			if err := st.RecordDay(context.Background(), time.Now()); err != nil {
+				log.Error("daily numbers were not saved", "err", err)
+			}
 		}
 	}()
 

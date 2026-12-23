@@ -59,7 +59,7 @@ func TestFreeLimitsOnTheRoutes(t *testing.T) {
 	}
 
 	// one month pays for the one billable screen
-	if err := env.st.AddCredit(ctx, clientID, 1000000, "test"); err != nil {
+	if err := env.st.AddCredit(ctx, clientID, 1000000, "test", false); err != nil {
 		t.Fatal(err)
 	}
 	code, out = call(t, env.ts, "POST", "/api/admin/billing/buy", client, map[string]any{"months": 1})

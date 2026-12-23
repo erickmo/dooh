@@ -366,6 +366,41 @@ var schema = []string{
 		KEY payments_status (status, created_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 	`ALTER TABLE payments ADD COLUMN IF NOT EXISTS checked_at DATETIME(3) NULL`,
+	// months the order buys for the client's paid screens, 0 for none; and whether it was opened on Midtrans' test site
+	`ALTER TABLE payments ADD COLUMN IF NOT EXISTS months INT NOT NULL DEFAULT 0`,
+	`ALTER TABLE payments ADD COLUMN IF NOT EXISTS sandbox TINYINT(1) NOT NULL DEFAULT 0`,
+	`CREATE TABLE IF NOT EXISTS payment_settings (
+		id TINYINT UNSIGNED PRIMARY KEY,
+		mode VARCHAR(12) NOT NULL,
+		sandbox_key_enc TEXT NOT NULL,
+		production_key_enc TEXT NOT NULL,
+		updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	// for the console reports: where a sign-up came from (the ref in its sign-up link), and each user's last sign-in
+	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS source VARCHAR(60) NOT NULL DEFAULT ''`,
+	`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at DATETIME(3) NULL`,
+	// one row a day (Jakarta date), kept up to date through the day; past days cannot be rebuilt later
+	`CREATE TABLE IF NOT EXISTS daily_stats (
+		day DATE PRIMARY KEY,
+		clients INT NOT NULL,
+		live_clients INT NOT NULL,
+		paying_clients INT NOT NULL,
+		screens INT NOT NULL,
+		paid_screens INT NOT NULL,
+		seen_screens INT NOT NULL,
+		run_rate BIGINT NOT NULL,
+		wallet_owed BIGINT NOT NULL,
+		storage_bytes BIGINT NOT NULL
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	// the developer dealt with one reason on the call list; the note keeps what the client said
+	`CREATE TABLE IF NOT EXISTS follow_ups (
+		id BIGINT AUTO_INCREMENT PRIMARY KEY,
+		client_id BIGINT NOT NULL,
+		reason VARCHAR(20) NOT NULL,
+		note VARCHAR(500) NOT NULL DEFAULT '',
+		created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+		KEY ix_follow_up_client (client_id, created_at)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS storage_quota_mb INT NOT NULL DEFAULT 0`,
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS storage_quota_cost BIGINT NOT NULL DEFAULT 0`,
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS storage_quota_until DATETIME(3) NULL`,

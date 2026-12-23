@@ -6,6 +6,7 @@ import Login from './pages/Login';
 import ClientsList from './pages/ClientsList';
 import ClientDetail, { ClientAccess, ClientBilling, ClientOverview, ClientShare } from './pages/ClientDetail';
 import DashboardPage from './pages/DashboardPage';
+import ReportsPage from './pages/ReportsPage';
 import SettingsPage from './pages/SettingsPage';
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -41,6 +42,7 @@ export default function App() {
           <Route path="billing" element={<ClientBilling />} />
           <Route path="share" element={<ClientShare />} />
         </Route>
+        <Route path="/reports" element={<ReportsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/pricing" element={<Navigate to="/settings?s=pricing" replace />} />
         <Route path="/quotas" element={<Navigate to="/settings?s=quotas" replace />} />

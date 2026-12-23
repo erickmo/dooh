@@ -69,7 +69,7 @@ export default function Login() {
               {t('Choose the days and hours each promo shows.')}
             </li>
           </ul>
-          <Link to="/register" className="login-cta">
+          <Link to={`/register${window.location.search}`} className="login-cta">
             {t('Create a free account')}
           </Link>
           <p className="login-cta-note">{t('Sign-up is free. No card needed.')}</p>
@@ -110,7 +110,7 @@ export default function Login() {
           </p>
           <div className="login-new">
             <span>{t('New to TAMPILNO?')}</span>
-            <ButtonLink to="/register" variant="secondary" className="ui3-btn--block">
+            <ButtonLink to={`/register${window.location.search}`} variant="secondary" className="ui3-btn--block">
               {t('Create a free account')}
             </ButtonLink>
           </div>

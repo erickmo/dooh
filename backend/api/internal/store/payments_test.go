@@ -29,7 +29,7 @@ func paymentSetup(t *testing.T, s *Store) (ctx context.Context, clientID, packID
 func TestPaidOrderIsCreditedOnceAndBought(t *testing.T) {
 	s := openTest(t)
 	ctx, id, pack := paymentSetup(t, s)
-	q, err := s.QuotePurchase(ctx, pack, 1)
+	q, err := s.QuotePurchase(ctx, id, pack, 1, 0)
 	if err != nil || q.Total != 20000 {
 		t.Fatalf("quote: %+v, %v; want 20000", q, err)
 	}
@@ -67,7 +67,7 @@ func TestPaidOrderIsCreditedOnceAndBought(t *testing.T) {
 func TestPaidOrderKeepsMoneyWhenPurchaseIsRefused(t *testing.T) {
 	s := openTest(t)
 	ctx, id, pack := paymentSetup(t, s)
-	q, err := s.QuotePurchase(ctx, pack, 1)
+	q, err := s.QuotePurchase(ctx, id, pack, 1, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestPaidOrderKeepsMoneyWhenPurchaseIsRefused(t *testing.T) {
 func TestExpiredOrderStaysClosed(t *testing.T) {
 	s := openTest(t)
 	ctx, id, pack := paymentSetup(t, s)
-	q, err := s.QuotePurchase(ctx, pack, 1)
+	q, err := s.QuotePurchase(ctx, id, pack, 1, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func TestRefusedPartPurchaseRollsBackAndRetryBuysOnce(t *testing.T) {
 	if b, err := s.BillingFor(ctx, id); err != nil || b.Balance != 10000 || b.StorageExtraMB != 0 {
 		t.Fatalf("after refusal: balance %d, storage extra %d MB, err %v; want 10000, 0", b.Balance, b.StorageExtraMB, err)
 	}
-	if err := s.AddCredit(ctx, id, 50000, "test"); err != nil {
+	if err := s.AddCredit(ctx, id, 50000, "test", false); err != nil {
 		t.Fatal(err)
 	}
 	var wg sync.WaitGroup

@@ -42,7 +42,7 @@ func TestStoragePacksRenewFromTheWalletAndLapse(t *testing.T) {
 	if _, err := s.BuyStoragePack(ctx, id, packs[0].ID, 1); !errors.Is(err, ErrNotEnoughCredit) {
 		t.Fatalf("buy with no credit: %v, want ErrNotEnoughCredit", err)
 	}
-	if err := s.AddCredit(ctx, id, 100000, "test"); err != nil {
+	if err := s.AddCredit(ctx, id, 100000, "test", false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -67,7 +67,7 @@ func TestStoragePacksRenewFromTheWalletAndLapse(t *testing.T) {
 	if _, err := s.db.ExecContext(ctx, `UPDATE clients SET storage_quota_until = DATE_SUB(NOW(3), INTERVAL 1 SECOND) WHERE id = ?`, id); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddCredit(ctx, id, 60000, "test"); err != nil {
+	if err := s.AddCredit(ctx, id, 60000, "test", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.RenewDue(ctx); err != nil {
@@ -79,7 +79,7 @@ func TestStoragePacksRenewFromTheWalletAndLapse(t *testing.T) {
 	}
 
 	// the wallet is empty at the next renewal: the packs go away
-	if err := s.AddCredit(ctx, id, -40000, "test"); err != nil {
+	if err := s.AddCredit(ctx, id, -40000, "test", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.db.ExecContext(ctx, `UPDATE clients SET storage_quota_until = DATE_SUB(NOW(3), INTERVAL 1 SECOND) WHERE id = ?`, id); err != nil {

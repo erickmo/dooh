@@ -8,6 +8,7 @@ import Logo from './Logo';
 // The developer console's page frame: the UI3 kit AppShell with the TAMPILNO logo, the "Jump to page" search and the account menu.
 const NAV: ShellNavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: 'home', group: 'Overview' },
+  { to: '/reports', label: 'Reports', icon: 'invoice', group: 'Overview' },
   { to: '/clients', label: 'Clients', icon: 'users', group: 'Data' },
   { to: '/settings', label: 'Settings', icon: 'layout', group: 'System' },
 ];

@@ -36,6 +36,12 @@ function check(name: string, email: string, password: string): FieldErrors {
   return errors
 }
 
+// Where this visitor came from: ?ref=<name> (or utm_source) in the sign-up link. The provider sees it in the reports.
+function signUpSource() {
+  const q = new URLSearchParams(window.location.search)
+  return q.get('ref') ?? q.get('utm_source') ?? ''
+}
+
 // New clients make their own account here. The email must be confirmed with the link sent to it
 // before the client can sign in.
 export default function Register() {
@@ -67,7 +73,7 @@ export default function Register() {
     setError(undefined)
     try {
       // lang: the confirm email is written in the language of this page
-      await api('POST', '/register', { name: name.trim(), email: email.trim(), password, time_zone: zone, lang: lang() })
+      await api('POST', '/register', { name: name.trim(), email: email.trim(), password, time_zone: zone, lang: lang(), source: signUpSource() })
       setSentTo(email.trim())
     } catch (err) {
       setError(errorText(err))

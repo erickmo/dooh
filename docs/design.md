@@ -179,12 +179,22 @@ All errors return JSON `{"error": "message"}` with a fitting status (400, 401, 4
   - `POST /api/admin/api-tokens` body `{name}` → `{id, name, token, created_at}`. `token` is shown only in this response.
   - `DELETE /api/admin/api-tokens/{id}` → revoke (the token stops working).
 - Billing and QR payments (the client's wallet; the price is always worked out on the server)
-  - `POST /api/admin/payments/quote` body `{pack_id, pack_qty}` → `{storage_cost, total}` in rupiah, at today's prices. Nothing is charged. 422 when the pack is gone or the prices are not set.
-  - `POST /api/admin/payments` body `{pack_id, pack_qty}` → 201 with the new order, `status` `pending` and `qr_image`. If this client already has the same choice waiting, 200 with that same order. 422 when the client already has 5 orders waiting. 429 after 20 order attempts in an hour. 503 when online payment is not set up.
+  - `POST /api/admin/payments/quote` body `{pack_id, pack_qty, months}` → `{storage_cost, screens, screens_cost, total}` in rupiah, at today's prices. Nothing is charged. 422 when the pack is gone or the prices are not set.
+  - `POST /api/admin/payments` body `{pack_id, pack_qty, months}` (packs, or 1 to 12 months for every screen above the free ones, or both) → 201 with the new order, `status` `pending` and `qr_image`. If this client already has the same choice waiting, 200 with that same order. 422 when the client already has 5 orders waiting. 429 after 20 order attempts in an hour. 503 when online payment is not set up.
   - `GET /api/admin/payments/{id}` → the order. While it waits, the server asks Midtrans at most every 10 seconds. `status`: `pending` (waiting for the QR payment), `paid` (money is in the wallet, purchase not all made yet; `note` says why), `done` (paid and bought), `failed` (expired, cancelled, or could not start). A paid amount that does not match the order is set aside (shown as `failed`), nothing is credited, and a person must check.
   - A paid order is credited once. Its purchase is made in one transaction: all of it goes through, or none does. A refused purchase is retried every minute for 7 days after payment.
   - A background check asks Midtrans once a minute about orders waiting over a minute, least recently checked first (50 at a time). An order Midtrans has never seen is closed after 1 hour.
   - Screens: the oldest screens, up to the free number (the default free screens plus the client's bonus), stay on and are never charged. Every other screen needs a paid month: `POST /api/admin/billing/buy` body `{months}` pays for those screens only, at the price tier for their count. 422 when every screen is free. There is no screen limit. A screen that stops being free (the bonus is cut) stays on for one month at no charge (`grace_until`), then needs a paid month; renewal never charges it. A screen that becomes free gives back the unused part of what was paid for it to the wallet (ledger kind `refund`; `paid_from` and `paid_amount` on the screen keep what was paid).
+
+### Online payment setup and reports (developer console, added 2026-12-23)
+
+- `GET` and `PUT /api/console/payment-settings` body `{mode, sandbox_key, production_key}`: Midtrans mode `off`, `sandbox` (test, no real money) or `production` (live), and one server key for each side. Keys are stored encrypted and never sent back; a blank key keeps the saved one. `POST /api/console/payment-settings/test` checks the key of the current mode and charges nothing. Until something is saved here, `MIDTRANS_SERVER_KEY` and `MIDTRANS_PRODUCTION` apply. An order is always checked on the side it was opened on, also after the mode changes.
+- A payment on the test side goes into the wallet as `test payment`, so it never counts as money in. It does turn on screens and storage, so test mode must not stay on for real clients.
+- Credit added by hand is `credit` (the client paid) or `gift` (`gift: true`).
+- A client that signs up is billed from the start: its free screens stay on, every other screen needs a paid month. Before 2026-12-23 sign-ups were not billed, so all their screens stayed on for nothing.
+- `GET /api/console/reports/{name}`: `summary`, `calls`, `steps`, `clients`, `money`, `payments`. What each number means is in `backend/api/internal/store/reports.go`. Months and days are cut in Jakarta time.
+- `POST /api/console/follow-ups` body `{client_id, reason, note}`: marks one line of the call list as done. The client stays off the list for that reason for 14 days.
+- Recorded for the reports: one row a day in `daily_stats`, the `ref` of the sign-up link in `clients.source`, and `users.last_login_at`.
 
 ### Content API (client API token, header `Authorization: Bearer <api token>`)
 

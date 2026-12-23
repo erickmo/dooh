@@ -19,6 +19,8 @@ type BillingSummary = {
   balance: number
   upcoming: { kind: string; amount: number; date: string }[]
   upcoming_total: number
+  billed: boolean
+  off: number // screens that are off because no month is paid
 }
 
 // The line under the upcoming charge: when the first renewal is due, and whether the wallet covers all of it.
@@ -168,6 +170,12 @@ export default function DashboardPage() {
           onRetry={billing.reload}
         />
       </div>
+      {billing.data?.billed && billing.data.off > 0 && (
+        <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <span>{t('Screens that are off because they are not paid: {count}.', { count: billing.data.off })}</span>
+          <ButtonLink to="/billing">{t('Pay for screens')}</ButtonLink>
+        </div>
+      )}
       {offline > 0 && (
         <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <span>{t('Offline now: {count}. Check that each TV is on and connected to the internet.', { count: offline })}</span>

@@ -41,8 +41,10 @@ type Options struct {
 	Log         *slog.Logger
 	// RegisterLogLinks is development only: with no mail server saved, sign-up confirm links go to the log.
 	RegisterLogLinks bool
-	// Midtrans takes online QR payments. Nil when no server key is set: online payment is then off.
-	Midtrans *midtrans.Client
+	// Midtrans takes online QR payments with the key from the environment. Nil when none is set there. A setup saved in
+	// the console wins over it. MidtransSandbox says the environment key is for the test site.
+	Midtrans        *midtrans.Client
+	MidtransSandbox bool
 }
 
 type Server struct {
@@ -56,25 +58,27 @@ type Server struct {
 	player      []byte
 	box         *secret.Box
 	// newStorage builds the Space client from saved settings. The tests replace it with a fake.
-	newStorage       func(storage.Settings) (storage.Objects, error)
-	storageMu        sync.Mutex
-	storageAt        time.Time        // the saved settings time that storageObj was built from
-	storageObj       storage.Objects  // cached client, rebuilt when the settings are saved again
-	screens          screenHub        // the open screens, woken after each save
-	mailOverride     mail.Sender      // tests only: sends sign-up mail instead of the saved mail server
-	logLinks         bool             // development only: confirm links go to the log when no mail server is saved
-	pay              *midtrans.Client // online QR payments; nil when online payment is off
-	orderLimiter     *auth.Limiter    // counts QR order attempts per client
-	payPollGap       time.Duration    // least time between two status checks of one order with Midtrans
-	signUpLimiter    *auth.Limiter    // counts sign-up and resend attempts per visitor address
-	recipientLimiter *auth.Limiter    // counts confirm emails per address, from any path
-	verifyLimiter    *auth.Limiter    // counts confirm attempts per visitor address
-	tvCodeLimiter    *auth.Limiter    // counts TV code tries per visitor address
-	resetLimiter     *auth.Limiter    // counts "forgot password" requests per visitor address
-	resetMailLimiter *auth.Limiter    // counts reset emails per email address
-	resetTryLimiter  *auth.Limiter    // counts new-password tries per visitor address
-	jobs             jobOrder         // sign-up jobs still running, in order per address
-	mailWG           sync.WaitGroup   // background sign-up jobs still running; tests wait on it
+	newStorage                        func(storage.Settings) (storage.Objects, error)
+	storageMu                         sync.Mutex
+	storageAt                         time.Time        // the saved settings time that storageObj was built from
+	storageObj                        storage.Objects  // cached client, rebuilt when the settings are saved again
+	screens                           screenHub        // the open screens, woken after each save
+	mailOverride                      mail.Sender      // tests only: sends sign-up mail instead of the saved mail server
+	logLinks                          bool             // development only: confirm links go to the log when no mail server is saved
+	pay                               *midtrans.Client // the environment's Midtrans key, used until a setup is saved in the console; nil when none
+	paySandbox                        bool             // the environment key is for the test site
+	paySandboxBase, payProductionBase string           // Midtrans addresses; the tests replace them
+	orderLimiter                      *auth.Limiter    // counts QR order attempts per client
+	payPollGap                        time.Duration    // least time between two status checks of one order with Midtrans
+	signUpLimiter                     *auth.Limiter    // counts sign-up and resend attempts per visitor address
+	recipientLimiter                  *auth.Limiter    // counts confirm emails per address, from any path
+	verifyLimiter                     *auth.Limiter    // counts confirm attempts per visitor address
+	tvCodeLimiter                     *auth.Limiter    // counts TV code tries per visitor address
+	resetLimiter                      *auth.Limiter    // counts "forgot password" requests per visitor address
+	resetMailLimiter                  *auth.Limiter    // counts reset emails per email address
+	resetTryLimiter                   *auth.Limiter    // counts new-password tries per visitor address
+	jobs                              jobOrder         // sign-up jobs still running, in order per address
+	mailWG                            sync.WaitGroup   // background sign-up jobs still running; tests wait on it
 }
 
 func New(o Options) (*Server, error) {
@@ -87,18 +91,20 @@ func New(o Options) (*Server, error) {
 		return nil, err
 	}
 	return &Server{
-		store:            o.Store,
-		tokens:           o.Tokens,
-		limiter:          auth.NewLimiter(10, 10*time.Minute),
-		consoleHost:      strings.ToLower(o.ConsoleHost),
-		trustProxy:       o.TrustProxy,
-		dummyHash:        dummy,
-		log:              o.Log,
-		player:           page,
-		box:              o.Secrets,
-		newStorage:       storage.New,
-		logLinks:         o.RegisterLogLinks,
-		pay:              o.Midtrans,
+		store:          o.Store,
+		tokens:         o.Tokens,
+		limiter:        auth.NewLimiter(10, 10*time.Minute),
+		consoleHost:    strings.ToLower(o.ConsoleHost),
+		trustProxy:     o.TrustProxy,
+		dummyHash:      dummy,
+		log:            o.Log,
+		player:         page,
+		box:            o.Secrets,
+		newStorage:     storage.New,
+		logLinks:       o.RegisterLogLinks,
+		pay:            o.Midtrans,
+		paySandbox:     o.MidtransSandbox,
+		paySandboxBase: midtrans.Sandbox, payProductionBase: midtrans.Production,
 		orderLimiter:     auth.NewLimiter(ordersPerHour, time.Hour),
 		payPollGap:       10 * time.Second,
 		jobs:             jobOrder{last: map[string]chan struct{}{}},
@@ -290,6 +296,11 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/console/mail", s.developer(s.getMail))
 	mux.HandleFunc("PUT /api/console/mail", s.developer(s.saveMail))
 	mux.HandleFunc("POST /api/console/mail/test", s.developer(s.testMail))
+	mux.HandleFunc("GET /api/console/payment-settings", s.developer(s.getPaymentSettings))
+	mux.HandleFunc("PUT /api/console/payment-settings", s.developer(s.savePaymentSettings))
+	mux.HandleFunc("POST /api/console/payment-settings/test", s.developer(s.testPaymentSettings))
+	mux.HandleFunc("GET /api/console/reports/{name}", s.developer(s.report))
+	mux.HandleFunc("POST /api/console/follow-ups", s.developer(s.addFollowUp))
 
 	// screens: no sign-in, the key in the address is the only access. Screens in the field still use the old
 	// /station/ links, so both prefixes are served.
@@ -529,6 +540,9 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	if msg := s.wrongAddress(r, u.Role); msg != "" {
 		writeError(w, http.StatusForbidden, msg)
 		return
+	}
+	if err := s.store.TouchLogin(r.Context(), u.ID); err != nil {
+		s.log.Error("last sign-in time was not saved", "error", err) // the sign-in still goes through
 	}
 	token, exp := s.tokens.Issue(u.ID)
 	writeJSON(w, http.StatusOK, map[string]any{"token": token, "expires_at": exp, "role": u.Role, "client_role": u.ClientRole})

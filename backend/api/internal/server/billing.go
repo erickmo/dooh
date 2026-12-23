@@ -143,6 +143,7 @@ func (s *Server) addCredit(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Amount int64  `json:"amount"`
 		Note   string `json:"note"`
+		Gift   bool   `json:"gift"` // credit the client did not pay for
 	}
 	if !decode(w, r, &in) {
 		return
@@ -156,15 +157,28 @@ func (s *Server) addCredit(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, "The note can be at most 200 characters.")
 		return
 	}
-	if err := s.store.AddCredit(r.Context(), id, in.Amount, in.Note); err != nil {
+	if err := s.store.AddCredit(r.Context(), id, in.Amount, in.Note, in.Gift); err != nil {
 		s.fail(w, err)
 		return
 	}
 	s.replyBilling(w, r, id)
 }
 
+// clientBilling is the client's own view: its billing, and whether it can pay online now.
 func (s *Server) clientBilling(w http.ResponseWriter, r *http.Request) {
-	s.replyBilling(w, r, clientID(r))
+	b, err := s.store.BillingFor(r.Context(), clientID(r))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	pay, _, err := s.payNow(r.Context())
+	if err != nil {
+		s.log.Error("payment settings could not be read", "error", err) // the billing page still opens
+	}
+	writeJSON(w, http.StatusOK, struct {
+		store.Billing
+		OnlinePayment bool `json:"online_payment"`
+	}{b, pay != nil})
 }
 
 func (s *Server) buyMonths(w http.ResponseWriter, r *http.Request) {

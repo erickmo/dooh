@@ -1,15 +1,12 @@
-import { useState } from 'react';
+import { ConnectionTest } from '../components/ConnectionTest';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
 import { Button, PageHeader, DetailList } from '../kit';
-import { api, errorText } from '../api';
 import { useDialogUrl } from '../data/dialogUrl';
 import { useLoad } from '../data/useLoad';
 import { dash } from '../format';
 import type { MailSettings } from '../types';
 import MailSettingsDialog from './MailSettingsDialog';
-
-type TestResult = { ok: boolean; message: string };
 
 // The mail server that sends sign-up confirm emails. The password is never shown, only whether one is saved.
 // Sign-up stays closed until this is set and the client dashboard address is saved on the Dashboard page.
@@ -18,26 +15,10 @@ export default function MailSettingsPage() {
   const settings = useLoad<MailSettings>('/console/mail');
   const s = settings.data;
   const { dialog, open, close } = useDialogUrl();
-  const [testing, setTesting] = useState(false);
-  const [test, setTest] = useState<TestResult>();
 
-  // The server sends one test email to the developer who is signed in. A failed call shows as a failure line.
-  async function runTest() {
-    setTesting(true);
-    setTest(undefined);
-    try {
-      setTest(await api<TestResult>('POST', '/console/mail/test'));
-    } catch (err) {
-      setTest({ ok: false, message: errorText(err) });
-    } finally {
-      setTesting(false);
-    }
-  }
-
-  // After a save the settings are loaded again, and an old test result is dropped.
+  // After a save the settings are loaded again.
   function saved() {
     close();
-    setTest(undefined);
     settings.reload();
   }
 
@@ -62,24 +43,11 @@ export default function MailSettingsPage() {
               { label: 'Password', value: s.password_saved ? 'Saved' : 'Not saved' },
             ]}
           />
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button variant="secondary" busy={testing} disabled={!s.configured} onClick={runTest}>
-              Send test email
-            </Button>
+          <ConnectionTest of={s} path="/console/mail/test" label="Send test email" disabled={!s.configured}>
             <Button onClick={() => open('change-mail')}>Change mail server</Button>
-          </div>
+          </ConnectionTest>
         </Panel>
       )}
-      {test &&
-        (test.ok ? (
-          <p role="status" className="test-ok">
-            {test.message}
-          </p>
-        ) : (
-          <p role="alert" className="ui3-error-box">
-            {test.message}
-          </p>
-        ))}
       {s && dialog === 'change-mail' && <MailSettingsDialog settings={s} onSaved={saved} onClose={close} />}
     </div>
   );

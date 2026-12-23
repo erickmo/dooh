@@ -136,13 +136,18 @@ func move(ctx context.Context, tx *sql.Tx, clientID, amount int64, kind, note st
 	return err
 }
 
-// AddCredit puts rupiah in a client's wallet. The developer does this for now.
-func (s *Store) AddCredit(ctx context.Context, clientID, amount int64, note string) error {
+// AddCredit puts rupiah in a client's wallet by hand. gift is credit the client did not pay for: it is kept apart, so the
+// reports never count it as cash.
+func (s *Store) AddCredit(ctx context.Context, clientID, amount int64, note string, gift bool) error {
+	kind := "credit"
+	if gift {
+		kind = "gift"
+	}
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		if _, _, err := lockClient(ctx, tx, clientID); err != nil {
 			return err
 		}
-		return move(ctx, tx, clientID, amount, "credit", note)
+		return move(ctx, tx, clientID, amount, kind, note)
 	})
 }
 
@@ -257,52 +262,59 @@ func (s *Store) upcomingCharges(ctx context.Context, clientID int64, billed bool
 func (s *Store) Buy(ctx context.Context, clientID int64, months int) (int64, error) {
 	var cost int64
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
-		billed, balance, err := lockClient(ctx, tx, clientID)
-		if err != nil {
-			return err
-		}
-		if !billed {
-			return ErrBillingOff
-		}
-		var total int
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM screens WHERE client_id = ?`, clientID).Scan(&total); err != nil {
-			return err
-		}
-		if total == 0 {
-			return ErrNoScreens
-		}
-		parts, err := screenPartsIn(ctx, tx, clientID)
-		if err != nil {
-			return err
-		}
-		billable, err := billableIDs(ctx, tx, clientID, parts.free())
-		if err != nil {
-			return err
-		}
-		n := len(billable)
-		if n == 0 {
-			return ErrNoPaidScreens
-		}
-		price, err := tierFor(ctx, tx, n)
-		if err != nil {
-			return err
-		}
-		cost = price * int64(n) * int64(months)
-		if balance < cost {
-			return ErrNotEnoughCredit
-		}
-		if err := move(ctx, tx, clientID, -cost, "purchase", fmt.Sprintf("%d screens for %d months", n, months)); err != nil {
-			return err
-		}
-		// a month is added to the later of now and the screen's current paid-until date. paid_amount is the new money plus the
-		// unused part of the old, counted from now, so a refund gives back what was really paid. It is set first, because
-		// MariaDB sets columns left to right and the unused part needs the old dates.
-		marks, ids := idList(billable)
-		args := append([]any{price * int64(months), price, months}, ids...)
-		args = append(args, clientID)
-		_, err = tx.ExecContext(ctx, `UPDATE screens SET paid_amount = ? + `+unusedPaidSQL+`, paid_from = NOW(3), paid_until = DATE_ADD(IF(paid_until IS NULL OR paid_until <= NOW(3), NOW(3), paid_until), INTERVAL ? MONTH) WHERE id IN (`+marks+`) AND client_id = ?`, args...)
+		var err error
+		cost, err = buyMonthsTx(ctx, tx, clientID, months)
 		return err
 	})
+	return cost, err
+}
+
+// buyMonthsTx is Buy inside a transaction that the caller runs.
+func buyMonthsTx(ctx context.Context, tx *sql.Tx, clientID int64, months int) (int64, error) {
+	billed, balance, err := lockClient(ctx, tx, clientID)
+	if err != nil {
+		return 0, err
+	}
+	if !billed {
+		return 0, ErrBillingOff
+	}
+	var total int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM screens WHERE client_id = ?`, clientID).Scan(&total); err != nil {
+		return 0, err
+	}
+	if total == 0 {
+		return 0, ErrNoScreens
+	}
+	parts, err := screenPartsIn(ctx, tx, clientID)
+	if err != nil {
+		return 0, err
+	}
+	billable, err := billableIDs(ctx, tx, clientID, parts.free())
+	if err != nil {
+		return 0, err
+	}
+	n := len(billable)
+	if n == 0 {
+		return 0, ErrNoPaidScreens
+	}
+	price, err := tierFor(ctx, tx, n)
+	if err != nil {
+		return 0, err
+	}
+	cost := price * int64(n) * int64(months)
+	if balance < cost {
+		return 0, ErrNotEnoughCredit
+	}
+	if err := move(ctx, tx, clientID, -cost, "purchase", fmt.Sprintf("%d screens for %d months", n, months)); err != nil {
+		return 0, err
+	}
+	// a month is added to the later of now and the screen's current paid-until date. paid_amount is the new money plus the
+	// unused part of the old, counted from now, so a refund gives back what was really paid. It is set first, because
+	// MariaDB sets columns left to right and the unused part needs the old dates.
+	marks, ids := idList(billable)
+	args := append([]any{price * int64(months), price, months}, ids...)
+	args = append(args, clientID)
+	_, err = tx.ExecContext(ctx, `UPDATE screens SET paid_amount = ? + `+unusedPaidSQL+`, paid_from = NOW(3), paid_until = DATE_ADD(IF(paid_until IS NULL OR paid_until <= NOW(3), NOW(3), paid_until), INTERVAL ? MONTH) WHERE id IN (`+marks+`) AND client_id = ?`, args...)
 	return cost, err
 }
 

@@ -6,6 +6,7 @@ import { Panel } from './Panel';
 // An empty answer shows emptyText. Otherwise children draws the data.
 export function AsyncPanel<T>({
   title,
+  extra,
   state,
   failText,
   isEmpty,
@@ -13,6 +14,7 @@ export function AsyncPanel<T>({
   children,
 }: {
   title: string;
+  extra?: ReactNode;
   state: LoadState<T>;
   failText?: string;
   isEmpty?: (data: T) => boolean;
@@ -20,7 +22,7 @@ export function AsyncPanel<T>({
   children: (data: T) => ReactNode;
 }) {
   return (
-    <Panel title={title}>
+    <Panel title={title} extra={extra}>
       {(state.error || state.data === undefined) && <LoadMessage state={state} failText={failText} />}
       {state.data !== undefined && (isEmpty?.(state.data) ? <p className="ui3-muted">{emptyText}</p> : children(state.data))}
     </Panel>

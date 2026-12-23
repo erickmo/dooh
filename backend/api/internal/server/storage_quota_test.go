@@ -73,7 +73,7 @@ func TestClientBuysStorageAndPicturesStopWhenFull(t *testing.T) {
 	if code, out := call(t, env.ts, "POST", "/api/admin/storage-quota/buy", tok, map[string]any{"pack_id": packID, "quantity": 1}); code != http.StatusPaymentRequired {
 		t.Fatalf("buy with no credit: status %d, %v; want 402", code, out)
 	}
-	if err := env.st.AddCredit(t.Context(), clientID, 100000, "test"); err != nil {
+	if err := env.st.AddCredit(t.Context(), clientID, 100000, "test", false); err != nil {
 		t.Fatal(err)
 	}
 	code, out = call(t, env.ts, "POST", "/api/admin/storage-quota/buy", tok, map[string]any{"pack_id": packID, "quantity": 1})

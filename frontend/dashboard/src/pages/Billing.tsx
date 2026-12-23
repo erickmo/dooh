@@ -1,9 +1,11 @@
 import Breadcrumbs from '../components/Breadcrumbs'
 import { useState, type FormEvent } from 'react'
 import { api, errorText } from '../api'
+import { getRole } from '../auth'
 import { LoadMessage } from '../components/LoadMessage'
 import { Panel } from '../components/Panel'
 import { announceBillingChanged, useBillingChanged } from '../data/billingChanged'
+import { useDialogUrl } from '../data/dialogUrl'
 import { useLoad } from '../data/useLoad'
 import { dateTime, money } from '../format'
 import { Button, FormField, PageHeader, SelectInput, DetailList } from '../kit'
@@ -18,14 +20,16 @@ type Billing = {
   off: number
   price_per_month: number
   next_end: string | null
+  online_payment: boolean
 }
 
 // Billing: your wallet, which of your screens are free, and the months your paid screens are paid for.
-// Your oldest screens are free. A paid screen shows only while its paid month lasts. Buying takes the cost from the wallet. Credit is added by the Promo Display team for now.
+// Your oldest screens are free. A paid screen shows only while its paid month lasts. A month is paid by QR code, or from the wallet.
 export default function BillingPage() {
   const billing = useLoad<Billing>('/admin/billing')
   useBillingChanged(billing.reload)
   const b = billing.data
+  const { open } = useDialogUrl() // ?dialog=buy-screens is drawn by the top bar (QuotaBar)
   const [months, setMonths] = useState(1)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
@@ -101,9 +105,14 @@ export default function BillingPage() {
                   {b.billable_screens === 0 && <p className="ui3-muted">{t('All your screens are free, so there is nothing to buy.')}</p>}
                   {error && <div className="ui3-error-box" role="alert">{error}</div>}
                   {bought && <p role="status">{bought}</p>}
-                  <div>
-                    <Button type="submit" busy={busy} disabled={b.billable_screens === 0 || !b.price_per_month}>
-                      {t('Buy')}
+                  <div className="flex flex-wrap gap-2">
+                    {b.online_payment && getRole() === 'owner' && (
+                      <Button disabled={b.billable_screens === 0 || !b.price_per_month} onClick={() => open('buy-screens')}>
+                        {t('Pay with QR code')}
+                      </Button>
+                    )}
+                    <Button type="submit" variant={b.online_payment ? 'secondary' : 'primary'} busy={busy} disabled={b.billable_screens === 0 || !b.price_per_month}>
+                      {t('Pay from wallet')}
                     </Button>
                   </div>
                 </form>

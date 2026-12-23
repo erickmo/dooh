@@ -3,16 +3,17 @@ import { Link, Outlet, useLocation, useOutletContext, useParams } from 'react-ro
 import { ApiError, api, errorText } from '../api';
 import Breadcrumbs from '../components/Breadcrumbs';
 import { AsyncPanel } from '../components/AsyncPanel';
+import { ChargingList, type Billing } from '../components/Charging';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LoadMessage } from '../components/LoadMessage';
 import { Panel } from '../components/Panel';
 import MoneyInput from '../components/MoneyInput';
-import { Button, Dialog, DockedMenu, FormField, Icon, NumberInput, type MenuEntry, SelectInput, StatusBadge, TextInput, DetailList } from '../kit';
+import { Button, ButtonLink, Dialog, DockedMenu, FormField, Icon, NumberInput, type MenuEntry, SelectInput, StatusBadge, TextInput, DetailList } from '../kit';
 import { SplitPanes } from '../kit/SplitPanes';
 import { useDialogUrl } from '../data/dialogUrl';
 import { useLoad } from '../data/useLoad';
 import { zoneNames } from '../data/zones';
-import { count, dash } from '../format';
+import { count, dash, when } from '../format';
 import type { Client, ClientGroup, ClientToken, DashboardAddress, PromoSummary } from '../types';
 
 // The client page is the UI3 split view: the client's sections on the left, the open section on the right.
@@ -173,17 +174,12 @@ function useClientPane() {
   return useOutletContext<ClientPaneContext>();
 }
 
-// A date from the server in the reader's own format. A value that is not a date shows a dash.
-function when(value: string) {
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString();
-}
-
 export function ClientOverview() {
   const { client, open } = useClientPane();
   const promos = useLoad<PromoSummary>(`/console/clients/${client.id}/promo-summary`);
   const groups = useLoad<ClientGroup[]>(`/console/clients/${client.id}/groups`);
   const tokens = useLoad<ClientToken[]>(`/console/clients/${client.id}/api-tokens`);
+  const billing = useLoad<Billing>(`/console/clients/${client.id}/billing`);
   return (
     <div className="ui3-detail">
       <Panel
@@ -207,6 +203,18 @@ export function ClientOverview() {
           ]}
         />
       </Panel>
+      <AsyncPanel
+        title="Charging"
+        state={billing}
+        failText="Could not load the billing."
+        extra={
+          <ButtonLink variant="secondary" size="small" to={`/clients/${client.id}/billing`}>
+            Open billing
+          </ButtonLink>
+        }
+      >
+        {(b) => <ChargingList b={b} />}
+      </AsyncPanel>
       <AsyncPanel title="Promos" state={promos} failText="Could not load the promos.">
         {(p) => (
           <DetailList
@@ -305,22 +313,6 @@ export function ClientAccess() {
   );
 }
 
-type Billing = {
-  billed: boolean;
-  balance: number;
-  screens: number;
-  off: number;
-  price_per_month: number;
-  next_end: string | null;
-  free_screens: number;
-  billable_screens: number;
-  storage_extra_mb: number;
-  default_free_screens: number;
-  client_free_screens: number;
-  default_free_storage_mb: number;
-  client_free_storage_mb: number;
-};
-
 // Extra free screens and extra free storage for this client, added on top of the default for every client.
 // Blank counts as 0. The oldest screens are the free ones, up to the free number (default plus extra).
 function ClientFreeCard({ clientId, b, onSaved }: { clientId: number; b: Billing; onSaved: () => void }) {
@@ -408,6 +400,7 @@ export function ClientBilling() {
   const b = billing.data;
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
+  const [gift, setGift] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -427,9 +420,10 @@ export function ClientBilling() {
   function addCredit(e: FormEvent) {
     e.preventDefault();
     run(async () => {
-      await api('POST', `/console/clients/${client.id}/credit`, { amount: Number(amount), note });
+      await api('POST', `/console/clients/${client.id}/credit`, { amount: Number(amount), note, gift });
       setAmount('');
       setNote('');
+      setGift(false);
     });
   }
 
@@ -451,17 +445,7 @@ export function ClientBilling() {
               </Button>
             }
           >
-            <DetailList
-              look="rows"
-              items={[
-                { label: 'Charging', value: <StatusBadge label={b.billed ? 'On' : 'Off'} tone={b.billed ? 'success' : 'neutral'} /> },
-                { label: 'Wallet balance', value: <>IDR {b.balance.toLocaleString('en-US')}</>, strong: true },
-                { label: 'Price per paid screen a month', value: b.price_per_month ? <strong>IDR {b.price_per_month.toLocaleString('en-US')}</strong> : <span>No price set</span> },
-                { label: 'Screens', value: count(b.screens, 'screen', 'screens'), strong: true },
-                { label: 'Screens off now', value: b.off },
-                { label: 'Next paid month ends', value: b.next_end ? when(b.next_end) : '—' },
-              ]}
-            />
+            <ChargingList b={b} look="rows" />
             {error && (
               <p role="alert" className="ui3-error-box mt-4">
                 {error}
@@ -469,7 +453,7 @@ export function ClientBilling() {
             )}
           </Panel>
           <ClientFreeCard clientId={client.id} b={b} onSaved={billing.reload} />
-          <Panel title="Add credit" subtitle="Record money this client has paid you. It goes into the wallet. Nothing is charged for it.">
+          <Panel title="Add credit" subtitle="Record money this client has paid you, or give free credit. It goes into the wallet.">
             <form onSubmit={addCredit} noValidate className="ui3-stack">
               <FormField id="credit-amount" label="Amount in rupiah" required>
                 <span className="ui3-money" data-cur="IDR">
@@ -479,6 +463,10 @@ export function ClientBilling() {
               <FormField id="credit-note" label="Note" help="For example, the bank transfer reference.">
                 <TextInput id="credit-note" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
               </FormField>
+              <label className="ui3-check">
+                <input type="checkbox" checked={gift} onChange={(e) => setGift(e.target.checked)} />
+                This is a gift, the client did not pay it. Gifts do not count as money in.
+              </label>
               <div className="ui3-form-actions">
                 <Button type="submit" disabled={busy || !amount}>
                   Add credit

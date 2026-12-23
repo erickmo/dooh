@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -25,6 +26,9 @@ type Client struct {
 	serverKey string
 	http      *http.Client
 }
+
+// ErrKeyRefused means Midtrans did not accept the server key.
+var ErrKeyRefused = errors.New("midtrans refused the server key")
 
 // New returns a client for the given base address, or nil when serverKey is empty (online payment is then off).
 func New(serverKey, base string) *Client {
@@ -77,7 +81,7 @@ func (c *Client) Status(ctx context.Context, orderID string) (Status, error) {
 }
 
 // do sends one request. Midtrans answers errors in the body (status_code), so callers check that field.
-// A server error (5xx) is returned as an error.
+// A server error (5xx) is returned as an error. So is a refused key: its answer has no status_code at all.
 func (c *Client) do(ctx context.Context, method, path string, body any, out any) error {
 	var rd io.Reader
 	if body != nil {
@@ -104,6 +108,9 @@ func (c *Client) do(ctx context.Context, method, path string, body any, out any)
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
 		return err
+	}
+	if resp.StatusCode == http.StatusUnauthorized {
+		return ErrKeyRefused
 	}
 	if resp.StatusCode >= 500 {
 		return fmt.Errorf("midtrans %s %s: server error %d", method, path, resp.StatusCode)

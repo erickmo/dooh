@@ -60,7 +60,7 @@ func TestFreeScreensAreTheOldestAndOnlyTheRestArePaid(t *testing.T) {
 	if !on["screen 0"] || !on["screen 1"] || on["screen 2"] || on["screen 3"] {
 		t.Fatalf("on before buying: %v; want the two oldest on and the two newer off", on)
 	}
-	if err := s.AddCredit(ctx, id, 1000000, "test"); err != nil {
+	if err := s.AddCredit(ctx, id, 1000000, "test", false); err != nil {
 		t.Fatal(err)
 	}
 	cost, err := s.Buy(ctx, id, 1)
@@ -86,7 +86,7 @@ func TestRenewalSkipsFreeScreens(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := billedClient(t, s, 4)
-	if err := s.AddCredit(ctx, id, 1000000, "test"); err != nil {
+	if err := s.AddCredit(ctx, id, 1000000, "test", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Buy(ctx, id, 1); err != nil {
@@ -234,7 +234,7 @@ func TestBonusCutKeepsAScreenOnForOneGraceMonth(t *testing.T) {
 	if _, err := s.db.ExecContext(ctx, `UPDATE screens SET grace_until = DATE_SUB(NOW(3), INTERVAL 1 DAY) WHERE client_id = ?`, id); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddCredit(ctx, id, 1000000, "test"); err != nil {
+	if err := s.AddCredit(ctx, id, 1000000, "test", false); err != nil {
 		t.Fatal(err)
 	}
 	before := walletOf(t, s, id)
@@ -263,7 +263,7 @@ func TestRefundWhenAScreenBecomesFree(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := billedClient(t, s, 2)
-	if err := s.AddCredit(ctx, id, 1000000, "test"); err != nil {
+	if err := s.AddCredit(ctx, id, 1000000, "test", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Buy(ctx, id, 1); err != nil { // 2 billable screens: 100000
@@ -301,7 +301,7 @@ func TestDeletingTheOldestRefundsTheNextScreen(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := billedClient(t, s, 2) // screen 0 free, screen 1 billable
-	if err := s.AddCredit(ctx, id, 1000000, "test"); err != nil {
+	if err := s.AddCredit(ctx, id, 1000000, "test", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Buy(ctx, id, 1); err != nil { // 1 billable screen: 50000
@@ -342,7 +342,7 @@ func TestNoRefundWithoutAPrice(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := billedClient(t, s, 2)
-	if err := s.AddCredit(ctx, id, 1000000, "test"); err != nil {
+	if err := s.AddCredit(ctx, id, 1000000, "test", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Buy(ctx, id, 1); err != nil {
@@ -401,7 +401,7 @@ func TestRefundUsesThePricePaid(t *testing.T) {
 	pinDefaultFree(t, s, 0)
 	ctx := context.Background()
 	id := billedClient(t, s, 1)
-	if err := s.AddCredit(ctx, id, 1000000, "test"); err != nil {
+	if err := s.AddCredit(ctx, id, 1000000, "test", false); err != nil {
 		t.Fatal(err)
 	}
 	for _, price := range []int64{50000, 80000} {
@@ -432,7 +432,7 @@ func TestRefundAfterARenewal(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := billedClient(t, s, 1)
-	if err := s.AddCredit(ctx, id, 1000000, "test"); err != nil {
+	if err := s.AddCredit(ctx, id, 1000000, "test", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.db.ExecContext(ctx, `UPDATE screens SET paid_until = DATE_SUB(NOW(3), INTERVAL 1 DAY) WHERE client_id = ?`, id); err != nil {
@@ -482,7 +482,7 @@ func TestRenewalChargesThePaidScreenNotTheGraceScreen(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := billedClient(t, s, 2) // screen 0 free, screen 1 billable
-	if err := s.AddCredit(ctx, id, 1000000, "test"); err != nil {
+	if err := s.AddCredit(ctx, id, 1000000, "test", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Buy(ctx, id, 1); err != nil {

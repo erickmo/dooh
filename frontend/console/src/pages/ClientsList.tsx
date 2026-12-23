@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router';
+import { ChargingBadge } from '../components/Charging';
 import Breadcrumbs from '../components/Breadcrumbs';
 import { ListCard } from '../components/ListCard';
 import { LoadMessage } from '../components/LoadMessage';
@@ -8,18 +9,32 @@ import NewClientDialog from './ClientNew';
 import { useDialogUrl } from '../data/dialogUrl';
 import { useListPage } from '../data/useListPage';
 import { useLoad } from '../data/useLoad';
-import { dash } from '../format';
-import type { Client } from '../types';
+import { dash, dayOf, rupiah } from '../format';
+import type { Client, ClientReport } from '../types';
 
 // New client has its own address: ?dialog=new-client.
 export default function ClientsList() {
   const navigate = useNavigate();
   const clients = useLoad<Client[]>('/console/clients');
+  // How each client is charged comes from the report. The list opens without it; the cells show a dash until it is there.
+  const report = useLoad<ClientReport[]>('/console/reports/clients');
   const { dialog, open, close } = useDialogUrl();
+  const byId = new Map(report.data?.map((r) => [r.id, r]));
+  const charge = (c: Client) => byId.get(c.id);
 
   const columns: Column<Client>[] = [
-    { key: 'name', label: 'Name', primary: true, sortable: true, render: (c) => c.name },
-    { key: 'email', label: 'Sign-in email', sortable: true, render: (c) => dash(c.email) },
+    {
+      key: 'name',
+      label: 'Client',
+      primary: true,
+      sortable: true,
+      render: (c) => (
+        <span className="ui3-cell-main">
+          <strong>{c.name}</strong>
+          <small>{dash(c.email)}</small>
+        </span>
+      ),
+    },
     {
       key: 'status',
       label: 'Status',
@@ -29,15 +44,30 @@ export default function ClientsList() {
     },
     { key: 'groups', label: 'Screen groups', kind: 'number', sortable: true, render: (c) => c.group_count },
     { key: 'screens', label: 'Screens', kind: 'number', sortable: true, render: (c) => c.screen_count },
+    {
+      key: 'charging',
+      label: 'Charging',
+      sortable: true,
+      render: (c) => {
+        const r = charge(c);
+        return r ? <ChargingBadge billed={r.billed} off={r.off} billable={r.billable_screens} /> : '—';
+      },
+    },
+    { key: 'month', label: 'Pays a month', kind: 'number', sortable: true, render: (c) => (charge(c) ? rupiah(charge(c)!.monthly_spend) : '—') },
+    { key: 'wallet', label: 'Wallet', kind: 'number', sortable: true, render: (c) => (charge(c) ? rupiah(charge(c)!.balance) : '—') },
+    { key: 'until', label: 'Paid until', sortable: true, render: (c) => dayOf(charge(c)?.next_end) },
   ];
   const list = useListPage(
     clients.data,
     {
       name: (c) => c.name,
-      email: (c) => c.email,
       status: (c) => (c.active ? 'On' : 'Off'),
       groups: (c) => c.group_count,
       screens: (c) => c.screen_count,
+      charging: (c) => (charge(c)?.billed ? 1 + (charge(c)?.off ?? 0) : 0),
+      month: (c) => charge(c)?.monthly_spend ?? 0,
+      wallet: (c) => charge(c)?.balance ?? 0,
+      until: (c) => charge(c)?.next_end ?? '9999',
     },
     [['name', 'asc']],
   );

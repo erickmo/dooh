@@ -22,6 +22,7 @@ type SignUpInput struct {
 	PasswordHash string
 	TimeZone     string
 	LinkHash     string
+	Source       string // the ref in the sign-up link, "" when not known
 }
 
 // ErrWrongPassword means the password given at confirm time is not the account's password.
@@ -76,8 +77,9 @@ func (s *Store) SignUp(ctx context.Context, in SignUpInput) (SignUpOutcome, erro
 }
 
 func insertSignUp(ctx context.Context, tx *sql.Tx, in SignUpInput) error {
-	// billed 0: the free screen must show without a paid month (the column defaults to billed since billing was added)
-	res, err := tx.ExecContext(ctx, `INSERT INTO clients (name, active, time_zone, self_signed, billed) VALUES (?, 1, ?, 1, 0)`, in.Name, in.TimeZone)
+	// billed 1: the free screens stay on without a paid month, and every other screen needs one. With 0, all screens would
+	// stay on for nothing and there would be nothing to buy.
+	res, err := tx.ExecContext(ctx, `INSERT INTO clients (name, active, time_zone, self_signed, billed, source) VALUES (?, 1, ?, 1, 1, ?)`, in.Name, in.TimeZone, in.Source)
 	if err != nil {
 		return err
 	}

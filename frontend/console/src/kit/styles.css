@@ -478,7 +478,7 @@
   .ui3-card--flush .ui3-table-wrap { @apply mx-0 px-0; }
   .ui3-table { @apply w-full border-separate border-spacing-0 text-[length:var(--text-sm)]; }
   .ui3-table th, .ui3-table td { @apply border-b border-line text-left align-middle; padding-inline: var(--ui3-cell-x); }
-  .ui3-table td { @apply py-0 text-[length:var(--text-sm)] text-body; height: var(--ui3-row-h); border-bottom-color: #eef1f5; }
+  .ui3-table td { @apply py-1.5 text-[length:var(--text-sm)] text-body; height: var(--ui3-row-h); border-bottom-color: #eef1f5; }
   .ui3-table th {
     @apply sticky top-0 z-[1] whitespace-nowrap bg-sunken text-[length:var(--text-compact)] leading-4 font-medium text-muted;
     height: var(--ui3-head-h);
@@ -493,7 +493,8 @@
   .ui3-table tbody tr:hover td[data-primary='true'] strong { color: var(--ui3-primary); }
   .ui3-table tbody tr:last-child td { @apply border-b-0; }
   .ui3-table td[data-primary='true'] { @apply font-medium text-ink; }
-  .ui3-cell-main { @apply grid leading-[1.45]; }
+  .ui3-cell-main > a { overflow-wrap: anywhere; }
+  .ui3-cell-main { @apply grid min-w-[130px] leading-[1.45]; }
   .ui3-cell-main strong { @apply truncate text-[length:var(--text-sm)] font-semibold text-ink transition-colors; }
   .ui3-cell-main small { @apply truncate text-[length:var(--text-xs)] font-normal text-muted; }
   .ui3-table__row-link { @apply cursor-pointer; }

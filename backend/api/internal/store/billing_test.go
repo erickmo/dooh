@@ -62,7 +62,7 @@ func TestBuyTakesMonthsFromTheWallet(t *testing.T) {
 	if _, err := s.Buy(ctx, id, 1); !errors.Is(err, ErrNotEnoughCredit) {
 		t.Fatalf("buy with no credit: %v, want ErrNotEnoughCredit", err)
 	}
-	if err := s.AddCredit(ctx, id, 150000, "test top-up"); err != nil {
+	if err := s.AddCredit(ctx, id, 150000, "test top-up", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Buy(ctx, id, 2); !errors.Is(err, ErrNotEnoughCredit) { // 2 screens x 2 months = 200000, more than 150000
@@ -93,7 +93,7 @@ func TestEndedMonthTurnsScreensOffUntilTheWalletRenewsThem(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := billedClient(t, s, 2)
-	if err := s.AddCredit(ctx, id, 100000, "test"); err != nil {
+	if err := s.AddCredit(ctx, id, 100000, "test", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Buy(ctx, id, 1); err != nil {
@@ -114,7 +114,7 @@ func TestEndedMonthTurnsScreensOffUntilTheWalletRenewsThem(t *testing.T) {
 	}
 
 	// half the money for both screens: nothing renews, both stay off
-	if err := s.AddCredit(ctx, id, 50000, "test"); err != nil {
+	if err := s.AddCredit(ctx, id, 50000, "test", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.RenewDue(ctx); err != nil {
@@ -125,7 +125,7 @@ func TestEndedMonthTurnsScreensOffUntilTheWalletRenewsThem(t *testing.T) {
 	}
 
 	// enough money: both screens renew for one month
-	if err := s.AddCredit(ctx, id, 50000, "test"); err != nil {
+	if err := s.AddCredit(ctx, id, 50000, "test", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.RenewDue(ctx); err != nil {

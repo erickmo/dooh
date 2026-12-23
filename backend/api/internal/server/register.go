@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -82,9 +83,13 @@ func mailKey(email string) string {
 
 // signUpJob is one sign-up, ready to save and mail after the reply.
 type signUpJob struct {
+	source                                             string // where the visitor came from, "" when not known
 	name, email, zone, passwordHash, token, base, lang string
 	sender                                             mail.Sender
 }
+
+// signUpSource is what a ref in a sign-up link may look like.
+var signUpSource = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,60}$`)
 
 // register checks the form, then saves the sign-up and sends the confirm link after the reply.
 func (s *Server) register(w http.ResponseWriter, r *http.Request) {
@@ -106,9 +111,13 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		Password string `json:"password"`
 		TimeZone string `json:"time_zone"`
 		Lang     string `json:"lang"`
+		Source   string `json:"source"` // the ref in the sign-up link, for the reports
 	}
 	if !decode(w, r, &in) {
 		return
+	}
+	if !signUpSource.MatchString(in.Source) {
+		in.Source = "" // never a reason to refuse a sign-up
 	}
 	name := strings.TrimSpace(in.Name)
 	email := cleanEmail(in.Email)
@@ -141,7 +150,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	job := signUpJob{name: name, email: email, zone: zone, passwordHash: hash, token: token, base: base, lang: mailLang(in.Lang), sender: sender}
+	job := signUpJob{name: name, email: email, zone: zone, passwordHash: hash, token: token, base: base, lang: mailLang(in.Lang), sender: sender, source: in.Source}
 	s.inBackground(mailKey(email), func(ctx context.Context) error { return s.runSignUp(ctx, job) })
 	writeJSON(w, http.StatusAccepted, map[string]string{"message": signUpSentMessage})
 }
@@ -161,7 +170,7 @@ func (s *Server) runSignUp(ctx context.Context, j signUpJob) error {
 		return nil
 	}
 	outcome, err := s.store.SignUp(ctx, store.SignUpInput{
-		Name: j.name, Email: j.email, PasswordHash: j.passwordHash, TimeZone: j.zone, LinkHash: store.LinkHash(j.token),
+		Name: j.name, Email: j.email, PasswordHash: j.passwordHash, TimeZone: j.zone, LinkHash: store.LinkHash(j.token), Source: j.source,
 	})
 	if err != nil {
 		return err
