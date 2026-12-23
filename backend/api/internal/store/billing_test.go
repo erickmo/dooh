@@ -35,6 +35,7 @@ func billedClient(t *testing.T, s *Store, screens int) int64 {
 
 func TestPriceFollowsTheScreenCount(t *testing.T) {
 	s := openTest(t)
+	pinDefaultFree(t, s, 0) // every screen is billable here
 	ctx := context.Background()
 	if err := s.SetPriceTiers(ctx, []PriceTier{{FromScreens: 1, PricePerMonth: 50000}, {FromScreens: 3, PricePerMonth: 40000}}); err != nil {
 		t.Fatal(err)
@@ -52,6 +53,7 @@ func TestPriceFollowsTheScreenCount(t *testing.T) {
 
 func TestBuyTakesMonthsFromTheWallet(t *testing.T) {
 	s := openTest(t)
+	pinDefaultFree(t, s, 0) // every screen is billable here
 	ctx := context.Background()
 	if err := s.SetPriceTiers(ctx, []PriceTier{{FromScreens: 1, PricePerMonth: 50000}}); err != nil {
 		t.Fatal(err)
@@ -85,6 +87,7 @@ func TestBuyTakesMonthsFromTheWallet(t *testing.T) {
 
 func TestEndedMonthTurnsScreensOffUntilTheWalletRenewsThem(t *testing.T) {
 	s := openTest(t)
+	pinDefaultFree(t, s, 0) // every screen is billable here
 	ctx := context.Background()
 	if err := s.SetPriceTiers(ctx, []PriceTier{{FromScreens: 1, PricePerMonth: 50000}}); err != nil {
 		t.Fatal(err)

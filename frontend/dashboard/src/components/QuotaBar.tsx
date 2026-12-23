@@ -14,7 +14,6 @@ import { t } from '../i18n'
 type QuotaBilling = {
   balance: number
   screens: number
-  screen_cap: number
   storage_used_bytes: number
   storage_limit_bytes: number
   storage_packs: StoragePack[]
@@ -22,13 +21,11 @@ type QuotaBilling = {
 
 type StoragePack = { id: number; size_mb: number; price_per_month: number }
 
-type Which = 'storage' | 'screens'
-
-// What the buy dialog sends: one storage pack with how many, and how many extra screens. Zero means none.
-type Choice = { pack_id: number; pack_qty: number; slots: number }
+// What the buy dialog sends: one storage pack with how many. Zero means none.
+type Choice = { pack_id: number; pack_qty: number }
 
 // The price of a purchase at today's prices, in rupiah. Worked out by the server.
-type Quote = { storage_cost: number; screen_cost: number; total: number }
+type Quote = { storage_cost: number; total: number }
 
 // An online order, as the server reports it. qr_image is set only while it waits for payment.
 type Order = {
@@ -37,7 +34,6 @@ type Order = {
   status: 'pending' | 'paid' | 'done' | 'failed'
   amount: number
   pack_qty: number
-  slots: number
   qr_image: string
   note: string
 }
@@ -49,8 +45,8 @@ function megabytes(bytes: number): string {
   return (bytes / MB).toFixed(2).replace(/\.?0+$/, '')
 }
 
-// QuotaBar: storage and screens in the top bar. Each + opens the same purchase dialog, with that choice ticked.
-// The dialog has its own address (?dialog=buy-storage or buy-screens), so browser Back closes it.
+// QuotaBar: storage and screens in the top bar. The + next to storage opens the storage purchase dialog.
+// The dialog has its own address (?dialog=buy-storage), so browser Back closes it.
 // The purchase dialog is drawn on the page body (a portal), not inside the top bar. The bar's background filter would hold its overlay to the bar.
 // The numbers reload when the page changes.
 export default function QuotaBar() {
@@ -60,7 +56,7 @@ export default function QuotaBar() {
   const { pathname } = useLocation()
   const seen = useRef(pathname)
   const { dialog, open: openDialog, close } = useDialogUrl()
-  const start: Which | undefined = dialog === 'buy-storage' ? 'storage' : dialog === 'buy-screens' ? 'screens' : undefined
+  const buying = dialog === 'buy-storage'
   const b = billing.data
 
   useEffect(() => {
@@ -78,19 +74,12 @@ export default function QuotaBar() {
         addLabel={t('Buy more storage')}
         onAdd={() => openDialog('buy-storage')}
       />
-      <QuotaChip
-        icon={<Monitor size={16} aria-hidden="true" />}
-        label={t('Screens')}
-        value={b ? t('{used} of {limit}', { used: b.screens, limit: b.screen_cap }) : '—'}
-        addLabel={t('Buy more screens')}
-        onAdd={() => openDialog('buy-screens')}
-      />
+      <QuotaChip icon={<Monitor size={16} aria-hidden="true" />} label={t('Screens')} value={b ? String(b.screens) : '—'} />
       {b &&
-        start &&
+        buying &&
         createPortal(
           <BuyDialog
             packs={b.storage_packs}
-            start={start}
             onClose={close}
             onDone={() => {
               close()
@@ -103,40 +92,35 @@ export default function QuotaBar() {
   )
 }
 
-function QuotaChip({ icon, label, value, addLabel, onAdd }: { icon: ReactNode; label: string; value: string; addLabel: string; onAdd: () => void }) {
+function QuotaChip({ icon, label, value, addLabel, onAdd }: { icon: ReactNode; label: string; value: string; addLabel?: string; onAdd?: () => void }) {
   return (
     <span className="ui3-chip cursor-default gap-2 pr-1" title={`${label}: ${value}`}>
       {icon}
       {/* The label is hidden under 1280px to keep the top bar on one line. The title tooltip still gives it. */}
       <span className="hidden text-muted xl:inline">{label}</span>
       <span className="font-semibold whitespace-nowrap text-ink">{value}</span>
-      <button type="button" className="ml-1 grid size-5 place-items-center rounded-full bg-brand text-white hover:opacity-90" aria-label={addLabel} title={addLabel} onClick={onAdd}>
-        <Plus size={12} aria-hidden="true" />
-      </button>
+      {onAdd && (
+        <button type="button" className="ml-1 grid size-5 place-items-center rounded-full bg-brand text-white hover:opacity-90" aria-label={addLabel} title={addLabel} onClick={onAdd}>
+          <Plus size={12} aria-hidden="true" />
+        </button>
+      )}
     </span>
   )
 }
 
-// One purchase for storage, screens, or both. The price is worked out by the server. Then a QR code is shown, and the
-// purchase is made when the payment comes through. Extra screens last one month, so there is no months choice.
-function BuyDialog({ packs, start, onClose, onDone }: { packs: StoragePack[]; start: Which; onClose: () => void; onDone: () => void }) {
-  const [storage, setStorage] = useState(start === 'storage')
-  const [screens, setScreens] = useState(start === 'screens')
+// One storage pack purchase. The price is worked out by the server. Then a QR code is shown, and the
+// pack is bought when the payment comes through. Storage packs last one month, so there is no months choice.
+function BuyDialog({ packs, onClose, onDone }: { packs: StoragePack[]; onClose: () => void; onDone: () => void }) {
   const [packID, setPackID] = useState(packs[0]?.id ?? 0)
   const [packQty, setPackQty] = useState(1)
-  const [slots, setSlots] = useState(1)
   const [priced, setPriced] = useState<{ key: string; quote?: Quote; error?: string }>()
   const [order, setOrder] = useState<Order>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
 
   const pack = packs.find((p) => p.id === packID) ?? packs[0]
-  const choice = {
-    pack_id: storage && pack ? pack.id : 0,
-    pack_qty: storage && pack ? packQty : 0,
-    slots: screens ? slots : 0,
-  }
-  const canBuy = choice.pack_qty > 0 || choice.slots > 0
+  const choice: Choice = { pack_id: pack?.id ?? 0, pack_qty: pack ? packQty : 0 }
+  const canBuy = choice.pack_qty > 0
   const key = JSON.stringify(choice)
   const shown = priced?.key === key ? priced : undefined
 
@@ -231,7 +215,7 @@ function BuyDialog({ packs, start, onClose, onDone }: { packs: StoragePack[]; st
               <p>
                 <strong>{money(order.amount, 'IDR')}</strong>
               </p>
-              <p className="ui3-muted text-xs">{t('Scan this code with any app that supports QRIS. The storage and screens are added when the payment comes through.')}</p>
+              <p className="ui3-muted text-xs">{t('Scan this code with any app that supports QRIS. The storage is added when the payment comes through.')}</p>
               <p role="status" className="ui3-muted text-xs">
                 {t('Waiting for payment…')}
               </p>
@@ -239,7 +223,7 @@ function BuyDialog({ packs, start, onClose, onDone }: { packs: StoragePack[]; st
           )}
           {order.status === 'done' && (
             <p role="status" className="text-emerald-700">
-              {t('Paid. Your storage and screens are updated.')}
+              {t('Paid. Your storage is updated.')}
             </p>
           )}
           {order.status === 'paid' && (
@@ -261,7 +245,7 @@ function BuyDialog({ packs, start, onClose, onDone }: { packs: StoragePack[]; st
     <Dialog
       key="choose"
       open
-      title={t('Buy more storage or screens')}
+      title={t('Buy more storage')}
       onClose={onClose}
       footer={
         <>
@@ -274,76 +258,40 @@ function BuyDialog({ packs, start, onClose, onDone }: { packs: StoragePack[]; st
         </>
       }
     >
-      <p className="ui3-muted mb-4">{t('Pick one or both. Then pay with a QR code.')}</p>
-      <div className="grid gap-4">
-        <div className="grid gap-3">
-          <label className="ui3-check">
-            <input type="checkbox" checked={storage} onChange={(e) => setStorage(e.target.checked)} />
-            <HardDrive size={16} aria-hidden="true" /> {t('More storage')}
-          </label>
-          {storage && (
-            <div className="grid gap-3 pl-6">
-              {pack ? (
-                <>
-                  <FormField id="qb-pack" label={t('Pack')}>
-                    <SelectInput id="qb-pack" value={pack.id} onChange={(e) => setPackID(Number(e.target.value))}>
-                      {packs.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {t('{size} MB, {price} a month', { size: p.size_mb, price: money(p.price_per_month, 'IDR') })}
-                        </option>
-                      ))}
-                    </SelectInput>
-                  </FormField>
-                  <FormField id="qb-packs" label={t('How many packs')}>
-                    <SelectInput id="qb-packs" value={packQty} onChange={(e) => setPackQty(Number(e.target.value))}>
-                      {count20.map((n) => (
-                        <option key={n} value={n}>
-                          {n}
-                        </option>
-                      ))}
-                    </SelectInput>
-                  </FormField>
-                </>
-              ) : (
-                <p className="ui3-muted">{t('No storage packs are for sale yet. Ask your provider.')}</p>
-              )}
-            </div>
-          )}
-        </div>
-        <div className="grid gap-3">
-          <label className="ui3-check">
-            <input type="checkbox" checked={screens} onChange={(e) => setScreens(e.target.checked)} />
-            <Monitor size={16} aria-hidden="true" /> {t('More screens')}
-          </label>
-          {screens && (
-            <div className="pl-6">
-              <FormField id="qb-screens" label={t('How many screens')} help={t('Extra screens last one month.')}>
-                <SelectInput id="qb-screens" value={slots} onChange={(e) => setSlots(Number(e.target.value))}>
-                  {count20.map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </SelectInput>
-              </FormField>
-            </div>
-          )}
-        </div>
+      <p className="ui3-muted mb-4">{t('Pick a pack and how many. Then pay with a QR code.')}</p>
+      <div className="grid gap-3">
+        {pack ? (
+          <>
+            <FormField id="qb-pack" label={t('Pack')}>
+              <SelectInput id="qb-pack" value={pack.id} onChange={(e) => setPackID(Number(e.target.value))}>
+                {packs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {t('{size} MB, {price} a month', { size: p.size_mb, price: money(p.price_per_month, 'IDR') })}
+                  </option>
+                ))}
+              </SelectInput>
+            </FormField>
+            <FormField id="qb-packs" label={t('How many packs')}>
+              <SelectInput id="qb-packs" value={packQty} onChange={(e) => setPackQty(Number(e.target.value))}>
+                {count20.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </SelectInput>
+            </FormField>
+          </>
+        ) : (
+          <p className="ui3-muted">{t('No storage packs are for sale yet. Ask your provider.')}</p>
+        )}
       </div>
       <div className="mt-5 flex items-center justify-between gap-3 border-t border-line pt-4 text-sm" aria-live="polite">
         {!canBuy ? (
-          <span className="ui3-muted">{t('Pick storage, screens, or both.')}</span>
+          <span className="ui3-muted">{t('Pick a storage pack.')}</span>
         ) : shown?.error ? (
           <span className="text-red-600">{shown.error}</span>
         ) : shown?.quote ? (
-          <>
-            <span className="ui3-muted text-xs">
-              {shown.quote.storage_cost > 0 && t('Storage {price}', { price: money(shown.quote.storage_cost, 'IDR') })}
-              {shown.quote.storage_cost > 0 && shown.quote.screen_cost > 0 && ' · '}
-              {shown.quote.screen_cost > 0 && t('Screens {price}', { price: money(shown.quote.screen_cost, 'IDR') })}
-            </span>
-            <strong className="text-ink">{money(shown.quote.total, 'IDR')}</strong>
-          </>
+          <strong className="text-ink">{money(shown.quote.total, 'IDR')}</strong>
         ) : (
           <span className="ui3-muted">{t('Working out the price…')}</span>
         )}

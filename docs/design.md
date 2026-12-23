@@ -179,12 +179,12 @@ All errors return JSON `{"error": "message"}` with a fitting status (400, 401, 4
   - `POST /api/admin/api-tokens` body `{name}` → `{id, name, token, created_at}`. `token` is shown only in this response.
   - `DELETE /api/admin/api-tokens/{id}` → revoke (the token stops working).
 - Billing and QR payments (the client's wallet; the price is always worked out on the server)
-  - `POST /api/admin/payments/quote` body `{pack_id, pack_qty, slots}` → `{storage_cost, screen_cost, total}` in rupiah, at today's prices. Nothing is charged. 422 when the pack is gone or the prices are not set.
-  - `POST /api/admin/payments` body `{pack_id, pack_qty, slots}` → 201 with the new order, `status` `pending` and `qr_image`. If this client already has the same choice waiting, 200 with that same order. 422 when the client already has 5 orders waiting. 429 after 20 order attempts in an hour. 503 when online payment is not set up.
+  - `POST /api/admin/payments/quote` body `{pack_id, pack_qty}` → `{storage_cost, total}` in rupiah, at today's prices. Nothing is charged. 422 when the pack is gone or the prices are not set.
+  - `POST /api/admin/payments` body `{pack_id, pack_qty}` → 201 with the new order, `status` `pending` and `qr_image`. If this client already has the same choice waiting, 200 with that same order. 422 when the client already has 5 orders waiting. 429 after 20 order attempts in an hour. 503 when online payment is not set up.
   - `GET /api/admin/payments/{id}` → the order. While it waits, the server asks Midtrans at most every 10 seconds. `status`: `pending` (waiting for the QR payment), `paid` (money is in the wallet, purchase not all made yet; `note` says why), `done` (paid and bought), `failed` (expired, cancelled, or could not start). A paid amount that does not match the order is set aside (shown as `failed`), nothing is credited, and a person must check.
   - A paid order is credited once. Its purchase is made in one transaction: all of it goes through, or none does. A refused purchase is retried every minute for 7 days after payment.
   - A background check asks Midtrans once a minute about orders waiting over a minute, least recently checked first (50 at a time). An order Midtrans has never seen is closed after 1 hour.
-  - `POST /api/admin/screen-quota/buy` body `{slots}` → buys extra screens from the wallet for one month. No months field.
+  - Screens: the oldest screens, up to the free number (the default free screens plus the client's bonus), stay on and are never charged. Every other screen needs a paid month: `POST /api/admin/billing/buy` body `{months}` pays for those screens only, at the price tier for their count. 422 when every screen is free. There is no screen limit. A screen that stops being free (the bonus is cut) stays on for one month at no charge (`grace_until`), then needs a paid month; renewal never charges it. A screen that becomes free gives back the unused part of its paid month to the wallet (ledger kind `refund`).
 
 ### Content API (client API token, header `Authorization: Bearer <api token>`)
 

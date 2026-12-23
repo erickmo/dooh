@@ -19,11 +19,8 @@ func TestVideoPromoIsServedAsVideo(t *testing.T) {
 		t.Fatal(err)
 	}
 	email := uniqEmail("video")
-	clientID, err := st.CreateClient(ctx, "Video client", email, hash)
+	_, err = st.CreateClient(ctx, "Video client", email, hash)
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := st.SetScreenQuota(ctx, clientID, 5, 1); err != nil {
 		t.Fatal(err)
 	}
 	tok := tokenFor(t, st, tk, email)

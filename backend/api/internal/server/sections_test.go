@@ -21,14 +21,11 @@ func TestSectionsSplitAGroupAndScreensPickOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	email := uniqEmail("sections")
-	sectionID, err := st.CreateClient(ctx, "Section client", email, hash)
+	_, err = st.CreateClient(ctx, "Section client", email, hash)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// every client is capped at its free screens; this one buys room for the screens it makes
-	if err := st.SetScreenQuota(ctx, sectionID, 5, 1); err != nil {
-		t.Fatal(err)
-	}
 	tok := tokenFor(t, st, tk, email)
 	api := makeToken(t, ts, tok)
 	sid, key := makeScreen(t, ts, tok, "Lobby screen")

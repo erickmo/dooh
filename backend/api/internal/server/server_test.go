@@ -680,14 +680,11 @@ func TestContentLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	email := uniqEmail("life")
-	lifeID, err := st.CreateClient(ctx, "Life client", email, hash)
+	_, err = st.CreateClient(ctx, "Life client", email, hash)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// every client is capped at its free screens; this one buys room for the screens it makes
-	if err := st.SetScreenQuota(ctx, lifeID, 5, 1); err != nil {
-		t.Fatal(err)
-	}
 	tok := tokenFor(t, st, tk, email)
 	api := makeToken(t, ts, tok)
 	sid, key := makeScreen(t, ts, tok, "Lobby screen")
@@ -945,14 +942,11 @@ func TestGroupContentsShowOnEveryScreenOfTheGroup(t *testing.T) {
 		t.Fatal(err)
 	}
 	email := uniqEmail("shared")
-	sharedID, err := st.CreateClient(ctx, "Shared client", email, hash)
+	_, err = st.CreateClient(ctx, "Shared client", email, hash)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// every client is capped at its free screens; this one buys room for the screens it makes
-	if err := st.SetScreenQuota(ctx, sharedID, 5, 1); err != nil {
-		t.Fatal(err)
-	}
 	tok := tokenFor(t, st, tk, email)
 	api := makeToken(t, ts, tok)
 

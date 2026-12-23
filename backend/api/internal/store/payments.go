@@ -36,7 +36,7 @@ type Payment struct {
 	Amount      int64  // rupiah
 	PackID      int64  // storage pack, 0 when none
 	PackQty     int    // how many packs of it
-	Slots       int    // extra screens for one month, 0 when none
+	Slots       int    // old screen slots, always 0 for new orders
 	Status      string
 	QRString    string // the QRIS text the client turns into a QR code
 	ProviderRef string // the payment company's transaction id
@@ -48,13 +48,11 @@ type Payment struct {
 // Quote is the price of a purchase at today's prices, in rupiah.
 type Quote struct {
 	StorageCost int64 `json:"storage_cost"`
-	ScreenCost  int64 `json:"screen_cost"`
 	Total       int64 `json:"total"`
 }
 
-// QuotePurchase prices packQty packs of storage pack packID and slots extra screens for one month. The screen price is
-// the one BuyScreenQuota charges, so the quote and the purchase always agree.
-func (s *Store) QuotePurchase(ctx context.Context, clientID, packID int64, packQty, slots int) (Quote, error) {
+// QuotePurchase prices packQty packs of storage pack packID at today's price.
+func (s *Store) QuotePurchase(ctx context.Context, packID int64, packQty int) (Quote, error) {
 	var q Quote
 	if packQty > 0 {
 		var price int64
@@ -67,20 +65,7 @@ func (s *Store) QuotePurchase(ctx context.Context, clientID, packID int64, packQ
 		}
 		q.StorageCost = price * int64(packQty)
 	}
-	if slots > 0 {
-		var extra int
-		err := s.db.QueryRowContext(ctx, `SELECT CASE WHEN screen_quota_until > NOW(3) THEN screen_quota ELSE 0 END FROM clients WHERE id = ?`, clientID).Scan(&extra)
-		if err != nil {
-			return q, err
-		}
-		// the same tier BuyScreenQuota uses: the purchased screens only
-		price, err := tierFor(ctx, s.db, extra+slots)
-		if err != nil {
-			return q, err
-		}
-		q.ScreenCost = price * int64(slots)
-	}
-	q.Total = q.StorageCost + q.ScreenCost
+	q.Total = q.StorageCost
 	return q, nil
 }
 
@@ -299,14 +284,8 @@ func (s *Store) fulfil(ctx context.Context, orderID string) (Payment, error) {
 				return err
 			}
 		}
-		if p.Slots > 0 {
-			if _, err := s.buyScreenQuotaTx(ctx, tx, p.ClientID, p.Slots); err != nil {
-				if isRefusal(err) {
-					return refusal{"extra screens", err}
-				}
-				return err
-			}
-		}
+		// Old orders may still carry screen slots. Screen slots are no longer sold, so nothing is bought for them:
+		// their money is already in the wallet.
 		if _, err := tx.ExecContext(ctx, `UPDATE payments SET status = 'done', note = '' WHERE id = ?`, p.ID); err != nil {
 			return err
 		}

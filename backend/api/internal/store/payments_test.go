@@ -25,32 +25,15 @@ func paymentSetup(t *testing.T, s *Store) (ctx context.Context, clientID, packID
 	return ctx, billedClient(t, s, 1), packs[0].ID
 }
 
-// The quote is the price the screen purchase then charges.
-func TestQuoteIsWhatTheScreenPurchaseCharges(t *testing.T) {
-	s := openTest(t)
-	ctx, id, _ := paymentSetup(t, s)
-	q, err := s.QuotePurchase(ctx, id, 0, 0, 2)
-	if err != nil || q.ScreenCost != 100000 || q.Total != 100000 {
-		t.Fatalf("quote: %+v, %v; want screen cost 100000", q, err)
-	}
-	if err := s.AddCredit(ctx, id, 500000, "test"); err != nil {
-		t.Fatal(err)
-	}
-	cost, err := s.BuyScreenQuota(ctx, id, 2)
-	if err != nil || cost != q.ScreenCost {
-		t.Fatalf("buy: cost %d, err %v; the quote said %d", cost, err, q.ScreenCost)
-	}
-}
-
 // A paid order goes into the wallet once and is bought from it. A second report from the payment company changes nothing.
 func TestPaidOrderIsCreditedOnceAndBought(t *testing.T) {
 	s := openTest(t)
 	ctx, id, pack := paymentSetup(t, s)
-	q, err := s.QuotePurchase(ctx, id, pack, 1, 1)
-	if err != nil || q.Total != 70000 {
-		t.Fatalf("quote: %+v, %v; want 70000", q, err)
+	q, err := s.QuotePurchase(ctx, pack, 1)
+	if err != nil || q.Total != 20000 {
+		t.Fatalf("quote: %+v, %v; want 20000", q, err)
 	}
-	p := Payment{ClientID: id, OrderID: uniq("DOOH-test-paid"), Amount: q.Total, PackID: pack, PackQty: 1, Slots: 1}
+	p := Payment{ClientID: id, OrderID: uniq("DOOH-test-paid"), Amount: q.Total, PackID: pack, PackQty: 1}
 	if err := s.CreatePayment(ctx, &p); err != nil {
 		t.Fatal(err)
 	}
@@ -61,18 +44,18 @@ func TestPaidOrderIsCreditedOnceAndBought(t *testing.T) {
 	if err != nil || got.Status != PaymentDone || got.Note != "" {
 		t.Fatalf("settle: %+v, %v; want done with no note", got, err)
 	}
-	// the money came in and went out again: the wallet is back to zero, with the storage and the screen bought
+	// the money came in and went out again: the wallet is back to zero, with the storage bought
 	b, err := s.BillingFor(ctx, id)
-	if err != nil || b.Balance != 0 || b.StorageExtraMB != 100 || b.ExtraScreens != 1 {
-		t.Fatalf("after settle: balance %d, storage extra %d MB, extra screens %d, err %v; want 0, 100, 1", b.Balance, b.StorageExtraMB, b.ExtraScreens, err)
+	if err != nil || b.Balance != 0 || b.StorageExtraMB != 100 {
+		t.Fatalf("after settle: balance %d, storage extra %d MB, err %v; want 0, 100", b.Balance, b.StorageExtraMB, err)
 	}
 	again, err := s.SettleOrder(ctx, p.OrderID, "settlement", "tx-1")
 	if err != nil || again.Status != PaymentDone {
 		t.Fatalf("second settle: %+v, %v; want done", again, err)
 	}
 	b, err = s.BillingFor(ctx, id)
-	if err != nil || b.Balance != 0 || b.StorageExtraMB != 100 || b.ExtraScreens != 1 {
-		t.Fatalf("after second settle: balance %d, storage extra %d MB, extra screens %d, err %v; want no change", b.Balance, b.StorageExtraMB, b.ExtraScreens, err)
+	if err != nil || b.Balance != 0 || b.StorageExtraMB != 100 {
+		t.Fatalf("after second settle: balance %d, storage extra %d MB, err %v; want no change", b.Balance, b.StorageExtraMB, err)
 	}
 	var entries int
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wallet_entries WHERE client_id = ? AND kind = 'payment'`, id).Scan(&entries); err != nil || entries != 1 {
@@ -84,7 +67,7 @@ func TestPaidOrderIsCreditedOnceAndBought(t *testing.T) {
 func TestPaidOrderKeepsMoneyWhenPurchaseIsRefused(t *testing.T) {
 	s := openTest(t)
 	ctx, id, pack := paymentSetup(t, s)
-	q, err := s.QuotePurchase(ctx, id, pack, 1, 0)
+	q, err := s.QuotePurchase(ctx, pack, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +105,7 @@ func TestPaidOrderKeepsMoneyWhenPurchaseIsRefused(t *testing.T) {
 func TestExpiredOrderStaysClosed(t *testing.T) {
 	s := openTest(t)
 	ctx, id, pack := paymentSetup(t, s)
-	q, err := s.QuotePurchase(ctx, id, pack, 1, 0)
+	q, err := s.QuotePurchase(ctx, pack, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,6 +154,7 @@ func TestPendingOrdersAreListed(t *testing.T) {
 // Renewals due in the next 30 days are listed with their price; later ones are not.
 func TestUpcomingChargesCoverTheNext30Days(t *testing.T) {
 	s := openTest(t)
+	pinDefaultFree(t, s, 0) // the one screen is billable here
 	ctx, id, _ := paymentSetup(t, s)
 	if _, err := s.db.ExecContext(ctx, `UPDATE screens SET paid_until = DATE_ADD(NOW(3), INTERVAL 10 DAY) WHERE client_id = ?`, id); err != nil {
 		t.Fatal(err)
@@ -192,8 +176,8 @@ func TestUpcomingChargesCoverTheNext30Days(t *testing.T) {
 func TestRefusedPartPurchaseRollsBackAndRetryBuysOnce(t *testing.T) {
 	s := openTest(t)
 	ctx, id, pack := paymentSetup(t, s)
-	// a pack and one screen, but only the pack price is paid in
-	p := Payment{ClientID: id, OrderID: uniq("DOOH-partial"), Amount: 20000, PackID: pack, PackQty: 1, Slots: 1}
+	// the pack costs 20000, but only 10000 is paid in, so the purchase is refused
+	p := Payment{ClientID: id, OrderID: uniq("DOOH-partial"), Amount: 10000, PackID: pack, PackQty: 1}
 	if err := s.CreatePayment(ctx, &p); err != nil {
 		t.Fatal(err)
 	}
@@ -201,8 +185,8 @@ func TestRefusedPartPurchaseRollsBackAndRetryBuysOnce(t *testing.T) {
 	if err != nil || got.Status != PaymentPaid || got.Note == "" {
 		t.Fatalf("settle: %+v, %v; want paid with a note", got, err)
 	}
-	if b, err := s.BillingFor(ctx, id); err != nil || b.Balance != 20000 || b.StorageExtraMB != 0 || b.ExtraScreens != 0 {
-		t.Fatalf("after refusal: balance %d, storage extra %d MB, extra screens %d, err %v; want 20000, 0, 0", b.Balance, b.StorageExtraMB, b.ExtraScreens, err)
+	if b, err := s.BillingFor(ctx, id); err != nil || b.Balance != 10000 || b.StorageExtraMB != 0 {
+		t.Fatalf("after refusal: balance %d, storage extra %d MB, err %v; want 10000, 0", b.Balance, b.StorageExtraMB, err)
 	}
 	if err := s.AddCredit(ctx, id, 50000, "test"); err != nil {
 		t.Fatal(err)
@@ -220,12 +204,12 @@ func TestRefusedPartPurchaseRollsBackAndRetryBuysOnce(t *testing.T) {
 	if err != nil || done.Status != PaymentDone {
 		t.Fatalf("retry: %+v, %v; want done", done, err)
 	}
-	if b, err := s.BillingFor(ctx, id); err != nil || b.Balance != 0 || b.StorageExtraMB != 100 || b.ExtraScreens != 1 {
-		t.Fatalf("after retry: balance %d, storage extra %d MB, extra screens %d, err %v; want 0, 100, 1", b.Balance, b.StorageExtraMB, b.ExtraScreens, err)
+	if b, err := s.BillingFor(ctx, id); err != nil || b.Balance != 40000 || b.StorageExtraMB != 100 {
+		t.Fatalf("after retry: balance %d, storage extra %d MB, err %v; want 40000 (10000 + 50000 - 20000), 100", b.Balance, b.StorageExtraMB, err)
 	}
 	var debits int
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wallet_entries WHERE client_id = ? AND kind IN ('storage quota', 'screen quota')`, id).Scan(&debits); err != nil || debits != 2 {
-		t.Fatalf("purchase ledger lines: %d, err %v; want 2, one storage and one screen", debits, err)
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wallet_entries WHERE client_id = ? AND kind = 'storage quota'`, id).Scan(&debits); err != nil || debits != 1 {
+		t.Fatalf("purchase ledger lines: %d, err %v; want 1, one storage pack", debits, err)
 	}
 }
 
@@ -233,8 +217,8 @@ func TestRefusedPartPurchaseRollsBackAndRetryBuysOnce(t *testing.T) {
 func TestOpenPaymentReusesAndCapsWaitingOrders(t *testing.T) {
 	s := openTest(t)
 	ctx, id, pack := paymentSetup(t, s)
-	open := func(slots int) (Payment, bool, error) {
-		p := Payment{ClientID: id, OrderID: uniq("DOOH-cap"), Amount: int64(50000 * slots), PackID: pack, Slots: slots}
+	open := func(qty int) (Payment, bool, error) {
+		p := Payment{ClientID: id, OrderID: uniq("DOOH-cap"), Amount: int64(20000 * qty), PackID: pack, PackQty: qty}
 		reused, err := s.OpenPayment(ctx, &p, 2)
 		return p, reused, err
 	}
@@ -258,7 +242,7 @@ func TestOpenPaymentReusesAndCapsWaitingOrders(t *testing.T) {
 func TestStaleUnpaidOrderIsClosedOnlyWhenOld(t *testing.T) {
 	s := openTest(t)
 	ctx, id, _ := paymentSetup(t, s)
-	p := Payment{ClientID: id, OrderID: uniq("DOOH-stale"), Amount: 50000, Slots: 1}
+	p := Payment{ClientID: id, OrderID: uniq("DOOH-stale"), Amount: 50000}
 	if err := s.CreatePayment(ctx, &p); err != nil {
 		t.Fatal(err)
 	}
@@ -283,8 +267,8 @@ func TestStaleUnpaidOrderIsClosedOnlyWhenOld(t *testing.T) {
 func TestFlaggedOrderIsLeftOutOfTheSweep(t *testing.T) {
 	s := openTest(t)
 	ctx, id, _ := paymentSetup(t, s)
-	flagged := Payment{ClientID: id, OrderID: uniq("DOOH-flag"), Amount: 50000, Slots: 1}
-	control := Payment{ClientID: id, OrderID: uniq("DOOH-ctl"), Amount: 50000, Slots: 1}
+	flagged := Payment{ClientID: id, OrderID: uniq("DOOH-flag"), Amount: 50000}
+	control := Payment{ClientID: id, OrderID: uniq("DOOH-ctl"), Amount: 50000}
 	for _, p := range []*Payment{&flagged, &control} {
 		if err := s.CreatePayment(ctx, p); err != nil {
 			t.Fatal(err)

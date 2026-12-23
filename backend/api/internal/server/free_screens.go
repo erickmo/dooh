@@ -1,10 +1,9 @@
 package server
 
-// Developer console API for the free screens a self-signed client may have, and the message a client sees when it
-// has no more. A client that the developer made is not limited.
+// Developer console API for the default free screens, the ones every client gets before any bonus. Free screens are
+// the client's oldest screens and are never charged; other screens are paid by the month.
 
 import (
-	"fmt"
 	"net/http"
 )
 
@@ -35,12 +34,4 @@ func (s *Server) saveFreeScreens(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, in)
-}
-
-// screenLimitMessage is what a self-signed client sees when it tries to add a screen past its free limit.
-func screenLimitMessage(limit int) string {
-	if limit == 1 {
-		return "Your plan allows 1 screen. Buy more screen quota to add screens."
-	}
-	return fmt.Sprintf("Your plan allows %d screens. Buy more screen quota to add screens.", limit)
 }

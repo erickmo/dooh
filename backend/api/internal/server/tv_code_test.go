@@ -24,11 +24,8 @@ func tvClient(t *testing.T, ts *httptest.Server, st *store.Store, tk *auth.Token
 		t.Fatal(err)
 	}
 	email := uniqEmail("tv")
-	clientID, err := st.CreateClient(ctx, name, email, hash)
+	_, err = st.CreateClient(ctx, name, email, hash)
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := st.SetScreenQuota(ctx, clientID, 5, 1); err != nil {
 		t.Fatal(err)
 	}
 	tok := tokenFor(t, st, tk, email)

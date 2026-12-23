@@ -67,7 +67,9 @@ func TestPricingIsSetInTheConsole(t *testing.T) {
 }
 
 func TestClientBuysMonthsAndTheScreenTurnsOn(t *testing.T) {
-	dev, client, clientID, key, env := billingSetup(t)
+	dev, client, clientID, _, env := billingSetup(t)
+	// the first screen is free (default 1); this second one is billable, so it is off until bought
+	_, key := makeScreen(t, env.ts, client, "Paid screen")
 	if code, _ := getRawJSON(t, env.ts, "/screen/"+key+"/config"); code != 403 {
 		t.Fatalf("screen before any purchase: status %d, want 403", code)
 	}

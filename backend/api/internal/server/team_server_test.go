@@ -24,9 +24,6 @@ func TestTeamRolesAndGuards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetScreenQuota(ctx, clientID, 5, 1); err != nil {
-		t.Fatal(err)
-	}
 	owner := tokenFor(t, st, tk, ownerEmail)
 	ownerUser, err := st.UserByEmail(ctx, ownerEmail)
 	if err != nil {
@@ -188,7 +185,6 @@ func TestTeamOwnerOnlyRoutes(t *testing.T) {
 		{"POST", "/api/admin/api-tokens"},
 		{"DELETE", "/api/admin/api-tokens/1"},
 		{"POST", "/api/admin/billing/buy"},
-		{"POST", "/api/admin/screen-quota/buy"},
 		{"POST", "/api/admin/payments/quote"},
 		{"POST", "/api/admin/payments"},
 		{"GET", "/api/admin/payments/1"},

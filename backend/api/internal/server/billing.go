@@ -2,7 +2,6 @@ package server
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 
@@ -96,67 +95,7 @@ func (s *Server) setClientBilling(w http.ResponseWriter, r *http.Request) {
 	s.replyBilling(w, r, id)
 }
 
-// buyScreenQuota: the client buys extra screens for some months, paid from its wallet.
-func (s *Server) buyScreenQuota(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Slots int `json:"slots"`
-	}
-	if !decode(w, r, &in) {
-		return
-	}
-	if in.Slots < 1 || in.Slots > 100 {
-		writeError(w, http.StatusUnprocessableEntity, "Choose from 1 to 100 more screens.")
-		return
-	}
-	_, err := s.store.BuyScreenQuota(r.Context(), clientID(r), in.Slots)
-	switch {
-	case errors.Is(err, store.ErrNoPricing):
-		writeError(w, http.StatusUnprocessableEntity, "Prices are not set yet. Ask your provider.")
-	case errors.Is(err, store.ErrNotEnoughCredit):
-		writeError(w, http.StatusPaymentRequired, "Not enough credit. Ask your provider to add credit first.")
-	case err != nil:
-		s.fail(w, err)
-	default:
-		s.replyBilling(w, r, clientID(r))
-	}
-}
-
-// setScreenQuota: the developer sets a client's extra screens by hand, for some months, with no charge.
-func (s *Server) setScreenQuota(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r)
-	if !ok {
-		return
-	}
-	_, err := s.store.GetClient(r.Context(), id)
-	if s.lookupFailed(w, err, "Client not found.") {
-		return
-	}
-	var in struct {
-		Extra  int `json:"extra"`
-		Months int `json:"months"`
-	}
-	if !decode(w, r, &in) {
-		return
-	}
-	if in.Extra < 0 || in.Extra > 1000 {
-		writeError(w, http.StatusUnprocessableEntity, "Enter from 0 to 1000 extra screens.")
-		return
-	}
-	if in.Extra > 0 && (in.Months < 1 || in.Months > 12) {
-		writeError(w, http.StatusUnprocessableEntity, "Choose from 1 to 12 months.")
-		return
-	}
-	if err := s.store.SetScreenQuota(r.Context(), id, in.Extra, in.Months); err != nil {
-		if !belowPaid(w, err) {
-			s.fail(w, err)
-		}
-		return
-	}
-	s.replyBilling(w, r, id)
-}
-
 // setClientFree: the developer sets one client's bonus free screens and free storage, both required; 0 means no bonus.
-// The screen total may not drop below the screens the client has paid for.
 func (s *Server) setClientFree(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
@@ -186,22 +125,10 @@ func (s *Server) setClientFree(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.store.SetClientFree(r.Context(), id, *in.FreeScreens, *in.FreeStorageMB); err != nil {
-		if !belowPaid(w, err) {
-			s.fail(w, err)
-		}
+		s.fail(w, err)
 		return
 	}
 	s.replyBilling(w, r, id)
-}
-
-// belowPaid writes the 422 for a screen total that would fall below the paid screens. It reports whether err was that error.
-func belowPaid(w http.ResponseWriter, err error) bool {
-	var below store.FreeBelowPaidError
-	if !errors.As(err, &below) {
-		return false
-	}
-	writeError(w, http.StatusUnprocessableEntity, fmt.Sprintf("This client has paid for %d screens. Its screen total cannot go below that.", below.Paid))
-	return true
 }
 
 func (s *Server) addCredit(w http.ResponseWriter, r *http.Request) {
@@ -257,6 +184,8 @@ func (s *Server) buyMonths(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "Billing is off for this account. Ask your provider.")
 	case errors.Is(err, store.ErrNoScreens):
 		writeError(w, http.StatusUnprocessableEntity, "Add a screen before you buy months.")
+	case errors.Is(err, store.ErrNoPaidScreens):
+		writeError(w, http.StatusUnprocessableEntity, "All your screens are free, so there is nothing to buy.")
 	case errors.Is(err, store.ErrNoPricing):
 		writeError(w, http.StatusUnprocessableEntity, "Prices are not set yet. Ask your provider.")
 	case errors.Is(err, store.ErrNotEnoughCredit):

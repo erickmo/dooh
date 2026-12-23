@@ -350,7 +350,8 @@ type Billing = {
   off: number;
   price_per_month: number;
   next_end: string | null;
-  extra_screens: number;
+  free_screens: number;
+  billable_screens: number;
   storage_extra_mb: number;
   default_free_screens: number;
   client_free_screens: number;
@@ -359,7 +360,7 @@ type Billing = {
 };
 
 // Extra free screens and extra free storage for this client, added on top of the default for every client.
-// Blank counts as 0. The server refuses a save that would put the screens below the ones this client has paid for.
+// Blank counts as 0. The oldest screens are the free ones, up to the free number (default plus extra).
 function ClientFreeCard({ clientId, b, onSaved }: { clientId: number; b: Billing; onSaved: () => void }) {
   const [screensDraft, setScreensDraft] = useState<string>();
   const [storageDraft, setStorageDraft] = useState<string>();
@@ -367,10 +368,9 @@ function ClientFreeCard({ clientId, b, onSaved }: { clientId: number; b: Billing
   const [error, setError] = useState<string>();
   const screensShown = screensDraft ?? String(b.client_free_screens);
   const storageShown = storageDraft ?? String(b.client_free_storage_mb);
-  const paid = b.screens - b.off;
   const screensExtra = screensShown === '' ? 0 : Number(screensShown);
   const storageExtra = storageShown === '' ? 0 : Number(storageShown);
-  const cap = b.default_free_screens + screensExtra + b.extra_screens;
+  const freeNow = b.default_free_screens + screensExtra;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -402,12 +402,12 @@ function ClientFreeCard({ clientId, b, onSaved }: { clientId: number; b: Billing
     <Panel title="Free screens and storage" subtitle="Extra free numbers for this client only. They add to the default for every client. Nothing is charged for them.">
       <div className="ui3-keys">
         <div>
-          <span>Paid screens now</span>
-          <strong>{paid}</strong>
+          <span>Free screens now</span>
+          <strong>{b.free_screens}</strong>
         </div>
         <div>
-          <span>Extra screens bought</span>
-          <strong>{b.extra_screens}</strong>
+          <span>Screens paid monthly</span>
+          <strong>{b.billable_screens}</strong>
         </div>
         <div>
           <span>Storage packs bought</span>
@@ -415,14 +415,17 @@ function ClientFreeCard({ clientId, b, onSaved }: { clientId: number; b: Billing
         </div>
       </div>
       <form id="client-free-form" onSubmit={onSubmit} noValidate className="ui3-stack">
-        <FormField id="client-free-screens" label="Extra free screens" help={`On top of the default ${b.default_free_screens}. Blank means 0. The total cannot go below the ${paid} screens this client has paid for.`}>
+        <FormField id="client-free-screens" label="Extra free screens" help={`On top of the default ${b.default_free_screens}. Blank means 0.`}>
           <NumberInput id="client-free-screens" min={0} max={1000} value={screensShown} onChange={(v) => { setScreensDraft(v); setError(undefined); }} />
         </FormField>
         <FormField id="client-free-storage" label="Extra free storage, in MB" help={`On top of the default ${b.default_free_storage_mb} MB. Blank means 0.`}>
           <NumberInput id="client-free-storage" min={0} max={10000} value={storageShown} onChange={(v) => { setStorageDraft(v); setError(undefined); }} />
         </FormField>
         <p className="ui3-muted">
-          Screens this client may have now: {cap} ({b.default_free_screens} default + {screensExtra} extra free + {b.extra_screens} bought).
+          The oldest {freeNow} screens stay on at no charge. Other screens need a paid month.
+        </p>
+        <p className="ui3-muted">
+          Breakdown: {count(b.screens, 'screen', 'screens')} in total, {b.free_screens} free, {b.billable_screens} paid monthly, {b.off} off now. A screen that stops being free stays on for one month at no charge.
         </p>
         <p className="ui3-muted">
           Storage this client may keep: {b.default_free_storage_mb + storageExtra + b.storage_extra_mb} MB ({b.default_free_storage_mb} default + {storageExtra} extra free + {b.storage_extra_mb} packs).
@@ -502,7 +505,7 @@ export function ClientBilling() {
                 <strong>IDR {b.balance.toLocaleString('en-US')}</strong>
               </div>
               <div>
-                <span>Price per screen a month</span>
+                <span>Price per paid screen a month</span>
                 {b.price_per_month ? <strong>IDR {b.price_per_month.toLocaleString('en-US')}</strong> : <span>No price set</span>}
               </div>
               <div>
@@ -510,7 +513,7 @@ export function ClientBilling() {
                 <strong>{count(b.screens, 'screen', 'screens')}</strong>
               </div>
               <div>
-                <span>Screens with no paid month</span>
+                <span>Screens off now</span>
                 <strong>{b.off}</strong>
               </div>
               <div>

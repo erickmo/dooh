@@ -248,7 +248,6 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/admin/team/{id}/password", s.clientOwner(s.resetMemberPassword))
 	mux.HandleFunc("GET /api/admin/billing", s.client(s.clientBilling))
 	mux.HandleFunc("POST /api/admin/billing/buy", s.clientOwner(s.buyMonths))
-	mux.HandleFunc("POST /api/admin/screen-quota/buy", s.clientOwner(s.buyScreenQuota))
 	mux.HandleFunc("POST /api/admin/payments/quote", s.clientOwner(s.quotePayment))
 	mux.HandleFunc("POST /api/admin/payments", s.clientOwner(s.createPayment))
 	// owner only: this check can settle the payment (see getPayment), and the reply carries the QR to pay
@@ -281,7 +280,6 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/console/pricing", s.developer(s.savePricing))
 	mux.HandleFunc("GET /api/console/clients/{id}/billing", s.developer(s.consoleBilling))
 	mux.HandleFunc("PUT /api/console/clients/{id}/billing", s.developer(s.setClientBilling))
-	mux.HandleFunc("PUT /api/console/clients/{id}/screen-quota", s.developer(s.setScreenQuota))
 	mux.HandleFunc("PUT /api/console/clients/{id}/free", s.developer(s.setClientFree))
 	mux.HandleFunc("POST /api/console/clients/{id}/credit", s.developer(s.addCredit))
 	mux.HandleFunc("PUT /api/console/dashboard-address", s.developer(s.saveDashboardAddress))
@@ -1178,11 +1176,6 @@ func (s *Server) createScreen(w http.ResponseWriter, r *http.Request) {
 		UseGroupSettings: in.UseGroupSettings, Key: key,
 	}
 	if err := s.store.AddScreen(r.Context(), &st); err != nil {
-		var limit store.ScreenLimitError
-		if errors.As(err, &limit) {
-			writeError(w, http.StatusUnprocessableEntity, screenLimitMessage(limit.Limit))
-			return
-		}
 		s.fail(w, err)
 		return
 	}

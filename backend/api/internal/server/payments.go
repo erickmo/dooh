@@ -23,11 +23,10 @@ const (
 	noPaymentCloseAfter = time.Hour // an order Midtrans has never heard of is closed after this long
 )
 
-// paymentIn is what the buy dialog sends: a storage pack with how many, and how many extra screens.
+// paymentIn is what the buy dialog sends: a storage pack with how many.
 type paymentIn struct {
 	PackID  int64 `json:"pack_id"`
 	PackQty int   `json:"pack_qty"`
-	Slots   int   `json:"slots"`
 }
 
 // paymentView is what the dialog shows of an order. qr_image is set only while the order waits for payment.
@@ -61,11 +60,9 @@ func viewOf(p store.Payment) paymentView {
 // checkPurchase returns the message for a purchase the server will not sell, or "" when it is fine.
 func checkPurchase(in paymentIn) string {
 	switch {
-	case in.PackQty < 0 || in.PackQty > 20 || in.Slots < 0 || in.Slots > 100:
-		return "Choose up to 20 storage packs and up to 100 more screens."
-	case in.PackQty == 0 && in.Slots == 0:
-		return "Choose more storage, more screens, or both."
-	case in.PackQty > 0 && in.PackID == 0:
+	case in.PackQty < 1 || in.PackQty > 20:
+		return "Choose from 1 to 20 storage packs."
+	case in.PackID == 0:
 		return "Choose a storage pack."
 	}
 	return ""
@@ -96,7 +93,7 @@ func (s *Server) quotePayment(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, msg)
 		return
 	}
-	q, err := s.store.QuotePurchase(r.Context(), clientID(r), in.PackID, in.PackQty, in.Slots)
+	q, err := s.store.QuotePurchase(r.Context(), in.PackID, in.PackQty)
 	if s.quoteFailed(w, err) {
 		return
 	}
@@ -123,7 +120,7 @@ func (s *Server) createPayment(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusTooManyRequests, "Too many payment tries. Wait a few minutes and try again.")
 		return
 	}
-	q, err := s.store.QuotePurchase(r.Context(), id, in.PackID, in.PackQty, in.Slots)
+	q, err := s.store.QuotePurchase(r.Context(), in.PackID, in.PackQty)
 	if s.quoteFailed(w, err) {
 		return
 	}
@@ -136,7 +133,7 @@ func (s *Server) createPayment(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	p := store.Payment{ClientID: id, OrderID: orderID, Amount: q.Total, PackID: in.PackID, PackQty: in.PackQty, Slots: in.Slots}
+	p := store.Payment{ClientID: id, OrderID: orderID, Amount: q.Total, PackID: in.PackID, PackQty: in.PackQty}
 	reused, err := s.store.OpenPayment(r.Context(), &p, maxWaitingOrders)
 	switch {
 	case errors.Is(err, store.ErrTooManyOpen):

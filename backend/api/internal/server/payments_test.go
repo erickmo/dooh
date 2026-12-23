@@ -89,11 +89,11 @@ func newPaySite(t *testing.T) (*paySite, *httptest.Server) {
 // Without a server key, the quote still works, but no order can be opened.
 func TestOnlinePaymentIsOffWithoutAKey(t *testing.T) {
 	_, client, _, _, env := billingSetup(t)
-	if code, out := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"slots": 1}); code != http.StatusServiceUnavailable {
+	if code, out := call(t, env.ts, "POST", "/api/admin/payments", client, onePack(t, env)); code != http.StatusServiceUnavailable {
 		t.Fatalf("payment with no key: status %d, %v; want 503", code, out)
 	}
-	if code, out := call(t, env.ts, "POST", "/api/admin/payments/quote", client, map[string]any{"slots": 1}); code != http.StatusOK || out["total"] != float64(50000) {
-		t.Fatalf("quote: status %d, %v; want total 50000", code, out)
+	if code, out := call(t, env.ts, "POST", "/api/admin/payments/quote", client, onePack(t, env)); code != http.StatusOK || out["total"] != float64(20000) {
+		t.Fatalf("quote: status %d, %v; want total 20000", code, out)
 	}
 }
 
@@ -105,10 +105,10 @@ func TestPaymentRefusesBadChoices(t *testing.T) {
 	env.srv.pay = midtrans.New("sb-test-key", ts.URL)
 	env.srv.payPollGap = 0
 	for _, body := range []map[string]any{
-		{},                                 // nothing chosen
-		{"slots": 101},                     // too many screens
-		{"pack_qty": 1},                    // storage with no pack
-		{"pack_id": 999999, "pack_qty": 1}, // a pack that is not for sale
+		{},                                  // nothing chosen
+		{"pack_id": 999999, "pack_qty": 21}, // too many packs
+		{"pack_qty": 1},                     // storage with no pack
+		{"pack_id": 999999, "pack_qty": 1},  // a pack that is not for sale
 	} {
 		if code, out := call(t, env.ts, "POST", "/api/admin/payments", client, body); code != http.StatusUnprocessableEntity {
 			t.Fatalf("payment %v: status %d, %v; want 422", body, code, out)
@@ -131,11 +131,11 @@ func TestOnlinePaymentIsCreditedOnceAndBought(t *testing.T) {
 	if err != nil || len(packs) == 0 {
 		t.Fatalf("storage packs: %v, %v", packs, err)
 	}
-	// one pack (20,000) and one more screen (50,000 at the tier for two screens)
-	choice := map[string]any{"pack_id": packs[0].ID, "pack_qty": 1, "slots": 1}
+	// one pack (20,000)
+	choice := map[string]any{"pack_id": packs[0].ID, "pack_qty": 1}
 	code, out := call(t, env.ts, "POST", "/api/admin/payments", client, choice)
-	if code != http.StatusCreated || out["amount"] != float64(70000) || out["status"] != "pending" {
-		t.Fatalf("create: status %d, %v; want 201, amount 70000, pending", code, out)
+	if code != http.StatusCreated || out["amount"] != float64(20000) || out["status"] != "pending" {
+		t.Fatalf("create: status %d, %v; want 201, amount 20000, pending", code, out)
 	}
 	if qr, _ := out["qr_image"].(string); !strings.HasPrefix(qr, "data:image/png;base64,") {
 		t.Fatalf("create: qr_image %.40q; want a PNG picture", qr)
@@ -154,8 +154,8 @@ func TestOnlinePaymentIsCreditedOnceAndBought(t *testing.T) {
 		t.Fatalf("paid: status %d, %v; want done with no QR picture", code, out)
 	}
 	code, out = call(t, env.ts, "GET", "/api/admin/billing", client, nil)
-	if code != http.StatusOK || out["balance"] != float64(0) || out["screen_cap"] != float64(2) || out["storage_extra_mb"] != float64(100) {
-		t.Fatalf("billing after payment: status %d, %v; want balance 0, screen cap 2, 100 MB extra", code, out)
+	if code != http.StatusOK || out["balance"] != float64(0) || out["storage_extra_mb"] != float64(100) {
+		t.Fatalf("billing after payment: status %d, %v; want balance 0, 100 MB extra", code, out)
 	}
 
 	// a look after that does not pay again
@@ -174,7 +174,7 @@ func TestExpiredOrderIsClosedWhateverTheStatusCode(t *testing.T) {
 	site, ts := newPaySite(t)
 	env.srv.pay = midtrans.New("sb-test-key", ts.URL)
 	env.srv.payPollGap = 0
-	code, out := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"slots": 1})
+	code, out := call(t, env.ts, "POST", "/api/admin/payments", client, onePack(t, env))
 	if code != http.StatusCreated {
 		t.Fatalf("create: status %d, %v", code, out)
 	}
@@ -194,7 +194,7 @@ func TestOrdersAreOnlyForTheirClient(t *testing.T) {
 	_ = site
 	env.srv.pay = midtrans.New("sb-test-key", ts.URL)
 	env.srv.payPollGap = 0
-	code, out := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"slots": 1})
+	code, out := call(t, env.ts, "POST", "/api/admin/payments", client, onePack(t, env))
 	if code != http.StatusCreated {
 		t.Fatalf("create: status %d, %v", code, out)
 	}
@@ -219,7 +219,7 @@ func TestWrongAmountIsSetAsideNotCredited(t *testing.T) {
 	site, ts := newPaySite(t)
 	env.srv.pay = midtrans.New("sb-test-key", ts.URL)
 	env.srv.payPollGap = 0
-	code, out := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"slots": 1})
+	code, out := call(t, env.ts, "POST", "/api/admin/payments", client, onePack(t, env))
 	if code != http.StatusCreated {
 		t.Fatalf("create: status %d, %v", code, out)
 	}
@@ -245,11 +245,11 @@ func TestSameChoiceGivesTheWaitingOrder(t *testing.T) {
 	_, ts := newPaySite(t)
 	env.srv.pay = midtrans.New("sb-test-key", ts.URL)
 	env.srv.payPollGap = 0
-	code, first := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"slots": 1})
+	code, first := call(t, env.ts, "POST", "/api/admin/payments", client, onePack(t, env))
 	if code != http.StatusCreated {
 		t.Fatalf("first: status %d, %v", code, first)
 	}
-	code, again := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"slots": 1})
+	code, again := call(t, env.ts, "POST", "/api/admin/payments", client, onePack(t, env))
 	if code != http.StatusOK || again["id"] != first["id"] {
 		t.Fatalf("second: status %d, %v; want 200 with order %v", code, again, first["id"])
 	}
@@ -289,7 +289,7 @@ func TestStatusCheckWaitsForTheGap(t *testing.T) {
 	site, ts := newPaySite(t)
 	env.srv.pay = midtrans.New("sb-test-key", ts.URL)
 	env.srv.payPollGap = time.Hour
-	code, out := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"slots": 1})
+	code, out := call(t, env.ts, "POST", "/api/admin/payments", client, onePack(t, env))
 	if code != http.StatusCreated {
 		t.Fatalf("create: status %d, %v", code, out)
 	}
@@ -315,7 +315,7 @@ func TestNewOrderMidtransNeverSawStaysPending(t *testing.T) {
 	site, ts := newPaySite(t)
 	env.srv.pay = midtrans.New("sb-test-key", ts.URL)
 	env.srv.payPollGap = 0
-	code, out := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"slots": 1})
+	code, out := call(t, env.ts, "POST", "/api/admin/payments", client, onePack(t, env))
 	if code != http.StatusCreated {
 		t.Fatalf("create: status %d, %v", code, out)
 	}
@@ -333,11 +333,31 @@ func TestOrderAttemptsAreLimitedPerHour(t *testing.T) {
 	env.srv.pay = midtrans.New("sb-test-key", ts.URL)
 	env.srv.payPollGap = 0
 	for i := 1; i <= ordersPerHour; i++ {
-		if code, out := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"slots": 1}); code != http.StatusCreated && code != http.StatusOK {
+		if code, out := call(t, env.ts, "POST", "/api/admin/payments", client, onePack(t, env)); code != http.StatusCreated && code != http.StatusOK {
 			t.Fatalf("attempt %d: status %d, %v", i, code, out)
 		}
 	}
-	if code, out := call(t, env.ts, "POST", "/api/admin/payments", client, map[string]any{"slots": 1}); code != http.StatusTooManyRequests {
+	if code, out := call(t, env.ts, "POST", "/api/admin/payments", client, onePack(t, env)); code != http.StatusTooManyRequests {
 		t.Fatalf("attempt %d: status %d, %v; want 429", ordersPerHour+1, code, out)
 	}
+}
+
+// onePack returns the choice that buys one storage pack once. It saves one pack for sale the first time only, so the
+// same choice always has the same pack id.
+func onePack(t *testing.T, env *testServer) map[string]any {
+	t.Helper()
+	ctx := context.Background()
+	packs, err := env.st.ListStoragePacks(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(packs) == 0 {
+		if err := env.st.SaveStoragePacks(ctx, []store.StoragePack{{SizeMB: 100, PricePerMonth: 20000}}); err != nil {
+			t.Fatal(err)
+		}
+		if packs, err = env.st.ListStoragePacks(ctx); err != nil || len(packs) == 0 {
+			t.Fatalf("storage packs: %v, %v", packs, err)
+		}
+	}
+	return map[string]any{"pack_id": packs[0].ID, "pack_qty": 1}
 }

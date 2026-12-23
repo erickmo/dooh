@@ -372,6 +372,8 @@ var schema = []string{
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS storage_quota_cost BIGINT NOT NULL DEFAULT 0`,
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS storage_quota_until DATETIME(3) NULL`,
 	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS paid_until DATETIME(3) NULL`,
+	// the grace month after a screen stops being free: it stays on until this time, then needs a paid month
+	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS grace_until DATETIME(3) NULL`,
 	`CREATE TABLE IF NOT EXISTS price_tiers (
 		from_screens INT NOT NULL PRIMARY KEY,
 		price_per_month BIGINT NOT NULL
@@ -1087,13 +1089,13 @@ func groupKeys(ctx context.Context, tx *sql.Tx, groupID int64) ([]string, error)
 
 // screenSelect gives the screen's effective timing and layout: the group's when the screen uses group settings,
 // otherwise its own. The screen keeps its own values, so switching the setting off brings them back.
-const screenSelect = `SELECT s.id, s.client_id, cl.active, cl.time_zone, s.name, s.width, s.height, s.group_id, g.name, s.use_group_settings,
+var screenSelect = `SELECT s.id, s.client_id, cl.active, cl.time_zone, s.name, s.width, s.height, s.group_id, g.name, s.use_group_settings,
 s.template, s.slide_seconds, s.refresh_seconds, s.items_per_page,
 IF(s.use_group_settings, g.template, s.template), IF(s.use_group_settings, g.slide_seconds, s.slide_seconds),
 IF(s.use_group_settings, g.refresh_seconds, s.refresh_seconds), IF(s.use_group_settings, g.items_per_page, s.items_per_page),
 s.screen_key, (SELECT COUNT(*) FROM contents k WHERE k.group_id = s.group_id), s.created_at, s.updated_at, s.shown_section_id,
 g.news, g.color, g.background_color, g.footer_text_color, g.logo_side, g.logo_key, g.split_left, g.split_right, g.split_third, g.qr_enabled, g.qr_url, g.event, g.youtube_sound,
-(cl.billed = 0 OR COALESCE(s.paid_until > NOW(3), FALSE)), s.last_seen_at
+(cl.billed = 0 OR ` + freeCond("s") + ` OR COALESCE(s.paid_until > NOW(3), FALSE) OR COALESCE(s.grace_until > NOW(3), FALSE)), s.last_seen_at
 FROM screens s JOIN screen_groups g ON g.id = s.group_id JOIN clients cl ON cl.id = s.client_id`
 
 func scanScreen(row scanner) (Screen, error) {
@@ -1135,7 +1137,7 @@ func (s *Store) GetScreenByKey(ctx context.Context, key string) (Screen, error) 
 }
 
 // SaveScreen inserts when ID is 0 (Key and ClientID must be set). Updates never change the key or owner.
-// A new screen made by a client goes through AddScreen, so the plan limit applies.
+// A new screen made by a client goes through AddScreen.
 func (s *Store) SaveScreen(ctx context.Context, st *Screen) error {
 	if st.ID == 0 {
 		return insertScreen(ctx, s.db, st)
@@ -1163,8 +1165,25 @@ func (s *Store) SetScreenKey(ctx context.Context, clientID, id int64, key string
 
 // DeleteScreen removes a screen. Its group's contents stay: other screens in the group still show them.
 func (s *Store) DeleteScreen(ctx context.Context, clientID, id int64) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM screens WHERE id = ? AND client_id = ?`, id, clientID)
-	return err
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		billed, _, err := lockClient(ctx, tx, clientID)
+		if err != nil {
+			return err
+		}
+		before, err := freeStateIn(ctx, tx, clientID)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM screens WHERE id = ? AND client_id = ?`, id, clientID); err != nil {
+			return err
+		}
+		// the oldest billable screen may now be free, so the settle rule runs for the client
+		after, err := freeStateIn(ctx, tx, clientID)
+		if err != nil {
+			return err
+		}
+		return settleFreeChange(ctx, tx, clientID, billed, before, after)
+	})
 }
 
 // CountScreensByTemplate counts a client's screens by the template each one shows (its group's, when it uses group settings).
@@ -1406,15 +1425,10 @@ func insertScreen(ctx context.Context, ex execer, st *Screen) error {
 	return err
 }
 
-// ScreenLimitError means a self-signed client already has all the screens its free plan allows.
-type ScreenLimitError struct{ Limit int }
-
-func (e ScreenLimitError) Error() string { return fmt.Sprintf("screen limit %d reached", e.Limit) }
-
-// defaultFreeScreens is how many screens a self-signed client may have until the developer saves another number.
+// defaultFreeScreens is how many screens are free for every client until the developer saves another number.
 const defaultFreeScreens = 1
 
-// GetFreeScreens returns how many screens a self-signed client may have.
+// GetFreeScreens returns how many screens are free for every client (the default, before any bonus).
 func (s *Store) GetFreeScreens(ctx context.Context) (int, error) {
 	return freeScreens(ctx, s.db)
 }
@@ -1429,34 +1443,10 @@ func freeScreens(ctx context.Context, q rowQuerier) (int, error) {
 	return n, err
 }
 
-// SaveFreeScreens replaces the one free screens setting.
-func (s *Store) SaveFreeScreens(ctx context.Context, n int) error {
-	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO signup_settings (id, free_screens) VALUES (1, ?) ON DUPLICATE KEY UPDATE free_screens = VALUES(free_screens)`, n)
-	return err
-}
-
-// AddScreen saves a new screen for the client. A self-signed client may not go past the free screens limit.
-// The client row is locked first, so two requests cannot both pass the limit.
+// AddScreen adds a screen. There is no limit on how many a client may have: a screen above the free ones stays off
+// until its monthly price is paid.
 func (s *Store) AddScreen(ctx context.Context, st *Screen) error {
-	return s.inTx(ctx, func(tx *sql.Tx) error {
-		// the client row lock is taken first, so two requests cannot both pass the cap
-		if _, _, err := lockClient(ctx, tx, st.ClientID); err != nil {
-			return err
-		}
-		parts, err := screenPartsIn(ctx, tx, st.ClientID)
-		if err != nil {
-			return err
-		}
-		var n int
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM screens WHERE client_id = ?`, st.ClientID).Scan(&n); err != nil {
-			return err
-		}
-		if n >= parts.cap() {
-			return ScreenLimitError{Limit: parts.cap()}
-		}
-		return insertScreen(ctx, tx, st)
-	})
+	return insertScreen(ctx, s.db, st)
 }
 
 // GetDashboardAddress returns the client dashboard web address the developer saved. ErrNotFound when none is saved.

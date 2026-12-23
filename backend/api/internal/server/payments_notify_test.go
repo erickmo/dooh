@@ -55,10 +55,10 @@ func TestMidtransNotificationCreditsOnceAndRefusesForgery(t *testing.T) {
 	if err != nil || len(packs) == 0 {
 		t.Fatalf("storage packs: %v, %v", packs, err)
 	}
-	choice := map[string]any{"pack_id": packs[0].ID, "pack_qty": 1, "slots": 1}
+	choice := map[string]any{"pack_id": packs[0].ID, "pack_qty": 1}
 	code, out := call(t, env.ts, "POST", "/api/admin/payments", client, choice)
-	if code != http.StatusCreated || out["amount"] != float64(70000) {
-		t.Fatalf("create: status %d, %v; want 201 and amount 70000", code, out)
+	if code != http.StatusCreated || out["amount"] != float64(20000) {
+		t.Fatalf("create: status %d, %v; want 201 and amount 20000", code, out)
 	}
 	path := fmt.Sprintf("/api/admin/payments/%v", out["id"])
 	order := site.order
@@ -68,7 +68,7 @@ func TestMidtransNotificationCreditsOnceAndRefusesForgery(t *testing.T) {
 
 	// Midtrans says paid, but the notification's signature is wrong: refused, and the order stays pending
 	site.setStatus("settlement")
-	forged := notifyBody(t, order, "200", "70000.00", "not-the-key")
+	forged := notifyBody(t, order, "200", "20000.00", "not-the-key")
 	if got := postNotify(t, env.ts, forged); got != http.StatusForbidden {
 		t.Fatalf("forged notification: status %d, want 403", got)
 	}
@@ -77,7 +77,7 @@ func TestMidtransNotificationCreditsOnceAndRefusesForgery(t *testing.T) {
 	}
 
 	// the real notification: the order is credited through Midtrans' answer
-	if got := postNotify(t, env.ts, notifyBody(t, order, "200", "70000.00", "sb-test-key")); got != http.StatusOK {
+	if got := postNotify(t, env.ts, notifyBody(t, order, "200", "20000.00", "sb-test-key")); got != http.StatusOK {
 		t.Fatalf("signed notification: status %d, want 200", got)
 	}
 	if code, out := call(t, env.ts, "GET", path, client, nil); code != http.StatusOK || out["status"] != "done" {
@@ -89,7 +89,7 @@ func TestMidtransNotificationCreditsOnceAndRefusesForgery(t *testing.T) {
 	}
 
 	// the same notification again: nothing is credited twice
-	if got := postNotify(t, env.ts, notifyBody(t, order, "200", "70000.00", "sb-test-key")); got != http.StatusOK {
+	if got := postNotify(t, env.ts, notifyBody(t, order, "200", "20000.00", "sb-test-key")); got != http.StatusOK {
 		t.Fatalf("repeat notification: status %d, want 200", got)
 	}
 	code, billing = call(t, env.ts, "GET", "/api/admin/billing", client, nil)
@@ -98,7 +98,7 @@ func TestMidtransNotificationCreditsOnceAndRefusesForgery(t *testing.T) {
 	}
 
 	// an order this server never made: signed, but nothing to do, and 200 so Midtrans stops sending it
-	if got := postNotify(t, env.ts, notifyBody(t, "DOOH-unknown0000000", "200", "70000.00", "sb-test-key")); got != http.StatusOK {
+	if got := postNotify(t, env.ts, notifyBody(t, "DOOH-unknown0000000", "200", "20000.00", "sb-test-key")); got != http.StatusOK {
 		t.Fatalf("unknown order: status %d, want 200", got)
 	}
 }

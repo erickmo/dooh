@@ -13,16 +13,15 @@ type Billing = {
   billed: boolean
   balance: number
   screens: number
+  free_screens: number
+  billable_screens: number
   off: number
   price_per_month: number
   next_end: string | null
-  screen_cap: number
-  extra_screens: number
-  extra_until: string | null
 }
 
-// Billing: your wallet, the screens you may have, and the months your screens are paid for.
-// A screen shows only while its paid month lasts. Buying takes the cost from the wallet. Credit is added by the Promo Display team for now.
+// Billing: your wallet, which of your screens are free, and the months your paid screens are paid for.
+// Your oldest screens are free. A paid screen shows only while its paid month lasts. Buying takes the cost from the wallet. Credit is added by the Promo Display team for now.
 export default function BillingPage() {
   const billing = useLoad<Billing>('/admin/billing')
   useBillingChanged(billing.reload)
@@ -31,26 +30,6 @@ export default function BillingPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const [bought, setBought] = useState<string>()
-  const [slots, setSlots] = useState(1)
-  const [screensBusy, setScreensBusy] = useState(false)
-  const [screensError, setScreensError] = useState<string>()
-  const [screensBought, setScreensBought] = useState<string>()
-
-  async function buyScreens(e: FormEvent) {
-    e.preventDefault()
-    setScreensBusy(true)
-    setScreensError(undefined)
-    setScreensBought(undefined)
-    try {
-      await api('POST', '/admin/screen-quota/buy', { slots })
-      setScreensBought(slots === 1 ? t('Bought {n} more screen for one month.', { n: slots }) : t('Bought {n} more screens for one month.', { n: slots }))
-      announceBillingChanged()
-    } catch (err) {
-      setScreensError(errorText(err))
-    } finally {
-      setScreensBusy(false)
-    }
-  }
 
   async function buy(e: FormEvent) {
     e.preventDefault()
@@ -59,7 +38,7 @@ export default function BillingPage() {
     setBought(undefined)
     try {
       await api('POST', '/admin/billing/buy', { months })
-      setBought(months === 1 ? t('Bought {n} month for all your screens.', { n: months }) : t('Bought {n} months for all your screens.', { n: months }))
+      setBought(months === 1 ? t('Bought {n} month for your paid screens.', { n: months }) : t('Bought {n} months for your paid screens.', { n: months }))
       announceBillingChanged()
     } catch (err) {
       setError(errorText(err))
@@ -83,36 +62,19 @@ export default function BillingPage() {
           <Panel title={t('Screens')}>
             <dl className="ui3-dl">
               <div>
-                <dt>{t('Screens you can have')}</dt>
-                <dd>{b.screen_cap}</dd>
+                <dt>{t('Screens you have')}</dt>
+                <dd>{b.screens}</dd>
               </div>
               <div>
-                <dt>{t('Extra screens bought')}</dt>
-                <dd>
-                  {b.extra_screens}
-                  {b.extra_until ? ` ${t('until {date}', { date: dateTime(b.extra_until) })}` : ''}
-                </dd>
+                <dt>{t('Free screens, no charge')}</dt>
+                <dd>{b.free_screens}</dd>
+              </div>
+              <div>
+                <dt>{t('Screens paid monthly')}</dt>
+                <dd>{b.billable_screens}</dd>
               </div>
             </dl>
-            <form onSubmit={buyScreens} noValidate className="ui3-stack mt-5">
-              <FormField id="more-screens" label={t('More screens')}>
-                <SelectInput id="more-screens" value={slots} onChange={(e) => setSlots(Number(e.target.value))}>
-                  {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </SelectInput>
-              </FormField>
-              <p className="ui3-muted">{t('The price is taken from the wallet. It renews each month while the wallet has credit.')}</p>
-              {screensError && <div className="ui3-error-box" role="alert">{screensError}</div>}
-              {screensBought && <p role="status">{screensBought}</p>}
-              <div>
-                <Button type="submit" busy={screensBusy}>
-                  {t('Buy screens')}
-                </Button>
-              </div>
-            </form>
+            <p className="ui3-muted mt-4">{t('Your oldest screens are free. Other screens need a paid month.')}</p>
           </Panel>
           {b.billed && (
             <>
@@ -153,13 +115,14 @@ export default function BillingPage() {
                     </SelectInput>
                   </FormField>
                   <p>
-                    {b.screens === 1 ? t('Total for all {n} screen:', { n: b.screens }) : t('Total for all {n} screens:', { n: b.screens })}{' '}
-                    {b.price_per_month ? money(b.price_per_month * b.screens * months, 'IDR') : t('prices are not set yet')}
+                    {t('Total for {n} paid screens:', { n: b.billable_screens })}{' '}
+                    {b.price_per_month ? money(b.price_per_month * b.billable_screens * months, 'IDR') : t('prices are not set yet')}
                   </p>
+                  {b.billable_screens === 0 && <p className="ui3-muted">{t('All your screens are free, so there is nothing to buy.')}</p>}
                   {error && <div className="ui3-error-box" role="alert">{error}</div>}
                   {bought && <p role="status">{bought}</p>}
                   <div>
-                    <Button type="submit" busy={busy} disabled={b.screens === 0 || !b.price_per_month}>
+                    <Button type="submit" busy={busy} disabled={b.billable_screens === 0 || !b.price_per_month}>
                       {t('Buy')}
                     </Button>
                   </div>

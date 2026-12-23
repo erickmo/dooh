@@ -105,9 +105,6 @@ func clientToken(t *testing.T, env *testServer, name, email string) (string, int
 		t.Fatal(err)
 	}
 	// every client is capped at its free screens; these tests make several screens
-	if err := env.st.SetScreenQuota(context.Background(), id, 5, 1); err != nil {
-		t.Fatal(err)
-	}
 	return tokenFor(t, env.st, env.tk, email), id
 }
 
