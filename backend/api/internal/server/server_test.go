@@ -75,7 +75,7 @@ func newTestServer(t *testing.T, configured bool) *testServer {
 		t.Fatal(err)
 	}
 	tk := auth.NewTokens(testSecret, time.Hour)
-	srv, err := New(Options{Store: st, Tokens: tk, Secrets: box, ConsoleHost: "console.test", Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	srv, err := New(Options{Store: st, Tokens: tk, Secrets: box, ConsoleHost: "console.test", SiteHost: "site.test", Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}

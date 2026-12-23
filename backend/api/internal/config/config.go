@@ -13,6 +13,7 @@ type Config struct {
 	DeveloperEmail   string // sign-in email for the first developer, used once when none exists
 	AdminPassword    string // password for the first developer, used once when none exists
 	ConsoleHost      string // web address of the developer console, for example console.example.com
+	SiteHost         string // web address of the public website, for example example.com; its www. address works too
 	TrustProxy       bool   // true when a proxy sits in front of the server and sets X-Forwarded-For
 	AppSecret        string // signs sign-in tokens and seals saved secrets
 	RegisterLogLinks bool   // development only: write confirm links to the log when no mail server is saved
@@ -28,6 +29,7 @@ func Load() (Config, error) {
 		DeveloperEmail:     os.Getenv("DEVELOPER_EMAIL"),
 		AdminPassword:      os.Getenv("ADMIN_PASSWORD"),
 		ConsoleHost:        os.Getenv("CONSOLE_HOST"),
+		SiteHost:           os.Getenv("SITE_HOST"),
 		TrustProxy:         os.Getenv("TRUST_PROXY") == "true",
 		AppSecret:          os.Getenv("APP_SECRET"),
 		RegisterLogLinks:   os.Getenv("REGISTER_LOG_LINKS") == "true",

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TAMPILNO: layar promo untuk TV di tempat usaha Anda</title>
+<meta name="description" content="Ganti promo di semua layar, cukup dari HP. Tulis nama dan harga, pilih gaya, dan TV di tempat usaha Anda berubah sendiri. Mulai gratis.">
+<link rel="canonical" href="https://tampilno.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="TAMPILNO">
+<meta property="og:title" content="Ganti promo di semua layar, cukup dari HP">
+<meta property="og:description" content="Ubah TV biasa menjadi layar promo. Mulai gratis, tanpa kartu kredit.">
+<meta property="og:image" content="https://tampilno.com/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#5f1fd1">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#isi">Langsung ke isi</a>
+<div class="top" id="coba">
+  <header class="nav wrap">
+    <a href="#coba" aria-label="TAMPILNO"><img src="logo-light.svg" alt="TAMPILNO" width="197" height="26"></a>
+    <nav aria-label="Menu utama"><a href="#gaya">Gaya</a><a href="#cara">Cara kerja</a><a href="#harga">Harga</a><a href="#tanya">Tanya jawab</a></nav>
+    <div class="nav-act"><a href="/login">Masuk</a><a class="btn small" href="/register?ref=web">Buat akun gratis</a></div>
+  </header>
+  <main id="isi" class="hero wrap">
+    <div class="say">
+      <h1>Ganti promo di semua layar, cukup dari HP.</h1>
+      <p>TAMPILNO mengubah TV di toko, kafe, atau kantor Anda menjadi layar promo. Tulis nama dan harga, pilih gaya, dan layarnya berubah sendiri.</p>
+      <a class="btn" href="/register?ref=web">Buat akun gratis</a>
+      <small><span data-free>1</span> layar gratis. Tanpa kartu kredit.</small>
+    </div>
+    <div class="tv" id="tvbox"><div class="tv-screen"><iframe id="tv" title="Contoh layar promo" tabindex="-1"></iframe></div><div class="tv-leg"></div><div class="tv-foot"></div></div>
+  </main>
+  <form class="try wrap" id="try" autocomplete="off">
+    <h2>Coba dengan promo Anda <span>TV ini memakai layar TAMPILNO yang asli.</span><button type="button" id="pause" hidden>Hentikan pergantian contoh</button></h2>
+    <div class="f f-name"><label for="product">Nama produk</label><input id="product" name="product" type="text" maxlength="60"></div>
+    <div class="f"><label for="price">Harga (Rp)</label><input id="price" name="price" type="text" inputmode="numeric"></div>
+    <div class="f"><label for="old">Harga lama (Rp)</label><input id="old" name="old" type="text" inputmode="numeric"></div>
+    <fieldset class="f f-photo"><legend>Foto</legend><div class="row"><label class="photo"><input type="radio" name="photo" value="kopi" checked><img src="img/kopi.webp" alt="Foto kopi" width="48" height="48"></label><label class="photo"><input type="radio" name="photo" value="stroberi"><img src="img/stroberi.webp" alt="Foto stroberi" width="48" height="48"></label><label class="photo"><input type="radio" name="photo" value="kue"><img src="img/kue.webp" alt="Foto kue" width="48" height="48"></label><label class="photo"><input type="radio" name="photo" value="teh"><img src="img/teh.webp" alt="Foto teh" width="48" height="48"></label><label class="photo own" hidden><input type="radio" name="photo" value="own"><img alt="Foto Anda" width="48" height="48"></label><label class="upload"><input type="file" id="file" accept="image/*"><span>Foto Anda</span></label></div></fieldset>
+    <fieldset class="f f-shape"><legend>Bentuk layar</legend><div class="row"><label class="chip"><input type="radio" name="shape" value="wide" checked><span>Lebar</span></label><label class="chip"><input type="radio" name="shape" value="tall"><span>Tegak</span></label></div></fieldset>
+    <fieldset class="f f-look"><legend>Gaya</legend><div class="row looks"><label class="chip"><input type="radio" name="look" value="prime-time" checked><span>Prime Time</span></label><label class="chip"><input type="radio" name="look" value="tokyo"><span>Tokyo Block</span></label><label class="chip"><input type="radio" name="look" value="fresh-table"><span>Fresh Table</span></label><label class="chip"><input type="radio" name="look" value="seoul"><span>Seoul Clean</span></label><label class="chip"><input type="radio" name="look" value="mega-sale"><span>Mega Sale</span></label><label class="chip"><input type="radio" name="look" value="nusantara"><span>Nusantara</span></label><label class="chip"><input type="radio" name="look" value="led-corner"><span>City Corner</span></label><label class="chip"><input type="radio" name="look" value="keynote"><span>Keynote</span></label><label class="chip"><input type="radio" name="look" value="shibuya"><span>Shibuya Cut</span></label><label class="chip"><input type="radio" name="look" value="idol-stage"><span>Idol Stage</span></label><label class="chip"><input type="radio" name="look" value="gold-reserve"><span>Gold Reserve</span></label><label class="chip"><input type="radio" name="look" value="lookbook"><span>Lookbook</span></label></div></fieldset>
+    <p class="quiet">Ini hanya contoh di browser Anda. Foto dan tulisan Anda tidak dikirim ke mana pun.</p>
+  </form>
+</div>
+
+<section id="gaya" class="gaya">
+  <div class="wrap head"><h2>Terlihat seperti iklan TV. Anda cukup mengisi harganya.</h2><p>Setiap gaya sudah punya gerak, huruf, dan tata letaknya sendiri, untuk layar melebar dan tegak. Klik satu untuk mencobanya di TV di atas.</p></div>
+  <div class="wall">
+      <div class="wall-row">
+        <button type="button" class="scr wide" data-look="prime-time" data-shape="wide"><img src="img/look-prime-time.webp" alt="" width="800" height="450" loading="lazy"><span>Prime Time<i>Coba di TV</i></span></button>
+        <button type="button" class="scr tall" data-look="idol-stage" data-shape="tall"><img src="img/look-idol-stage.webp" alt="" width="450" height="800" loading="lazy"><span>Idol Stage<i>Coba di TV</i></span></button>
+        <button type="button" class="scr wide" data-look="tokyo" data-shape="wide"><img src="img/look-tokyo.webp" alt="" width="800" height="450" loading="lazy"><span>Tokyo Block<i>Coba di TV</i></span></button>
+        <button type="button" class="scr wide" data-look="gold-reserve" data-shape="wide"><img src="img/look-gold-reserve.webp" alt="" width="800" height="450" loading="lazy"><span>Gold Reserve<i>Coba di TV</i></span></button>
+      </div>
+      <div class="wall-row">
+        <button type="button" class="scr wide" data-look="fresh-table" data-shape="wide"><img src="img/look-fresh-table.webp" alt="" width="800" height="450" loading="lazy"><span>Fresh Table<i>Coba di TV</i></span></button>
+        <button type="button" class="scr wide" data-look="seoul" data-shape="wide"><img src="img/look-seoul.webp" alt="" width="800" height="450" loading="lazy"><span>Seoul Clean<i>Coba di TV</i></span></button>
+        <button type="button" class="scr tall" data-look="shibuya" data-shape="tall"><img src="img/look-shibuya.webp" alt="" width="450" height="800" loading="lazy"><span>Shibuya Cut<i>Coba di TV</i></span></button>
+        <button type="button" class="scr wide" data-look="mega-sale" data-shape="wide"><img src="img/look-mega-sale.webp" alt="" width="800" height="450" loading="lazy"><span>Mega Sale<i>Coba di TV</i></span></button>
+      </div>
+      <div class="wall-row">
+        <button type="button" class="scr tall" data-look="keynote" data-shape="tall"><img src="img/look-keynote.webp" alt="" width="450" height="800" loading="lazy"><span>Keynote<i>Coba di TV</i></span></button>
+        <button type="button" class="scr wide" data-look="nusantara" data-shape="wide"><img src="img/look-nusantara.webp" alt="" width="800" height="450" loading="lazy"><span>Nusantara<i>Coba di TV</i></span></button>
+        <button type="button" class="scr wide" data-look="led-corner" data-shape="wide"><img src="img/look-led-corner.webp" alt="" width="800" height="450" loading="lazy"><span>City Corner<i>Coba di TV</i></span></button>
+        <button type="button" class="scr wide" data-look="lookbook" data-shape="wide"><img src="img/look-lookbook.webp" alt="" width="800" height="450" loading="lazy"><span>Lookbook<i>Coba di TV</i></span></button>
+      </div>
+  </div>
+</section>
+
+<section id="cara" class="cara wrap">
+  <h2>Dari daftar sampai tayang</h2>
+  <ol>
+    <li><div class="pic p1"><img src="img/look-tokyo.webp" alt="" width="800" height="450" loading="lazy"><img src="img/look-prime-time.webp" alt="" width="800" height="450" loading="lazy"><img src="img/look-seoul.webp" alt="" width="800" height="450" loading="lazy"></div><h3>Daftar dan pilih gaya</h3><p>Buat akun dengan email. Satu gaya berlaku untuk semua layar dalam satu grup, misalnya satu grup untuk tiap cabang.</p></li>
+    <li><div class="pic p2"><img src="img/kopi.webp" alt="" width="120" height="120" loading="lazy"><div><b>Kopi Susu Gula Aren</b><span>Harga <strong>Rp 22.000</strong></span><span>Harga lama <s>Rp 28.000</s></span><span>Tayang <strong>Sen sampai Jum</strong></span></div></div><h3>Tambah slide promo</h3><p>Isi foto, nama, harga, dan diskon. Anda bisa melakukannya dari HP.</p></li>
+    <li><div class="pic p3"><div class="code" aria-hidden="true"><b>4</b><b>8</b><b>2</b><b>9</b><b>1</b><b>3</b></div></div><h3>Ketik kode di TV</h3><p>Buka halaman TAMPILNO di browser TV dan ketik kode 6 angka. Setelah itu, setiap perubahan tampil sendiri.</p></li>
+  </ol>
+</section>
+
+<section class="fitur wrap">
+  <div class="card c-sched"><div><h2>Promo tayang pada waktunya</h2><p>Pilih hari dan jam untuk tiap promo. Menu sarapan hilang sebelum jam makan siang, tanpa ada yang perlu menekan tombol.</p></div><div class="week" aria-hidden="true"><b style="grid-area:1/2">Sen</b><b style="grid-area:1/3">Sel</b><b style="grid-area:1/4">Rab</b><b style="grid-area:1/5">Kam</b><b style="grid-area:1/6">Jum</b><b style="grid-area:1/7">Sab</b><b style="grid-area:1/8">Min</b><span style="grid-area:2/1">06.00</span><i style="grid-area:2/2"></i><i style="grid-area:2/3"></i><i style="grid-area:2/4"></i><i style="grid-area:2/5"></i><i style="grid-area:2/6"></i><i style="grid-area:2/7"></i><i style="grid-area:2/8"></i><span style="grid-area:3/1">10.00</span><i style="grid-area:3/2"></i><i style="grid-area:3/3"></i><i style="grid-area:3/4"></i><i style="grid-area:3/5"></i><i style="grid-area:3/6"></i><i style="grid-area:3/7"></i><i style="grid-area:3/8"></i><span style="grid-area:4/1">14.00</span><i style="grid-area:4/2"></i><i style="grid-area:4/3"></i><i style="grid-area:4/4"></i><i style="grid-area:4/5"></i><i style="grid-area:4/6"></i><i style="grid-area:4/7"></i><i style="grid-area:4/8"></i><span style="grid-area:5/1">18.00</span><i style="grid-area:5/2"></i><i style="grid-area:5/3"></i><i style="grid-area:5/4"></i><i style="grid-area:5/5"></i><i style="grid-area:5/6"></i><i style="grid-area:5/7"></i><i style="grid-area:5/8"></i><em class="e1">Paket sarapan</em><em class="e2">Menu makan siang</em><em class="e3">Diskon akhir pekan</em></div></div>
+  <div class="card c-event"><div><h2>Hari besar, layar ikut meriah</h2><p>Lebaran, Natal, Imlek, 17 Agustus, atau tanggal kembar. Satu pilihan memberi bingkai dan warna ke semua layar.</p></div><div class="ev"><img src="img/ev-eid.webp" alt="Contoh layar Lebaran" width="800" height="450" loading="lazy"><img src="img/ev-independence.webp" alt="Contoh layar 17 Agustus" width="800" height="450" loading="lazy"><img src="img/ev-chinese-new-year.webp" alt="Contoh layar Imlek" width="800" height="450" loading="lazy"></div></div>
+  <div class="card c-tall"><img src="img/tall-qr.webp" alt="Layar tegak dengan kode QR dan berita berjalan" width="450" height="800" loading="lazy"><div><h2>Lebih dari foto dan harga</h2><ul><li>Kode QR ke menu, WhatsApp, atau toko online Anda</li><li>Berita berjalan dan logo Anda di bagian bawah</li><li>Video YouTube sebagai isi promo</li><li>Warna sesuai merek Anda</li></ul></div></div>
+  <div class="card c-menu"><div><h2>Banyak produk dalam satu layar</h2><p>Bagi layar menjadi dua atau tiga bagian. Cocok untuk papan menu atau daftar harga.</p></div><img src="img/multi-menu.webp" alt="Contoh papan menu dengan beberapa produk" width="800" height="450" loading="lazy"></div>
+</section>
+
+<section id="harga" class="harga">
+  <div class="wrap">
+    <h2>Mulai dengan <span><span data-free>1</span> layar gratis</span></h2>
+    <div class="plan"><p><b>Gratis</b>Semua gaya dan jadwal tayang bisa Anda pakai. Ruang untuk foto terbatas dan bisa ditambah. Tidak perlu kartu kredit.</p><p><b>Tambah layar</b>Layar berikutnya dibayar per layar, per bulan. Harganya tertulis di dasbor sebelum Anda membayar.</p></div>
+    <a class="btn" href="/register?ref=web">Buat akun gratis</a>
+  </div>
+</section>
+
+<section id="tanya" class="tanya wrap">
+  <h2>Yang sering ditanyakan</h2>
+  <div><details><summary>Apakah saya perlu alat khusus?</summary><p>Tidak. Anda perlu TV atau layar yang punya browser web dan internet. TV tanpa browser bisa memakai komputer yang tersambung ke TV itu.</p></details><details><summary>Apakah ada aplikasi yang harus dipasang di TV?</summary><p>Tidak ada. Buka halaman TAMPILNO di browser TV, lalu ketik kode 6 angka dari dasbor Anda.</p></details><details><summary>Bagaimana jika internet putus?</summary><p>Promo yang sudah tampil tetap berjalan selama halaman di TV tidak ditutup. Perubahan baru masuk saat internet kembali.</p></details><details><summary>Bisakah layar dipasang tegak?</summary><p>Bisa. Setiap gaya punya bentuk melebar dan tegak. Anda memilih ukuran layar saat menambahkannya.</p></details><details><summary>Bisakah sistem kasir kami mengirim promo sendiri?</summary><p>Bisa. Ada API, yaitu pintu bagi sistem lain untuk menambah dan mengubah promo. <a href="/docs/api">Baca panduan API</a>.</p></details></div>
+</section>
+
+<footer>
+  <div class="wrap"><img src="logo-light.svg" alt="TAMPILNO" width="197" height="26" loading="lazy">
+  <nav aria-label="Menu bawah"><a href="/register?ref=web">Buat akun</a><a href="/login">Masuk</a><a href="/tv">Buka di TV</a><a href="/docs/api">Panduan API</a></nav>
+  <small>© 2026 TAMPILNO</small></div>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>

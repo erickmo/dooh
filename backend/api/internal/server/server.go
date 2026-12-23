@@ -36,6 +36,7 @@ type Options struct {
 	Store       *store.Store
 	Tokens      *auth.Tokens
 	ConsoleHost string      // web address that opens the developer console; other addresses open the client dashboard
+	SiteHost    string      // web address (and its www. address) that opens the public website; empty: only /site/ shows it
 	TrustProxy  bool        // read the visitor's address from X-Forwarded-For (set by a proxy in front of the server)
 	Secrets     *secret.Box // encrypts the Space secret key in the database
 	Log         *slog.Logger
@@ -52,6 +53,7 @@ type Server struct {
 	tokens      *auth.Tokens
 	limiter     *auth.Limiter
 	consoleHost string
+	siteHost    string
 	trustProxy  bool
 	dummyHash   string // checked when an email has no account, so the wait is the same either way
 	log         *slog.Logger
@@ -95,6 +97,7 @@ func New(o Options) (*Server, error) {
 		tokens:         o.Tokens,
 		limiter:        auth.NewLimiter(10, 10*time.Minute),
 		consoleHost:    strings.ToLower(o.ConsoleHost),
+		siteHost:       strings.ToLower(o.SiteHost),
 		trustProxy:     o.TrustProxy,
 		dummyHash:      dummy,
 		log:            o.Log,
@@ -327,6 +330,7 @@ func (s *Server) Routes() http.Handler {
 		// drop leading slashes, so an encoded "/" cannot turn the target into another site
 		http.Redirect(w, r, "/"+strings.TrimLeft(r.PathValue("rest"), "/\\"), http.StatusMovedPermanently)
 	})
+	mux.Handle("GET /site/", http.StripPrefix("/site/", http.FileServerFS(web.SiteFS())))
 	mux.HandleFunc("GET /", s.app)
 	return nosniff(s.announce(mux))
 }
@@ -345,6 +349,10 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "Not found.")
 		return
 	}
+	if s.siteHost != "" && strings.TrimPrefix(strings.ToLower(hostName(r.Host)), "www.") == s.siteHost {
+		s.site(w, r)
+		return
+	}
 	appFS := web.AdminFS()
 	if s.consoleHost != "" && strings.EqualFold(hostName(r.Host), s.consoleHost) {
 		appFS = web.ConsoleFS()
@@ -356,6 +364,30 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	http.ServeFileFS(w, r, appFS, "index.html")
+}
+
+// site serves the public website on its own address. Any other page (sign-up, sign-in) opens on the client dashboard address.
+func (s *Server) site(w http.ResponseWriter, r *http.Request) {
+	rel := strings.TrimPrefix(r.URL.Path, "/")
+	if rel != "" {
+		if info, err := fs.Stat(web.SiteFS(), rel); err != nil || info.IsDir() {
+			addr, err := s.store.GetDashboardAddress(r.Context())
+			if err != nil && !errors.Is(err, store.ErrNotFound) {
+				s.fail(w, err)
+				return
+			}
+			if addr == "" {
+				http.NotFound(w, r)
+				return
+			}
+			http.Redirect(w, r, strings.TrimRight(addr, "/")+r.URL.RequestURI(), http.StatusFound)
+			return
+		}
+	}
+	if rel == "" {
+		rel = "index.html"
+	}
+	http.ServeFileFS(w, r, web.SiteFS(), rel)
 }
 
 // hostName drops the port from a web address host, for example "console.example.com:8080".

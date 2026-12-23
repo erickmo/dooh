@@ -83,6 +83,7 @@ func run(log *slog.Logger) error {
 		Store:            st,
 		Tokens:           auth.NewTokens(cfg.AppSecret, 12*time.Hour),
 		ConsoleHost:      cfg.ConsoleHost,
+		SiteHost:         cfg.SiteHost,
 		TrustProxy:       cfg.TrustProxy,
 		Secrets:          box,
 		Log:              log,

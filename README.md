@@ -14,6 +14,7 @@ Both apps use the ui2 design. One server runs both apps and picks the app by the
 - `frontend/dashboard/` — React client dashboard, built from the ui2 design. Its build goes into `backend/api/web/admin/`.
 - `frontend/app-android/` — Android screen app. Not started yet.
 - `backend/api/web/player/` — screen player (plain JavaScript, three designs: Classic, Bold and Grid).
+- `backend/api/web/site/` — public website (plain HTML and CSS). See `SITE_HOST` below.
 - `docs/` — design notes and the visual design page.
 
 ## Run it on your computer
@@ -39,7 +40,7 @@ Both apps use the ui2 design. One server runs both apps and picks the app by the
 6. Open the dashboard at any other web address and sign in as the client. Add a data connection (ERPNext address, key and secret). Test it.
 7. Add a screen. Copy its screen link and open it in the screen's browser.
 
-Optional settings: `LISTEN_ADDR` (default `:8080`), `CACHE_TTL` (default `5m`). `CONSOLE_HOST` is the web address of the developer console. Leave it empty and the console is not served. `TRUST_PROXY=true` when a proxy sits in front of the server, so the sign-in limit counts each real visitor instead of the proxy.
+Optional settings: `LISTEN_ADDR` (default `:8080`), `CACHE_TTL` (default `5m`). `CONSOLE_HOST` is the web address of the developer console. Leave it empty and the console is not served. `SITE_HOST` is the web address of the public website, for example `example.com`; leave it empty and the website shows only under `/site/`. `TRUST_PROXY=true` when a proxy sits in front of the server, so the sign-in limit counts each real visitor instead of the proxy.
 
 ## Sign-in
 
