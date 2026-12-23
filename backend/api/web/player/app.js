@@ -155,11 +155,7 @@
     'three-big-top': [[1, 0.6], [0.5, 0.4], [0.5, 0.4]],
     'three-big-bottom': [[0.5, 0.4], [0.5, 0.4], [1, 0.6]],
     'menu-board': [[0.5, 1], [0.5, 1]],
-    'film-strip': [[1, 0.5], [1, 0.5]],
     'notebook': [[0.5, 1], [0.5, 1]],
-    'stamp-sheet': [[0.5, 1], [0.5, 0.5], [0.5, 0.5]],
-    'classifieds': [[1 / 3, 1], [1 / 3, 1], [1 / 3, 1]],
-    'riso-print': [[1 / 3, 1], [1 / 3, 1], [1 / 3, 1]],
   };
   const isMulti = (id) => id === 'split' || id in LAYOUTS;
   // Two grids cuts the screen in half along its longer side; the other looks have fixed shares.
@@ -185,15 +181,6 @@
       '<div class="sp-text">' + ntTxt('sp-title nt-l1', p.promo_title) + ntTxt('sp-name nt-l2', p.name) +
       '<div class="sp-price"><span class="sp-now">' + ntNow(p) + '</span>' + ntWas(p, 'sp-was') + '</div>' +
       ntTxt('sp-dates', dates(p)) + '</div></div>';
-  },
-  'cover': (list) => {
-    const p = list[0];
-    const off = ntOff(p);
-    return ntPic(p, 'cv-pic') + '<div class="cv-mast">' + esc(p.promo_title || p.name) + '</div>' +
-      '<div class="cv-sticker"><b>' + esc(off || 'SALE') + '</b>' + (off ? '<i>OFF</i>' : '') + '</div>' +
-      '<div class="cv-lines">' + ntTxt('cv-name nt-l3', p.name) +
-      '<div class="cv-price"><span class="cv-now">' + ntNow(p) + '</span>' + ntWas(p, 'cv-was') + '</div>' +
-      '<div class="cv-foot"><span class="cv-code"></span>' + ntTxt('cv-dates', dates(p)) + '</div></div>';
   },
   'ticket': (list) => {
     const p = list[0];
@@ -233,15 +220,6 @@
       '<div class="rb-price"><span class="rb-now">' + ntNow(p) + '</span>' + ntWas(p, 'rb-was') + '</div>' +
       ntTxt('rb-dates', dates(p)) + '</div>';
   },
-  'coin-flip': (list) => {
-    const p = list[0];
-    const off = ntOff(p);
-    return '<div class="cf-coin"><div class="cf-face">' + ntPic(p, 'cf-pic') + '</div>' +
-      '<div class="cf-face cf-back"><b>' + esc(off || 'SALE') + '</b>' + (off ? '<i>OFF</i>' : '') + '</div></div>' +
-      '<div class="cf-text">' + ntTxt('cf-title nt-l1', p.promo_title) + ntTxt('cf-name nt-l3', p.name) +
-      '<div class="cf-price"><span class="cf-now">' + ntNow(p) + '</span>' + ntWas(p, 'cf-was') + '</div>' +
-      ntTxt('cf-dates', dates(p)) + '</div>';
-  },
   'neon': (list) => {
     const p = list[0];
     const off = ntOff(p);
@@ -268,24 +246,6 @@
       '<div class="ct-price"><span class="ct-now">' + ntNow(p) + '</span>' + ntWas(p, 'ct-was') +
       (off ? '<span class="ct-off">' + esc(off) + '</span>' : '') + '</div>' + ntTxt('ct-dates', dates(p)) + '</div>';
   },
-  'front-page': (list) => {
-    const p = list[0];
-    const off = ntOff(p);
-    return '<div class="fp-page"><div class="fp-mast">The Daily Deal</div>' +
-      '<div class="fp-line"><span>Special edition</span><span>' + esc(dates(p)) + '</span></div>' +
-      ntTxt('fp-head nt-l3', p.name) + ntTxt('fp-deck nt-l2', p.promo_title) +
-      '<div class="fp-body"><div class="fp-fig">' + ntPic(p, 'fp-pic') + (off ? '<div class="fp-stamp">' + esc(off) + ' OFF</div>' : '') + '</div>' +
-      '<div class="fp-col"><div class="fp-kick">Today\'s price</div><div class="fp-now">' + ntNow(p) + '</div>' + ntWas(p, 'fp-was') +
-      ntTxt('fp-text', p.caption) + '</div></div></div>';
-  },
-  'comic': (list) => {
-    const p = list[0];
-    return '<div class="cm-panel">' + ntPic(p, 'cm-pic') + '</div>' + ntTxt('cm-cap nt-l2', p.promo_title) +
-      '<div class="cm-say">' + ntTxt('cm-name nt-l3', p.name) + '</div>' +
-      '<div class="cm-pow"><b>' + esc(ntOff(p) || 'WOW!') + '</b></div>' +
-      '<div class="cm-box"><span class="cm-only">Only</span><span class="cm-now">' + ntNow(p) + '</span>' + ntWas(p, 'cm-was') +
-      ntTxt('cm-dates', dates(p)) + '</div>';
-  },
   'travel-poster': (list) => {
     const p = list[0];
     const off = ntOff(p);
@@ -293,18 +253,6 @@
       ntTxt('tp-title nt-l2', p.promo_title) + '<div class="tp-frame">' + ntPic(p, 'tp-pic') + '</div>' + ntTxt('tp-name nt-l3', p.name) +
       '<div class="tp-band"><span class="tp-now">' + ntNow(p) + '</span>' + ntWas(p, 'tp-was') +
       (off ? '<span class="tp-off">Save ' + esc(off.slice(1)) + '</span>' : '') + ntTxt('tp-dates', dates(p)) + '</div></div></div>';
-  },
-  'receipt': (list) => {
-    const p = list[0];
-    const off = ntOff(p);
-    const cut = p.old_price > p.price;
-    // one receipt line: a fixed label and an escaped value
-    const row = (label, value, cls) => '<div class="rc-row ' + cls + '"><span>' + label + '</span><span>' + value + '</span></div>';
-    return '<div class="rc-slot"></div><div class="rc-paper">' + ntTxt('rc-shop nt-l2', p.promo_title || 'Promo') + ntTxt('rc-date', dates(p)) +
-      ntPic(p, 'rc-pic') + ntTxt('rc-name nt-l3', p.name) +
-      (cut ? row('Was', esc(money(p.old_price, p.currency)), 'rc-was') : '') + (off ? row('Discount', esc(off), '') : '') +
-      row('Total', ntNow(p), 'rc-total') + (cut ? row('You save', esc(money(p.old_price - p.price, p.currency)), '') : '') +
-      '<div class="rc-bars"></div><div class="rc-thanks">Thank you</div></div>';
   },
   // Modern looks (one promo each): clean type, rounded shapes and soft depth. They use the helpers above.
   'glass': (list) => {
@@ -315,11 +263,6 @@
       '<div class="gl-price"><span class="gl-now">' + ntNow(p) + '</span>' + ntWas(p, 'gl-was') + (off ? '<span class="gl-off">' + esc(off) + '</span>' : '') + '</div>' +
       ntTxt('gl-dates', dates(p)) + '</div>';
   },
-  'big-number': (list) => {
-    const p = list[0];
-    return ntPic(p, 'mo-pic bi-pic') + '<div class="bi-text">' + ntTxt('mo-clamp mo-l1 bi-name', p.name) +
-      '<div class="bi-now">' + ntNow(p) + '</div>' + ntWas(p, 'bi-was') + ntTxt('bi-dates', dates(p)) + '</div>';
-  },
   'bento': (list) => {
     const p = list[0];
     const off = ntOff(p);
@@ -328,19 +271,6 @@
       '<div class="bt-tile bt-price"><span class="bt-now">' + ntNow(p) + '</span>' + ntWas(p, 'bt-was') + '</div>' +
       '<div class="bt-tile bt-off">' + esc(off || 'Deal') + '</div>' +
       '<div class="bt-tile bt-dates">' + esc(dates(p)) + '</div></div>';
-  },
-  'aurora': (list) => {
-    const p = list[0];
-    return '<div class="au-blob au-b1"></div><div class="au-blob au-b2"></div><div class="au-main">' +
-      ntPic(p, 'mo-pic au-pic') + ntTxt('mo-clamp mo-l1 au-title', p.promo_title) + ntTxt('mo-clamp mo-l2 au-name', p.name) +
-      '<div class="au-pill"><span class="au-now">' + ntNow(p) + '</span>' + ntWas(p, 'au-was') + '</div>' + ntTxt('au-dates', dates(p)) + '</div>';
-  },
-  'pill': (list) => {
-    const p = list[0];
-    const off = ntOff(p);
-    return '<div class="pl-main">' + ntPic(p, 'mo-pic pl-pic') + ntTxt('mo-clamp mo-l1 pl-title', p.promo_title) + ntTxt('mo-clamp mo-l2 pl-name', p.name) +
-      '<div class="pl-pill">' + (off ? '<b>' + esc(off) + '</b>' : '') + '<span class="pl-now">' + ntNow(p) + '</span>' + ntWas(p, 'pl-was') + '</div>' +
-      ntTxt('pl-dates', dates(p)) + '</div>';
   },
   'neo-brutal': (list) => {
     const p = list[0];
@@ -383,48 +313,10 @@
       '<b class="mb-now">' + ntNow(p) + '</b></div><div class="mb-sub"><span class="mb-title">' + esc(p.promo_title) + '</span>' + ntWas(p, 'mb-was') +
       (ntOff(p) ? '<em class="mb-off">' + esc(ntOff(p)) + '</em>' : '') + '</div></div>') + '</div>').join('') + '</div>';
 
-  templates['film-strip'] = (lists) => '<div class="fs-table">' + lists.map((list) => '<div class="fs-strip"><i class="fs-holes"></i><i class="fs-holes fs-h2"></i>' +
-    pgPane('fs-frames', list, (p, i) => '<div class="fs-frame"><div class="fs-in">' + ntPic(p, 'fs-pic') + '<div class="fs-txt">' +
-      '<span class="fs-no">' + String(i + 1).padStart(2, '0') + 'A</span>' + ntTxt('fs-name nt-l2', p.name) + '<div class="fs-now">' + ntNow(p) + '</div>' +
-      '<div class="fs-sub">' + ntWas(p, 'fs-was') + (ntOff(p) ? ' <b>' + esc(ntOff(p)) + '</b>' : '') + '</div></div></div></div>') + '</div>').join('') + '</div>';
-
   templates['notebook'] = (lists) => '<div class="nb-book">' + lists.map((list) => '<div class="nb-page"><i class="nb-margin"></i><div class="nb-head">Today\'s picks</div>' +
     pgPane('nb-rows', list, (p, i) => '<div class="nb-row"><span class="nb-no">' + (i + 1) + '.</span><div class="nb-txt">' +
       ntTxt('nb-name nt-l2', p.name) + ntTxt('nb-title nt-l1', p.promo_title) + '</div><div class="nb-price"><span class="nb-was">' + ntWas(p, '') +
       (ntOff(p) ? '<i class="nb-off">' + esc(ntOff(p)) + '</i>' : '') + '</span><b class="nb-now">' + ntNow(p) + '</b></div></div>') + '</div>').join('') + '</div>';
-
-  templates['stamp-sheet'] = (lists) => {
-    // the first section gets the big sheet: left half on a landscape screen, top half on a portrait one
-    const boxes = pgWide() ? [[0.5, 1], [0.5, 0.5], [0.5, 0.5]] : [[1, 0.5], [0.5, 0.5], [0.5, 0.5]];
-    return '<div class="ss-album">' + lists.map((list, k) => {
-      const [c, r] = pgGrid(list.length, pgShape(...boxes[k]));
-      return '<div class="ss-sheet">' + pgPane('ss-grid', list, (p) => '<div class="ss-stamp"><div class="ss-in">' + ntPic(p, 'ss-pic') +
-        (ntOff(p) ? '<b class="ss-over">' + esc(ntOff(p)) + '</b>' : '') + '<div class="ss-now">' + ntNow(p) + '</div>' + ntTxt('ss-name nt-l2', p.name) +
-        '</div></div>', '--c:' + c + ';--r:' + r) + '<i class="ss-mark"></i></div>';
-    }).join('') + '</div>';
-  };
-
-  templates['classifieds'] = (lists) => {
-    // an ad is about 1.6 times as wide as it is tall; one row of ads gets a longer text
-    const shape = (pgWide() ? pgShape(1 / 3, 0.85) : pgShape(1, 0.28)) / 1.6;
-    return '<div class="cl-paper"><div class="cl-mast">Classifieds</div><div class="cl-secs">' + lists.map((list) => {
-      const [c, r] = pgGrid(list.length, shape);
-      return '<div class="cl-sec">' + pgPane('cl-ads', list, (p) => '<div class="cl-ad">' + ntTxt('cl-head nt-l2', p.name) +
-        '<div class="cl-body">' + esc([p.promo_title, p.caption].filter(Boolean).join('. ')) + '</div><div class="cl-price"><b>' + ntNow(p) + '</b>' +
-        ntWas(p, 'cl-was') + (ntOff(p) ? '<i>' + esc(ntOff(p)) + '</i>' : '') + '</div></div>', '--c:' + c + ';--r:' + r + ';--bl:' + (r === 1 ? 5 : 3)) + '</div>';
-    }).join('') + '</div></div>';
-  };
-
-  templates['riso-print'] = (lists) => {
-    // a row (picture and text side by side) is about 2.2 times as wide as it is tall
-    const shape = (pgWide() ? pgShape(1 / 3, 1) : pgShape(1, 1 / 3)) / 2.2;
-    return '<div class="rp-sheet">' + lists.map((list) => {
-      const [c, r] = pgGrid(list.length, shape);
-      return '<div class="rp-plate">' + pgPane('rp-rows', list, (p) => '<div class="rp-row"><div class="rp-in">' + ntPic(p, 'rp-pic') +
-        '<div class="rp-txt"><div class="rp-now">' + ntNow(p) + '</div>' + ntTxt('rp-name nt-l2', p.name) + '<div class="rp-sub">' + ntWas(p, 'rp-was') +
-        (ntOff(p) ? ' <b>' + esc(ntOff(p)) + '</b>' : '') + '</div></div></div></div>', '--c:' + c + ';--r:' + r) + '</div>';
-    }).join('') + '</div>';
-  };
 
   const getJSON = async (path) => {
     const r = await fetch(path, { cache: 'no-store' });

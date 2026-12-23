@@ -127,20 +127,18 @@ type template struct {
 
 var templates = []template{
 	{"classic", "Classic", 1}, {"bold", "Bold", 1}, {"grid", "Grid", 1}, {"hero", "Hero", 1}, {"sale", "Sale", 1}, {"banner", "Banner", 1},
-	{"spotlight", "Spotlight", 1}, {"cover", "Magazine Cover", 1}, {"ticket", "Coupon Ticket", 1}, {"hang-tag", "Swing Tag", 1},
-	{"pinboard", "Pinboard", 1}, {"ribbon", "Ribbon", 1}, {"coin-flip", "Flip Coin", 1}, {"neon", "Neon Sign", 1},
-	{"doorway", "Doors Open", 1}, {"caution-tape", "Caution Tape", 1},
-	{"front-page", "Front Page", 1}, {"comic", "Comic Panel", 1}, {"travel-poster", "Travel Poster", 1}, {"receipt", "Till Receipt", 1},
-	{"glass", "Glass", 1}, {"big-number", "Big Number", 1}, {"bento", "Bento", 1}, {"aurora", "Aurora", 1}, {"pill", "Pill", 1},
+	{"spotlight", "Spotlight", 1}, {"ticket", "Coupon Ticket", 1}, {"hang-tag", "Swing Tag", 1},
+	{"pinboard", "Pinboard", 1}, {"ribbon", "Ribbon", 1}, {"neon", "Neon Sign", 1},
+	{"doorway", "Doors Open", 1}, {"caution-tape", "Caution Tape", 1}, {"travel-poster", "Travel Poster", 1},
+	{"glass", "Glass", 1}, {"bento", "Bento", 1},
 	{"neo-brutal", "Neo Brutal", 1}, {"minimal", "Minimal", 1}, {"gradient-photo", "Gradient Photo", 1}, {"tilt", "Tilt Card", 1},
 	{"stripe-split", "Stripe Split", 1},
 	{"split", "Two grids", 2},
 	{"two-side", "Side by side", 2}, {"two-side-left", "Side by side, left big", 2}, {"two-side-right", "Side by side, right big", 2},
 	{"two-stack", "Top and bottom", 2}, {"two-stack-top", "Top and bottom, top big", 2}, {"two-stack-bottom", "Top and bottom, bottom big", 2},
-	{"menu-board", "Menu Board", 2}, {"film-strip", "Film Strip", 2}, {"notebook", "Notebook", 2},
+	{"menu-board", "Menu Board", 2}, {"notebook", "Notebook", 2},
 	{"three-columns", "Three columns", 3}, {"three-rows", "Three rows", 3}, {"three-big-left", "Big left", 3},
 	{"three-big-right", "Big right", 3}, {"three-big-top", "Big top", 3}, {"three-big-bottom", "Big bottom", 3},
-	{"stamp-sheet", "Stamp Sheet", 3}, {"classifieds", "Classifieds", 3}, {"riso-print", "Riso Print", 3},
 }
 
 // Promos per page for the grid template. Each number splits into rows and columns cleanly.

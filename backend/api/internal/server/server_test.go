@@ -470,19 +470,18 @@ func TestTemplatesReplaceDesignsAndConnectionsAreGone(t *testing.T) {
 	tok := tokenFor(t, st, tk, email)
 
 	code, list := rawList(t, ts, "/api/admin/templates", tok)
-	if code != 200 || len(list) != 49 {
-		t.Fatalf("templates: status %d, %d items; want 49", code, len(list))
+	if code != 200 || len(list) != 37 {
+		t.Fatalf("templates: status %d, %d items; want 37", code, len(list))
 	}
-	sections := []float64{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3}
+	sections := []float64{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3}
 	for i, id := range []string{"classic", "bold", "grid", "hero", "sale", "banner",
-		"spotlight", "cover", "ticket", "hang-tag", "pinboard", "ribbon", "coin-flip", "neon", "doorway", "caution-tape",
-		"front-page", "comic", "travel-poster", "receipt",
-		"glass", "big-number", "bento", "aurora", "pill", "neo-brutal", "minimal", "gradient-photo", "tilt", "stripe-split",
+		"spotlight", "ticket", "hang-tag", "pinboard", "ribbon", "neon", "doorway", "caution-tape",
+		"travel-poster",
+		"glass", "bento", "neo-brutal", "minimal", "gradient-photo", "tilt", "stripe-split",
 		"split",
 		"two-side", "two-side-left", "two-side-right", "two-stack", "two-stack-top", "two-stack-bottom",
-		"menu-board", "film-strip", "notebook",
-		"three-columns", "three-rows", "three-big-left", "three-big-right", "three-big-top", "three-big-bottom",
-		"stamp-sheet", "classifieds", "riso-print"} {
+		"menu-board", "notebook",
+		"three-columns", "three-rows", "three-big-left", "three-big-right", "three-big-top", "three-big-bottom"} {
 		if list[i]["id"] != id || list[i]["sections"] != sections[i] {
 			t.Fatalf("template %d = %v with %v sections, want %s with %v", i, list[i]["id"], list[i]["sections"], id, sections[i])
 		}

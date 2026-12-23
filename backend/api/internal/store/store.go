@@ -632,6 +632,9 @@ func (s *Store) Migrate(ctx context.Context) error {
 	if err := s.moveContentsToGroups(ctx); err != nil {
 		return err
 	}
+	if err := s.replaceRetiredTemplates(ctx); err != nil {
+		return err
+	}
 	// Added last: the rows with group 0 must have their group first.
 	for _, stmt := range []string{
 		`ALTER TABLE screens ADD CONSTRAINT fk_screen_group FOREIGN KEY IF NOT EXISTS (group_id) REFERENCES screen_groups (id)`,
@@ -706,6 +709,27 @@ func (s *Store) dropPictureBlob(ctx context.Context) error {
 	}
 	_, err = s.db.ExecContext(ctx, `ALTER TABLE contents DROP COLUMN IF EXISTS picture`)
 	return err
+}
+
+// retiredTemplates are looks that were taken out, each with the look that takes its place. It has the same number of
+// sections, so the group's picks still fit. A screen on a look the player does not have would show only a message.
+var retiredTemplates = map[string]string{
+	"cover": "classic", "coin-flip": "classic", "front-page": "classic", "comic": "classic", "receipt": "classic",
+	"big-number": "classic", "aurora": "classic", "pill": "classic",
+	"film-strip":  "two-stack",
+	"stamp-sheet": "three-big-left", "classifieds": "three-columns", "riso-print": "three-columns",
+}
+
+// replaceRetiredTemplates moves groups and screens off the looks that were taken out. It matches nothing once done.
+func (s *Store) replaceRetiredTemplates(ctx context.Context) error {
+	for old, now := range retiredTemplates {
+		for _, table := range []string{"screen_groups", "screens"} {
+			if _, err := s.db.ExecContext(ctx, `UPDATE `+table+` SET template = ? WHERE template = ?`, now, old); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // dropUnusedColumn drops an old column when no row uses it. used is the SQL test for a row that does. A column that still
