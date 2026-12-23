@@ -1,6 +1,6 @@
 /* Promo Display client area: the few rules this app adds on top of the UI3 kit (styles.css). */
 
-/* TAMPILNO logo: a wide image that holds the name. In the folded sidebar only its round mark shows (the left part). */
+/* TAMPILNO logo: a wide image that holds the name. In the folded sidebar only its symbol shows (the left part, a little wider than high). */
 .logo {
   display: block;
   width: auto;
@@ -9,7 +9,7 @@
 }
 
 .ui3-shell--collapsed .ui3-sidebar:not(.ui3-sidebar--drawer) .ui3-brand .logo {
-  width: var(--ui3-logo-h);
+  width: calc(var(--ui3-logo-h) * 1.2);
   object-fit: cover;
   object-position: left center;
 }

@@ -51,7 +51,7 @@ export default function Login() {
   return (
     <div className="login-split">
       <aside className="login-side">
-        <Logo height={48} tone="light" />
+        <Logo height={40} tone="light" />
         <div className="login-lead">
           <p className="login-kicker">{t('Promo screens for your business')}</p>
           <h2>{t('Manage what your screens show from one place.')}</h2>

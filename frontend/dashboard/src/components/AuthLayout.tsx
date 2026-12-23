@@ -10,7 +10,7 @@ export default function AuthLayout({ title, subtitle, lead, children }: { title:
     <main className="ui3-login">
       <div className="ui3-login__card">
         <div className="ui3-login__brand">
-          <Logo height={48} />
+          <Logo height={40} />
           <span className="ui3-login__tag">{t('Client area')}</span>
           {lead ? (
             <span className="ui3-muted text-sm">{lead}</span>

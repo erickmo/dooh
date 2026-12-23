@@ -1,5 +1,5 @@
-import tampilnoLogo from '../assets/tampilno-logo.webp';
-import tampilnoLogoLight from '../assets/tampilno-logo-light.webp';
+import tampilnoLogo from '../assets/tampilno-logo.svg';
+import tampilnoLogoLight from '../assets/tampilno-logo-light.svg';
 
 // TAMPILNO logo for the sidebar and the sign-in screens. The image already holds the name, so no text is shown next to it.
 // tone="light" is the same logo with white text, for dark backgrounds.

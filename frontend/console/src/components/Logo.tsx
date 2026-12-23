@@ -1,4 +1,4 @@
-import tampilnoLogo from '../assets/tampilno-logo.webp';
+import tampilnoLogo from '../assets/tampilno-logo.svg';
 
 // TAMPILNO logo for the sidebar and the sign-in screen. The image already holds the name, so no text is shown next to it.
 // The height is also set inline: the CSS reset (preflight) sets img height to auto, which would win over the height attribute.
