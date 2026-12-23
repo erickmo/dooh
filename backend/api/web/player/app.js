@@ -686,6 +686,9 @@
       clearTimeout(change);
       if (data.next_change_in > 0) change = setTimeout(refresh, data.next_change_in * 1000 + Math.random() * 2000);
     } catch (e) {
+      // try again soon: a slide may have to start or stop now
+      clearTimeout(change);
+      change = setTimeout(refresh, 30000);
       // keep the last good list on screen. Show the waiting message when nothing is on screen yet,
       // or at once when the client is turned off (403).
       if (!stage || e.status === 403) {
