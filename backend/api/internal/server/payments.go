@@ -36,13 +36,12 @@ type paymentView struct {
 	Status  string `json:"status"`
 	Amount  int64  `json:"amount"`
 	PackQty int    `json:"pack_qty"`
-	Slots   int    `json:"slots"`
 	QRImage string `json:"qr_image"`
 	Note    string `json:"note"`
 }
 
 func viewOf(p store.Payment) paymentView {
-	v := paymentView{ID: p.ID, OrderID: p.OrderID, Status: p.Status, Amount: p.Amount, PackQty: p.PackQty, Slots: p.Slots, Note: p.Note}
+	v := paymentView{ID: p.ID, OrderID: p.OrderID, Status: p.Status, Amount: p.Amount, PackQty: p.PackQty, Note: p.Note}
 	switch p.Status {
 	case store.PaymentPending:
 		// a reused order may still be getting its QR text from the company; the dialog polls until it appears

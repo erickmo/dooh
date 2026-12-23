@@ -36,7 +36,6 @@ type Payment struct {
 	Amount      int64  // rupiah
 	PackID      int64  // storage pack, 0 when none
 	PackQty     int    // how many packs of it
-	Slots       int    // old screen slots, always 0 for new orders
 	Status      string
 	QRString    string // the QRIS text the client turns into a QR code
 	ProviderRef string // the payment company's transaction id
@@ -79,8 +78,8 @@ func insertPayment(ctx context.Context, ex statementRunner, p *Payment) error {
 	if p.PackQty > 0 {
 		pack = sql.NullInt64{Int64: p.PackID, Valid: true}
 	}
-	res, err := ex.ExecContext(ctx, `INSERT INTO payments (client_id, order_id, amount, pack_id, pack_qty, slots) VALUES (?, ?, ?, ?, ?, ?)`,
-		p.ClientID, p.OrderID, p.Amount, pack, p.PackQty, p.Slots)
+	res, err := ex.ExecContext(ctx, `INSERT INTO payments (client_id, order_id, amount, pack_id, pack_qty) VALUES (?, ?, ?, ?, ?)`,
+		p.ClientID, p.OrderID, p.Amount, pack, p.PackQty)
 	if err != nil {
 		return err
 	}
@@ -106,8 +105,8 @@ func (s *Store) OpenPayment(ctx context.Context, p *Payment, maxOpen int) (reuse
 		if _, _, err := lockClient(ctx, tx, p.ClientID); err != nil {
 			return err
 		}
-		got, err := scanPaymentRow(tx.QueryRowContext(ctx, paymentSelect+` WHERE client_id = ? AND status = 'pending' AND amount = ? AND COALESCE(pack_id, 0) = ? AND pack_qty = ? AND slots = ? ORDER BY id DESC LIMIT 1`,
-			p.ClientID, p.Amount, p.PackID, p.PackQty, p.Slots))
+		got, err := scanPaymentRow(tx.QueryRowContext(ctx, paymentSelect+` WHERE client_id = ? AND status = 'pending' AND amount = ? AND COALESCE(pack_id, 0) = ? AND pack_qty = ? ORDER BY id DESC LIMIT 1`,
+			p.ClientID, p.Amount, p.PackID, p.PackQty))
 		if err == nil {
 			*p = got
 			reused = true
@@ -284,8 +283,8 @@ func (s *Store) fulfil(ctx context.Context, orderID string) (Payment, error) {
 				return err
 			}
 		}
-		// Old orders may still carry screen slots. Screen slots are no longer sold, so nothing is bought for them:
-		// their money is already in the wallet.
+		// An old order may be for screen slots, with no pack. Those are no longer sold, so nothing is bought for it:
+		// its money is already in the wallet.
 		if _, err := tx.ExecContext(ctx, `UPDATE payments SET status = 'done', note = '' WHERE id = ?`, p.ID); err != nil {
 			return err
 		}
@@ -333,7 +332,7 @@ func (s *Store) RetryPaidOrders(ctx context.Context) error {
 	return first
 }
 
-const paymentSelect = `SELECT id, client_id, order_id, amount, COALESCE(pack_id, 0), pack_qty, slots, status, COALESCE(qr_string, ''), provider_ref, note, created_at, checked_at FROM payments`
+const paymentSelect = `SELECT id, client_id, order_id, amount, COALESCE(pack_id, 0), pack_qty, status, COALESCE(qr_string, ''), provider_ref, note, created_at, checked_at FROM payments`
 
 // rowScanner is a *sql.Row or a *sql.Rows.
 type rowScanner interface {
@@ -343,7 +342,7 @@ type rowScanner interface {
 func scanPaymentRow(sc rowScanner) (Payment, error) {
 	var p Payment
 	var checked sql.NullTime
-	err := sc.Scan(&p.ID, &p.ClientID, &p.OrderID, &p.Amount, &p.PackID, &p.PackQty, &p.Slots, &p.Status, &p.QRString, &p.ProviderRef, &p.Note, &p.CreatedAt, &checked)
+	err := sc.Scan(&p.ID, &p.ClientID, &p.OrderID, &p.Amount, &p.PackID, &p.PackQty, &p.Status, &p.QRString, &p.ProviderRef, &p.Note, &p.CreatedAt, &checked)
 	if checked.Valid {
 		p.CheckedAt = checked.Time
 	}

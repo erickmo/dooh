@@ -18,10 +18,18 @@ import (
 // one grace month (grace_until) at no charge, then it is off until the client buys a month. A screen that becomes free
 // gives back its unused paid time to the wallet. There is no limit on how many screens a client may have.
 
-// monthSeconds is the length a paid month is priced by when a screen gives back unused paid time. It is the longest
-// calendar month (31 days). A screen gives back at most what its paid time was worth, so no refund is larger than the
-// price of the time left.
+// monthSeconds is the length a paid month is priced by for a screen paid before paid_from and paid_amount were kept.
+// It is the longest calendar month (31 days), so such a refund is never larger than the price of the time left.
 const monthSeconds = 31 * 24 * 60 * 60
+
+// unusedPaidSQL is the rupiah value of a screen's paid time that is still ahead: the part of paid_amount that matches
+// the time left between paid_from and paid_until. It is 0 when no paid time is left. The one argument is the monthly
+// price for a screen paid before these columns were kept (paid_from NULL).
+var unusedPaidSQL = fmt.Sprintf(`IF(COALESCE(paid_until > NOW(3), FALSE),
+	IF(paid_from IS NULL,
+		? * TIMESTAMPDIFF(SECOND, NOW(3), paid_until) DIV %d,
+		paid_amount * TIMESTAMPDIFF(SECOND, NOW(3), paid_until) DIV GREATEST(TIMESTAMPDIFF(SECOND, paid_from, paid_until), 1)),
+	0)`, monthSeconds)
 
 // screenParts are the two parts of a client's free number.
 type screenParts struct {
@@ -115,8 +123,13 @@ func freeStateIn(ctx context.Context, q dbQuerier, clientID int64) (freeState, e
 	if err != nil {
 		return freeState{}, err
 	}
-	free, billable := splitFree(ids, parts.free())
-	return freeState{Free: free, Billable: len(billable)}, nil
+	return freeStateOf(ids, parts.free()), nil
+}
+
+// freeStateOf is the free state for oldest-first screen ids and a free number.
+func freeStateOf(ids []int64, free int) freeState {
+	freeIDs, billable := splitFree(ids, free)
+	return freeState{Free: freeIDs, Billable: len(billable)}
 }
 
 // idList returns "?,?,?" and the ids as arguments, for an IN (...) list.
@@ -146,8 +159,7 @@ func idsNotIn(a, b []int64) []int64 {
 }
 
 // settleFreeChange applies the rule when screens change between free and billable. A screen that became free gets back
-// the unused part of its paid month: the tier price of the billable count before the change, pro rata by the second over
-// a month of monthSeconds, paid to the wallet. Its paid month and grace end. A screen that stopped being free and has no
+// the unused part of what was paid for it, by the second (see unusedPaidSQL), into the wallet. Its paid month and grace end. A screen that stopped being free and has no
 // paid month now (paid_until NULL, or already ended) stays on for one month (grace_until). Its paid_until is set to NULL,
 // so the renewal sweep never charges a grace screen. A client that is not billed is left alone, because nothing was charged.
 func settleFreeChange(ctx context.Context, tx *sql.Tx, clientID int64, billed bool, before, after freeState) error {
@@ -160,7 +172,7 @@ func settleFreeChange(ctx context.Context, tx *sql.Tx, clientID int64, billed bo
 			return err
 		}
 		marks, args := idList(gained)
-		if _, err := tx.ExecContext(ctx, `UPDATE screens SET paid_until = NULL, grace_until = NULL WHERE client_id = ? AND id IN (`+marks+`)`, append([]any{clientID}, args...)...); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE screens SET paid_until = NULL, paid_from = NULL, paid_amount = 0, grace_until = NULL WHERE client_id = ? AND id IN (`+marks+`)`, append([]any{clientID}, args...)...); err != nil {
 			return err
 		}
 		if refund > 0 {
@@ -171,38 +183,24 @@ func settleFreeChange(ctx context.Context, tx *sql.Tx, clientID int64, billed bo
 	}
 	if lost := idsNotIn(before.Free, after.Free); len(lost) > 0 {
 		marks, args := idList(lost)
-		if _, err := tx.ExecContext(ctx, `UPDATE screens SET paid_until = NULL, grace_until = DATE_ADD(NOW(3), INTERVAL 1 MONTH) WHERE client_id = ? AND id IN (`+marks+`) AND (paid_until IS NULL OR paid_until <= NOW(3))`, append([]any{clientID}, args...)...); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE screens SET paid_until = NULL, paid_from = NULL, paid_amount = 0, grace_until = DATE_ADD(NOW(3), INTERVAL 1 MONTH) WHERE client_id = ? AND id IN (`+marks+`) AND (paid_until IS NULL OR paid_until <= NOW(3))`, append([]any{clientID}, args...)...); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// unusedPaidTime is what the given screens get back for the paid time they no longer need, in rupiah.
-// billable is the billable count the screens were priced at. No price set means nothing was charged, so nothing comes back.
+// unusedPaidTime is what the given screens get back for the paid time they no longer need, in rupiah. billable is the
+// billable count before the change; it only prices screens paid before the paid amount was kept.
 func unusedPaidTime(ctx context.Context, tx *sql.Tx, clientID int64, ids []int64, billable int) (int64, error) {
 	price, err := tierFor(ctx, tx, billable)
-	if errors.Is(err, ErrNoPricing) {
-		return 0, nil
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, ErrNoPricing) { // no price: price stays 0
 		return 0, err
 	}
 	marks, args := idList(ids)
-	rows, err := tx.QueryContext(ctx, `SELECT GREATEST(TIMESTAMPDIFF(SECOND, NOW(3), paid_until), 0) FROM screens WHERE client_id = ? AND id IN (`+marks+`) AND paid_until > NOW(3)`, append([]any{clientID}, args...)...)
-	if err != nil {
-		return 0, err
-	}
-	defer rows.Close()
 	var total int64
-	for rows.Next() {
-		var secs int64
-		if err := rows.Scan(&secs); err != nil {
-			return 0, err
-		}
-		total += price * secs / monthSeconds
-	}
-	return total, rows.Err()
+	err = tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(`+unusedPaidSQL+`), 0) FROM screens WHERE client_id = ? AND id IN (`+marks+`)`, append([]any{price, clientID}, args...)...).Scan(&total)
+	return total, err
 }
 
 // SetClientFree sets the developer's bonus for one client: free screens and free storage in MB, both added on top of the
@@ -229,51 +227,70 @@ func (s *Store) SetClientFree(ctx context.Context, clientID int64, screens, stor
 	})
 }
 
-// SaveFreeScreens replaces the default free screens for every client. Each client's free screens change with it, so the
-// same settle rule applies to every client. All clients are locked in one transaction, so nothing runs between the two reads.
+// SaveFreeScreens replaces the default free screens for every client. Each billed client's free screens change with it, so
+// the same settle rule applies to them. All clients are locked in one transaction, so the change is all or nothing. The
+// screens are read once for all clients; only clients whose free screens really change are written.
 func (s *Store) SaveFreeScreens(ctx context.Context, n int) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		type client struct {
 			id     int64
 			billed bool
+			bonus  int
 		}
-		rows, err := tx.QueryContext(ctx, `SELECT id, billed FROM clients ORDER BY id FOR UPDATE`)
+		rows, err := tx.QueryContext(ctx, `SELECT id, billed, COALESCE(free_screens, 0) FROM clients ORDER BY id FOR UPDATE`)
 		if err != nil {
 			return err
 		}
+		defer rows.Close()
 		var clients []client
 		for rows.Next() {
 			var c client
-			if err := rows.Scan(&c.id, &c.billed); err != nil {
-				rows.Close()
+			if err := rows.Scan(&c.id, &c.billed, &c.bonus); err != nil {
 				return err
 			}
 			clients = append(clients, c)
 		}
-		rows.Close()
 		if err := rows.Err(); err != nil {
 			return err
 		}
-		before := make(map[int64]freeState, len(clients))
-		for _, c := range clients {
-			st, err := freeStateIn(ctx, tx, c.id)
-			if err != nil {
-				return err
-			}
-			before[c.id] = st
+		var old int
+		if err := tx.QueryRowContext(ctx, `SELECT COALESCE((SELECT free_screens FROM signup_settings WHERE id = 1), ?)`, defaultFreeScreens).Scan(&old); err != nil {
+			return err
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO signup_settings (id, free_screens) VALUES (1, ?) ON DUPLICATE KEY UPDATE free_screens = VALUES(free_screens)`, n); err != nil {
 			return err
 		}
+		if old == n {
+			return nil
+		}
+		screens, err := billedScreenIDs(ctx, tx)
+		if err != nil {
+			return err
+		}
 		for _, c := range clients {
-			after, err := freeStateIn(ctx, tx, c.id)
-			if err != nil {
-				return err
-			}
-			if err := settleFreeChange(ctx, tx, c.id, c.billed, before[c.id], after); err != nil {
+			ids := screens[c.id]
+			if err := settleFreeChange(ctx, tx, c.id, c.billed, freeStateOf(ids, old+c.bonus), freeStateOf(ids, n+c.bonus)); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
+}
+
+// billedScreenIDs returns the screen ids of every billed client, oldest first, by client id.
+func billedScreenIDs(ctx context.Context, q queryer) (map[int64][]int64, error) {
+	rows, err := q.QueryContext(ctx, `SELECT s.client_id, s.id FROM screens s JOIN clients c ON c.id = s.client_id WHERE c.billed = 1 ORDER BY s.client_id, s.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64][]int64{}
+	for rows.Next() {
+		var client, id int64
+		if err := rows.Scan(&client, &id); err != nil {
+			return nil, err
+		}
+		out[client] = append(out[client], id)
+	}
+	return out, rows.Err()
 }

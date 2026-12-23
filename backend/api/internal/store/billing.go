@@ -294,11 +294,13 @@ func (s *Store) Buy(ctx context.Context, clientID int64, months int) (int64, err
 		if err := move(ctx, tx, clientID, -cost, "purchase", fmt.Sprintf("%d screens for %d months", n, months)); err != nil {
 			return err
 		}
-		// a month is added to the later of now and the screen's current paid-until date
+		// a month is added to the later of now and the screen's current paid-until date. paid_amount is the new money plus the
+		// unused part of the old, counted from now, so a refund gives back what was really paid. It is set first, because
+		// MariaDB sets columns left to right and the unused part needs the old dates.
 		marks, ids := idList(billable)
-		args := append([]any{months}, ids...)
+		args := append([]any{price * int64(months), price, months}, ids...)
 		args = append(args, clientID)
-		_, err = tx.ExecContext(ctx, `UPDATE screens SET paid_until = DATE_ADD(IF(paid_until IS NULL OR paid_until <= NOW(3), NOW(3), paid_until), INTERVAL ? MONTH) WHERE id IN (`+marks+`) AND client_id = ?`, args...)
+		_, err = tx.ExecContext(ctx, `UPDATE screens SET paid_amount = ? + `+unusedPaidSQL+`, paid_from = NOW(3), paid_until = DATE_ADD(IF(paid_until IS NULL OR paid_until <= NOW(3), NOW(3), paid_until), INTERVAL ? MONTH) WHERE id IN (`+marks+`) AND client_id = ?`, args...)
 		return err
 	})
 	return cost, err
@@ -379,7 +381,7 @@ func (s *Store) renewClient(ctx context.Context, clientID int64) (bool, error) {
 		if err := move(ctx, tx, clientID, -cost, "renewal", fmt.Sprintf("%d screens for one month", ended)); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE screens SET paid_until = DATE_ADD(NOW(3), INTERVAL 1 MONTH) WHERE client_id = ? AND id IN (`+marks+`) AND paid_until IS NOT NULL AND paid_until <= NOW(3)`, append([]any{clientID}, ids...)...)
+		_, err = tx.ExecContext(ctx, `UPDATE screens SET paid_amount = ?, paid_from = NOW(3), paid_until = DATE_ADD(NOW(3), INTERVAL 1 MONTH) WHERE client_id = ? AND id IN (`+marks+`) AND paid_until IS NOT NULL AND paid_until <= NOW(3)`, append([]any{price, clientID}, ids...)...)
 		done = err == nil
 		return err
 	})

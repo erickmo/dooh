@@ -318,8 +318,10 @@ var schema = []string{
 		UNIQUE KEY uq_screen_key (screen_key)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS items_per_page TINYINT UNSIGNED NOT NULL DEFAULT 6`,
-	// shortcut: no foreign key or index on client_id, the code checks it. Add an index when lists get long.
+	// shortcut: no foreign key on client_id, the code checks it
 	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS client_id BIGINT NOT NULL DEFAULT 0`,
+	// InnoDB keeps the id in every index, so this also serves "older screens of the same client"
+	`ALTER TABLE screens ADD INDEX IF NOT EXISTS ix_screen_client (client_id)`,
 	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS group_id BIGINT NOT NULL DEFAULT 0`,
 	`ALTER TABLE screens CHANGE COLUMN IF EXISTS design template VARCHAR(40) NOT NULL`,
 	// on: the screen shows its group's template and timing; off: its own
@@ -328,9 +330,6 @@ var schema = []string{
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS billed TINYINT(1) NOT NULL DEFAULT 0`,
 	`ALTER TABLE clients ALTER COLUMN billed SET DEFAULT 1`,
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS balance BIGINT NOT NULL DEFAULT 0`,
-	// screen quota: extra screens bought on top of the free number, while screen_quota_until is in the future
-	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS screen_quota INT NOT NULL DEFAULT 0`,
-	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS screen_quota_until DATETIME(3) NULL`,
 	// bonus free numbers the developer added for one client, on top of the default (see client_free.go). NULL means no bonus.
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS free_screens INT NULL`,
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS free_storage_mb INT NULL`,
@@ -348,7 +347,7 @@ var schema = []string{
 		size_mb INT UNSIGNED NOT NULL,
 		price_per_month BIGINT NOT NULL
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
-	// online payments by QR code: one order is storage packs and/or extra screens; status goes pending, paid, done or failed
+	// online payments by QR code: one order is storage packs; status goes pending, paid, done or failed
 	`CREATE TABLE IF NOT EXISTS payments (
 		id BIGINT AUTO_INCREMENT PRIMARY KEY,
 		client_id BIGINT NOT NULL,
@@ -356,7 +355,6 @@ var schema = []string{
 		amount BIGINT NOT NULL,
 		pack_id BIGINT NULL,
 		pack_qty INT NOT NULL DEFAULT 0,
-		slots INT NOT NULL DEFAULT 0,
 		status VARCHAR(16) NOT NULL DEFAULT 'pending',
 		qr_string TEXT NULL,
 		provider_ref VARCHAR(64) NOT NULL DEFAULT '',
@@ -374,6 +372,10 @@ var schema = []string{
 	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS paid_until DATETIME(3) NULL`,
 	// the grace month after a screen stops being free: it stays on until this time, then needs a paid month
 	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS grace_until DATETIME(3) NULL`,
+	// what was paid (rupiah) for the time from paid_from to paid_until; a refund gives back the unused part.
+	// paid_from is NULL for a screen paid before these columns were kept.
+	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS paid_from DATETIME(3) NULL`,
+	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS paid_amount BIGINT NOT NULL DEFAULT 0`,
 	`CREATE TABLE IF NOT EXISTS price_tiers (
 		from_screens INT NOT NULL PRIMARY KEY,
 		price_per_month BIGINT NOT NULL
@@ -576,6 +578,16 @@ func (s *Store) Migrate(ctx context.Context) error {
 	if err := s.dropConnections(ctx); err != nil {
 		return err
 	}
+	// screen slots are no longer sold; their columns go once they hold nothing
+	for _, c := range []struct{ table, column, used string }{
+		{"clients", "screen_quota", "screen_quota <> 0"},
+		{"clients", "screen_quota_until", "screen_quota_until IS NOT NULL"},
+		{"payments", "slots", "slots <> 0"},
+	} {
+		if err := s.dropUnusedColumn(ctx, c.table, c.column, c.used); err != nil {
+			return err
+		}
+	}
 	if err := s.adoptOldRows(ctx); err != nil {
 		return err
 	}
@@ -658,6 +670,25 @@ func (s *Store) dropPictureBlob(ctx context.Context) error {
 		return err
 	}
 	_, err = s.db.ExecContext(ctx, `ALTER TABLE contents DROP COLUMN IF EXISTS picture`)
+	return err
+}
+
+// dropUnusedColumn drops an old column when no row uses it. used is the SQL test for a row that does. A column that still
+// holds data (such as a record of what a client paid for) is kept, with a warning at every start. The names are constants.
+func (s *Store) dropUnusedColumn(ctx context.Context, table, column, used string) error {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?`, table, column).Scan(&n)
+	if err != nil || n == 0 {
+		return err
+	}
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM `+table+` WHERE `+used).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		log.Printf("%s.%s: old column kept, %d row(s) still hold data", table, column, n)
+		return nil
+	}
+	_, err = s.db.ExecContext(ctx, `ALTER TABLE `+table+` DROP COLUMN IF EXISTS `+column)
 	return err
 }
 
