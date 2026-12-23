@@ -24,6 +24,8 @@ export interface AppConfig {
     sidebarText: string;
     sidebarActive: string;
   };
+  // The font family. The font file itself is imported in main.tsx.
+  font: string;
   // In px, except weight. Every shared component reads these, so one change here shows on every page.
   sizes: {
     text: number; // normal text; all other text sizes are a share of it (kit/styles.css)

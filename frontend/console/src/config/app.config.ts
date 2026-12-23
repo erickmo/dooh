@@ -16,8 +16,9 @@ export const appConfig: AppConfig = {
     sidebarText: '#475569',
     sidebarActive: '#6b4580',
   },
+  font: "'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif",
   sizes: {
-    text: 11,
+    text: 12,
     weight: 400,
     control: 32,
     controlSmall: 28,

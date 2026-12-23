@@ -1,7 +1,7 @@
 import type { AppConfig } from '../config/types';
 
 // Copies the colours and sizes from the app config into CSS variables. Call once, before the first draw.
-export function applyTheme({ theme, sizes }: AppConfig) {
+export function applyTheme({ theme, font, sizes }: AppConfig) {
   const root = document.documentElement.style;
   root.setProperty('--ui3-primary', theme.primary);
   root.setProperty('--ui3-primary-text', theme.primaryText);
@@ -15,6 +15,7 @@ export function applyTheme({ theme, sizes }: AppConfig) {
   root.setProperty('--ui3-sidebar-bg', theme.sidebar);
   root.setProperty('--ui3-sidebar-text', theme.sidebarText);
   root.setProperty('--ui3-sidebar-active', theme.sidebarActive);
+  root.setProperty('--ui3-font', font);
   root.setProperty('--ui3-fs', `${sizes.text}px`);
   root.setProperty('--ui3-weight', String(sizes.weight));
   // The dashboard's drawings (styles/*.css) were drawn for 14px text; this keeps their text in step.

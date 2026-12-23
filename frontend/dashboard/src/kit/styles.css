@@ -3,8 +3,8 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  /* Text sizes for the whole app. All follow one number: sizes.text in config/app.config.ts (normal text, 11px).
+  --font-sans: var(--ui3-font);
+  /* Text sizes for the whole app. All follow one number: sizes.text in config/app.config.ts (normal text).
      Kit rules and the Tailwind classes (text-xs, text-sm, text-base) both read them.
      xs: labels, help, badges. compact: small buttons, table headers, card subtitles. sm: normal text, inputs, buttons.
      base: card and dialog titles. title: page titles. display: big numbers. Change only the shares here, never a size in a rule. */
@@ -40,7 +40,7 @@
   --ui3-sidebar-active: #6b4580;
   --ui3-sidebar: 240px;
   /* Sizes come from config/app.config.ts (sizes). kit/theme.ts sets them before the first draw:
-     --ui3-fs (normal text) and --ui3-weight (its thickness), --ui3-control-h and --ui3-control-h-sm (buttons and inputs, default and small), --ui3-topbar-h,
+     --ui3-font (font family), --ui3-fs (normal text) and --ui3-weight (its thickness), --ui3-control-h and --ui3-control-h-sm (buttons and inputs, default and small), --ui3-topbar-h,
      --ui3-logo-h, --ui3-row-h and --ui3-head-h (table rows). No rule holds its own copy of these numbers. */
   /* Pager buttons and its rows box: small on desktop, full height on phones (easier to tap). */
   --ui3-pager-h: var(--ui3-control-h-sm);
@@ -56,8 +56,9 @@
     font-size: var(--text-sm);
     line-height: 1.5;
     font-weight: var(--ui3-weight);
+    word-spacing: 0.08em; /* this font has narrow word gaps */
   }
-  h1, h2, h3 { @apply m-0 tracking-tight; }
+  h1, h2, h3 { @apply m-0; }
   strong, b { font-weight: 600; }
   h1 { @apply text-[length:var(--text-title)] leading-[1.35] font-semibold; }
   h2 { @apply text-sm leading-[1.45] font-semibold; }
@@ -300,7 +301,7 @@
     @apply grid size-7 place-items-center rounded-lg text-brand;
     background: linear-gradient(145deg, #f3ebf8, #e6d6f0); box-shadow: inset 0 0 0 1px rgb(107 69 128 / 0.14);
   }
-  .ui3-stat__value { @apply truncate text-[length:var(--text-display)] leading-[1.25] font-semibold tracking-[-0.02em] tabular-nums text-ink; }
+  .ui3-stat__value { @apply truncate text-[length:var(--text-display)] leading-[1.25] font-semibold tabular-nums text-ink; }
   .ui3-stat__hint { @apply flex min-w-0 items-center gap-2 border-t border-line pt-3 text-xs text-muted; }
   .ui3-stat__hint > span:last-child { @apply truncate; }
   .ui3-spark { @apply mb-1 shrink-0; }
@@ -315,7 +316,7 @@
   .ui3-chart-fill > * { @apply absolute! inset-0; }
   .ui3-chart-sum > div { @apply grid gap-0.5; }
   .ui3-chart-sum span { @apply text-[length:var(--text-xs)] font-medium text-muted; }
-  .ui3-chart-sum strong { @apply text-base leading-[1.45] font-semibold tracking-tight tabular-nums text-ink; }
+  .ui3-chart-sum strong { @apply text-base leading-[1.45] font-semibold tabular-nums text-ink; }
   .ui3-chart-sum > div:first-child strong { @apply text-[length:var(--text-title)]; }
   .ui3-tip {
     @apply grid gap-0.5 rounded-lg border border-line bg-white px-3 py-2 text-xs;
@@ -554,7 +555,7 @@
   .ui3-keys > div { @apply flex min-h-9 items-center justify-between gap-3 border-b border-line py-2 last:border-b-0; }
   .ui3-keys dt { @apply text-[length:var(--text-compact)] text-muted; }
   .ui3-keys dd { @apply m-0 min-w-0 text-right text-ink [overflow-wrap:anywhere]; }
-  .ui3-keys strong { @apply text-[length:var(--text-base)] font-semibold tracking-tight tabular-nums text-ink; }
+  .ui3-keys strong { @apply text-[length:var(--text-base)] font-semibold tabular-nums text-ink; }
   .ui3-keys code { @apply rounded border border-line bg-sunken px-1.5 py-px text-[length:var(--text-xs)] text-body; }
   .ui3-timeline { @apply m-0 grid list-none gap-3 p-0; }
   .ui3-timeline li { @apply flex items-start gap-3; }
@@ -624,7 +625,7 @@
   .ui3-donut { @apply grid gap-4; }
   .ui3-donut__chart { @apply relative; }
   .ui3-donut__center { @apply pointer-events-none absolute inset-0 grid place-content-center text-center leading-tight; }
-  .ui3-donut__center strong { @apply text-[length:var(--text-title)] leading-[1.35] font-semibold tracking-tight tabular-nums text-ink; }
+  .ui3-donut__center strong { @apply text-[length:var(--text-title)] leading-[1.35] font-semibold tabular-nums text-ink; }
   .ui3-donut__center span { @apply text-[length:var(--text-xs)] text-muted; }
   .ui3-legend { @apply m-0 grid list-none gap-0 p-0; }
   .ui3-legend li { @apply grid grid-cols-[8px_1fr_auto_32px] items-center gap-2.5 border-b border-line py-1.5 text-[length:var(--text-compact)] text-body last:border-b-0; }
@@ -656,7 +657,7 @@
     @apply mb-4 inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[length:var(--text-xs)] font-semibold uppercase tracking-[0.08em] text-sky-200;
   }
   .ui3-auth__eyebrow::before { content: ''; @apply size-1.5 rounded-full bg-sky-400; box-shadow: 0 0 0 3px rgb(56 189 248 / 0.2); }
-  .ui3-auth__pitch { @apply max-w-[24ch] text-[length:var(--text-display)] leading-[1.25] font-semibold tracking-tight text-white; }
+  .ui3-auth__pitch { @apply max-w-[24ch] text-[length:var(--text-display)] leading-[1.25] font-semibold text-white; }
   .ui3-auth__sub { @apply mt-3 text-sm text-slate-400; }
   .ui3-auth__features { @apply m-0 mt-9 grid list-none gap-3 p-0; }
   .ui3-auth__features li {
