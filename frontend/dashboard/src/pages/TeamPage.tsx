@@ -32,10 +32,11 @@ export default function TeamPage() {
       primary: true,
       sortable: true,
       render: (m) => (
-        <>
+        // A long email may break, so the buttons keep room: one line on wide screens, two lines at most on small laptops.
+        <span className="inline-block [overflow-wrap:anywhere] min-[720px]:min-w-[140px]">
           {m.email}
           {m.you && <span className="ui3-muted"> ({t('you')})</span>}
-        </>
+        </span>
       ),
     },
     { key: 'role', label: t('Role'), sortable: true, render: (m) => roleLabel(m.role) },
@@ -47,7 +48,7 @@ export default function TeamPage() {
       label: t('Action'),
       render: (m) =>
         m.you ? null : (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 min-[720px]:min-w-[264px] min-[1200px]:flex-nowrap">
             <Button variant="secondary" size="small" onClick={() => open('role-member', m.id)}>
               {t('Change role')}
             </Button>

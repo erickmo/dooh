@@ -38,7 +38,7 @@ export function ListCard<T>({
   return (
     <Card className="ui3-card--flush">
       {title && (
-        <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3">
+        <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4 pb-3">
           <div className="ui3-card__titles">
             <h2>{title}</h2>
             {subtitle && <p>{subtitle}</p>}

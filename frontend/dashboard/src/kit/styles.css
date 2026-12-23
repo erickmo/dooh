@@ -158,11 +158,12 @@
   }
   .ui3-widget > .ui3-card { @apply transition-[box-shadow,border-color]; }
   .ui3-widget > .ui3-card:hover { @apply border-slate-300/70; box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 12px 28px -14px rgb(15 23 42 / 0.18); }
-  .ui3-card__head { @apply mb-4 flex items-start justify-between gap-3; }
-  .ui3-card__titles { @apply grid min-w-0 gap-0.5; }
+  /* The title keeps at least 180px. When the buttons do not fit beside it, they go to the next line. A 32px icon always stays beside it. */
+  .ui3-card__head { @apply mb-4 flex flex-wrap items-start justify-between gap-3; }
+  .ui3-card__titles { @apply grid min-w-0 gap-0.5; flex: 1 1 min(180px, 100% - 48px); }
   .ui3-card__titles h2 { @apply truncate text-[length:var(--text-base)] leading-6 font-semibold text-ink; }
   .ui3-card__titles p { @apply text-[length:var(--text-compact)] text-muted; }
-  .ui3-card__extra { @apply flex shrink-0 items-center gap-2; }
+  .ui3-card__extra { @apply flex max-w-full shrink-0 items-center gap-2; }
   .ui3-card__link {
     @apply inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-brand no-underline transition-colors hover:bg-brand-soft;
   }
