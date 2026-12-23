@@ -56,7 +56,7 @@ export default function MailSettingsPage() {
             look="rows"
             items={[
               { label: 'Server', value: dash(s.host) },
-              { label: 'Port', value: s.configured ? s.port : dash('') },
+              { label: 'Port', value: s.configured ? String(s.port) : dash('') },
               { label: 'User name', value: dash(s.username) },
               { label: 'Sender address', value: dash(s.from) },
               { label: 'Password', value: s.password_saved ? 'Saved' : 'Not saved' },

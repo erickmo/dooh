@@ -67,7 +67,7 @@
 }
 
 .grp-hero-text h1 {
-  font-size: calc(26px * var(--text-scale));
+  font-size: var(--text-title);
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
@@ -563,7 +563,7 @@
   }
 
   .grp-hero-text h1 {
-    font-size: calc(22px * var(--text-scale));
+    font-size: var(--text-title);
   }
 
   .grp-rows > div {

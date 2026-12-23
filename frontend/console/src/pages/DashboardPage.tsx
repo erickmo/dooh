@@ -39,11 +39,11 @@ export default function DashboardPage() {
         </div>
       </section>
       <div className="ui3-grid dash-stats">
-        <StatCard label="Clients" value={clients.data && list.length} hint="All clients on record" icon="users" span={4} to="/clients" />
-        <StatCard label="Can sign in" value={clients.data && on} hint="Active, with a sign-in email" icon="check" span={4} to="/clients" />
-        <StatCard label="Turned off" value={clients.data && off} hint="Clients that cannot sign in" icon="x" span={4} to="/clients" />
-        <StatCard label="Screen groups" value={clients.data && sum((c) => c.group_count)} hint="Across all clients" icon="components" span={6} to="/clients" />
-        <StatCard label="Screens" value={clients.data && sum((c) => c.screen_count)} hint="Across all clients" icon="layout" span={6} to="/clients" />
+        <StatCard error={clients.error} label="Clients" value={clients.data && list.length} hint="All clients on record" icon="users" span={4} to="/clients" />
+        <StatCard error={clients.error} label="Can sign in" value={clients.data && on} hint="Active, with a sign-in email" icon="check" span={4} to="/clients" />
+        <StatCard error={clients.error} label="Turned off" value={clients.data && off} hint="Clients that cannot sign in" icon="x" span={4} to="/clients" />
+        <StatCard error={clients.error} label="Screen groups" value={clients.data && sum((c) => c.group_count)} hint="Across all clients" icon="components" span={6} to="/clients" />
+        <StatCard error={clients.error} label="Screens" value={clients.data && sum((c) => c.screen_count)} hint="Across all clients" icon="layout" span={6} to="/clients" />
       </div>
       {clients.error && <LoadMessage state={clients} failText="Could not load the dashboard." />}
       {clients.data && list.length === 0 && (

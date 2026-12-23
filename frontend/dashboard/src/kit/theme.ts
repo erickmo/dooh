@@ -16,6 +16,8 @@ export function applyTheme({ theme, sizes }: AppConfig) {
   root.setProperty('--ui3-sidebar-text', theme.sidebarText);
   root.setProperty('--ui3-sidebar-active', theme.sidebarActive);
   root.setProperty('--ui3-fs', `${sizes.text}px`);
+  // The dashboard's drawings (styles/*.css) were drawn for 14px text; this keeps their text in step.
+  root.setProperty('--text-scale', String(sizes.text / 14));
   root.setProperty('--ui3-control-h', `${sizes.control}px`);
   root.setProperty('--ui3-control-h-sm', `${sizes.controlSmall}px`);
   root.setProperty('--ui3-topbar-h', `${sizes.topbar}px`);
