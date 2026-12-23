@@ -13,7 +13,7 @@
   const show = [['kopi', 'prime-time'], ['stroberi', 'fresh-table'], ['kue', 'tokyo'], ['teh', 'seoul'], ['stroberi', 'mega-sale'], ['kopi', 'nusantara']];
   const dots = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
   const num = (s) => Number(String(s).replace(/\D/g, '').slice(0, 9));
-  let title = samples.kopi[1], lastPrice = 0, old = 0, tall = false, picture = '', own = '', ready = false, timer = null, step = 0;
+  let title = samples.kopi[1], lastPrice = 0, old = 0, tall = false, picture = '', own = '', last = '', timer = null, step = 0;
 
   const look = () => form.querySelector('[name=look]:checked');
   // choose a style and say what it is like
@@ -26,23 +26,30 @@
     dd[0].textContent = el.dataset.feel; dd[1].textContent = el.dataset.best;
   };
 
-  const send = () => {
+  // the main TV, the small one by the look's description, and on a wide window the two beside it: every one is the real player
+  const room = document.querySelector('.room'), sides = matchMedia('(min-width: 821px)').matches ? [...room.querySelectorAll('.side iframe')] : [];
+  const screens = [{ el: tv, ready: false }, { el: $('mini'), ready: false }, ...sides.map((el) => ({ el: el, w: +el.dataset.w, h: +el.dataset.h, ready: false }))];
+
+  const send = (only) => { // only: one screen that has just started
     const price = num(form.price.value) || lastPrice;
     lastPrice = price; // an empty price box keeps the last price on the TV, so it never shows Rp 0
-    box.classList.toggle('is-tall', tall);
+    box.classList.toggle('is-tall', tall); $('mini').parentNode.classList.toggle('is-tall', tall);
     // the phone beside the TV shows the same promo
     $('hp-name').textContent = form.product.value.trim() || 'Nama produk Anda';
     $('hp-price').textContent = 'Rp ' + dots(price);
     for (const id of ['hp-photo', 'shot']) if ($(id).getAttribute('src') !== picture) $(id).src = picture;
-    if (!ready) return;
-    tv.contentWindow.postMessage({
-      config: { template: look().value, width: tall ? 1080 : 1920, height: tall ? 1920 : 1080 },
-      promos: [{
+    const promos = [{
         id: 1001, kind: 'promo', section_id: 1, name: form.product.value.trim() || 'Nama produk Anda', promo_title: title, caption: '',
         price: price || null, old_price: old > price ? old : null, currency: 'IDR', promo_start: null, promo_end: null, show_time: false,
         discount_percent: price && old > price ? Math.round((1 - price / old) * 100) : null, picture: picture, youtube_id: '', video: false,
-      }],
+    }];
+    for (const s of only ? [only] : screens) if (s.ready) s.el.contentWindow.postMessage({
+      config: { template: look().value, width: s.w || (tall ? 1080 : 1920), height: s.h || (tall ? 1920 : 1080) }, promos: promos,
     }, location.origin);
+    // play the "sent" light again, but only for a real change
+    const now = JSON.stringify([promos, look().value]);
+    if (last && now !== last) { room.classList.remove('sent'); void room.offsetWidth; room.classList.add('sent'); }
+    last = now;
   };
   const load = (key) => {
     const s = samples[key];
@@ -76,20 +83,27 @@
     stop();
     wear(b.dataset.look); tall = b.dataset.shape === 'tall'; send();
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    $('coba').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+    $('scene').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
   }));
 
-  const hello = () => { ready = true; send(); };
-  window.addEventListener('message', (e) => { if (e.origin === location.origin && e.source === tv.contentWindow && e.data === 'tv-ready') hello(); });
+  window.addEventListener('message', (e) => {
+    const s = screens.find((x) => x.el.contentWindow === e.source);
+    if (s && e.origin === location.origin && e.data === 'tv-ready') { s.ready = true; send(s); }
+  });
   load('kopi'); wear('prime-time'); send();
-  tv.src = 'tv.html'; // set here, so the page is ready to answer before the TV asks
+  for (const s of screens) s.el.src = 'tv.html'; // set here, so the page is ready to answer before the TV asks
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     timer = setInterval(() => { if (!document.hidden) play(); }, 7000);
     $('pause').hidden = false;
+    // the room turns a little towards the mouse
+    if (matchMedia('(hover: hover)').matches) document.querySelector('.hero').addEventListener('pointermove', (e) => {
+      room.style.setProperty('--mx', (e.clientX / innerWidth * 2 - 1).toFixed(2)); room.style.setProperty('--my', (e.clientY / innerHeight * 2 - 1).toFixed(2));
+    });
   }
 
   // the sign-up bar at the bottom comes in once the button at the top is out of sight
-  new IntersectionObserver(([e]) => {
+  new IntersectionObserver((all) => {
+    const e = all[all.length - 1]; // the newest, when several come at once
     const on = !e.isIntersecting && e.boundingClientRect.top < 0;
     $('stick').classList.toggle('on', on); $('stick').inert = !on;
   }, { rootMargin: '-80px 0px 0px' }).observe($('herobtn'));

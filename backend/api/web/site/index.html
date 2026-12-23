@@ -12,7 +12,7 @@
 <meta property="og:description" content="Ubah TV biasa menjadi layar promo. Mulai gratis, tanpa kartu kredit.">
 <meta property="og:image" content="https://tampilno.com/img/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#dccdfb">
+<meta name="theme-color" content="#faf7ff">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
@@ -25,17 +25,19 @@
   <div class="nav-act"><a href="/login">Masuk</a><a class="btn small flash" href="/register?ref=web">Daftar sekarang</a></div>
 </div></header>
 <div class="top" id="coba">
-  <main id="isi" class="hero wrap">
-    <div class="say">
+  <main id="isi" class="hero">
+    <div class="say wrap">
       <h1>Ganti promo di semua layar, <em>cukup dari HP.</em></h1>
       <p>Tulis nama dan harga, pilih gaya, dan TV di toko, kafe, atau kantor Anda berubah sendiri.</p>
-      <div class="go"><a class="btn big flash" id="herobtn" href="/register?ref=web">Daftar sekarang</a><a class="btn big line" href="#try">Coba dulu</a></div>
+      <div class="go"><a class="btn big flash" id="herobtn" href="/register?ref=web">Daftar sekarang</a><a class="btn big line" href="#scene">Coba dulu</a></div>
       <ul class="facts"><li><span data-free>1</span> layar gratis</li><li>Tanpa kartu kredit</li><li>Tanpa alat khusus</li></ul>
     </div>
-    <div class="stage">
+    <div class="scene wrap" id="scene"><div class="room">
+      <div class="side s-left" aria-hidden="true"><div class="tv-screen"><iframe data-w="1920" data-h="1080" title="Contoh layar kasir" tabindex="-1"></iframe></div><div class="tv-leg"></div><div class="tv-foot"></div></div>
+      <div class="side s-right" aria-hidden="true"><div class="tv-screen"><iframe data-w="1080" data-h="1920" title="Contoh layar etalase" tabindex="-1"></iframe></div><div class="tv-foot"></div></div>
       <div class="tv" id="tvbox"><div class="tv-screen"><iframe id="tv" title="Contoh layar promo" tabindex="-1"></iframe></div><div class="tv-leg"></div><div class="tv-foot"></div></div>
       <div class="hp" aria-hidden="true"><div class="hp-in"><b>Ubah promo</b><img id="hp-photo" src="img/kopi.webp" alt=""><small>Nama</small><span id="hp-name"></span><small>Harga</small><span id="hp-price"></span><em>Simpan</em></div></div>
-    </div>
+    </div></div>
   </main>
   <form class="try wrap" id="try" autocomplete="off">
     <div class="try-head"><h2>Coba dengan promo Anda</h2><button type="button" id="pause" hidden>Hentikan pergantian contoh</button></div>
@@ -44,8 +46,8 @@
     <div class="f"><label for="file">Foto</label><div class="upload"><img id="shot" src="img/kopi.webp" alt="" width="40" height="40"><span>Pakai foto Anda</span><input type="file" id="file" accept="image/*"></div></div>
     <fieldset class="f f-look"><legend>Gaya</legend><div class="looks">
       <label class="look"><input type="radio" name="look" value="prime-time" checked data-about="Foto memenuhi layar. Bilah nama dan harga masuk dari kiri, seperti penutup iklan TV." data-feel="Tegas dan jelas" data-best="Hampir semua produk"><img src="img/look-prime-time.webp" alt="" width="160" height="120"><span>Prime Time</span><small>Kafe, toko, kantor</small></label>
-      <label class="look"><input type="radio" name="look" value="tokyo" data-about="Blok warna datar seperti iklan toko di Jepang, dengan harga yang sangat besar." data-feel="Ramai dan langsung" data-best="Harga terbaca dari jauh"><img src="img/look-tokyo.webp" alt="" width="160" height="120"><span>Tokyo Block</span><small>Minimarket, elektronik</small></label>
-      <label class="look"><input type="radio" name="look" value="fresh-table" data-about="Foto tampil besar seperti piring di atas warna hangat. Harga ada di stiker merah." data-feel="Hangat dan segar" data-best="Makanan jadi pusat perhatian"><img src="img/look-fresh-table.webp" alt="" width="160" height="120"><span>Fresh Table</span><small>Restoran, toko buah</small></label>
+      <label class="look"><input type="radio" name="look" value="tokyo" data-about="Blok warna datar seperti iklan toko di Jepang, dengan harga yang sangat besar." data-feel="Ramai dan langsung" data-best="Barang dengan harga menarik"><img src="img/look-tokyo.webp" alt="" width="160" height="120"><span>Tokyo Block</span><small>Minimarket, elektronik</small></label>
+      <label class="look"><input type="radio" name="look" value="fresh-table" data-about="Foto tampil besar seperti piring di atas warna hangat. Harga ada di stiker merah." data-feel="Hangat dan segar" data-best="Makanan dan bahan segar"><img src="img/look-fresh-table.webp" alt="" width="160" height="120"><span>Fresh Table</span><small>Restoran, toko buah</small></label>
       <label class="look"><input type="radio" name="look" value="seoul" data-about="Putih hangat, satu foto besar yang lembut, dan huruf tipis seperti iklan kecantikan Korea." data-feel="Tenang dan bersih" data-best="Foto dengan latar terang"><img src="img/look-seoul.webp" alt="" width="160" height="120"><span>Seoul Clean</span><small>Kecantikan, spa</small></label>
       <label class="look"><input type="radio" name="look" value="mega-sale" data-about="Angka tebal 3D, sinar yang bergerak, konfeti, dan foto produk di atas panggung." data-feel="Meriah" data-best="Diskon besar dan tanggal kembar"><img src="img/look-mega-sale.webp" alt="" width="160" height="120"><span>Mega Sale</span><small>Hari diskon besar</small></label>
       <label class="look"><input type="radio" name="look" value="nusantara" data-about="Motif batik kawung, bingkai berbentuk gapura, warna terakota dan emas." data-feel="Indonesia modern" data-best="Produk lokal dan kerajinan"><img src="img/look-nusantara.webp" alt="" width="160" height="120"><span>Nusantara</span><small>Batik, kopi, oleh-oleh</small></label>
@@ -56,7 +58,7 @@
       <label class="look"><input type="radio" name="look" value="gold-reserve" data-about="Hampir hitam, garis emas tipis, huruf klasik, dan cahaya pelan di atas foto." data-feel="Mewah dan tenang" data-best="Produk premium"><img src="img/look-gold-reserve.webp" alt="" width="160" height="120"><span>Gold Reserve</span><small>Perhiasan, hotel</small></label>
       <label class="look"><input type="radio" name="look" value="lookbook" data-about="Seperti halaman majalah mode: satu foto utuh dan dua foto dekat, dengan huruf hitam tinggi." data-feel="Rapi dan bergaya" data-best="Pakaian dan aksesori"><img src="img/look-lookbook.webp" alt="" width="160" height="120"><span>Lookbook</span><small>Fesyen, butik</small></label>
     </div></fieldset>
-    <div class="about" id="about"><div><h3></h3><p></p></div><dl><div><dt>Kesan</dt><dd></dd></div><div><dt>Paling pas untuk</dt><dd></dd></div></dl></div>
+    <div class="about" id="about"><div class="mini"><iframe id="mini" title="Contoh gaya terpilih" tabindex="-1"></iframe></div><div><h3></h3><p></p></div><dl><div><dt>Kesan</dt><dd></dd></div><div><dt>Paling pas untuk</dt><dd></dd></div></dl></div>
     <div class="try-end"><p>Hanya contoh di browser Anda. Foto dan tulisan tidak dikirim ke mana pun.</p><a class="btn flash" href="/register?ref=web">Daftar sekarang</a></div>
   </form>
 </div>
@@ -121,7 +123,7 @@
 <footer>
   <div class="wrap"><img src="logo-light.svg" alt="TAMPILNO" width="197" height="26" loading="lazy">
   <nav aria-label="Menu bawah"><a href="/register?ref=web">Daftar sekarang</a><a href="/login">Masuk</a><a href="/tv">Buka di TV</a><a href="/docs/api">Panduan API</a></nav>
-  <small>© 2026 TAMPILNO</small></div>
+  <small>© 2026 TAMPILNO, bagian dari <a href="https://vernon.id">VernonCorp</a></small></div>
 </footer>
 <div class="stick" id="stick" inert><div class="wrap"><p><b><span data-free>1</span> layar gratis</b> <span class="more">Tanpa kartu kredit, tanpa alat khusus.</span></p><a class="btn flash" href="/register?ref=web">Daftar sekarang</a></div></div>
 <script src="site.js"></script>
