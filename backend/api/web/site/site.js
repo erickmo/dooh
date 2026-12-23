@@ -10,7 +10,8 @@
     teh: ['Teh Herbal Hangat', 'Teman sore Anda', 18000, 24000],
   };
   // The TV plays these by itself until the visitor touches something.
-  const show = [['kopi', 'prime-time'], ['stroberi', 'fresh-table'], ['kue', 'tokyo'], ['teh', 'seoul'], ['stroberi', 'mega-sale'], ['kopi', 'nusantara']];
+  const show = [['kopi', 'seoul'], ['kue', 'lookbook'], ['stroberi', 'keynote'], ['teh', 'seoul']];
+  const quiet = ['seoul', 'lookbook', 'keynote', 'gold-reserve']; // calm looks: a sample shows its price only, no discount
   const dots = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
   const num = (s) => Number(String(s).replace(/\D/g, '').slice(0, 9));
   let title = samples.kopi[1], lastPrice = 0, old = 0, tall = false, picture = '', own = '', last = '', timer = null, step = 0;
@@ -31,7 +32,7 @@
   const screens = [{ el: tv, ready: false }, { el: $('mini'), ready: false }, ...sides.map((el) => ({ el: el, w: +el.dataset.w, h: +el.dataset.h, ready: false }))];
 
   const send = (only) => { // only: one screen that has just started
-    const price = num(form.price.value) || lastPrice;
+    const price = num(form.price.value) || lastPrice, was = quiet.includes(look().value) ? 0 : old;
     lastPrice = price; // an empty price box keeps the last price on the TV, so it never shows Rp 0
     box.classList.toggle('is-tall', tall); $('mini').parentNode.classList.toggle('is-tall', tall);
     // the phone beside the TV shows the same promo
@@ -40,8 +41,8 @@
     for (const id of ['hp-photo', 'shot']) if ($(id).getAttribute('src') !== picture) $(id).src = picture;
     const promos = [{
         id: 1001, kind: 'promo', section_id: 1, name: form.product.value.trim() || 'Nama produk Anda', promo_title: title, caption: '',
-        price: price || null, old_price: old > price ? old : null, currency: 'IDR', promo_start: null, promo_end: null, show_time: false,
-        discount_percent: price && old > price ? Math.round((1 - price / old) * 100) : null, picture: picture, youtube_id: '', video: false,
+        price: price || null, old_price: was > price ? was : null, currency: 'IDR', promo_start: null, promo_end: null, show_time: false,
+        discount_percent: price && was > price ? Math.round((1 - price / was) * 100) : null, picture: picture, youtube_id: '', video: false,
     }];
     for (const s of only ? [only] : screens) if (s.ready) s.el.contentWindow.postMessage({
       config: { template: look().value, width: s.w || (tall ? 1080 : 1920), height: s.h || (tall ? 1920 : 1080) }, promos: promos,
@@ -90,7 +91,7 @@
     const s = screens.find((x) => x.el.contentWindow === e.source);
     if (s && e.origin === location.origin && e.data === 'tv-ready') { s.ready = true; send(s); }
   });
-  load('kopi'); wear('prime-time'); send();
+  load('kopi'); wear('seoul'); send();
   for (const s of screens) s.el.src = 'tv.html'; // set here, so the page is ready to answer before the TV asks
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     timer = setInterval(() => { if (!document.hidden) play(); }, 7000);
