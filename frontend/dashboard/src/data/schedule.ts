@@ -26,16 +26,19 @@ const startsAt = (c: Scheduled) => (c.promo_start ? wall(c.promo_start) : -Infin
 const endsAt = (c: Scheduled) => (c.promo_end ? wall(c.promo_end) + (c.promo_end.slice(11, 16) === '00:00' ? DAY : 0) : Infinity)
 
 // The times it shows from one midnight to another. A time that runs on past midnight is one span.
+// Hours that end before they start run into the next day, so the night of the day before `from` counts too.
 export function spansOf(c: Scheduled, from: number, to: number): Span[] {
   const picked = daysPicked(c.show_days)
   const out: Span[] = []
-  for (let day = from; day < to; day += DAY) {
+  const first = minutes(c.show_from) * MINUTE
+  const last = minutes(c.show_until) * MINUTE
+  for (let day = from - DAY; day < to; day += DAY) {
     if (!picked.has(DAY_KEYS[(new Date(day).getUTCDay() + 6) % 7])) continue
-    const start = Math.max(day + minutes(c.show_from) * MINUTE, startsAt(c))
-    const end = Math.min(day + minutes(c.show_until) * MINUTE, endsAt(c))
+    const start = Math.max(day + first, startsAt(c), from)
+    const end = Math.min(day + last + (last < first ? DAY : 0), endsAt(c), to)
     if (start >= end) continue
-    const last = out.at(-1)
-    if (last?.end === start) last.end = end
+    const before = out.at(-1)
+    if (before?.end === start) before.end = end
     else out.push({ start, end })
   }
   return out

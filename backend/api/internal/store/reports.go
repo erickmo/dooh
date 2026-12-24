@@ -607,7 +607,7 @@ func callFor(c *ClientReport, reason string, now time.Time, stuck string) string
 	switch reason {
 	case CallGoingDark:
 		if c.due7 > c.Balance {
-			return fmt.Sprintf("Renewals of %s in the next 7 days, wallet holds %s.", rupiah(c.due7), rupiah(c.Balance))
+			return fmt.Sprintf("Renewals of %s in the next 7 days, wallet holds %s.", Rupiah(c.due7), Rupiah(c.Balance))
 		}
 	case CallDark:
 		if c.Off > 0 && c.lastEnd != nil && now.Sub(*c.lastEnd) <= 14*day {
@@ -649,8 +649,8 @@ func plural(n int, one string) string {
 	return fmt.Sprintf("%d %ss", n, one)
 }
 
-// rupiah writes an amount the Indonesian way: Rp 1.500.000.
-func rupiah(n int64) string {
+// Rupiah writes an amount the Indonesian way: Rp 1.500.000.
+func Rupiah(n int64) string {
 	sign := ""
 	if n < 0 {
 		sign, n = "-", -n
@@ -689,7 +689,7 @@ func (s *Store) stuckPayments(ctx context.Context) (map[int64]string, error) {
 		case PaymentPaid:
 			what = "paid, but the purchase did not go through"
 		}
-		out[id] = fmt.Sprintf("Order of %s %s.", rupiah(amount), what)
+		out[id] = fmt.Sprintf("Order of %s %s.", Rupiah(amount), what)
 	}
 	return out, rows.Err()
 }

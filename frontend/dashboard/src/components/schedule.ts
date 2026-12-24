@@ -38,5 +38,7 @@ export function datesText(c: Scheduled): string {
 export function hoursText(c: Scheduled): string {
   const picked = daysPicked(c.show_days)
   const days = picked.size === DAY_KEYS.length ? t('Every day') : DAY_KEYS.filter((d) => picked.has(d)).map((d) => DAY_LABELS[d]).join(', ')
-  return `${days}, ${c.show_from === '00:00' && c.show_until === '24:00' ? t('all day') : `${c.show_from} – ${c.show_until}`}`
+  if (c.show_from === '00:00' && c.show_until === '24:00') return `${days}, ${t('all day')}`
+  const until = c.show_until < c.show_from && c.show_until !== '00:00' ? t('{time} the next day', { time: c.show_until }) : c.show_until
+  return `${days}, ${c.show_from} – ${until}`
 }

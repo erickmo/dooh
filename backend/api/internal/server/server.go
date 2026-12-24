@@ -1890,8 +1890,8 @@ func readContentForm(c *store.Content, form url.Values, create bool) string {
 		}
 		c.ShowUntil = m
 	}
-	if c.ShowFrom >= c.ShowUntil {
-		return "show_until must be after show_from."
+	if c.ShowFrom == c.ShowUntil { // an end before the start is on the next day
+		return "show_until must not be the same as show_from."
 	}
 	return ""
 }

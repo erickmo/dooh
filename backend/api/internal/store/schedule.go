@@ -28,6 +28,7 @@ func inZone(t time.Time, zone *time.Location) time.Time {
 // ShowsAt reports whether a content shows at now, to the minute, on the clock of zone (the client's own).
 // It must be inside its first and last date and time, on one of its days, and between its hours.
 // A start is included and an end is not: 09:00 to 17:00 shows from 09:00 up to 16:59.
+// Hours that end before they start run past midnight: 22:00 to 02:00 on Friday shows until Saturday 01:59.
 func ShowsAt(c Content, zone *time.Location, now time.Time) bool {
 	if c.PromoStart.Valid && now.Before(inZone(c.PromoStart.Time, zone)) {
 		return false
@@ -36,12 +37,13 @@ func ShowsAt(c Content, zone *time.Location, now time.Time) bool {
 		return false
 	}
 	n := now.In(zone)
-	bit := uint8(1) << ((int(n.Weekday()) + 6) % 7) // time.Sunday is 0; bit 6 is Sunday
-	if c.ShowDays&bit == 0 {
-		return false
-	}
+	day := (int(n.Weekday()) + 6) % 7 // time.Sunday is 0; bit 6 is Sunday
+	picked := func(day int) bool { return c.ShowDays&(1<<day) != 0 }
 	minute := n.Hour()*60 + n.Minute()
-	return minute >= c.ShowFrom && minute < c.ShowUntil
+	if c.ShowUntil < c.ShowFrom {
+		return minute >= c.ShowFrom && picked(day) || minute < c.ShowUntil && picked((day+6)%7) // or it started yesterday
+	}
+	return picked(day) && minute >= c.ShowFrom && minute < c.ShowUntil
 }
 
 // NextChange is the first moment after now when the list of contents that show may be different.

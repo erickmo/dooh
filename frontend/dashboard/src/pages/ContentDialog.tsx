@@ -190,8 +190,8 @@ export default function ContentDialog({
       setFormError(t('The last day and time must be after the first.'))
       return
     }
-    if (draft.show_until && draft.show_until <= (draft.show_from || '00:00')) {
-      setFormError(t('The end time must be after the start time.'))
+    if (planned.show_until === planned.show_from) {
+      setFormError(t('The start and end time must not be the same.'))
       return
     }
     if (!banner) {
@@ -225,8 +225,8 @@ export default function ContentDialog({
     form.set('promo_start', draft.promo_start)
     form.set('promo_end', draft.promo_end)
     form.set('show_days', draft.show_days || 'all')
-    form.set('show_from', draft.show_from || '00:00')
-    form.set('show_until', draft.show_until || '24:00')
+    form.set('show_from', planned.show_from)
+    form.set('show_until', planned.show_until)
     form.set('youtube_url', draft.youtube_url.trim())
     if (picture) form.set('picture', picture)
     try {
@@ -297,7 +297,7 @@ export default function ContentDialog({
   )
 
   // When it shows: the same for a promo and a banner. Every time is on the client's own clock, to the minute.
-  const planned: Scheduled = { promo_start: draft.promo_start || null, promo_end: draft.promo_end || null, show_days: draft.show_days, show_from: draft.show_from || '00:00', show_until: draft.show_until || '24:00' }
+  const planned: Scheduled = { promo_start: draft.promo_start || null, promo_end: draft.promo_end || null, show_days: draft.show_days, show_from: draft.show_from || '00:00', show_until: !draft.show_until || draft.show_until === '00:00' ? '24:00' : draft.show_until }
   const whenSection = section(<CalendarDays size={16} />, t('When it shows'),
     <div className={grid}>
       <p className="ui3-muted text-xs md:col-span-2">{t('Times are to the minute, in your time zone ({zone}).', { zone: zoneName() })}</p>
@@ -336,12 +336,12 @@ export default function ContentDialog({
             )
           })}
         </div>
-        <span className="ui3-muted text-xs">{t('Pick the days it shows. All days are picked by default.')}</span>
+        <span className="ui3-muted text-xs">{t('Pick the days it starts. All days are picked by default.')}</span>
       </div>
       <FormField id="ct-from" label={t('Show from')} help={t('Clock time, for example 09:00. Leave empty for the start of the day.')}>
         <TextInput id="ct-from" type="time" value={draft.show_from} onChange={(e) => set('show_from', e.target.value)} />
       </FormField>
-      <FormField id="ct-until" label={t('Show until')} help={t('Clock time, for example 17:00. Leave empty to show until midnight. The slide stops at this time, not after it.')}>
+      <FormField id="ct-until" label={t('Show until')} help={t('Clock time, for example 17:00. Leave empty to show until midnight. A time before the start is on the next day.')}>
         <TextInput id="ct-until" type="time" value={draft.show_until} onChange={(e) => set('show_until', e.target.value)} />
       </FormField>
       <div className="md:col-span-2">

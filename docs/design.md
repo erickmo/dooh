@@ -199,6 +199,7 @@ All errors return JSON `{"error": "message"}` with a fitting status (400, 401, 4
 - A client that signs up is billed from the start: its free screens stay on, every other screen needs a paid month. Before 2026-12-23 sign-ups were not billed, so all their screens stayed on for nothing.
 - `GET /api/console/reports/{name}`: `summary`, `calls`, `steps`, `clients`, `money`, `payments`. What each number means is in `backend/api/internal/store/reports.go`. Months and days are cut in Jakarta time.
 - `POST /api/console/follow-ups` body `{client_id, reason, note}`: marks one line of the call list as done. The client stays off the list for that reason for 14 days.
+- Low balance email: once an hour the server looks for active clients whose wallet cannot pay the charges of the next 4 days, and emails the owners (Indonesian and English), at most once in 3 days (`clients.low_balance_mail_at`). It needs the mail server and the dashboard address saved in the console.
 - Recorded for the reports: one row a day in `daily_stats`, the `ref` of the sign-up link in `clients.source`, and `users.last_login_at`.
 
 ### Content API (client API token, header `Authorization: Bearer <api token>`)
@@ -220,7 +221,7 @@ Content object (used by the admin list and the Content API):
 - `section_id` is the section the promo is in, or `0` for no section. Send it on create or update to move the promo. It is optional on create (default `0`).
 - The admin and Content API replies have no picture path. A screen's promo list adds `picture`: the path `/screen/<key>/picture/<id>` on that screen's own address.
 - `promo_start` and `promo_end` are `YYYY-MM-DDTHH:MM` or `null`. The start minute is included, the end minute is not. An end at `00:00` keeps that whole day.
-- `show_days`, `show_from` and `show_until` are the weekly days and hours. All of these work for a promo and for a banner.
+- `show_days`, `show_from` and `show_until` are the weekly days and hours. A `show_until` before `show_from` is on the next day, and the day picked is the day it starts. All of these work for a promo and for a banner.
 - `old_price` and `discount_percent` are numbers (0 when not set).
 
 ### Screen API (no login, the key in the address is the only access)

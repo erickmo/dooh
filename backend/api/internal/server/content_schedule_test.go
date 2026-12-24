@@ -111,11 +111,16 @@ func TestReadContentFormSchedule(t *testing.T) {
 		t.Fatalf("update changed the wrong fields: %d %d", c.ShowFrom, c.ShowUntil)
 	}
 
+	// an end before the start is on the next day
+	f = url.Values{"show_from": {"22:15"}, "show_until": {"02:45"}}
+	if msg := readContentForm(&c, f, false); msg != "" || c.ShowFrom != 1335 || c.ShowUntil != 165 {
+		t.Fatalf("past midnight: %q %d %d", msg, c.ShowFrom, c.ShowUntil)
+	}
+
 	bad := map[string]url.Values{
 		"unknown day":       {"show_days": {"funday"}},
 		"bad start":         {"show_from": {"9:00"}},
 		"start at midnight": {"show_from": {"24:00"}},
-		"end before start":  {"show_from": {"18:00"}, "show_until": {"17:00"}},
 		"end equals start":  {"show_from": {"09:00"}, "show_until": {"09:00"}},
 		"end out of range":  {"show_until": {"25:00"}},
 	}

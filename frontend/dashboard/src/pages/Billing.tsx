@@ -161,7 +161,7 @@ function WalletCard({ b, owner, onTopUp }: { b: Billing; owner: boolean; onTopUp
       )}
       <p className="bill-lead">
         <Monitor size={16} aria-hidden="true" />{' '}
-        {t('On the day a paid month ends, the wallet pays the next month by itself. If there is not enough in it, the screen turns off. It turns on again by itself after you top up.')}
+        {t('On the day a paid month ends, the wallet pays the next month by itself. If there is not enough in it, the screen turns off. It turns on again by itself after you top up. We email you a few days before when the wallet is too low.')}
       </p>
     </Panel>
   )

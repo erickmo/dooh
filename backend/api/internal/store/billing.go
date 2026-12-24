@@ -50,7 +50,7 @@ type Billing struct {
 	UpcomingTotal int64    `json:"upcoming_total"`
 }
 
-// Charge is one renewal due within 30 days. The wallet pays it when it comes due, with the same price as the renewal.
+// Charge is one renewal that comes due soon. The wallet pays it when it comes due, with the same price as the renewal.
 type Charge struct {
 	Kind   string    `json:"kind"`   // "screens" or "storage"
 	Amount int64     `json:"amount"` // rupiah
@@ -203,7 +203,7 @@ func (s *Store) BillingFor(ctx context.Context, clientID int64) (Billing, error)
 	if err != nil {
 		return b, err
 	}
-	b.Upcoming, err = s.upcomingCharges(ctx, clientID, b.Billed, parts.free())
+	b.Upcoming, err = s.upcomingCharges(ctx, clientID, b.Billed, parts.free(), 30)
 	if err != nil {
 		return b, err
 	}
@@ -213,10 +213,10 @@ func (s *Store) BillingFor(ctx context.Context, clientID int64) (Billing, error)
 	return b, nil
 }
 
-// upcomingCharges lists the renewals that fall due in the next 30 days, priced the way the renewal prices them.
+// upcomingCharges lists the renewals that fall due in the next `days` days, priced the way the renewal prices them.
 // Screens are charged only for a billed client and only for billable screens, as renewClient does. Storage packs are
 // charged as their renewals do.
-func (s *Store) upcomingCharges(ctx context.Context, clientID int64, billed bool, free int) ([]Charge, error) {
+func (s *Store) upcomingCharges(ctx context.Context, clientID int64, billed bool, free, days int) ([]Charge, error) {
 	out := []Charge{}
 	if billed {
 		billable, err := billableIDs(ctx, s.db, clientID, free)
@@ -227,7 +227,7 @@ func (s *Store) upcomingCharges(ctx context.Context, clientID int64, billed bool
 			marks, args := idList(billable)
 			var due int
 			var first sql.NullTime
-			err := s.db.QueryRowContext(ctx, `SELECT COUNT(*), MIN(paid_until) FROM screens WHERE id IN (`+marks+`) AND paid_until > NOW(3) AND paid_until <= DATE_ADD(NOW(3), INTERVAL 30 DAY)`, args...).Scan(&due, &first)
+			err := s.db.QueryRowContext(ctx, `SELECT COUNT(*), MIN(paid_until) FROM screens WHERE id IN (`+marks+`) AND paid_until > NOW(3) AND paid_until <= DATE_ADD(NOW(3), INTERVAL ? DAY)`, append(args, days)...).Scan(&due, &first)
 			if err != nil {
 				return nil, err
 			}
@@ -246,7 +246,7 @@ func (s *Store) upcomingCharges(ctx context.Context, clientID int64, billed bool
 
 	var cost int64
 	var storageUntil sql.NullTime
-	err := s.db.QueryRowContext(ctx, `SELECT storage_quota_cost, storage_quota_until FROM clients WHERE id = ? AND storage_quota_mb > 0 AND storage_quota_until > NOW(3) AND storage_quota_until <= DATE_ADD(NOW(3), INTERVAL 30 DAY)`, clientID).Scan(&cost, &storageUntil)
+	err := s.db.QueryRowContext(ctx, `SELECT storage_quota_cost, storage_quota_until FROM clients WHERE id = ? AND storage_quota_mb > 0 AND storage_quota_until > NOW(3) AND storage_quota_until <= DATE_ADD(NOW(3), INTERVAL ? DAY)`, clientID, days).Scan(&cost, &storageUntil)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 	case err != nil:

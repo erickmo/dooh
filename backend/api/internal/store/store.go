@@ -158,7 +158,7 @@ type Content struct {
 	BannerPosition  string // banner only: top, bottom, left, right or center
 	ShowDays        uint8  // days it shows, as a bit mask (see ShowsAt); AllDays for every day
 	ShowFrom        int    // minutes after midnight it starts to show, in the client's zone
-	ShowUntil       int    // minutes after midnight it stops showing; DayMinutes for the end of the day
+	ShowUntil       int    // minutes after midnight it stops showing; DayMinutes for the end of the day; before ShowFrom means the next day
 	PictureKey      string
 	PictureIsVideo  bool   // the picture is an MP4 or WebM video
 	YouTubeID       string // the video ID of a YouTube link that plays in place of the picture; "" for none
@@ -404,6 +404,8 @@ var schema = []string{
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS storage_quota_mb INT NOT NULL DEFAULT 0`,
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS storage_quota_cost BIGINT NOT NULL DEFAULT 0`,
 	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS storage_quota_until DATETIME(3) NULL`,
+	// when the client was last emailed that the wallet is too low (see low_balance.go)
+	`ALTER TABLE clients ADD COLUMN IF NOT EXISTS low_balance_mail_at DATETIME(3) NULL`,
 	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS paid_until DATETIME(3) NULL`,
 	// the grace month after a screen stops being free: it stays on until this time, then needs a paid month
 	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS grace_until DATETIME(3) NULL`,

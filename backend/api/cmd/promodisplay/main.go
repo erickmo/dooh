@@ -121,6 +121,17 @@ func run(log *slog.Logger) error {
 		}
 	}()
 
+	// once an hour, email the clients whose wallet cannot pay what falls due in the next days
+	go func() {
+		for range time.Tick(time.Hour) {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+			if err := srv.WarnLowBalances(ctx); err != nil {
+				log.Error("low balance email failed", "err", err)
+			}
+			cancel()
+		}
+	}()
+
 	// reports: today's row of the daily numbers, at start and then every hour
 	go func() {
 		for ; ; time.Sleep(time.Hour) {

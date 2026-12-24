@@ -48,6 +48,7 @@ type testServer struct {
 	tk   *auth.Tokens
 	srv  *Server
 	objs *fakeObjects
+	dsn  string // its database, for a test that must set a date by hand
 }
 
 // newTestServer starts a server on a new empty database. With configured, a Space setup is saved first.
@@ -58,7 +59,8 @@ func newTestServer(t *testing.T, configured bool) *testServer {
 		t.Skip("set TEST_DATABASE_DSN to run server tests")
 	}
 	ctx := context.Background()
-	st, err := store.Open(freshDatabase(t, dsn))
+	dsn = freshDatabase(t, dsn)
+	st, err := store.Open(dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +97,7 @@ func newTestServer(t *testing.T, configured bool) *testServer {
 	}
 	ts := httptest.NewServer(srv.Routes())
 	t.Cleanup(ts.Close)
-	return &testServer{ts: ts, st: st, tk: tk, srv: srv, objs: objs}
+	return &testServer{dsn: dsn, ts: ts, st: st, tk: tk, srv: srv, objs: objs}
 }
 
 // freshDatabase makes an empty database for one test and drops it at the end. It returns the DSN for that database.

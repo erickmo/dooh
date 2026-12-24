@@ -29,6 +29,8 @@ func TestShowsAt(t *testing.T) {
 	}
 	none := sql.NullTime{}
 
+	night := Content{ShowDays: 1 << 4, ShowFrom: 22 * 60, ShowUntil: 2 * 60} // Friday 22:00 to Saturday 02:00
+
 	cases := []struct {
 		name string
 		c    Content
@@ -53,6 +55,14 @@ func TestShowsAt(t *testing.T) {
 		{"stops at the end minute", dated(none, typed(21, 18, 45)), at(21, 18, 45), false},
 		{"an end with only a date keeps that whole day", dated(none, typed(21, 0, 0)), at(21, 23, 59), true},
 		{"an end with only a date stops at midnight", dated(none, typed(21, 0, 0)), at(22, 0, 0), false},
+		{"Friday night before midnight", night, at(25, 23, 59), true},
+		{"Friday night after midnight, on Saturday", night, at(26, 1, 59), true},
+		{"Friday night stops on Saturday", night, at(26, 2, 0), false},
+		{"Friday morning belongs to Thursday night", night, at(25, 1, 0), false},
+		{"Saturday evening is not picked", night, at(26, 22, 0), false},
+		{"Friday evening before the start", night, at(25, 21, 59), false},
+		{"Sunday night runs into Monday", Content{ShowDays: 1 << 6, ShowFrom: 22 * 60, ShowUntil: 2 * 60}, at(21, 1, 0), true},
+		{"the last date and time cuts the night", Content{ShowDays: AllDays, ShowFrom: 22 * 60, ShowUntil: 2 * 60, PromoEnd: typed(21, 0, 0)}, at(22, 0, 30), false},
 		{"inside the dates but outside the hours", Content{ShowDays: AllDays, ShowFrom: 540, ShowUntil: 1020, PromoStart: typed(20, 0, 0)}, at(21, 8, 0), false},
 	}
 	for _, tc := range cases {
@@ -77,13 +87,16 @@ func TestNextChange(t *testing.T) {
 		{ShowDays: AllDays, ShowFrom: 9*60 + 5, ShowUntil: 17 * 60},
 		{ShowDays: AllDays, ShowUntil: DayMinutes, PromoStart: typed(21, 11, 20), PromoEnd: typed(21, 18, 45)},
 		{ShowDays: AllDays, ShowUntil: DayMinutes, PromoStart: typed(25, 8, 0)},
+		{ShowDays: AllDays, ShowFrom: 22*60 + 10, ShowUntil: 2*60 + 5}, // past midnight
 	}
 	for _, c := range []struct{ now, want time.Time }{
 		{at(21, 8, 0), at(21, 9, 5)},
 		{at(21, 9, 5), at(21, 11, 20)},
 		{at(21, 12, 0), at(21, 17, 0)},
 		{at(21, 17, 0), at(21, 18, 45)},
-		{at(21, 20, 0), at(22, 0, 0)}, // nothing more today: midnight
+		{at(21, 20, 0), at(21, 22, 10)},
+		{at(21, 1, 0), at(21, 2, 5)},
+		{at(21, 22, 10), at(22, 0, 0)}, // nothing more today: midnight
 	} {
 		if got := NextChange(list, jakarta, c.now); !got.Equal(c.want) {
 			t.Errorf("NextChange at %s = %s, want %s", c.now, got, c.want)

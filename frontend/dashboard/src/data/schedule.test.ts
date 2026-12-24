@@ -13,6 +13,10 @@ describe('spansOf', () => {
   it('cuts at the first and last date and time', () =>
     expect(text({ promo_start: '2026-12-21T10:20', promo_end: '2026-12-22T08:15' }, 3)).toEqual(['21T10:20 22T08:15']))
   it('keeps the whole last day when the end has no time', () => expect(text({ promo_end: '2026-12-21T00:00' }, 3)).toEqual(['21T00:00 22T00:00']))
+  it('runs past midnight into the next day', () =>
+    expect(text({ show_days: 'mon', show_from: '22:10', show_until: '02:05' }, 7)).toEqual(['21T22:10 22T02:05']))
+  it('shows the night of the day before, and stops at the end of the period', () =>
+    expect(text({ show_from: '22:00', show_until: '02:00' })).toEqual(['21T00:00 21T02:00', '21T22:00 22T00:00']))
 })
 
 describe('stateAt', () => {
@@ -24,5 +28,7 @@ describe('stateAt', () => {
     expect(at('2026-12-21T18:00', { promo_end: '2026-12-21T18:00' })).toBe('ended')
     expect(at('2026-12-21T08:00', { show_from: '09:00' })).toBe('off')
     expect(at('2026-12-21T08:00', { show_days: 'tue' })).toBe('off')
+    expect(at('2026-12-22T01:59', { show_days: 'mon', show_from: '22:00', show_until: '02:00' })).toBe('on')
+    expect(at('2026-12-21T01:00', { show_days: 'mon', show_from: '22:00', show_until: '02:00' })).toBe('off')
   })
 })

@@ -200,8 +200,8 @@ func TestDailyNumbers(t *testing.T) {
 
 func TestRupiah(t *testing.T) {
 	for n, want := range map[int64]string{0: "Rp 0", 999: "Rp 999", 1000: "Rp 1.000", 1500000: "Rp 1.500.000", -25000: "-Rp 25.000"} {
-		if got := rupiah(n); got != want {
-			t.Errorf("rupiah(%d) = %q, want %q", n, got, want)
+		if got := Rupiah(n); got != want {
+			t.Errorf("Rupiah(%d) = %q, want %q", n, got, want)
 		}
 	}
 }
