@@ -109,8 +109,13 @@
     $('stick').classList.toggle('on', on); $('stick').inert = !on;
   }, { rootMargin: '-80px 0px 0px' }).observe($('herobtn'));
 
-  // how many screens are free is a setting of the server
+  // how many screens are free, and the lowest price of a paid screen, are settings of the server
   fetch('/api/register/status').then((r) => r.json()).then((s) => {
     if (s.free_screens > 0) document.querySelectorAll('[data-free]').forEach((el) => { el.textContent = s.free_screens; });
+    if (s.price_from) {
+      $('mulai-harga').textContent = s.price_from.price_per_month.toLocaleString('id-ID');
+      if (s.price_from.from_screens > 1) $('mulai-jumlah').textContent = ` untuk ${s.price_from.from_screens} layar berbayar atau lebih`;
+      $('mulai').hidden = false;
+    }
   }).catch(() => {});
 })();
