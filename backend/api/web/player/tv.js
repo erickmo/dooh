@@ -6,6 +6,8 @@
   var input = document.getElementById('code');
   var button = document.getElementById('go');
   var note = document.getElementById('note');
+  var boxes = document.getElementById('boxes');
+  var cells = boxes.getElementsByTagName('b');
   var busy = false;
 
   var TEXT = {
@@ -20,14 +22,30 @@
     return input.value.replace(/[^0-9]/g, '');
   }
 
-  function say(text) {
-    note.textContent = text;
+  // each language on its own line; bad turns the boxes and the words to the error color
+  function say(text, bad) {
+    note.textContent = text.replace(' / ', '\n');
+    form.className = bad ? 'bad' : '';
+  }
+
+  // the six drawn boxes show what is in the real, see-through field
+  function draw() {
+    var code = digits();
+    for (var i = 0; i < cells.length; i++) {
+      cells[i].textContent = code.charAt(i);
+      cells[i].className = i < code.length ? 'full' : i === code.length ? 'next' : '';
+    }
+  }
+
+  function focused() {
+    boxes.className = document.activeElement === input ? 'code on' : 'code';
   }
 
   function done(text) {
     busy = false;
     button.disabled = false;
-    say(text);
+    say(text, true);
+    draw();
     input.focus();
     input.select();
   }
@@ -36,7 +54,7 @@
     var code = digits();
     if (busy) return;
     if (code.length !== 6) {
-      say(TEXT.short);
+      say(TEXT.short, true);
       return;
     }
     busy = true;
@@ -80,6 +98,13 @@
   });
   // the code is sent as soon as the sixth digit is in, so a remote needs no extra press
   input.addEventListener('input', function () {
+    if (digits().length > 6) input.value = digits().slice(0, 6);
+    draw();
+    if (form.className && digits().length) say(''); // typing again clears the last error
     if (digits().length === 6) send();
   });
+  input.addEventListener('focus', focused);
+  input.addEventListener('blur', focused);
+  draw();
+  focused();
 })();

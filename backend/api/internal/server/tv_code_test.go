@@ -168,6 +168,13 @@ func TestTVPage(t *testing.T) {
 	if csp := head.Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'none'") {
 		t.Fatalf("/tv Content-Security-Policy = %q; want default-src 'none'", csp)
 	}
+	// the brand font comes from this server, so the policy has to let it in
+	if csp := head.Get("Content-Security-Policy"); !strings.Contains(csp, "font-src 'self'") || !strings.Contains(string(body), "/site/font.woff2") {
+		t.Fatalf("/tv: the page uses /site/font.woff2 and Content-Security-Policy = %q; want font-src 'self'", csp)
+	}
+	if code, _, _ := getRaw(t, ts, "/site/font.woff2"); code != 200 {
+		t.Fatalf("/site/font.woff2: status %d, want 200", code)
+	}
 	if code, _, _ := getRaw(t, ts, "/player/tv.js"); code != 200 {
 		t.Fatalf("/player/tv.js: status %d, want 200", code)
 	}

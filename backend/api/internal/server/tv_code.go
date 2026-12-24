@@ -102,12 +102,12 @@ func (s *Server) useTVCode(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"path": "/screen/" + key + "/"})
 }
 
-// tvCodePage serves the page a TV opens to type its code. It loads one script of its own (/player/tv.js) and may
-// call this server only.
+// tvCodePage serves the page a TV opens to type its code. It loads one script (/player/tv.js) and the brand font from this
+// server, and may call this server only.
 func (s *Server) tvCodePage(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
-	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Cache-Control", "no-cache")
