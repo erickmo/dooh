@@ -187,9 +187,20 @@ func (s *Server) clientBilling(w http.ResponseWriter, r *http.Request) {
 	}{b, pay != nil, tiers})
 }
 
+// dropUnusedQuota removes the paid places that no screen uses, so they are not renewed.
+func (s *Server) dropUnusedQuota(w http.ResponseWriter, r *http.Request) {
+	if err := s.store.DropUnusedQuota(r.Context(), clientID(r)); err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.replyBilling(w, r, clientID(r))
+}
+
+// buyMonths pays from the wallet: months for the paid screens the client has, or with screens, that many more places.
 func (s *Server) buyMonths(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Months int `json:"months"`
+		Months  int `json:"months"`
+		Screens int `json:"screens"`
 	}
 	if !decode(w, r, &in) {
 		return
@@ -198,7 +209,16 @@ func (s *Server) buyMonths(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, "Choose from 1 to 12 months.")
 		return
 	}
-	_, err := s.store.Buy(r.Context(), clientID(r), in.Months)
+	if in.Screens < 0 || in.Screens > maxQuotaScreens {
+		writeError(w, http.StatusUnprocessableEntity, "Choose from 1 to 20 screens.")
+		return
+	}
+	var err error
+	if in.Screens > 0 {
+		_, err = s.store.BuyQuota(r.Context(), clientID(r), in.Screens, in.Months)
+	} else {
+		_, err = s.store.Buy(r.Context(), clientID(r), in.Months)
+	}
 	switch {
 	case errors.Is(err, store.ErrBillingOff):
 		writeError(w, http.StatusConflict, "Billing is off for this account. Ask your provider.")

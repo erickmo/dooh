@@ -369,6 +369,8 @@ var schema = []string{
 	`ALTER TABLE payments ADD COLUMN IF NOT EXISTS checked_at DATETIME(3) NULL`,
 	// months the order buys for the client's paid screens, 0 for none; and whether it was opened on Midtrans' test site
 	`ALTER TABLE payments ADD COLUMN IF NOT EXISTS months INT NOT NULL DEFAULT 0`,
+	// places of screen quota the order buys, for that many months; 0 when the months are for the screens it has
+	`ALTER TABLE payments ADD COLUMN IF NOT EXISTS screens INT NOT NULL DEFAULT 0`,
 	`ALTER TABLE payments ADD COLUMN IF NOT EXISTS sandbox TINYINT(1) NOT NULL DEFAULT 0`,
 	`CREATE TABLE IF NOT EXISTS payment_settings (
 		id TINYINT UNSIGNED PRIMARY KEY,
@@ -692,6 +694,8 @@ func (s *Store) Migrate(ctx context.Context) error {
 	for _, stmt := range []string{
 		`ALTER TABLE screens ADD CONSTRAINT fk_screen_group FOREIGN KEY IF NOT EXISTS (group_id) REFERENCES screen_groups (id)`,
 		`ALTER TABLE contents ADD CONSTRAINT fk_content_group FOREIGN KEY IF NOT EXISTS (group_id) REFERENCES screen_groups (id)`,
+		// a paid place that no screen uses yet has no group (see screen_quota.go)
+		`ALTER TABLE screens MODIFY COLUMN group_id BIGINT NULL DEFAULT 0`,
 	} {
 		if _, err := s.db.ExecContext(ctx, stmt); err != nil {
 			return err
@@ -962,7 +966,7 @@ func (s *Store) CreateDeveloper(ctx context.Context, email, passwordHash string)
 
 const clientSelect = `SELECT c.id, c.name, c.active, COALESCE(u.email, ''),
 	(SELECT COUNT(*) FROM screen_groups g WHERE g.client_id = c.id),
-	(SELECT COUNT(*) FROM screens y WHERE y.client_id = c.id),
+	(SELECT COUNT(*) FROM screens y WHERE y.client_id = c.id AND y.group_id IS NOT NULL),
 	c.created_at, c.updated_at, c.time_zone
 	FROM clients c LEFT JOIN users u ON u.id = (SELECT MIN(o.id) FROM users o WHERE o.client_id = c.id AND o.client_role = 'owner')`
 
@@ -1557,9 +1561,10 @@ type execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }
 
+// insertScreen adds a row. Group 0 makes a place of the screen quota that no screen uses yet (see screen_quota.go).
 func insertScreen(ctx context.Context, ex execer, st *Screen) error {
 	res, err := ex.ExecContext(ctx,
-		`INSERT INTO screens (client_id, name, template, width, height, group_id, slide_seconds, refresh_seconds, items_per_page, use_group_settings, screen_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO screens (client_id, name, template, width, height, group_id, slide_seconds, refresh_seconds, items_per_page, use_group_settings, screen_key) VALUES (?, ?, ?, ?, ?, NULLIF(?, 0), ?, ?, ?, ?, ?)`,
 		st.ClientID, st.Name, st.Template, st.Width, st.Height, st.GroupID, st.SlideSeconds, st.RefreshSeconds, st.ItemsPerPage, st.UseGroupSettings, st.Key)
 	if err != nil {
 		return err
@@ -1584,12 +1589,6 @@ func freeScreens(ctx context.Context, q rowQuerier) (int, error) {
 		return defaultFreeScreens, nil
 	}
 	return n, err
-}
-
-// AddScreen adds a screen. There is no limit on how many a client may have: a screen above the free ones stays off
-// until its monthly price is paid.
-func (s *Store) AddScreen(ctx context.Context, st *Screen) error {
-	return insertScreen(ctx, s.db, st)
 }
 
 // GetDashboardAddress returns the client dashboard web address the developer saved. ErrNotFound when none is saved.

@@ -373,7 +373,7 @@ function ClientFreeCard({ clientId, b, onSaved }: { clientId: number; b: Billing
           The oldest {freeNow} screens stay on at no charge. Other screens need a paid month.
         </p>
         <p className="ui3-muted">
-          Breakdown: {count(b.screens, 'screen', 'screens')} in total, {b.free_screens} free, {b.billable_screens} paid monthly, {b.off} off now. A screen that stops being free stays on for one month at no charge.
+          Breakdown: {count(b.screens, 'screen', 'screens')} in total, {b.free_screens} free, {b.billable_screens} paid monthly, {b.off} off now, {b.unused} bought and not used yet. A screen that stops being free stays on for one month at no charge.
         </p>
         <p className="ui3-muted">
           Storage this client may keep: {b.default_free_storage_mb + storageExtra + b.storage_extra_mb} MB ({b.default_free_storage_mb} default + {storageExtra} extra free + {b.storage_extra_mb} packs).

@@ -23,15 +23,17 @@ import (
 const (
 	maxWaitingOrders    = 5         // orders a client may have waiting for payment at once
 	ordersPerHour       = 20        // order attempts a client may make in an hour
+	maxQuotaScreens     = 20        // places of screen quota in one purchase
 	noPaymentCloseAfter = time.Hour // an order Midtrans has never heard of is closed after this long
 )
 
 // paymentIn is what the buy dialog sends: a storage pack with how many, or months for the paid screens, or both; or
-// top_up alone, the rupiah to put in the wallet.
+// screens with months, to add that many places to the screen quota; or top_up alone, the rupiah to put in the wallet.
 type paymentIn struct {
 	PackID  int64 `json:"pack_id"`
 	PackQty int   `json:"pack_qty"`
 	Months  int   `json:"months"`
+	Screens int   `json:"screens"`
 	TopUp   int64 `json:"top_up"`
 }
 
@@ -43,13 +45,14 @@ type paymentView struct {
 	Amount  int64  `json:"amount"`
 	PackQty int    `json:"pack_qty"`
 	Months  int    `json:"months"`
+	Screens int    `json:"screens"`
 	Test    bool   `json:"test"` // opened on the test site: no real money
 	QRImage string `json:"qr_image"`
 	Note    string `json:"note"`
 }
 
 func viewOf(p store.Payment) paymentView {
-	v := paymentView{ID: p.ID, OrderID: p.OrderID, Status: p.Status, Amount: p.Amount, PackQty: p.PackQty, Months: p.Months, Test: p.Sandbox, Note: p.Note}
+	v := paymentView{ID: p.ID, OrderID: p.OrderID, Status: p.Status, Amount: p.Amount, PackQty: p.PackQty, Months: p.Months, Screens: p.Screens, Test: p.Sandbox, Note: p.Note}
 	switch p.Status {
 	case store.PaymentPending:
 		// a reused order may still be getting its QR text from the company; the dialog polls until it appears
@@ -66,12 +69,18 @@ func viewOf(p store.Payment) paymentView {
 // checkPurchase returns the message for a purchase the server will not sell, or "" when it is fine.
 func checkPurchase(in paymentIn) string {
 	switch {
-	case in.TopUp != 0 && (in.PackQty != 0 || in.Months != 0):
+	case in.TopUp != 0 && (in.PackQty != 0 || in.Months != 0 || in.Screens != 0):
 		return "Top up the wallet on its own, without storage or months."
 	case in.TopUp != 0 && (in.TopUp < store.MinTopUp || in.TopUp > store.MaxTopUp):
 		return "Top up from Rp 10.000 to Rp 10.000.000 at a time."
 	case in.TopUp != 0:
 		return ""
+	case in.Screens < 0 || in.Screens > maxQuotaScreens:
+		return "Choose from 1 to 20 screens."
+	case in.Screens > 0 && in.PackQty != 0:
+		return "Buy screens on their own, without storage."
+	case in.Screens > 0 && in.Months == 0:
+		return "Choose from 1 to 12 months."
 	case in.Months < 0 || in.Months > 12:
 		return "Choose from 1 to 12 months."
 	case in.PackQty < 0 || in.PackQty > 20 || (in.PackQty == 0 && in.Months == 0):
@@ -103,6 +112,16 @@ func (s *Server) quoteFailed(w http.ResponseWriter, err error) bool {
 	return true
 }
 
+// quote prices what the buy dialog asks for, at today's prices.
+func (s *Server) quote(r *http.Request, in paymentIn) (store.Quote, error) {
+	if in.Screens > 0 {
+		return s.store.QuoteQuota(r.Context(), clientID(r), in.Screens, in.Months)
+	}
+	q, err := s.store.QuotePurchase(r.Context(), clientID(r), in.PackID, in.PackQty, in.Months)
+	q.Total += in.TopUp
+	return q, err
+}
+
 // quotePayment prices a purchase at today's prices.
 func (s *Server) quotePayment(w http.ResponseWriter, r *http.Request) {
 	var in paymentIn
@@ -113,11 +132,10 @@ func (s *Server) quotePayment(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, msg)
 		return
 	}
-	q, err := s.store.QuotePurchase(r.Context(), clientID(r), in.PackID, in.PackQty, in.Months)
+	q, err := s.quote(r, in)
 	if s.quoteFailed(w, err) {
 		return
 	}
-	q.Total += in.TopUp
 	writeJSON(w, http.StatusOK, q)
 }
 
@@ -146,13 +164,16 @@ func (s *Server) createPayment(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusTooManyRequests, "Too many payment tries. Wait a few minutes and try again.")
 		return
 	}
-	q, err := s.store.QuotePurchase(r.Context(), clientID(r), in.PackID, in.PackQty, in.Months)
+	q, err := s.quote(r, in)
 	if s.quoteFailed(w, err) {
 		return
 	}
-	q.Total += in.TopUp
 	if q.Total <= 0 {
 		writeError(w, http.StatusUnprocessableEntity, "Prices are not set yet. Ask your provider.")
+		return
+	}
+	if q.Total > store.MaxTopUp {
+		writeError(w, http.StatusUnprocessableEntity, "One QR payment can be at most Rp 10.000.000. Choose less, and buy the rest after it.")
 		return
 	}
 	orderID, err := newOrderID()
@@ -160,7 +181,7 @@ func (s *Server) createPayment(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	p := store.Payment{ClientID: id, OrderID: orderID, Amount: q.Total, PackID: in.PackID, PackQty: in.PackQty, Months: in.Months, Sandbox: sandbox}
+	p := store.Payment{ClientID: id, OrderID: orderID, Amount: q.Total, PackID: in.PackID, PackQty: in.PackQty, Months: in.Months, Screens: in.Screens, Sandbox: sandbox}
 	reused, err := s.store.OpenPayment(r.Context(), &p, maxWaitingOrders)
 	switch {
 	case errors.Is(err, store.ErrTooManyOpen):

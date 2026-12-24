@@ -1,6 +1,9 @@
+import { useState } from 'react'
 import { Monitor, Plus, Wallet } from 'lucide-react'
 import { getRole } from '../auth'
+import { api, errorText } from '../api'
 import Breadcrumbs from '../components/Breadcrumbs'
+import ConfirmDialog from '../components/ConfirmDialog'
 import { LoadMessage } from '../components/LoadMessage'
 import { Panel } from '../components/Panel'
 import { announceBillingChanged, useBillingChanged } from '../data/billingChanged'
@@ -16,7 +19,8 @@ import '../styles/billing.css'
 type Billing = {
   billed: boolean
   balance: number
-  screens: number
+  screens: number // with the unused places
+  unused: number // places bought that no screen uses yet
   free_screens: number // free screens in use
   default_free_screens: number
   client_free_screens: number
@@ -32,8 +36,9 @@ type Billing = {
 const rp = (n: number) => money(n, 'IDR')
 
 // Billing: how many screens you may use and what more of them cost, and the wallet that pays for them every month.
-// The oldest screens are free. "Add a screen" makes the screen first and then opens the payment for it.
-// The payment and top-up dialogs are drawn by the top bar (QuotaBar): ?dialog=buy-screens and ?dialog=top-up.
+// The oldest screens are free. More places are bought first (screen quota) and used by the next screens. "Add a screen" without a
+// free or bought place makes the screen and then opens the payment for it.
+// The payment and top-up dialogs are drawn by the top bar (QuotaBar): ?dialog=buy-quota, buy-screens and top-up.
 export default function BillingPage() {
   const billing = useLoad<Billing>('/admin/billing')
   useBillingChanged(billing.reload)
@@ -54,16 +59,17 @@ export default function BillingPage() {
       {b && !b.billed && <p className="ui3-muted">{t('Billing is off for your account, so your screens stay on. Ask your provider if you have questions.')}</p>}
       {b && (
         <div className="grid items-start gap-5 xl:grid-cols-2">
-          <ScreensCard b={b} canAdd={role !== 'viewer'} owner={owner} onAdd={() => open('new-screen')} onPay={() => open('buy-screens')} />
+          <ScreensCard b={b} canAdd={role !== 'viewer'} owner={owner} onAdd={() => open('new-screen')} onPay={() => open('buy-screens')} onQuota={() => open('buy-quota')} onDrop={() => open('drop-quota')} />
           {b.billed && <WalletCard b={b} owner={owner} onTopUp={() => open('top-up')} />}
         </div>
       )}
+      {b && b.unused > 0 && dialog === 'drop-quota' && <DropQuota n={b.unused} onClose={close} />}
       {b && dialog === 'new-screen' && (
         <ScreenDialog
           onSaved={() => {
             announceBillingChanged()
             // above the free ones: pay for it right away
-            if (owner && b.billed && b.screens >= b.default_free_screens + b.client_free_screens) open('buy-screens')
+            if (owner && b.billed && b.unused === 0 && b.screens >= b.default_free_screens + b.client_free_screens) open('buy-screens')
             else close()
           }}
           onClose={close}
@@ -73,7 +79,38 @@ export default function BillingPage() {
   )
 }
 
-function ScreensCard({ b, canAdd, owner, onAdd, onPay }: { b: Billing; canAdd: boolean; owner: boolean; onAdd: () => void; onPay: () => void }) {
+// Gives up the places no screen uses, so the wallet stops paying for them.
+function DropQuota({ n, onClose }: { n: number; onClose: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  async function drop() {
+    setBusy(true)
+    setError(undefined)
+    try {
+      await api('DELETE', '/admin/billing/unused-screens')
+      announceBillingChanged()
+      onClose()
+    } catch (err) {
+      setError(errorText(err))
+      setBusy(false)
+    }
+  }
+  return (
+    <ConfirmDialog
+      open
+      title={t('Remove unused quota?')}
+      message={t('{n} unused places are removed now, and the wallet does not pay for them again. The rest of their paid month is not paid back.', { n })}
+      confirmLabel={t('Remove')}
+      danger
+      busy={busy}
+      error={error}
+      onConfirm={drop}
+      onCancel={onClose}
+    />
+  )
+}
+
+function ScreensCard({ b, canAdd, owner, onAdd, onPay, onQuota, onDrop }: { b: Billing; canAdd: boolean; owner: boolean; onAdd: () => void; onPay: () => void; onQuota: () => void; onDrop: () => void }) {
   const free = b.default_free_screens + b.client_free_screens
   const price = priceFor(b.price_tiers, b.billable_screens)
   return (
@@ -84,6 +121,16 @@ function ScreensCard({ b, canAdd, owner, onAdd, onPay }: { b: Billing; canAdd: b
         <Tile label={t('Not paid')} value={b.off} hint={b.off > 0 ? t('Off until you pay') : t('None')} alert={b.off > 0} />
       </div>
 
+      {b.unused > 0 && (
+        <p className="bill-note">
+          {t('{n} places in your quota are not used yet. The next screens you add use them.', { n: b.unused })}{' '}
+          {owner && (
+            <button type="button" className="ui3-link" onClick={onDrop}>
+              {t('Remove unused quota')}
+            </button>
+          )}
+        </p>
+      )}
       {b.billed && (
         <>
           <p className="bill-lead">
@@ -113,9 +160,9 @@ function ScreensCard({ b, canAdd, owner, onAdd, onPay }: { b: Billing; canAdd: b
             </table>
           )}
           <ol className="bill-steps">
-            <li>{t('Add a screen.')}</li>
-            <li>{t('Pay for 1 to 12 months, with a QR code or from your wallet.')}</li>
-            <li>{t('The screen turns on. After that the wallet pays it every month.')}</li>
+            <li>{t('Buy screen quota: pick how many screens and months.')}</li>
+            <li>{t('Pay with a QR code or from your wallet.')}</li>
+            <li>{t('Add your screens. They are on right away. After that the wallet pays them every month.')}</li>
           </ol>
         </>
       )}
@@ -123,6 +170,11 @@ function ScreensCard({ b, canAdd, owner, onAdd, onPay }: { b: Billing; canAdd: b
         {owner && b.billed && b.billable_screens > 0 && (
           <Button variant={b.off > 0 ? 'primary' : 'secondary'} disabled={!price} onClick={onPay}>
             {b.off > 0 ? t('Pay for {n} screens', { n: b.off }) : t('Add months')}
+          </Button>
+        )}
+        {owner && b.billed && (
+          <Button variant="secondary" onClick={onQuota}>
+            {t('Buy screen quota')}
           </Button>
         )}
         {canAdd && (

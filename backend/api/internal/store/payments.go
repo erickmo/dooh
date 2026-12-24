@@ -39,7 +39,8 @@ type Payment struct {
 	Amount      int64  // rupiah
 	PackID      int64  // storage pack, 0 when none
 	PackQty     int    // how many packs of it
-	Months      int    // months for the client's paid screens, 0 when none
+	Months      int    // months for the client's paid screens, or for the places in Screens; 0 when none
+	Screens     int    // places of screen quota to add, 0 when none
 	Sandbox     bool   // opened on Midtrans' test site: no real money
 	Status      string
 	QRString    string // the QRIS text the client turns into a QR code
@@ -112,8 +113,8 @@ func insertPayment(ctx context.Context, ex statementRunner, p *Payment) error {
 	if p.PackQty > 0 {
 		pack = sql.NullInt64{Int64: p.PackID, Valid: true}
 	}
-	res, err := ex.ExecContext(ctx, `INSERT INTO payments (client_id, order_id, amount, pack_id, pack_qty, months, sandbox) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		p.ClientID, p.OrderID, p.Amount, pack, p.PackQty, p.Months, p.Sandbox)
+	res, err := ex.ExecContext(ctx, `INSERT INTO payments (client_id, order_id, amount, pack_id, pack_qty, months, screens, sandbox) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		p.ClientID, p.OrderID, p.Amount, pack, p.PackQty, p.Months, p.Screens, p.Sandbox)
 	if err != nil {
 		return err
 	}
@@ -139,8 +140,8 @@ func (s *Store) OpenPayment(ctx context.Context, p *Payment, maxOpen int) (reuse
 		if _, _, err := lockClient(ctx, tx, p.ClientID); err != nil {
 			return err
 		}
-		got, err := scanPaymentRow(tx.QueryRowContext(ctx, paymentSelect+` WHERE client_id = ? AND status = 'pending' AND amount = ? AND COALESCE(pack_id, 0) = ? AND pack_qty = ? AND months = ? AND sandbox = ? ORDER BY id DESC LIMIT 1`,
-			p.ClientID, p.Amount, p.PackID, p.PackQty, p.Months, p.Sandbox))
+		got, err := scanPaymentRow(tx.QueryRowContext(ctx, paymentSelect+` WHERE client_id = ? AND status = 'pending' AND amount = ? AND COALESCE(pack_id, 0) = ? AND pack_qty = ? AND months = ? AND screens = ? AND sandbox = ? ORDER BY id DESC LIMIT 1`,
+			p.ClientID, p.Amount, p.PackID, p.PackQty, p.Months, p.Screens, p.Sandbox))
 		if err == nil {
 			*p = got
 			reused = true
@@ -327,7 +328,12 @@ func (s *Store) fulfil(ctx context.Context, orderID string) (Payment, error) {
 			spent += cost
 		}
 		if p.Months > 0 {
-			cost, err := buyMonthsTx(ctx, tx, p.ClientID, p.Months)
+			var cost int64
+			if p.Screens > 0 {
+				cost, err = buyQuotaTx(ctx, tx, p.ClientID, p.Screens, p.Months)
+			} else {
+				cost, err = buyMonthsTx(ctx, tx, p.ClientID, p.Months)
+			}
 			if err != nil {
 				if isRefusal(err) {
 					return refusal{"screen months", err}
@@ -390,7 +396,7 @@ func (s *Store) RetryPaidOrders(ctx context.Context) error {
 	return first
 }
 
-const paymentSelect = `SELECT id, client_id, order_id, amount, COALESCE(pack_id, 0), pack_qty, months, sandbox, status, COALESCE(qr_string, ''), provider_ref, note, created_at, checked_at FROM payments`
+const paymentSelect = `SELECT id, client_id, order_id, amount, COALESCE(pack_id, 0), pack_qty, months, screens, sandbox, status, COALESCE(qr_string, ''), provider_ref, note, created_at, checked_at FROM payments`
 
 // rowScanner is a *sql.Row or a *sql.Rows.
 type rowScanner interface {
@@ -400,7 +406,7 @@ type rowScanner interface {
 func scanPaymentRow(sc rowScanner) (Payment, error) {
 	var p Payment
 	var checked sql.NullTime
-	err := sc.Scan(&p.ID, &p.ClientID, &p.OrderID, &p.Amount, &p.PackID, &p.PackQty, &p.Months, &p.Sandbox, &p.Status, &p.QRString, &p.ProviderRef, &p.Note, &p.CreatedAt, &checked)
+	err := sc.Scan(&p.ID, &p.ClientID, &p.OrderID, &p.Amount, &p.PackID, &p.PackQty, &p.Months, &p.Screens, &p.Sandbox, &p.Status, &p.QRString, &p.ProviderRef, &p.Note, &p.CreatedAt, &checked)
 	if checked.Valid {
 		p.CheckedAt = checked.Time
 	}

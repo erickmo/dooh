@@ -9,6 +9,7 @@ export type Billing = {
   screens: number;
   free_screens: number;
   billable_screens: number;
+  unused: number; // bought places that no screen uses yet
   off: number;
   price_per_month: number;
   next_end: string | null;

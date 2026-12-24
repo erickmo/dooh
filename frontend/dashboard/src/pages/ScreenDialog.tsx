@@ -104,10 +104,10 @@ function ScreenForm({
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string>()
   const [busy, setBusy] = useState(false)
-  // A new screen above the free ones stays off until it is paid for: said here, before it is made.
-  const billing = useLoad<{ billed: boolean; screens: number; billable_screens: number; default_free_screens: number; client_free_screens: number; price_tiers: PriceTier[] }>(screen ? null : '/admin/billing')
+  // A new screen with no free or bought place stays off until it is paid for: said here, before it is made.
+  const billing = useLoad<{ billed: boolean; screens: number; unused: number; billable_screens: number; default_free_screens: number; client_free_screens: number; price_tiers: PriceTier[] }>(screen ? null : '/admin/billing')
   const b = billing.data
-  const needsPay = !!b?.billed && b.screens >= b.default_free_screens + b.client_free_screens
+  const needsPay = !!b?.billed && b.unused === 0 && b.screens >= b.default_free_screens + b.client_free_screens
   const selectedGroup = groups.find((g) => String(g.id) === draft.group_id)
 
   // Typing clears the old error, so the message does not stay after the fix.

@@ -26,8 +26,9 @@ type PriceTier struct {
 // Billing is a client's wallet and paid months, as the client sees them.
 type Billing struct {
 	Billed          bool       `json:"billed"`
-	Balance         int64      `json:"balance"` // rupiah
-	Screens         int        `json:"screens"`
+	Balance         int64      `json:"balance"`          // rupiah
+	Screens         int        `json:"screens"`          // with the unused places of the quota
+	Unused          int        `json:"unused"`           // places of the quota that no screen uses yet (see screen_quota.go)
 	FreeScreens     int        `json:"free_screens"`     // the oldest screens, up to the free number: on, never charged
 	BillableScreens int        `json:"billable_screens"` // screens above the free ones: each one is paid by the month
 	Off             int        `json:"off"`              // billable screens with no paid month left (only counts when billed)
@@ -156,8 +157,8 @@ func (s *Store) BillingFor(ctx context.Context, clientID int64) (Billing, error)
 	var b Billing
 	var next sql.NullTime
 	err := s.db.QueryRowContext(ctx, `SELECT c.billed, c.balance,
-		(SELECT COUNT(*) FROM screens s WHERE s.client_id = c.id)
-		FROM clients c WHERE c.id = ?`, clientID).Scan(&b.Billed, &b.Balance, &b.Screens)
+		(SELECT COUNT(*) FROM screens s WHERE s.client_id = c.id), (SELECT COUNT(*) FROM screens s WHERE s.client_id = c.id AND s.group_id IS NULL)
+		FROM clients c WHERE c.id = ?`, clientID).Scan(&b.Billed, &b.Balance, &b.Screens, &b.Unused)
 	if err != nil {
 		return b, err
 	}
@@ -263,8 +264,20 @@ const screenOffSQL = `(paid_until IS NULL OR paid_until <= NOW(3)) AND (grace_un
 // buyTargets picks the screens a purchase of months is for: the ones that are off, when there are any, so a client who
 // adds one screen pays for that one only. When every screen is on, the months are added to all of them.
 func buyTargets(ctx context.Context, tx *sql.Tx, billable []int64) ([]int64, error) {
+	off, err := offScreens(ctx, tx, billable)
+	if err != nil || len(off) == 0 {
+		return billable, err
+	}
+	return off, nil
+}
+
+// offScreens picks the billable screens that are off, the ones in use before the unused places of the quota.
+func offScreens(ctx context.Context, q queryer, billable []int64) ([]int64, error) {
+	if len(billable) == 0 {
+		return nil, nil
+	}
 	marks, args := idList(billable)
-	rows, err := tx.QueryContext(ctx, `SELECT id FROM screens WHERE id IN (`+marks+`) AND `+screenOffSQL+` ORDER BY id`, args...)
+	rows, err := q.QueryContext(ctx, `SELECT id FROM screens WHERE id IN (`+marks+`) AND `+screenOffSQL+` ORDER BY group_id IS NULL, id`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -277,10 +290,7 @@ func buyTargets(ctx context.Context, tx *sql.Tx, billable []int64) ([]int64, err
 		}
 		off = append(off, id)
 	}
-	if err := rows.Err(); err != nil || len(off) == 0 {
-		return billable, err
-	}
-	return off, nil
+	return off, rows.Err()
 }
 
 // Buy gives `months` more months, paid from the wallet, to the billable screens (the ones above the free ones) that
@@ -338,14 +348,19 @@ func buyMonthsTx(ctx context.Context, tx *sql.Tx, clientID int64, months int) (i
 	if err := move(ctx, tx, clientID, -cost, "purchase", fmt.Sprintf("%d screens for %d months", len(targets), months)); err != nil {
 		return 0, err
 	}
+	return cost, payScreens(ctx, tx, clientID, targets, price, months)
+}
+
+// payScreens gives screens `months` more months at price each. The caller has taken the money and holds the client lock.
+func payScreens(ctx context.Context, tx *sql.Tx, clientID int64, targets []int64, price int64, months int) error {
 	// a month is added to the later of now and the screen's current paid-until date. paid_amount is the new money plus the
 	// unused part of the old, counted from now, so a refund gives back what was really paid. It is set first, because
 	// MariaDB sets columns left to right and the unused part needs the old dates.
 	marks, ids := idList(targets)
 	args := append([]any{price * int64(months), price, months}, ids...)
 	args = append(args, clientID)
-	_, err = tx.ExecContext(ctx, `UPDATE screens SET paid_amount = ? + `+unusedPaidSQL+`, paid_from = NOW(3), paid_until = DATE_ADD(IF(paid_until IS NULL OR paid_until <= NOW(3), NOW(3), paid_until), INTERVAL ? MONTH) WHERE id IN (`+marks+`) AND client_id = ?`, args...)
-	return cost, err
+	_, err := tx.ExecContext(ctx, `UPDATE screens SET paid_amount = ? + `+unusedPaidSQL+`, paid_from = NOW(3), paid_until = DATE_ADD(IF(paid_until IS NULL OR paid_until <= NOW(3), NOW(3), paid_until), INTERVAL ? MONTH) WHERE id IN (`+marks+`) AND client_id = ?`, args...)
+	return err
 }
 
 // RenewDue charges one month to the billable screens of each billed client whose paid month has run out, when the

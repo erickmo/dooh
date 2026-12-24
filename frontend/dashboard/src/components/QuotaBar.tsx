@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { useLocation, useNavigate } from 'react-router'
+import { useLocation } from 'react-router'
 import { HardDrive, Monitor, Plus, Wallet } from 'lucide-react'
 import { getRole } from '../auth'
 import { useLoad } from '../data/useLoad'
@@ -12,7 +12,10 @@ import { BuyDialog, type BuyBilling } from './BuyDialog'
 
 // What the top bar needs from GET /admin/billing.
 type QuotaBilling = BuyBilling & {
-  screens: number
+  screens: number // the whole quota that has a place: screens made, and places bought and not used yet
+  unused: number
+  default_free_screens: number
+  client_free_screens: number
   billed: boolean
   storage_used_bytes: number
   storage_limit_bytes: number
@@ -25,9 +28,9 @@ function megabytes(bytes: number): string {
   return (bytes / MB).toFixed(2).replace(/\.?0+$/, '')
 }
 
-// QuotaBar: storage, screens and the wallet in the top bar. The + next to storage buys storage; the + next to screens opens
-// "Add a screen" on the Billing page, which goes on to the payment when the free screens are used up; the + next to the wallet tops it up. Each dialog has its own address
-// (?dialog=buy-storage, ?dialog=buy-screens, ?dialog=top-up),
+// QuotaBar: storage, screens and the wallet in the top bar. The + next to storage buys storage; the + next to screens buys
+// screen quota: places for more screens; the + next to the wallet tops it up. Each dialog has its own address
+// (?dialog=buy-storage, ?dialog=buy-quota, ?dialog=top-up; ?dialog=buy-screens adds months, opened from the Billing page),
 // so browser Back closes it and any page can open it with a link. Only the owner of the account can pay.
 // The purchase dialog is drawn on the page body (a portal), not inside the top bar. The bar's background filter would hold its overlay to the bar.
 // The numbers reload when the page changes.
@@ -35,11 +38,10 @@ export default function QuotaBar() {
   const billing = useLoad<QuotaBilling>('/admin/billing')
   const { reload } = billing
   useBillingChanged(reload)
-  const navigate = useNavigate()
   const { pathname } = useLocation()
   const seen = useRef(pathname)
   const { dialog, open: openDialog, close } = useDialogUrl()
-  const buying = dialog === 'buy-storage' ? 'storage' : dialog === 'top-up' ? 'topup' : dialog === 'buy-screens' ? 'screens' : undefined
+  const buying = dialog === 'buy-storage' ? 'storage' : dialog === 'top-up' ? 'topup' : dialog === 'buy-screens' ? 'screens' : dialog === 'buy-quota' ? 'quota' : undefined
   const owner = getRole() === 'owner'
   const b = billing.data
 
@@ -61,9 +63,9 @@ export default function QuotaBar() {
       <QuotaChip
         icon={<Monitor size={16} aria-hidden="true" />}
         label={t('Screens')}
-        value={b ? String(b.screens) : '—'}
-        addLabel={t('Add a screen')}
-        onAdd={owner ? () => navigate('/billing?dialog=new-screen') : undefined}
+        value={!b ? '—' : b.billed ? t('{used} of {total}', { used: b.screens - b.unused, total: Math.max(b.screens, b.default_free_screens + b.client_free_screens) }) : String(b.screens)}
+        addLabel={t('Buy screen quota')}
+        onAdd={owner && b?.billed ? () => openDialog('buy-quota') : undefined}
       />
       {b?.billed && (
         <span className="hidden 2xl:contents">

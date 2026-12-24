@@ -273,6 +273,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/admin/team/{id}/password", s.clientOwner(s.resetMemberPassword))
 	mux.HandleFunc("GET /api/admin/billing", s.client(s.clientBilling))
 	mux.HandleFunc("POST /api/admin/billing/buy", s.clientOwner(s.buyMonths))
+	mux.HandleFunc("DELETE /api/admin/billing/unused-screens", s.clientOwner(s.dropUnusedQuota))
 	mux.HandleFunc("POST /api/admin/payments/quote", s.clientOwner(s.quotePayment))
 	mux.HandleFunc("POST /api/admin/payments", s.clientOwner(s.createPayment))
 	// owner only: this check can settle the payment (see getPayment), and the reply carries the QR to pay

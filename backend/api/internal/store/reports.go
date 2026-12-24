@@ -32,7 +32,7 @@ type ClientReport struct {
 
 	Billed       bool       `json:"billed"`
 	Balance      int64      `json:"balance"`
-	Screens      int        `json:"screens"`
+	Screens      int        `json:"screens"`      // without the unused places of its quota
 	FreeLimit    int        `json:"free_limit"`   // free screens this client may have
 	FreeScreens  int        `json:"free_screens"` // free screens it uses
 	Billable     int        `json:"billable_screens"`
@@ -105,9 +105,10 @@ func (s *Store) ClientReports(ctx context.Context) ([]*ClientReport, time.Time, 
 	type paidScreen struct {
 		until, seen *time.Time
 		created     time.Time
+		unused      bool
 	}
 	billable := map[int64][]paidScreen{}
-	sr, err := s.db.QueryContext(ctx, `SELECT client_id, paid_until, grace_until, last_seen_at, created_at FROM screens ORDER BY client_id, id`)
+	sr, err := s.db.QueryContext(ctx, `SELECT client_id, paid_until, grace_until, last_seen_at, created_at, group_id IS NULL FROM screens ORDER BY client_id, id`)
 	if err != nil {
 		return nil, now, err
 	}
@@ -116,14 +117,17 @@ func (s *Store) ClientReports(ctx context.Context) ([]*ClientReport, time.Time, 
 		var id int64
 		var paid, grace, seen sql.NullTime
 		var created time.Time
-		if err := sr.Scan(&id, &paid, &grace, &seen, &created); err != nil {
+		var unused bool // a paid place that no screen uses yet
+		if err := sr.Scan(&id, &paid, &grace, &seen, &created, &unused); err != nil {
 			return nil, now, err
 		}
 		c := byID[id]
 		if c == nil {
 			continue
 		}
-		c.Screens++
+		if !unused {
+			c.Screens++
+		}
 		if seen.Valid {
 			if now.Sub(seen.Time) <= day {
 				c.Seen24h++
@@ -133,7 +137,7 @@ func (s *Store) ClientReports(ctx context.Context) ([]*ClientReport, time.Time, 
 			}
 			c.LastSeenAt = later(c.LastSeenAt, seen.Time)
 		}
-		if c.Screens <= c.FreeLimit {
+		if c.FreeScreens < c.FreeLimit {
 			c.FreeScreens++
 			continue
 		}
@@ -144,7 +148,7 @@ func (s *Store) ClientReports(ctx context.Context) ([]*ClientReport, time.Time, 
 		switch {
 		case paid.Valid && paid.Time.After(now):
 			c.Paid++
-			billable[id] = append(billable[id], paidScreen{until: &paid.Time, seen: timePtr(seen), created: created})
+			billable[id] = append(billable[id], paidScreen{until: &paid.Time, seen: timePtr(seen), created: created, unused: unused})
 			if c.NextEnd == nil || paid.Time.Before(*c.NextEnd) {
 				c.NextEnd = &paid.Time
 			}
@@ -169,7 +173,7 @@ func (s *Store) ClientReports(ctx context.Context) ([]*ClientReport, time.Time, 
 			if p.until.Sub(now) <= 7*day {
 				c.due7 += price
 			}
-			if last := p.seen; (last == nil && now.Sub(p.created) > 3*day) || (last != nil && now.Sub(*last) > 3*day) {
+			if last := p.seen; !p.unused && ((last == nil && now.Sub(p.created) > 3*day) || (last != nil && now.Sub(*last) > 3*day)) {
 				c.quietPaid++
 			}
 		}
@@ -603,7 +607,7 @@ func callFor(c *ClientReport, reason string, now time.Time, stuck string) string
 	if !c.Active {
 		return ""
 	}
-	extra := c.Screens - c.FreeLimit
+	extra := c.FreeScreens + c.Billable - c.FreeLimit
 	switch reason {
 	case CallGoingDark:
 		if c.due7 > c.Balance {

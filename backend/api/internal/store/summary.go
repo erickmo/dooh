@@ -46,7 +46,7 @@ func (s *Store) PromoSummary(ctx context.Context, clientID int64, now time.Time)
 
 // ScreenCounts returns how many screens each group of a client has, keyed by group id. A group with no screens is not in the map.
 func (s *Store) ScreenCounts(ctx context.Context, clientID int64) (map[int64]int, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT group_id, COUNT(*) FROM screens WHERE client_id = ? GROUP BY group_id`, clientID)
+	rows, err := s.db.QueryContext(ctx, `SELECT group_id, COUNT(*) FROM screens WHERE client_id = ? AND group_id IS NOT NULL GROUP BY group_id`, clientID)
 	if err != nil {
 		return nil, err
 	}
