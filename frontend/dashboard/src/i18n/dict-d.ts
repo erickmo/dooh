@@ -423,6 +423,17 @@ const dict: Record<string, string> = {
   'Type the label of the banner.': 'Isi label banner.',
   'This place is also used by: {names}. When they show at the same time, the newest one is on top.': 'Tempat ini juga dipakai oleh: {names}. Jika tampil bersamaan, yang terbaru ada di atas.',
   'Want something else in the free part of the screen? Each banner has its own content and schedule.': 'Ingin isi lain di bagian layar yang kosong? Setiap banner punya isi dan jadwal sendiri.',
+  'Other device': 'Perangkat lain',
+  'QR scans': 'Pindaian QR',
+  'The last 30 days. A person who scans twice counts twice.': '30 hari terakhir. Orang yang memindai dua kali dihitung dua kali.',
+  'Could not load the QR scans.': 'Tidak bisa memuat pindaian QR.',
+  'No scans yet. They show here after someone scans the QR code on a screen.': 'Belum ada pindaian. Angkanya muncul di sini setelah seseorang memindai kode QR di layar.',
+  'scans in 30 days, {n} today': 'pindaian dalam 30 hari, {n} hari ini',
+  'Scans by day': 'Pindaian per hari',
+  'Scans by hour of the day': 'Pindaian per jam',
+  'Scans by screen': 'Pindaian per layar',
+  'Scans by phone': 'Pindaian per jenis HP',
+  'Deleted screen': 'Layar yang dihapus',
   'Save, then fill: {place}': 'Simpan, lalu isi: {place}',
 }
 

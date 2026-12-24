@@ -132,6 +132,7 @@ type Screen struct {
 	Event           string
 	YouTubeSound    bool
 	Key             string
+	QRCode          string // the short code in its QR link, "" until it first shows one
 	ContentCount    int
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
@@ -558,6 +559,20 @@ var schema = []string{
 		KEY ix_tv_code_screen (screen_id),
 		KEY ix_tv_code_expires (expires_at),
 		CONSTRAINT fk_tv_code_screen FOREIGN KEY (screen_id) REFERENCES screens (id) ON DELETE CASCADE
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	// the short code in the QR link of a screen (see qr_scans.go); NULL until the screen first shows a QR code
+	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS qr_code CHAR(8) NULL`,
+	`ALTER TABLE screens ADD UNIQUE INDEX IF NOT EXISTS uq_screen_qr_code (qr_code)`,
+	// QR scans, counted per hour (UTC). No visitor details are kept: only the screen, its group and the kind of phone.
+	// screen_id has no foreign key, so the group keeps its totals when a screen is deleted.
+	`CREATE TABLE IF NOT EXISTS qr_scans (
+		group_id BIGINT NOT NULL,
+		hour DATETIME NOT NULL,
+		screen_id BIGINT NOT NULL,
+		phone VARCHAR(10) NOT NULL,
+		scans INT UNSIGNED NOT NULL,
+		PRIMARY KEY (group_id, hour, screen_id, phone),
+		CONSTRAINT fk_qr_scans_group FOREIGN KEY (group_id) REFERENCES screen_groups (id) ON DELETE CASCADE
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 }
 
@@ -1201,7 +1216,7 @@ IF(s.use_group_settings, g.template, s.template), IF(s.use_group_settings, g.sli
 IF(s.use_group_settings, g.refresh_seconds, s.refresh_seconds), IF(s.use_group_settings, g.items_per_page, s.items_per_page),
 s.screen_key, (SELECT COUNT(*) FROM contents k WHERE k.group_id = s.group_id), s.created_at, s.updated_at, s.shown_section_id,
 g.news, g.color, g.background_color, g.footer_text_color, g.logo_side, g.logo_key, g.split_left, g.split_right, g.split_third, g.qr_enabled, g.qr_url, g.event, g.youtube_sound,
-(cl.billed = 0 OR ` + freeCond("s") + ` OR COALESCE(s.paid_until > NOW(3), FALSE) OR COALESCE(s.grace_until > NOW(3), FALSE)), s.last_seen_at
+(cl.billed = 0 OR ` + freeCond("s") + ` OR COALESCE(s.paid_until > NOW(3), FALSE) OR COALESCE(s.grace_until > NOW(3), FALSE)), s.last_seen_at, COALESCE(s.qr_code, '')
 FROM screens s JOIN screen_groups g ON g.id = s.group_id JOIN clients cl ON cl.id = s.client_id`
 
 func scanScreen(row scanner) (Screen, error) {
@@ -1209,7 +1224,7 @@ func scanScreen(row scanner) (Screen, error) {
 	err := row.Scan(&st.ID, &st.ClientID, &st.ClientActive, &st.ClientTimeZone, &st.Name, &st.Width, &st.Height, &st.GroupID, &st.GroupName, &st.UseGroupSettings,
 		&st.OwnTemplate, &st.OwnSlideSeconds, &st.OwnRefreshSeconds, &st.OwnItemsPerPage,
 		&st.Template, &st.SlideSeconds, &st.RefreshSeconds, &st.ItemsPerPage, &st.Key, &st.ContentCount, &st.CreatedAt, &st.UpdatedAt, &st.ShownSectionID,
-		&st.News, &st.Color, &st.BackgroundColor, &st.FooterTextColor, &st.LogoSide, &st.LogoKey, &st.SplitLeft, &st.SplitRight, &st.SplitThird, &st.QREnabled, &st.QRURL, &st.Event, &st.YouTubeSound, &st.Paid, &st.LastSeenAt)
+		&st.News, &st.Color, &st.BackgroundColor, &st.FooterTextColor, &st.LogoSide, &st.LogoKey, &st.SplitLeft, &st.SplitRight, &st.SplitThird, &st.QREnabled, &st.QRURL, &st.Event, &st.YouTubeSound, &st.Paid, &st.LastSeenAt, &st.QRCode)
 	return st, err
 }
 

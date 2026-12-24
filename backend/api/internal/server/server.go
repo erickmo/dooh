@@ -250,6 +250,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("DELETE /api/admin/screens/{id}", s.clientEditor(s.deleteScreen))
 	mux.HandleFunc("POST /api/admin/screens/{id}/new-key", s.clientEditor(s.newScreenKey))
 	mux.HandleFunc("POST /api/admin/screens/{id}/tv-code", s.clientEditor(s.newTVCode))
+	mux.HandleFunc("GET /api/admin/groups/{id}/qr-scans", s.client(s.groupScans))
 	mux.HandleFunc("GET /api/admin/groups/{id}/sections", s.client(s.listSections))
 	mux.HandleFunc("POST /api/admin/groups/{id}/sections", s.clientEditor(s.createSection))
 	mux.HandleFunc("PUT /api/admin/sections/{id}", s.clientEditor(s.updateSection))
@@ -334,6 +335,8 @@ func (s *Server) Routes() http.Handler {
 
 	// a TV types a short code here instead of the long screen link (see tv_code.go)
 	mux.HandleFunc("GET /tv", s.tvCodePage)
+	// the QR code on a screen opens this short link (see qr_scans.go)
+	mux.HandleFunc("GET /q/{code}", s.openQR)
 	mux.HandleFunc("POST /api/tv-code", s.useTVCode)
 
 	mux.Handle("GET /player/", http.StripPrefix("/player/", http.FileServerFS(web.PlayerFS())))
@@ -1986,7 +1989,7 @@ func (s *Server) screenConfig(w http.ResponseWriter, r *http.Request) {
 	// the QR code is a picture the screen shows as it is; "" when the group has none
 	qr := ""
 	if st.QREnabled {
-		qr = qrImage(st.QRURL)
+		qr = qrImage(s.qrLink(r, st))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"name": st.Name, "template": st.Template, "width": st.Width, "height": st.Height,

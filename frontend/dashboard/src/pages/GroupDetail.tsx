@@ -6,6 +6,7 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import GroupPreviewDialog from '../components/GroupPreviewDialog'
 import GrpPaged from '../components/GrpPaged'
 import GrpSlideCard from '../components/GrpSlideCard'
+import QrScans from '../components/QrScans'
 import ScheduleTimeline, { useZoneNow } from '../components/ScheduleTimeline'
 import ScreenGroupInfo from '../components/ScreenGroupInfo'
 import { LoadMessage } from '../components/LoadMessage'
@@ -370,6 +371,8 @@ export default function GroupDetail() {
               </GrpPaged>
             </Panel>
           )}
+
+          <QrScans groupId={id ?? ''} on={g.qr_enabled} />
 
           {screens.data === undefined ? (
             <Card>
