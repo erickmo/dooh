@@ -316,7 +316,7 @@
 }
 
 .grp-slide[draggable='true'] {
-  cursor: grab;
+  cursor: pointer;
 }
 
 .grp-slide.is-dragging {

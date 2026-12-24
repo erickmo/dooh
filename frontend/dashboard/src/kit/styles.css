@@ -65,6 +65,10 @@
   p { @apply m-0; }
   :focus-visible { outline: 2px solid var(--ui3-primary); outline-offset: 1px; border-radius: 4px; }
   ::selection { background: color-mix(in srgb, var(--ui3-primary) 18%, transparent); }
+  /* A hand over everything that can be clicked. A part that is dragged, or is turned off, sets its own cursor. */
+  button, select, summary, label[for], label:has(input), [role='button'], [role='tab'], [role='menuitem'], [role='option'], [role='radio'], [role='switch'],
+  input:is([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='submit'], [type='button'], [type='date'], [type='time'], [type='datetime-local']) { cursor: pointer; }
+  :is(button, select, input):disabled, [aria-disabled='true'] { cursor: not-allowed; }
   /* Thin grey scrollbars everywhere */
   * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
   ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -395,7 +399,7 @@
   .ui3-form-bar__actions { @apply ml-auto flex gap-2; }
 
   /* Searchable select (react-select, prefix ui3-select). Looks like .ui3-input. */
-  .ui3-select__control { min-height: var(--ui3-control-h) !important; border-radius: 6px !important; border-color: #e3e8ef !important; box-shadow: 0 1px 2px rgb(15 23 42 / 0.04) !important; font-size: var(--text-sm) !important; transition: border-color 0.15s, box-shadow 0.15s !important; }
+  .ui3-select__control { cursor: pointer !important; min-height: var(--ui3-control-h) !important; border-radius: 6px !important; border-color: #e3e8ef !important; box-shadow: 0 1px 2px rgb(15 23 42 / 0.04) !important; font-size: var(--text-sm) !important; transition: border-color 0.15s, box-shadow 0.15s !important; }
   .ui3-select__value-container { padding: 0 10px !important; gap: 4px; }
   .ui3-select__input-container { padding: 0 !important; }
   .ui3-select__dropdown-indicator svg, .ui3-select__clear-indicator svg { width: 14px; height: 14px; }
