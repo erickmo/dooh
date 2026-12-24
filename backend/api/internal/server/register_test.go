@@ -488,8 +488,8 @@ func TestSignUpStatus(t *testing.T) {
 	if err := env.st.SetPriceTiers(context.Background(), nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, out = getAt(t, env.ts, "/api/register/status", ""); out["price_from"] != nil {
-		t.Fatalf("no prices saved: body %v; want price_from null", out)
+	if _, out = getAt(t, env.ts, "/api/register/status", ""); out["price_from"] != nil || out["price_first"] != nil {
+		t.Fatalf("no prices saved: body %v; want price_from and price_first null", out)
 	}
 	if err := env.st.SetPriceTiers(context.Background(), []store.PriceTier{{FromScreens: 1, PricePerMonth: 75000}, {FromScreens: 5, PricePerMonth: 50000}, {FromScreens: 10, PricePerMonth: 50000}}); err != nil {
 		t.Fatal(err)
@@ -497,6 +497,9 @@ func TestSignUpStatus(t *testing.T) {
 	_, out = getAt(t, env.ts, "/api/register/status", "")
 	if low, _ := out["price_from"].(map[string]any); low["price_per_month"] != float64(50000) || low["from_screens"] != float64(5) {
 		t.Fatalf("lowest price: body %v; want 50000 from 5 screens", out)
+	}
+	if first, _ := out["price_first"].(map[string]any); first["price_per_month"] != float64(75000) {
+		t.Fatalf("price of the first paid screen: body %v; want 75000", out)
 	}
 	// Clients do not sign up on the developer console address.
 	if _, out = getAt(t, env.ts, "/api/register/status", "console.test"); out["open"] != false {

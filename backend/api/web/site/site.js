@@ -114,6 +114,12 @@
     if (s.free_screens > 0) document.querySelectorAll('[data-free]').forEach((el) => { el.textContent = s.free_screens; });
     if (s.price_from) {
       $('mulai-harga').textContent = s.price_from.price_per_month.toLocaleString('id-ID');
+      // the first paid screen comes right after the free ones
+      if (s.price_first && s.price_first.price_per_month > s.price_from.price_per_month) {
+        $('kedua-harga').textContent = s.price_first.price_per_month.toLocaleString('id-ID');
+        $('kedua-nomor').textContent = s.free_screens + 1;
+        $('mulai-kedua').hidden = false;
+      }
       if (s.price_from.from_screens > 1) $('mulai-jumlah').textContent = ` untuk ${s.price_from.from_screens} layar berbayar atau lebih`;
       $('mulai').hidden = false;
     }

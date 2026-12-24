@@ -42,8 +42,8 @@ func (s *Server) signUpHost(w http.ResponseWriter, r *http.Request) bool {
 }
 
 // signUpStatus tells the sign-up page, before it shows the form, whether sign-up is open at this address and how
-// many free screens a new account gets. The website also reads it, for the lowest price of a paid screen: price_from
-// is null when no price is saved. It is public and changes nothing.
+// many free screens a new account gets. The website also reads it, for the lowest price of a paid screen (price_from)
+// and the price of the first one (price_first). Both are null when no price is saved. It is public and changes nothing.
 func (s *Server) signUpStatus(w http.ResponseWriter, r *http.Request) {
 	sender, _, err := s.signUpSetup(r.Context())
 	if err != nil {
@@ -60,14 +60,17 @@ func (s *Server) signUpStatus(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	var lowest *store.PriceTier
+	var lowest, first *store.PriceTier
 	for i, t := range tiers {
+		if t.FromScreens == 1 {
+			first = &tiers[i]
+		}
 		if lowest == nil || t.PricePerMonth < lowest.PricePerMonth {
 			lowest = &tiers[i]
 		}
 	}
 	onConsole := s.consoleHost != "" && strings.EqualFold(hostName(r.Host), s.consoleHost)
-	writeJSON(w, http.StatusOK, map[string]any{"open": sender != nil && !onConsole, "free_screens": free, "price_from": lowest})
+	writeJSON(w, http.StatusOK, map[string]any{"open": sender != nil && !onConsole, "free_screens": free, "price_from": lowest, "price_first": first})
 }
 
 // visitorAllowed counts one attempt from this visitor and refuses past the hourly cap.
