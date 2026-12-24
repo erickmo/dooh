@@ -36,6 +36,7 @@ func (s *Server) screenShown(w http.ResponseWriter, r *http.Request) {
 		Ago   int              `json:"ago"`
 		Shown map[int64][2]int `json:"shown"`
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10) // room for more than shownMaxItems
 	if !decode(w, r, &in) {
 		return
 	}

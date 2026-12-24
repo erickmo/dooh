@@ -654,11 +654,12 @@
         sending = batches[0];
         const shown = {};
         Object.keys(sending.shown).forEach((id) => { shown[id] = [sending.shown[id][0], Math.round(sending.shown[id][1])]; });
-        const r = await fetch(base + '/shown', {
+        const late = new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 30000)); // a request that hangs must not stop the next ones
+        const r = await Promise.race([late, fetch(base + '/shown', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ago: Math.round((performance.now() - sending.at) / 1000), shown }),
-        });
+        })]);
         if (r.status >= 500 || r.status === 429) break; // try again in a minute; any other refusal would be refused again
         const sent = sending;
         batches = batches.filter((b) => b !== sent);
