@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { useLocation } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { HardDrive, Monitor, Plus, Wallet } from 'lucide-react'
 import { getRole } from '../auth'
 import { useLoad } from '../data/useLoad'
@@ -25,8 +25,8 @@ function megabytes(bytes: number): string {
   return (bytes / MB).toFixed(2).replace(/\.?0+$/, '')
 }
 
-// QuotaBar: storage, screens and the wallet in the top bar. The + next to storage buys storage; the + next to screens pays for
-// screens, and shows when there is a screen to pay for; the + next to the wallet tops it up. Each dialog has its own address
+// QuotaBar: storage, screens and the wallet in the top bar. The + next to storage buys storage; the + next to screens opens
+// "Add a screen" on the Billing page, which goes on to the payment when the free screens are used up; the + next to the wallet tops it up. Each dialog has its own address
 // (?dialog=buy-storage, ?dialog=buy-screens, ?dialog=top-up),
 // so browser Back closes it and any page can open it with a link. Only the owner of the account can pay.
 // The purchase dialog is drawn on the page body (a portal), not inside the top bar. The bar's background filter would hold its overlay to the bar.
@@ -35,6 +35,7 @@ export default function QuotaBar() {
   const billing = useLoad<QuotaBilling>('/admin/billing')
   const { reload } = billing
   useBillingChanged(reload)
+  const navigate = useNavigate()
   const { pathname } = useLocation()
   const seen = useRef(pathname)
   const { dialog, open: openDialog, close } = useDialogUrl()
@@ -61,8 +62,8 @@ export default function QuotaBar() {
         icon={<Monitor size={16} aria-hidden="true" />}
         label={t('Screens')}
         value={b ? String(b.screens) : '—'}
-        addLabel={t('Pay for screens')}
-        onAdd={owner && b?.billed && b.billable_screens > 0 ? () => openDialog('buy-screens') : undefined}
+        addLabel={t('Add a screen')}
+        onAdd={owner ? () => navigate('/billing?dialog=new-screen') : undefined}
       />
       {b?.billed && (
         <span className="hidden 2xl:contents">
