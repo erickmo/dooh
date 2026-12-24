@@ -82,19 +82,14 @@ const dict: Record<string, string> = {
   'Start again': 'Mulai lagi',
   Done: 'Selesai',
   'QR code to pay': 'Kode QR untuk membayar',
-  'Scan this code with any app that supports QRIS. The storage is added when the payment comes through.':
-    'Pindai kode ini dengan aplikasi apa pun yang mendukung QRIS. Penyimpanan ditambahkan setelah pembayaran masuk.',
   'Waiting for payment…': 'Menunggu pembayaran…',
-  'Paid. Your storage is updated.': 'Sudah dibayar. Penyimpanan Anda sudah diperbarui.',
   'Paid. {note}': 'Sudah dibayar. {note}',
   'The payment did not go through. The code may have run out or been cancelled.':
     'Pembayaran tidak berhasil. Kodenya mungkin sudah kedaluwarsa atau dibatalkan.',
-  'Pick a pack and how many. Then pay with a QR code.': 'Pilih paket dan jumlahnya. Lalu bayar dengan kode QR.',
   Pack: 'Paket',
   '{size} MB, {price} a month': '{size} MB, {price} per bulan',
   'How many packs': 'Berapa paket',
   'No storage packs are for sale yet. Ask your provider.': 'Belum ada paket penyimpanan yang dijual. Tanyakan ke penyedia layanan Anda.',
-  'Pick a storage pack.': 'Pilih paket penyimpanan.',
   'Working out the price…': 'Menghitung harga…',
   // count() words
   group: 'grup',

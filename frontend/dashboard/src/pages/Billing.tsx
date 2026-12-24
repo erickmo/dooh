@@ -174,7 +174,7 @@ function ScreensCard({ b, canAdd, owner, onAdd, onPay, onQuota, onDrop }: { b: B
         )}
         {owner && b.billed && (
           <Button variant="secondary" onClick={onQuota}>
-            {t('Buy screen quota')}
+            {t('Buy more quota')}
           </Button>
         )}
         {canAdd && (

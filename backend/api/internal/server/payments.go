@@ -28,7 +28,7 @@ const (
 )
 
 // paymentIn is what the buy dialog sends: a storage pack with how many, or months for the paid screens, or both; or
-// screens alone, to add that many places to the screen quota for one month (the wallet renews them); or top_up alone, the rupiah to put in the wallet.
+// screens, with or without a storage pack, to add that many places to the screen quota for one month (the wallet renews them); or top_up alone, the rupiah to put in the wallet.
 type paymentIn struct {
 	PackID  int64 `json:"pack_id"`
 	PackQty int   `json:"pack_qty"`
@@ -77,13 +77,11 @@ func checkPurchase(in paymentIn) string {
 		return ""
 	case in.Screens < 0 || in.Screens > maxQuotaScreens:
 		return "Choose from 1 to 20 screens."
-	case in.Screens > 0 && (in.PackQty != 0 || in.Months != 0):
-		return "Buy screen quota on its own, without storage or months."
-	case in.Screens > 0:
-		return ""
+	case in.Screens > 0 && in.Months != 0:
+		return "Buy screen quota on its own, without extra months."
 	case in.Months < 0 || in.Months > 12:
 		return "Choose from 1 to 12 months."
-	case in.PackQty < 0 || in.PackQty > 20 || (in.PackQty == 0 && in.Months == 0):
+	case in.PackQty < 0 || in.PackQty > 20 || (in.PackQty == 0 && in.Months == 0 && in.Screens == 0):
 		return "Choose from 1 to 20 storage packs."
 	case in.PackQty > 0 && in.PackID == 0:
 		return "Choose a storage pack."
@@ -114,12 +112,20 @@ func (s *Server) quoteFailed(w http.ResponseWriter, err error) bool {
 
 // quote prices what the buy dialog asks for, at today's prices.
 func (s *Server) quote(r *http.Request, in paymentIn) (store.Quote, error) {
-	if in.Screens > 0 {
-		return s.store.QuoteQuota(r.Context(), clientID(r), in.Screens)
-	}
 	q, err := s.store.QuotePurchase(r.Context(), clientID(r), in.PackID, in.PackQty, in.Months)
+	if err != nil {
+		return q, err
+	}
+	if in.Screens > 0 {
+		quota, err := s.store.QuoteQuota(r.Context(), clientID(r), in.Screens)
+		if err != nil {
+			return q, err
+		}
+		q.Screens, q.ScreensCost = quota.Screens, quota.ScreensCost
+		q.Total += quota.Total
+	}
 	q.Total += in.TopUp
-	return q, err
+	return q, nil
 }
 
 // quotePayment prices a purchase at today's prices.

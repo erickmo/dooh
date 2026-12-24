@@ -196,43 +196,33 @@ func (s *Server) dropUnusedQuota(w http.ResponseWriter, r *http.Request) {
 	s.replyBilling(w, r, clientID(r))
 }
 
-// buyMonths pays from the wallet: months for the paid screens the client has, or that many more places (screens) for one month.
+// buyMonths pays from the wallet, for what the buy dialog sends: months for the paid screens the client has; or more places
+// for screens, storage packs, or both, for one month.
 func (s *Server) buyMonths(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Months  int `json:"months"`
-		Screens int `json:"screens"`
-	}
+	var in paymentIn
 	if !decode(w, r, &in) {
 		return
 	}
-	if in.Screens == 0 && (in.Months < 1 || in.Months > 12) {
-		writeError(w, http.StatusUnprocessableEntity, "Choose from 1 to 12 months.")
-		return
+	msg := checkPurchase(in)
+	if msg == "" && (in.TopUp != 0 || (in.Months > 0 && in.PackQty > 0)) {
+		msg = "This cannot be paid from the wallet."
 	}
-	if in.Screens < 0 || in.Screens > maxQuotaScreens {
-		writeError(w, http.StatusUnprocessableEntity, "Choose from 1 to 20 screens.")
+	if msg != "" {
+		writeError(w, http.StatusUnprocessableEntity, msg)
 		return
 	}
 	var err error
-	if in.Screens > 0 {
-		_, err = s.store.BuyQuota(r.Context(), clientID(r), in.Screens)
-	} else {
+	if in.Months > 0 {
 		_, err = s.store.Buy(r.Context(), clientID(r), in.Months)
+	} else {
+		_, err = s.store.BuyQuota(r.Context(), clientID(r), in.Screens, in.PackID, in.PackQty)
 	}
-	switch {
-	case errors.Is(err, store.ErrBillingOff):
-		writeError(w, http.StatusConflict, "Billing is off for this account. Ask your provider.")
-	case errors.Is(err, store.ErrNoScreens):
-		writeError(w, http.StatusUnprocessableEntity, "Add a screen before you buy months.")
-	case errors.Is(err, store.ErrNoPaidScreens):
-		writeError(w, http.StatusUnprocessableEntity, "All your screens are free, so there is nothing to buy.")
-	case errors.Is(err, store.ErrNoPricing):
-		writeError(w, http.StatusUnprocessableEntity, "Prices are not set yet. Ask your provider.")
-	case errors.Is(err, store.ErrNotEnoughCredit):
+	if errors.Is(err, store.ErrNotEnoughCredit) {
 		writeError(w, http.StatusPaymentRequired, "Not enough credit. Top up your wallet first.")
-	case err != nil:
-		s.fail(w, err)
-	default:
-		s.replyBilling(w, r, clientID(r))
+		return
 	}
+	if s.quoteFailed(w, err) {
+		return
+	}
+	s.replyBilling(w, r, clientID(r))
 }

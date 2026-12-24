@@ -56,16 +56,28 @@ func (s *Store) QuoteQuota(ctx context.Context, clientID int64, n int) (Quote, e
 	return Quote{Screens: n, ScreensCost: cost, Total: cost}, err
 }
 
-// BuyQuota pays for n places for one month from the wallet; the renewal pays every month after it. It returns the cost in
-// rupiah.
-func (s *Store) BuyQuota(ctx context.Context, clientID int64, n int) (int64, error) {
-	var cost int64
+// BuyQuota pays for n places and packQty storage packs for one month from the wallet: all of it, or none of it. Either
+// number may be 0. The renewal pays every month after it. It returns the cost in rupiah.
+func (s *Store) BuyQuota(ctx context.Context, clientID int64, n int, packID int64, packQty int) (int64, error) {
+	var total int64
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
-		var err error
-		cost, err = buyQuotaTx(ctx, tx, clientID, n)
-		return err
+		if n > 0 {
+			cost, err := buyQuotaTx(ctx, tx, clientID, n)
+			if err != nil {
+				return err
+			}
+			total += cost
+		}
+		if packQty > 0 {
+			cost, err := s.buyStoragePackTx(ctx, tx, clientID, packID, packQty)
+			if err != nil {
+				return err
+			}
+			total += cost
+		}
+		return nil
 	})
-	return cost, err
+	return total, err
 }
 
 // buyQuotaTx is BuyQuota inside a transaction that the caller runs.

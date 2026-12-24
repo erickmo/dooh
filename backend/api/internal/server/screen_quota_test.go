@@ -15,7 +15,7 @@ func TestClientBuysScreenQuota(t *testing.T) {
 		t.Fatalf("quote: status %d, %v; want 100000", code, out)
 	}
 	for name, bad := range map[string]map[string]int{
-		"with months": {"screens": 1, "months": 2}, "too many": {"screens": 21}, "below zero": {"screens": -1}, "with storage": {"screens": 1, "pack_id": 1, "pack_qty": 1},
+		"with months": {"screens": 1, "months": 2}, "too many": {"screens": 21}, "below zero": {"screens": -1}, "unknown pack": {"screens": 1, "pack_id": 999999, "pack_qty": 1},
 	} {
 		if code, _ := call(t, env.ts, "POST", "/api/admin/payments/quote", client, bad); code != 422 {
 			t.Errorf("quote %s: status %d, want 422", name, code)

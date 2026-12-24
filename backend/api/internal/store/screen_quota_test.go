@@ -37,7 +37,7 @@ func TestScreenQuotaIsBoughtFirstAndUsedLater(t *testing.T) {
 			t.Fatalf("%s: %d screens, %d unused, %d off, balance %d, %v; want %d, %d, %d, %d", when, b.Screens, b.Unused, b.Off, b.Balance, err, screens, unused, off, balance)
 		}
 	}
-	if _, err := s.BuyQuota(ctx, id, 2); !errors.Is(err, ErrNotEnoughCredit) {
+	if _, err := s.BuyQuota(ctx, id, 2, 0, 0); !errors.Is(err, ErrNotEnoughCredit) {
 		t.Fatalf("empty wallet: %v, want ErrNotEnoughCredit", err)
 	}
 	check("after a refused purchase", 1, 0, 0, 0)
@@ -76,13 +76,13 @@ func TestScreenQuotaIsBoughtFirstAndUsedLater(t *testing.T) {
 	if err := s.AddCredit(ctx, id, 200000, "", false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.BuyQuota(ctx, id, 1); err != nil {
+	if _, err := s.BuyQuota(ctx, id, 1, 0, 0); err != nil {
 		t.Fatal(err)
 	}
 	check("the screen that was off is paid", 4, 0, 0, 150000)
 
 	// an unused place is renewed like a screen; dropped, it is gone and nothing else changes
-	if _, err := s.BuyQuota(ctx, id, 1); err != nil {
+	if _, err := s.BuyQuota(ctx, id, 1, 0, 0); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.db.ExecContext(ctx, `UPDATE screens SET paid_until = DATE_SUB(NOW(3), INTERVAL 1 MINUTE) WHERE client_id = ? AND group_id IS NULL`, id); err != nil {
@@ -109,7 +109,7 @@ func TestScreenQuotaKeepsTheFreePlace(t *testing.T) {
 	if err := s.AddCredit(ctx, id, 200000, "", false); err != nil {
 		t.Fatal(err)
 	}
-	if cost, err := s.BuyQuota(ctx, id, 3); err != nil || cost != 120000 {
+	if cost, err := s.BuyQuota(ctx, id, 3, 0, 0); err != nil || cost != 120000 {
 		t.Fatalf("3 places: %d, %v; want 120000, the price for 3", cost, err)
 	}
 	b, err := s.BillingFor(ctx, id)
@@ -125,4 +125,39 @@ func TestScreenQuotaKeepsTheFreePlace(t *testing.T) {
 			t.Fatalf("report %+v; want no screens, and 3 paid places", c)
 		}
 	}
+}
+
+// Screens and storage in one purchase, from the wallet or by QR code: both are bought, or neither is.
+func TestScreensAndStorageAreBoughtTogether(t *testing.T) {
+	s := openTest(t)
+	ctx, id, pack := paymentSetup(t, s) // 50,000 a screen, 20,000 a pack
+	check := func(when string, unused, storageMB int, balance int64) {
+		t.Helper()
+		b, err := s.BillingFor(ctx, id)
+		if err != nil || b.Unused != unused || b.StorageExtraMB != storageMB || b.Balance != balance {
+			t.Fatalf("%s: %d unused, %d MB, balance %d, %v; want %d, %d, %d", when, b.Unused, b.StorageExtraMB, b.Balance, err, unused, storageMB, balance)
+		}
+	}
+	if err := s.AddCredit(ctx, id, 60000, "", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.BuyQuota(ctx, id, 1, pack, 1); !errors.Is(err, ErrNotEnoughCredit) {
+		t.Fatalf("money for the screen only: %v, want ErrNotEnoughCredit", err)
+	}
+	check("after a refused purchase", 0, 0, 60000)
+	if err := s.AddCredit(ctx, id, 30000, "", false); err != nil {
+		t.Fatal(err)
+	}
+	if cost, err := s.BuyQuota(ctx, id, 1, pack, 2); err != nil || cost != 90000 {
+		t.Fatalf("both from the wallet: %d, %v; want 90000", cost, err)
+	}
+	check("after the wallet purchase", 1, 200, 0)
+	p := Payment{ClientID: id, OrderID: uniq("DOOH-both"), Amount: 120000, Screens: 2, PackID: pack, PackQty: 1}
+	if err := s.CreatePayment(ctx, &p); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.SettleOrder(ctx, p.OrderID, "settlement", "tx"); err != nil || got.Status != PaymentDone {
+		t.Fatalf("settle: %+v, %v", got, err)
+	}
+	check("after the QR payment", 3, 300, 0)
 }
