@@ -61,10 +61,10 @@ const KINDS = {
   },
   screens: {
     title: t('Pay for screens'),
-    intro: t('Pick how many months. Then pay with a QR code.'),
+    intro: t('Pay the first month for the screens that are off. They turn on right after the payment.'),
     pending: t('Scan this code with any app that supports QRIS. Your screens turn on when the payment comes through.'),
     done: t('Paid. Your screens are on.'),
-    nothing: t('All your screens are free, so there is nothing to buy.'),
+    nothing: t('All your screens are on, so there is nothing to pay.'),
   },
 }
 
@@ -78,7 +78,6 @@ const MAX_TOP_UP = 10000000
 export function BuyDialog({ kind, billing, onClose, onDone }: { kind: keyof typeof KINDS; billing: BuyBilling; onClose: () => void; onDone: () => void }) {
   const words = KINDS[kind]
   const packs = billing.storage_packs
-  const [months, setMonths] = useState(1)
   const [screens, setScreens] = useState(1)
   const [packID, setPackID] = useState(packs[0]?.id ?? 0)
   const [packQty, setPackQty] = useState(1)
@@ -96,7 +95,7 @@ export function BuyDialog({ kind, billing, onClose, onDone }: { kind: keyof type
         ? { pack_id: 0, pack_qty: 0, months: 0, screens: 0, top_up: Number(amount) || 0 }
         : kind === 'quota'
           ? { pack_id: 0, pack_qty: 0, months: 0, screens, top_up: 0 }
-          : { pack_id: 0, pack_qty: 0, months: billing.billable_screens > 0 ? months : 0, screens: 0, top_up: 0 }
+          : { pack_id: 0, pack_qty: 0, months: billing.off > 0 ? 1 : 0, screens: 0, top_up: 0 }
   const canBuy = choice.pack_qty > 0 || choice.months > 0 || choice.screens > 0 || (choice.top_up >= MIN_TOP_UP && choice.top_up <= MAX_TOP_UP)
   const key = JSON.stringify(choice)
   const shown = priced?.key === key ? priced : undefined
@@ -153,7 +152,7 @@ export function BuyDialog({ kind, billing, onClose, onDone }: { kind: keyof type
     setError(undefined)
     try {
       await api('POST', '/admin/billing/buy', { months: choice.months, screens: choice.screens })
-      setOrder({ id: 0, order_id: '', status: 'done', amount: 0, pack_qty: 0, months, test: false, qr_image: '', note: '' })
+      setOrder({ id: 0, order_id: '', status: 'done', amount: 0, pack_qty: 0, months: choice.months, test: false, qr_image: '', note: '' })
     } catch (err) {
       setError(errorText(err))
     } finally {
@@ -291,16 +290,11 @@ export function BuyDialog({ kind, billing, onClose, onDone }: { kind: keyof type
             <p className="ui3-muted text-xs">{t('You pay the first month now. After that the wallet pays every month by itself, also for quota you do not use. Keep enough in your wallet.')}</p>
           </>
         ) : kind === 'screens' ? (
-          billing.billable_screens > 0 && (
-            <FormField id="qb-months" label={t('Months')} help={
-                billing.off > 0
-                  ? t('For {n} screens that are off now. They turn on right after the payment.', { n: billing.off })
-                  : t('For {n} screens above your free ones. New months are added after the ones you already paid for.', { n: billing.billable_screens })
-              }>
-              <SelectInput id="qb-months" value={months} onChange={(e) => setMonths(Number(e.target.value))}>
-                {upTo(12)}
-              </SelectInput>
-            </FormField>
+          billing.off > 0 && (
+            <p>
+              {t('{n} screens to pay for.', { n: billing.off })}{' '}
+              <span className="ui3-muted">{t('After this month the wallet pays every month by itself. Keep enough in your wallet.')}</span>
+            </p>
           )
         ) : pack ? (
           <>

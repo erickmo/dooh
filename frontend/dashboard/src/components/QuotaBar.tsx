@@ -30,7 +30,7 @@ function megabytes(bytes: number): string {
 
 // QuotaBar: storage, screens and the wallet in the top bar. The + next to storage buys storage; the + next to screens buys
 // screen quota: places for more screens; the + next to the wallet tops it up. Each dialog has its own address
-// (?dialog=buy-storage, ?dialog=buy-quota, ?dialog=top-up; ?dialog=buy-screens adds months, opened from the Billing page),
+// (?dialog=buy-storage, ?dialog=buy-quota, ?dialog=top-up; ?dialog=buy-screens pays for screens that are off, opened from the Billing page),
 // so browser Back closes it and any page can open it with a link. Only the owner of the account can pay.
 // The purchase dialog is drawn on the page body (a portal), not inside the top bar. The bar's background filter would hold its overlay to the bar.
 // The numbers reload when the page changes.

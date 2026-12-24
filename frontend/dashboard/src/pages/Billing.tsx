@@ -167,9 +167,9 @@ function ScreensCard({ b, canAdd, owner, onAdd, onPay, onQuota, onDrop }: { b: B
         </>
       )}
       <div className="bill-actions">
-        {owner && b.billed && b.billable_screens > 0 && (
-          <Button variant={b.off > 0 ? 'primary' : 'secondary'} disabled={!price} onClick={onPay}>
-            {b.off > 0 ? t('Pay for {n} screens', { n: b.off }) : t('Add months')}
+        {owner && b.off > 0 && (
+          <Button disabled={!price} onClick={onPay}>
+            {t('Pay for {n} screens', { n: b.off })}
           </Button>
         )}
         {owner && b.billed && (
