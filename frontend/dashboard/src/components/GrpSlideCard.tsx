@@ -80,21 +80,23 @@ export default function GrpSlideCard({
       </button>
     )
   }
+  // a slide with only a YouTube link shows the video's own still picture
+  const still = c.has_picture ? picture : c.youtube_id ? youtubePicture(c.youtube_id) : picture
   const hasOld = Number(c.old_price) > 0
   return (
     <button type="button" {...drag} aria-label={t('Edit promo slide {name}', { name: c.name })}>
       <span className="grp-slide-thumb">
-        {picture && !broken ? (
+        {still && !broken ? (
           c.video ? (
             // a video shows its first frame here; it does not play in the list
             <video src={`${picture}#t=0.1`} muted playsInline preload="metadata" onError={() => setBroken(true)} />
           ) : (
-            <img src={picture} alt="" loading="lazy" onError={() => setBroken(true)} />
+            <img src={still} alt="" loading="lazy" onError={() => setBroken(true)} />
           )
         ) : (
           <span className="grp-slide-nopic">
             <ImageOff size={22} aria-hidden="true" />
-            <span>{picture ? t('Picture not available') : t('Add a screen to see the picture')}</span>
+            <span>{still ? t('Picture not available') : t('Add a screen to see the picture')}</span>
           </span>
         )}
         {Number(c.discount_percent) > 0 && <span className="grp-slide-off">−{c.discount_percent}%</span>}

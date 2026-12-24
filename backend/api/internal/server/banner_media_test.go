@@ -60,4 +60,19 @@ func TestBannerWithPicture(t *testing.T) {
 	if code != 200 || p["has_picture"] != true {
 		t.Errorf("remove_picture on a promo: status %d, %v; want the picture kept", code, p)
 	}
+	// a promo with only a YouTube link needs no file: the screen falls back to the video's own still picture
+	code, y := upload(t, env.ts, "POST", path, tok, map[string]string{"name": "Tea", "price": "1", "youtube_url": "https://youtu.be/dQw4w9WgXcQ"}, nil)
+	if code != 201 || y["has_picture"] != false {
+		t.Fatalf("a YouTube promo: status %d, %v", code, y)
+	}
+	_, out := getRawJSON(t, env.ts, "/screen/"+key+"/promos")
+	for _, item := range out["promos"].([]any) {
+		if m := item.(map[string]any); m["name"] == "Tea" && m["picture"] != "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg" {
+			t.Errorf("the YouTube promo's fallback picture is %v", m["picture"])
+		}
+	}
+	// taking the link out would leave it empty
+	if code, out := upload(t, env.ts, "PUT", fmt.Sprintf("/api/admin/contents/%d", int64(y["id"].(float64))), tok, map[string]string{"youtube_url": ""}, nil); code != 400 {
+		t.Errorf("a promo with nothing to show: status %d, %v; want 400", code, out)
+	}
 }

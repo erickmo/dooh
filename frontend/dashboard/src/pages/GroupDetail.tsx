@@ -15,11 +15,12 @@ import { api, errorText } from '../api'
 import { useDialogUrl } from '../data/dialogUrl'
 import { useLoad } from '../data/useLoad'
 import { sectionsOf } from '../data/sections'
+import { stateAt } from '../data/schedule'
 import { EVENTS } from '../data/events'
 import { count, dash } from '../format'
 import type { Content, Group, Section, Screen, Template } from '../types'
 import { Button, Card, type Column, DetailList } from '../kit'
-import ContentDialog from './ContentDialog'
+import ContentDialog, { type BannerPlace } from './ContentDialog'
 import GroupDialog from './GroupDialog'
 import SectionDialog from './SectionDialog'
 import ScreenDialog from './ScreenDialog'
@@ -60,6 +61,8 @@ export default function GroupDetail() {
   const [dragId, setDragId] = useState<number>()
   const [dropId, setDropId] = useState<number>()
   const [moveError, setMoveError] = useState<string>()
+  // "Save and fill the top half": the place the next new banner starts in. n makes each new form start fresh.
+  const [nextPlace, setNextPlace] = useState<{ place: BannerPlace; n: number }>()
   const [screenStart, setScreenStart] = useState(0)
   const [screenPageLength, setScreenPageLength] = useState(10)
 
@@ -433,15 +436,23 @@ export default function GroupDetail() {
       )}
       {g && (dialog === 'new-content' || editingContent) && (
         <ContentDialog
+          key={editingContent?.id ?? `new-${nextPlace?.n ?? 0}`}
           groupId={Number(id)}
           sections={sectionList}
           content={editingContent}
-          onSaved={() => {
-            close()
+          others={allContents.filter((c) => c.kind === 'banner' && c.id !== editingContent?.id && stateAt(c, now) !== 'ended')}
+          place={nextPlace?.place}
+          onSaved={(_, place) => {
             contents.reload()
+            setNextPlace(place && { place, n: (nextPlace?.n ?? 0) + 1 })
+            if (place) open('new-content')
+            else close()
           }}
           onDelete={editingContent ? () => open('delete-content', editingContent.id) : undefined}
-          onClose={close}
+          onClose={() => {
+            setNextPlace(undefined)
+            close()
+          }}
         />
       )}
 

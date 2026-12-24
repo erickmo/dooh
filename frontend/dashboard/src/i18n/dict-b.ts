@@ -56,7 +56,6 @@ const dict: Record<string, string> = {
   'The picture must be a JPEG, PNG or WebP image.': 'Gambar harus berupa JPEG, PNG, atau WebP.',
   'The picture must be 5 MB or less.': 'Gambar harus 5 MB atau kurang.',
   'Write a label for the banner.': 'Tulis label untuk banner.',
-  'Pick a picture for this promo slide.': 'Pilih gambar untuk slide promo ini.',
   'Edit banner': 'Ubah banner',
   'Edit promo slide': 'Ubah slide promo',
   'New slide': 'Slide baru',

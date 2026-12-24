@@ -1,14 +1,23 @@
-import type { BannerFormat, BannerPosition } from '../types'
-import { BN_FORMATS, BN_POSITIONS, bnPlaceText } from './BnBanner'
+import type { BannerFormat, BannerPosition, Content } from '../types'
+import { BN_FORMATS, BN_POSITIONS, bnBox, bnPlaceText, youtubePicture } from './BnBanner'
 import '../styles/bn-banner.css'
 import { t } from '../i18n'
 
 // A small drawing of a wide (16:9) screen with the banner box in its place and size.
 // The box is full width at the top, bottom or middle, and full height on the left or right.
-export function BnScreenPreview({ label, caption, format, position, media, video, compact = false }: { label: string; caption: string; format: string; position: string; media?: string; video?: boolean; compact?: boolean }) {
+export function BnScreenPreview({ label, caption, format, position, media, video, others = [], compact = false }: { label: string; caption: string; format: string; position: string; media?: string; video?: boolean; others?: Content[]; compact?: boolean }) {
   return (
     <span className={`bn-screen${compact ? ' is-compact' : ''}`} aria-hidden="true">
       <span className="bn-screen-rest" />
+      {others.map((o) => {
+        const [left, top, width, height] = bnBox(o).map((n) => `${n}%`)
+        return (
+          <span key={o.id} className="bn-other" style={{ left, top, width, height }}>
+            {o.youtube_id && <img src={youtubePicture(o.youtube_id)} alt="" />}
+            <span>{o.name || t('Banner')}</span>
+          </span>
+        )
+      })}
       <span className={`bn-box${media ? ' has-media' : ''}`} data-format={format || 'full'} data-position={format === 'full' ? 'full' : position || 'bottom'}>
         {media && (video ? <video key={media} src={`${media}#t=0.1`} muted playsInline preload="metadata" /> : <img key={media} src={media} alt="" />)}
         {(label || !media) && <span className="bn-box-label">{label || t('Your label')}</span>}
@@ -26,6 +35,7 @@ export default function BnBannerFields({
   position,
   media,
   video,
+  others,
   onFormat,
   onPosition,
 }: {
@@ -35,6 +45,7 @@ export default function BnBannerFields({
   position: BannerPosition
   media?: string // the address of the banner's picture or video, for the drawing
   video?: boolean
+  others: Content[] // the other banners of the group, drawn in their places
   onFormat: (v: BannerFormat) => void
   onPosition: (v: BannerPosition) => void
 }) {
@@ -72,7 +83,7 @@ export default function BnBannerFields({
       </div>
 
       <figure className="bn-preview">
-        <BnScreenPreview label={label} caption={caption} format={format} position={position} media={media} video={video} />
+        <BnScreenPreview label={label} caption={caption} format={format} position={position} media={media} video={video} others={others} />
         <figcaption className="bn-preview-text">
           <strong>{t('Preview:')}</strong> {bnPlaceText(format, position)}
         </figcaption>

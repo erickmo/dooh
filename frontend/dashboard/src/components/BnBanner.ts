@@ -23,6 +23,35 @@ export function bnPlaceText(format: string, position: string): string {
   return `${size}, ${BN_POSITIONS.find((p) => p.value === position)?.where ?? t('at the bottom')}`
 }
 
+export type BnPlace = { banner_format: string; banner_position: string }
+
+// A banner's box on the screen in percent: [left, top, width, height]. The same as bannerBox in the player (app.js).
+export function bnBox({ banner_format, banner_position }: BnPlace): [number, number, number, number] {
+  if (banner_format !== 'half' && banner_format !== 'strip') return [0, 0, 100, 100]
+  const size = banner_format === 'half' ? 50 : 100 / 3
+  if (banner_position === 'bottom') return [0, 100 - size, 100, size]
+  if (banner_position === 'left') return [0, 0, size, 100]
+  if (banner_position === 'right') return [100 - size, 0, size, 100]
+  if (banner_position === 'center') return size === 50 ? [25, 25, 50, 50] : [0, 50 - size / 2, 100, size]
+  return [0, 0, 100, size]
+}
+
+export function bnOverlap(a: BnPlace, b: BnPlace): boolean {
+  const [al, at, aw, ah] = bnBox(a)
+  const [bl, bt, bw, bh] = bnBox(b)
+  const shared = (from: number, size: number, from2: number, size2: number) => Math.min(from + size, from2 + size2) - Math.max(from, from2) > 0.1
+  return shared(al, aw, bl, bw) && shared(at, ah, bt, bh)
+}
+
+// A place of the same size, in line with this one, that no banner holds yet: the bottom half for a top half.
+export function bnFreePlace(place: { banner_format: BannerFormat; banner_position: BannerPosition }, others: BnPlace[]) {
+  if (place.banner_format === 'full') return undefined
+  const line: BannerPosition[] = ['left', 'right'].includes(place.banner_position) ? ['left', 'right'] : ['top', 'center', 'bottom']
+  return line
+    .map((banner_position) => ({ banner_format: place.banner_format, banner_position }))
+    .find((free) => [place, ...others].every((taken) => !bnOverlap(free, taken)))
+}
+
 // YouTube's own still picture of a video.
 export const youtubePicture = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
 

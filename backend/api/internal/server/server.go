@@ -1429,7 +1429,7 @@ type contentDTO struct {
 	ShowDays        string    `json:"show_days"`         // "all", or days from mon, tue, wed, thu, fri, sat, sun
 	ShowFrom        string    `json:"show_from"`         // HH:MM in the client's zone
 	ShowUntil       string    `json:"show_until"`        // HH:MM in the client's zone; 24:00 is the end of the day
-	Picture         string    `json:"picture,omitempty"` // only in a screen's promo list: the picture path on that screen's address
+	Picture         string    `json:"picture,omitempty"` // only in a screen's promo list: the picture path on that screen's address, or YouTube's still picture when only a YouTube link is saved
 	HasPicture      bool      `json:"has_picture"`       // a picture or video is saved; a banner may have none
 	Video           bool      `json:"video"`             // the picture is a video (MP4 or WebM), not an image
 	YouTubeID       string    `json:"youtube_id"`        // the video ID of the YouTube link, "" for none; it plays in place of the picture
@@ -1457,7 +1457,9 @@ func toPromoDTOs(list []store.Content, screenKey string) []contentDTO {
 	for _, c := range list {
 		dto := toContentDTO(c)
 		// the time in the address changes with each save, so a new picture is fetched and not the old one from the cache
-		if c.Kind == "promo" || c.PictureKey != "" {
+		if c.PictureKey == "" && c.YouTubeID != "" {
+			dto.Picture = "https://i.ytimg.com/vi/" + c.YouTubeID + "/hqdefault.jpg" // YouTube's own still, for when the video cannot play
+		} else if c.Kind == "promo" || c.PictureKey != "" {
 			dto.Picture = "/screen/" + screenKey + "/picture/" + strconv.FormatInt(c.ID, 10) + "?v=" + strconv.FormatInt(c.UpdatedAt.Unix(), 10)
 		}
 		out = append(out, dto)
@@ -1517,7 +1519,7 @@ func (s *Server) listGroupContents(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, toContentDTOs(list))
 }
 
-// createContent adds a promo slide to a group, from the dashboard or the API. The picture is required.
+// createContent adds a promo slide to a group, from the dashboard or the API. It needs a picture or a YouTube link (see nothingToShow).
 func (s *Server) createContent(w http.ResponseWriter, r *http.Request) {
 	g, ok := s.ownGroup(w, r)
 	if !ok {
@@ -1540,11 +1542,8 @@ func (s *Server) createContent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data, ctype, msg := readMedia(r, videoLimit)
-	if msg == "" && data == nil && c.Kind == "promo" {
-		msg = "picture is required. Send the file in the picture field."
-	}
 	if msg == "" && data == nil {
-		msg = emptyBanner(c)
+		msg = nothingToShow(c)
 	}
 	if msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
@@ -1584,13 +1583,13 @@ func (s *Server) updateContent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data, ctype, msg := readMedia(r, videoLimit)
-	// a banner may go back to text only; a promo always keeps a picture
+	// a banner may go back to text only; a promo keeps its picture
 	removePicture := data == nil && c.Kind == "banner" && r.FormValue("remove_picture") == "true"
 	if removePicture {
 		c.PictureKey = ""
 	}
 	if msg == "" && data == nil {
-		msg = emptyBanner(c)
+		msg = nothingToShow(c)
 	}
 	if msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
@@ -1703,8 +1702,11 @@ func readMedia(r *http.Request, videoLimit int64) ([]byte, string, string) {
 	return data, ctype, ""
 }
 
-// emptyBanner refuses a banner with nothing to show: no label, no picture or video, and no YouTube link.
-func emptyBanner(c store.Content) string {
+// nothingToShow refuses a promo with no picture, video or YouTube link, and a banner that has no label either.
+func nothingToShow(c store.Content) string {
+	if c.Kind == "promo" && c.PictureKey == "" && c.YouTubeID == "" {
+		return "picture is required. Send the file in the picture field, or a YouTube link in youtube_url."
+	}
 	if c.Kind == "banner" && c.Name == "" && c.PictureKey == "" && c.YouTubeID == "" {
 		return "A banner needs a label, a picture, a video or a YouTube link."
 	}
@@ -1747,7 +1749,7 @@ func readContentForm(c *store.Content, form url.Values, create bool) string {
 	if v, ok := sent("name"); ok {
 		c.Name = v
 	}
-	// a banner with a picture or a video may go without a label (see emptyBanner)
+	// a banner with a picture or a video may go without a label (see nothingToShow)
 	if n := utf8.RuneCountInString(c.Name); (n < 1 && c.Kind != "banner") || n > 100 {
 		return "name must be 1 to 100 characters."
 	}
