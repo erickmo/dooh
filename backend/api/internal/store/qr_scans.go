@@ -52,6 +52,7 @@ type QRScans struct {
 	Total   int            `json:"total"`
 	Days    []DayScans     `json:"days"`   // every day, oldest first; the last one is today
 	Hours   [24]int        `json:"hours"`  // by hour of the day
+	Week    [7][24]int     `json:"week"`   // by day of the week, Monday first, and hour of the day
 	Phones  map[string]int `json:"phones"` // "android", "iphone" and "other"
 	Screens []ScreenScans  `json:"screens"`
 }
@@ -99,6 +100,7 @@ func (s *Store) GroupScans(ctx context.Context, groupID int64, days int, zone *t
 		out.Total += sc.Scans
 		out.Days[i].Scans += sc.Scans
 		out.Hours[hour.Hour()] += sc.Scans
+		out.Week[(int(hour.Weekday())+6)%7][hour.Hour()] += sc.Scans
 		out.Phones[phone] += sc.Scans
 		if n := len(out.Screens); n > 0 && out.Screens[n-1].ID == sc.ID {
 			out.Screens[n-1].Scans += sc.Scans

@@ -12,7 +12,8 @@ import (
 
 // The QR code on a screen opens /q/<code> here. The scan is counted and the phone goes on to the group's own link.
 
-const qrScanDays = 30
+// four full weeks, so every day of the week is in it the same number of times
+const qrScanDays = 28
 
 // qrCodeLetters has 32 letters and digits, without the ones that look alike (i, l, o, 0, 1 and so on).
 const qrCodeLetters = "abcdefghjkmnpqrstuvwxyz234567892"
@@ -93,7 +94,7 @@ func phoneOf(r *http.Request) (string, bool) {
 	return "other", true
 }
 
-// groupScans sends the QR scans of one group for the last 30 days.
+// groupScans sends the QR scans of one group for the last 28 days.
 func (s *Server) groupScans(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {

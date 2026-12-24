@@ -66,7 +66,7 @@ func TestQRScanIsCountedAndSentOn(t *testing.T) {
 	phones, _ := out["phones"].(map[string]any)
 	screens, _ := out["screens"].([]any)
 	days, _ := out["days"].([]any)
-	if code != 200 || out["total"] != float64(3) || phones["android"] != float64(2) || phones["iphone"] != float64(1) || len(screens) != 1 || len(days) != 30 || days[29].(map[string]any)["scans"] != float64(3) {
+	if code != 200 || out["total"] != float64(3) || phones["android"] != float64(2) || phones["iphone"] != float64(1) || len(screens) != 1 || len(days) != 28 || days[27].(map[string]any)["scans"] != float64(3) {
 		t.Fatalf("scans: status %d, body %v; want 3 today, 2 android and 1 iphone, on one screen", code, out)
 	}
 	other, _ := clientToken(t, env, "Other client", uniqEmail("scan2"))
@@ -112,7 +112,7 @@ func TestGroupScansUseTheClientsClock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Total != 2 || got.Days[2] != (store.DayScans{Day: "2026-12-24", Scans: 1}) || got.Days[1].Scans != 1 || got.Days[0].Scans != 0 || got.Hours[0] != 1 || got.Hours[23] != 1 {
-		t.Fatalf("scans %+v; want one on the 24th at 0, one on the 23rd at 23", got)
+	if got.Total != 2 || got.Days[2] != (store.DayScans{Day: "2026-12-24", Scans: 1}) || got.Days[1].Scans != 1 || got.Days[0].Scans != 0 || got.Hours[0] != 1 || got.Hours[23] != 1 || got.Week[3][0] != 1 || got.Week[2][23] != 1 {
+		t.Fatalf("scans %+v; want one on Thursday the 24th at 0, one on Wednesday the 23rd at 23", got)
 	}
 }
