@@ -617,8 +617,61 @@
     });
   };
 
+  // ---- What this screen showed, for the client's report ----
+  // Once a second, the promos of the slide on screen and the banners over it get the time that passed. A slide counts as
+  // shown once each time it comes on. The numbers go to the server once a minute, in batches of 15 minutes at most. While
+  // the server cannot be reached they wait here, up to 3 days, and are lost when the TV is turned off.
+  // A preview, and a page in a hidden browser tab, count nothing.
+  let slides = [];      // for each slide, the ids of its promos
+  let bannerIDs = [];
+  let isNew = false;    // the slide on screen was not counted yet
+  let batches = [];     // [{at, shown: {id: [times, seconds]}}], oldest first
+  let sending = null;   // the batch on its way to the server: nothing more goes into it
+  let lastTick = performance.now(); // not the clock: a TV's clock may be wrong, and jump
+  const tick = () => {
+    const now = performance.now();
+    const seconds = Math.min(5, (now - lastTick) / 1000); // after a sleep only a little is counted
+    lastTick = now;
+    if (!stage || document.hidden) return;
+    let b = batches[batches.length - 1];
+    if (!b || b === sending || now - b.at > 15 * 60000) {
+      b = { at: now, shown: {} };
+      batches = batches.slice(-288).concat(b);
+    }
+    const add = (id, times) => {
+      const n = b.shown[id] || (b.shown[id] = [0, 0]);
+      n[0] += times;
+      n[1] += seconds;
+    };
+    (slides[index] || []).forEach((id) => add(id, isNew ? 1 : 0));
+    bannerIDs.forEach((id) => add(id, 0));
+    isNew = false;
+  };
+  const report = async () => {
+    if (sending) return;
+    try {
+      while (batches.length) {
+        sending = batches[0];
+        const shown = {};
+        Object.keys(sending.shown).forEach((id) => { shown[id] = [sending.shown[id][0], Math.round(sending.shown[id][1])]; });
+        const r = await fetch(base + '/shown', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ago: Math.round((performance.now() - sending.at) / 1000), shown }),
+        });
+        if (r.status >= 500 || r.status === 429) break; // try again in a minute; any other refusal would be refused again
+        const sent = sending;
+        batches = batches.filter((b) => b !== sent);
+      }
+    } catch (e) {
+      // no connection: the batch stays for the next try
+    }
+    sending = null;
+  };
+
   const showItem = (n) => {
     index = n;
+    isNew = true;
     track.style.setProperty('--i', n);
     items.forEach((el, k) => {
       el.classList.toggle('on', k === n);
@@ -656,13 +709,16 @@
   // Product promos make the slides; banners are drawn over them. With banners only, one empty slide shows the background.
   const render = (promos) => {
     const banners = promos.filter((p) => p.kind === 'banner');
-    const slides = slidesOf(promos.filter((p) => p.kind !== 'banner'));
-    if (!slides.length && !banners.length) {
+    const pages = slidesOf(promos.filter((p) => p.kind !== 'banner'));
+    if (!pages.length && !banners.length) {
       clearTimeout(timer);
       say('No promos right now. This screen updates by itself.');
       return;
     }
-    const shown = slides.length ? slides : [[]];
+    const shown = pages.length ? pages : [[]];
+    // a promo that is in two sections of one slide is on screen once
+    slides = shown.map((slide) => Array.from(new Set([].concat(...slide).map((p) => p.id))));
+    bannerIDs = banners.map((p) => p.id);
     mountStage(stageHTML(banners), shown.map((slide) => '<div class="item">' + (slide.length ? templates[cfg.template](slide) : '') + '</div>').join(''));
     setupYouTube(stage);
     showItem(Math.min(index, items.length - 1));
@@ -729,6 +785,11 @@
     await refresh();
     setInterval(refresh, cfg.refresh_seconds * 1000);
     listen();
+    if (!preview) {
+      lastTick = performance.now();
+      setInterval(tick, 1000);
+      setInterval(report, 60000);
+    }
   };
 
   window.addEventListener('resize', fit);

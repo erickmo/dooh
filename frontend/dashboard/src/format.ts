@@ -15,6 +15,26 @@ export function money(amount: number, currency: string): string {
   return `${currency} ${Number(amount).toLocaleString(lang() === 'id' ? 'id-ID' : 'en-US', { maximumFractionDigits: 2 })}`
 }
 
+const locale = () => (lang() === 'id' ? 'id-ID' : 'en-GB')
+
+// "1.234" in Indonesian, "1,234" in English.
+export const num = (n: number) => n.toLocaleString(locale())
+
+// "24 Dec" for a day as "2026-12-24"; with the weekday, "Thu, 24 Dec".
+export const dayName = (day: string, weekday = false) =>
+  new Date(day + 'T00:00:00Z').toLocaleDateString(locale(), { weekday: weekday ? 'short' : undefined, day: 'numeric', month: 'short', timeZone: 'UTC' })
+
+// "December 2026" for a month as "2026-12".
+export const monthName = (month: string) => new Date(month + '-01T00:00:00Z').toLocaleDateString(locale(), { month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+// "3 h 20 min", "20 min", or "45 s" under a minute.
+export function duration(seconds: number): string {
+  if (seconds < 60) return t('{n} s', { n: seconds })
+  const all = Math.floor(seconds / 60)
+  const min = t('{n} min', { n: all % 60 })
+  return all < 60 ? min : `${t('{n} h', { n: num(Math.floor(all / 60)) })} ${min}`
+}
+
 // The zone times show in: the client's own, saved on the Time zone page. Until it is known, the browser's zone.
 let displayZone: string | undefined
 

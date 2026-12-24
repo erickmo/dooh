@@ -574,6 +574,28 @@ var schema = []string{
 		PRIMARY KEY (group_id, hour, screen_id, phone),
 		CONSTRAINT fk_qr_scans_group FOREIGN KEY (group_id) REFERENCES screen_groups (id) ON DELETE CASCADE
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	// what the screens showed (see shown.go), per day on the client's own clock. The kind and name are kept here too, so
+	// the report still names a slide that was deleted; screen_id and content_id have no foreign key for the same reason.
+	`CREATE TABLE IF NOT EXISTS content_shown (
+		group_id BIGINT NOT NULL,
+		day DATE NOT NULL,
+		screen_id BIGINT NOT NULL,
+		content_id BIGINT NOT NULL,
+		kind VARCHAR(10) NOT NULL,
+		name VARCHAR(200) NOT NULL,
+		times INT UNSIGNED NOT NULL,
+		seconds INT UNSIGNED NOT NULL,
+		PRIMARY KEY (group_id, day, screen_id, content_id),
+		CONSTRAINT fk_content_shown_group FOREIGN KEY (group_id) REFERENCES screen_groups (id) ON DELETE CASCADE
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+	// one row for each unbroken time a screen was connected (see markOnline)
+	`CREATE TABLE IF NOT EXISTS screen_online (
+		screen_id BIGINT NOT NULL,
+		from_at DATETIME(3) NOT NULL,
+		until_at DATETIME(3) NOT NULL,
+		PRIMARY KEY (screen_id, from_at),
+		CONSTRAINT fk_screen_online_screen FOREIGN KEY (screen_id) REFERENCES screens (id) ON DELETE CASCADE
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 }
 
 // renameOldNames moves a database made under the old "station" names to the "screen" names. It runs before the

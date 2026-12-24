@@ -1,7 +1,7 @@
 import { useState, type DragEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useGroupsContext } from '../data/groupsContext'
-import { Clock, Eye, Images, LayoutTemplate, Monitor, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { ChartColumn, Clock, Eye, Images, LayoutTemplate, Monitor, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import ConfirmDialog from '../components/ConfirmDialog'
 import GroupPreviewDialog from '../components/GroupPreviewDialog'
 import GrpPaged from '../components/GrpPaged'
@@ -243,6 +243,9 @@ export default function GroupDetail() {
         </div>
         {g && (
           <div className="ui3-page-head__actions">
+            <Button variant="secondary" onClick={() => navigate(`/groups/${id}/report`)}>
+              <ChartColumn size={14} aria-hidden="true" /> {t('Showing report')}
+            </Button>
             <Button variant="secondary" onClick={() => open('preview')}>
               <Eye size={14} aria-hidden="true" /> {t('Preview')}
             </Button>

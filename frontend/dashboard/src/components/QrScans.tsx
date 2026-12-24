@@ -2,6 +2,7 @@ import { LoadMessage } from './LoadMessage'
 import { Panel } from './Panel'
 import { useLoad } from '../data/useLoad'
 import { DetailList } from '../kit'
+import { dayName, num } from '../format'
 import { lang, t } from '../i18n'
 import '../styles/qr-scans.css'
 
@@ -14,8 +15,6 @@ type Scans = {
   screens: { id: number; name: string; scans: number }[]
 }
 
-const shortDay = (day: string) => new Date(day + 'T00:00:00Z').toLocaleDateString(lang() === 'id' ? 'id-ID' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-const num = (n: number) => n.toLocaleString(lang() === 'id' ? 'id-ID' : 'en-US')
 const hourName = (h: number) => `${String(h).padStart(2, '0')}.00`
 
 // How often the QR code of a group was scanned in the last 4 weeks: by day, by hour, by day of the week and hour, by screen and by phone.
@@ -34,7 +33,7 @@ export default function QrScans({ groupId, on }: { groupId: string; on: boolean 
           <p className="qrs-total">
             <strong>{num(s.total)}</strong> {t('scans in 4 weeks, {n} today', { n: s.days[s.days.length - 1].scans })}
           </p>
-          <Bars title={t('Scans by date')} bars={s.days.map((d) => ({ name: shortDay(d.day), n: d.scans }))} every={7} />
+          <Bars title={t('Scans by date')} bars={s.days.map((d) => ({ name: dayName(d.day), n: d.scans }))} every={7} />
           <Bars title={t('Scans by hour of the day')} bars={s.hours.map((n, h) => ({ name: hourName(h), n }))} every={6} />
           <Week week={s.week} />
           <div>
@@ -113,7 +112,7 @@ function Week({ week }: { week: number[][] }) {
 
 // One row of bars from zero. Each bar tells its name and number on hover, on focus by keyboard, and to a screen reader.
 // Only the highest bar has its number written above it; a name stands under every `every`th bar.
-function Bars({ title, bars, every }: { title: string; bars: { name: string; n: number }[]; every: number }) {
+export function Bars({ title, bars, every }: { title: string; bars: { name: string; n: number }[]; every: number }) {
   const max = Math.max(1, ...bars.map((b) => b.n))
   const top = bars.findIndex((b) => b.n === max)
   return (
@@ -121,10 +120,10 @@ function Bars({ title, bars, every }: { title: string; bars: { name: string; n: 
       <h3>{title}</h3>
       <ol className="qrs-bars">
         {bars.map((b, i) => (
-          <li key={b.name} tabIndex={0} aria-label={`${b.name}: ${b.n}`} className={i < bars.length / 2 ? undefined : 'is-right'}>
-            <i style={{ height: `${(b.n / max) * 100}%` }}>{i === top && <b>{b.n}</b>}</i>
+          <li key={b.name} tabIndex={0} aria-label={`${b.name}: ${num(b.n)}`} className={i < bars.length / 2 ? undefined : 'is-right'}>
+            <i style={{ height: `${(b.n / max) * 100}%` }}>{i === top && <b>{num(b.n)}</b>}</i>
             <span className="qrs-tip" aria-hidden="true">
-              {b.name}: <strong>{b.n}</strong>
+              {b.name}: <strong>{num(b.n)}</strong>
             </span>
             {i % every === 0 && i < bars.length - 3 && ( // a name at the far right would not fit
               <small className="qrs-name" aria-hidden="true">

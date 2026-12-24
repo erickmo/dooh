@@ -14,6 +14,7 @@ import TimeZone, { type TimeZoneSettings } from './pages/TimeZone'
 import DashboardPage from './pages/DashboardPage'
 import GroupsPage from './pages/GroupsPage'
 import GroupDetail from './pages/GroupDetail'
+import GroupReport from './pages/GroupReport'
 import ScreensList from './pages/ScreensList'
 import ScreenDetail from './pages/ScreenDetail'
 import TemplatesList from './pages/TemplatesList'
@@ -71,6 +72,7 @@ export default function App() {
         <Route path="/groups" element={<GroupsPage />}>
           <Route path=":id" element={<GroupDetail />} />
         </Route>
+        <Route path="/groups/:id/report" element={<GroupReport />} />
         <Route path="/screens" element={<ScreensList />} />
         <Route path="/screens/new" element={<Navigate to="/screens" replace />} />
         <Route path="/screens/:id" element={<ScreenDetail />} />

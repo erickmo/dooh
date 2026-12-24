@@ -6,6 +6,7 @@ import { LoadMessage } from '../components/LoadMessage'
 import { Panel } from '../components/Panel'
 import Pick from '../components/Pick'
 import ConnectionBadge from '../components/ConnectionBadge'
+import OnTime from '../components/OnTime'
 import TvCode from '../components/TvCode'
 import { Button, ButtonLink, Card, DetailList } from '../kit'
 import { api, errorText } from '../api'
@@ -196,6 +197,8 @@ export default function ScreenDetail() {
               )}
             </Panel>
           </div>
+
+          <OnTime key={s.id} screenId={s.id} />
 
           <Panel
             title={t('Settings')}

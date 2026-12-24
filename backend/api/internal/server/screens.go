@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -45,9 +46,10 @@ func (h *screenHub) notify() {
 }
 
 // announce wakes the open screens after each save that worked: any request that is not a read and got an answer below 400.
+// A screen's own report of what it showed changes nothing on the screens, so it wakes none.
 func (s *Server) announce(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		if r.Method == http.MethodGet || r.Method == http.MethodHead || strings.HasSuffix(r.URL.Path, "/shown") {
 			next.ServeHTTP(w, r)
 			return
 		}

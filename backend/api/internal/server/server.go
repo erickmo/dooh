@@ -251,6 +251,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/admin/screens/{id}/new-key", s.clientEditor(s.newScreenKey))
 	mux.HandleFunc("POST /api/admin/screens/{id}/tv-code", s.clientEditor(s.newTVCode))
 	mux.HandleFunc("GET /api/admin/groups/{id}/qr-scans", s.client(s.groupScans))
+	mux.HandleFunc("GET /api/admin/groups/{id}/shown", s.client(s.groupShown))
+	mux.HandleFunc("GET /api/admin/screens/{id}/online", s.client(s.screenOnline))
 	mux.HandleFunc("GET /api/admin/groups/{id}/sections", s.client(s.listSections))
 	mux.HandleFunc("POST /api/admin/groups/{id}/sections", s.clientEditor(s.createSection))
 	mux.HandleFunc("PUT /api/admin/sections/{id}", s.clientEditor(s.updateSection))
@@ -331,6 +333,7 @@ func (s *Server) Routes() http.Handler {
 		mux.HandleFunc("GET "+p+"{key}/picture/{id}", s.screenPicture)
 		mux.HandleFunc("GET "+p+"{key}/logo", s.screenLogo)
 		mux.HandleFunc("GET "+p+"{key}/events", s.screenEvents)
+		mux.HandleFunc("POST "+p+"{key}/shown", s.screenShown)
 	}
 
 	// a TV types a short code here instead of the long screen link (see tv_code.go)

@@ -103,13 +103,8 @@ func (s *Server) groupScans(w http.ResponseWriter, r *http.Request) {
 	if _, err := s.store.GetGroup(r.Context(), clientID(r), id); s.lookupFailed(w, err, "Group not found.") {
 		return
 	}
-	c, err := s.store.GetClient(r.Context(), clientID(r))
-	if s.lookupFailed(w, err, "Client not found.") {
-		return
-	}
-	zone, err := clientLocation(c.TimeZone)
-	if err != nil {
-		s.fail(w, err)
+	zone, ok := s.zoneOf(w, r)
+	if !ok {
 		return
 	}
 	scans, err := s.store.GroupScans(r.Context(), id, qrScanDays, zone, time.Now())
