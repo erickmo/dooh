@@ -160,8 +160,8 @@ function ScreensCard({ b, canAdd, owner, onAdd, onPay, onQuota, onDrop }: { b: B
             </table>
           )}
           <ol className="bill-steps">
-            <li>{t('Buy screen quota: pick how many screens and months.')}</li>
-            <li>{t('Pay with a QR code or from your wallet.')}</li>
+            <li>{t('Buy screen quota: pick how many screens.')}</li>
+            <li>{t('Pay the first month with a QR code or from your wallet.')}</li>
             <li>{t('Add your screens. They are on right away. After that the wallet pays them every month.')}</li>
           </ol>
         </>

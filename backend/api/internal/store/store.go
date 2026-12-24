@@ -369,7 +369,7 @@ var schema = []string{
 	`ALTER TABLE payments ADD COLUMN IF NOT EXISTS checked_at DATETIME(3) NULL`,
 	// months the order buys for the client's paid screens, 0 for none; and whether it was opened on Midtrans' test site
 	`ALTER TABLE payments ADD COLUMN IF NOT EXISTS months INT NOT NULL DEFAULT 0`,
-	// places of screen quota the order buys, for that many months; 0 when the months are for the screens it has
+	// places of screen quota the order buys, for one month; 0 for none
 	`ALTER TABLE payments ADD COLUMN IF NOT EXISTS screens INT NOT NULL DEFAULT 0`,
 	`ALTER TABLE payments ADD COLUMN IF NOT EXISTS sandbox TINYINT(1) NOT NULL DEFAULT 0`,
 	`CREATE TABLE IF NOT EXISTS payment_settings (

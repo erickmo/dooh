@@ -196,7 +196,7 @@ func (s *Server) dropUnusedQuota(w http.ResponseWriter, r *http.Request) {
 	s.replyBilling(w, r, clientID(r))
 }
 
-// buyMonths pays from the wallet: months for the paid screens the client has, or with screens, that many more places.
+// buyMonths pays from the wallet: months for the paid screens the client has, or that many more places (screens) for one month.
 func (s *Server) buyMonths(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Months  int `json:"months"`
@@ -205,7 +205,7 @@ func (s *Server) buyMonths(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	if in.Months < 1 || in.Months > 12 {
+	if in.Screens == 0 && (in.Months < 1 || in.Months > 12) {
 		writeError(w, http.StatusUnprocessableEntity, "Choose from 1 to 12 months.")
 		return
 	}
@@ -215,7 +215,7 @@ func (s *Server) buyMonths(w http.ResponseWriter, r *http.Request) {
 	}
 	var err error
 	if in.Screens > 0 {
-		_, err = s.store.BuyQuota(r.Context(), clientID(r), in.Screens, in.Months)
+		_, err = s.store.BuyQuota(r.Context(), clientID(r), in.Screens)
 	} else {
 		_, err = s.store.Buy(r.Context(), clientID(r), in.Months)
 	}

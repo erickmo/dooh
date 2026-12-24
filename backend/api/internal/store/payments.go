@@ -39,8 +39,8 @@ type Payment struct {
 	Amount      int64  // rupiah
 	PackID      int64  // storage pack, 0 when none
 	PackQty     int    // how many packs of it
-	Months      int    // months for the client's paid screens, or for the places in Screens; 0 when none
-	Screens     int    // places of screen quota to add, 0 when none
+	Months      int    // months for the client's paid screens, 0 when none
+	Screens     int    // places of screen quota to add, for one month; 0 when none
 	Sandbox     bool   // opened on Midtrans' test site: no real money
 	Status      string
 	QRString    string // the QRIS text the client turns into a QR code
@@ -327,13 +327,18 @@ func (s *Store) fulfil(ctx context.Context, orderID string) (Payment, error) {
 			}
 			spent += cost
 		}
-		if p.Months > 0 {
-			var cost int64
-			if p.Screens > 0 {
-				cost, err = buyQuotaTx(ctx, tx, p.ClientID, p.Screens, p.Months)
-			} else {
-				cost, err = buyMonthsTx(ctx, tx, p.ClientID, p.Months)
+		if p.Screens > 0 {
+			cost, err := buyQuotaTx(ctx, tx, p.ClientID, p.Screens)
+			if err != nil {
+				if isRefusal(err) {
+					return refusal{"screen quota", err}
+				}
+				return err
 			}
+			spent += cost
+		}
+		if p.Months > 0 {
+			cost, err := buyMonthsTx(ctx, tx, p.ClientID, p.Months)
 			if err != nil {
 				if isRefusal(err) {
 					return refusal{"screen months", err}
@@ -344,7 +349,7 @@ func (s *Store) fulfil(ctx context.Context, orderID string) (Payment, error) {
 		}
 		// Prices, and which screens are off, may have changed since the client saw the price. An order never takes more from
 		// the wallet than was paid for it: the money then stays there, for the client to use.
-		if (p.PackQty > 0 || p.Months > 0) && spent > p.Amount {
+		if (p.PackQty > 0 || p.Months > 0 || p.Screens > 0) && spent > p.Amount {
 			return refusal{"the price has changed since you ordered", ErrPriceChanged}
 		}
 		// A top-up asks for nothing: its money is already in the wallet. (So is that of an old order for screen slots,

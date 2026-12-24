@@ -42,8 +42,8 @@ func planQuota(ctx context.Context, q dbQuerier, clientID int64, n int) (quotaPl
 	return p, err
 }
 
-// QuoteQuota prices n places for months months at today's prices.
-func (s *Store) QuoteQuota(ctx context.Context, clientID int64, n, months int) (Quote, error) {
+// QuoteQuota prices n places for one month at today's prices.
+func (s *Store) QuoteQuota(ctx context.Context, clientID int64, n int) (Quote, error) {
 	var billed bool
 	if err := s.db.QueryRowContext(ctx, `SELECT billed FROM clients WHERE id = ?`, clientID).Scan(&billed); err != nil {
 		return Quote{}, err
@@ -52,23 +52,24 @@ func (s *Store) QuoteQuota(ctx context.Context, clientID int64, n, months int) (
 		return Quote{}, ErrBillingOff
 	}
 	p, err := planQuota(ctx, s.db, clientID, n)
-	cost := p.price * int64(n) * int64(months)
+	cost := p.price * int64(n)
 	return Quote{Screens: n, ScreensCost: cost, Total: cost}, err
 }
 
-// BuyQuota pays for n places for months months from the wallet. It returns the cost in rupiah.
-func (s *Store) BuyQuota(ctx context.Context, clientID int64, n, months int) (int64, error) {
+// BuyQuota pays for n places for one month from the wallet; the renewal pays every month after it. It returns the cost in
+// rupiah.
+func (s *Store) BuyQuota(ctx context.Context, clientID int64, n int) (int64, error) {
 	var cost int64
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		var err error
-		cost, err = buyQuotaTx(ctx, tx, clientID, n, months)
+		cost, err = buyQuotaTx(ctx, tx, clientID, n)
 		return err
 	})
 	return cost, err
 }
 
 // buyQuotaTx is BuyQuota inside a transaction that the caller runs.
-func buyQuotaTx(ctx context.Context, tx *sql.Tx, clientID int64, n, months int) (int64, error) {
+func buyQuotaTx(ctx context.Context, tx *sql.Tx, clientID int64, n int) (int64, error) {
 	billed, balance, err := lockClient(ctx, tx, clientID)
 	if err != nil {
 		return 0, err
@@ -80,7 +81,7 @@ func buyQuotaTx(ctx context.Context, tx *sql.Tx, clientID int64, n, months int) 
 	if err != nil {
 		return 0, err
 	}
-	cost := p.price * int64(n) * int64(months)
+	cost := p.price * int64(n)
 	if balance < cost {
 		return 0, ErrNotEnoughCredit
 	}
@@ -97,10 +98,10 @@ func buyQuotaTx(ctx context.Context, tx *sql.Tx, clientID int64, n, months int) 
 			targets = append(targets, st.ID)
 		}
 	}
-	if err := move(ctx, tx, clientID, -cost, "purchase", fmt.Sprintf("%d screens for %d months", n, months)); err != nil {
+	if err := move(ctx, tx, clientID, -cost, "purchase", fmt.Sprintf("%d screens for one month", n)); err != nil {
 		return 0, err
 	}
-	return cost, payScreens(ctx, tx, clientID, targets, p.price, months)
+	return cost, payScreens(ctx, tx, clientID, targets, p.price, 1)
 }
 
 // AddScreen adds a screen. It takes a place of the quota that is not in use, when there is one: a free place first, then

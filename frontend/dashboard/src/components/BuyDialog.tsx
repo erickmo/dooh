@@ -16,8 +16,8 @@ export type BuyBilling = {
   online_payment: boolean // the provider has set up online payment
 }
 
-// What the buy dialog sends: one storage pack with how many, or months for the paid screens, or new places in the screen quota with
-// months, or an amount for the wallet. Zero means none.
+// What the buy dialog sends: one storage pack with how many, or months for the paid screens, or new places in the screen quota for
+// one month, or an amount for the wallet. Zero means none.
 type Choice = { pack_id: number; pack_qty: number; months: number; screens: number; top_up: number }
 
 // The price of a purchase at today's prices, in rupiah. Worked out by the server.
@@ -54,7 +54,7 @@ const KINDS = {
   },
   quota: {
     title: t('Buy screen quota'),
-    intro: t('Pick how many screens and how many months. After the payment you can add the screens, and they are on right away.'),
+    intro: t('Pick how many screens. After the payment you can add the screens, and they are on right away.'),
     pending: t('Scan this code with any app that supports QRIS. The quota is added when the payment comes through.'),
     done: t('Paid. Your screen quota is updated.'),
     nothing: t('Pick how many screens.'),
@@ -95,9 +95,9 @@ export function BuyDialog({ kind, billing, onClose, onDone }: { kind: keyof type
       : kind === 'topup'
         ? { pack_id: 0, pack_qty: 0, months: 0, screens: 0, top_up: Number(amount) || 0 }
         : kind === 'quota'
-          ? { pack_id: 0, pack_qty: 0, months, screens, top_up: 0 }
+          ? { pack_id: 0, pack_qty: 0, months: 0, screens, top_up: 0 }
           : { pack_id: 0, pack_qty: 0, months: billing.billable_screens > 0 ? months : 0, screens: 0, top_up: 0 }
-  const canBuy = choice.pack_qty > 0 || choice.months > 0 || (choice.top_up >= MIN_TOP_UP && choice.top_up <= MAX_TOP_UP)
+  const canBuy = choice.pack_qty > 0 || choice.months > 0 || choice.screens > 0 || (choice.top_up >= MIN_TOP_UP && choice.top_up <= MAX_TOP_UP)
   const key = JSON.stringify(choice)
   const shown = priced?.key === key ? priced : undefined
 
@@ -152,7 +152,7 @@ export function BuyDialog({ kind, billing, onClose, onDone }: { kind: keyof type
     setBusy(true)
     setError(undefined)
     try {
-      await api('POST', '/admin/billing/buy', { months, screens: choice.screens })
+      await api('POST', '/admin/billing/buy', { months: choice.months, screens: choice.screens })
       setOrder({ id: 0, order_id: '', status: 'done', amount: 0, pack_qty: 0, months, test: false, qr_image: '', note: '' })
     } catch (err) {
       setError(errorText(err))
@@ -282,20 +282,13 @@ export function BuyDialog({ kind, billing, onClose, onDone }: { kind: keyof type
           </>
         ) : kind === 'quota' ? (
           <>
-            <div className="grid grid-cols-2 gap-3">
-              <FormField id="qb-screens" label={t('How many screens')}>
-                <SelectInput id="qb-screens" value={screens} onChange={(e) => setScreens(Number(e.target.value))}>
-                  {upTo(20)}
-                </SelectInput>
-              </FormField>
-              <FormField id="qb-quota-months" label={t('Months')}>
-                <SelectInput id="qb-quota-months" value={months} onChange={(e) => setMonths(Number(e.target.value))}>
-                  {upTo(12)}
-                </SelectInput>
-              </FormField>
-            </div>
+            <FormField id="qb-screens" label={t('How many screens')}>
+              <SelectInput id="qb-screens" value={screens} onChange={(e) => setScreens(Number(e.target.value))}>
+                {upTo(20)}
+              </SelectInput>
+            </FormField>
             {billing.off > 0 && <p className="ui3-muted text-xs">{t('{n} of your screens are not paid and are off. This purchase turns those on first; the rest is new quota.', { n: billing.off })}</p>}
-            <p className="ui3-muted text-xs">{t('When these months end, the wallet pays the next month by itself, also for quota you do not use.')}</p>
+            <p className="ui3-muted text-xs">{t('You pay the first month now. After that the wallet pays every month by itself, also for quota you do not use. Keep enough in your wallet.')}</p>
           </>
         ) : kind === 'screens' ? (
           billing.billable_screens > 0 && (
@@ -338,7 +331,7 @@ export function BuyDialog({ kind, billing, onClose, onDone }: { kind: keyof type
         ) : shown?.quote ? (
           <>
             <strong className="text-ink">{money(shown.quote.total, 'IDR')}</strong>
-            {kind === 'quota' && <span className="ui3-muted">{t('{price} per screen a month', { price: money(shown.quote.total / screens / months, 'IDR') })}</span>}
+            {kind === 'quota' && <span className="ui3-muted">{t('{price} per screen a month', { price: money(shown.quote.total / screens, 'IDR') })}</span>}
           </>
         ) : (
           <span className="ui3-muted">{t('Working out the price…')}</span>

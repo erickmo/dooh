@@ -37,17 +37,17 @@ func TestScreenQuotaIsBoughtFirstAndUsedLater(t *testing.T) {
 			t.Fatalf("%s: %d screens, %d unused, %d off, balance %d, %v; want %d, %d, %d, %d", when, b.Screens, b.Unused, b.Off, b.Balance, err, screens, unused, off, balance)
 		}
 	}
-	if _, err := s.BuyQuota(ctx, id, 2, 1); !errors.Is(err, ErrNotEnoughCredit) {
+	if _, err := s.BuyQuota(ctx, id, 2); !errors.Is(err, ErrNotEnoughCredit) {
 		t.Fatalf("empty wallet: %v, want ErrNotEnoughCredit", err)
 	}
 	check("after a refused purchase", 1, 0, 0, 0)
 
-	// an order: 2 places for 3 months, paid by QR code; reported twice, bought once
-	q, err := s.QuoteQuota(ctx, id, 2, 3)
-	if err != nil || q.Total != 300000 {
-		t.Fatalf("quote %+v, %v; want 300000", q, err)
+	// an order: 2 places, paid by QR code; reported twice, bought once
+	q, err := s.QuoteQuota(ctx, id, 2)
+	if err != nil || q.Total != 100000 {
+		t.Fatalf("quote %+v, %v; want 100000", q, err)
 	}
-	p := Payment{ClientID: id, OrderID: uniq("DOOH-quota"), Amount: q.Total, Months: 3, Screens: 2}
+	p := Payment{ClientID: id, OrderID: uniq("DOOH-quota"), Amount: q.Total, Screens: 2}
 	if err := s.CreatePayment(ctx, &p); err != nil {
 		t.Fatal(err)
 	}
@@ -76,13 +76,13 @@ func TestScreenQuotaIsBoughtFirstAndUsedLater(t *testing.T) {
 	if err := s.AddCredit(ctx, id, 200000, "", false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.BuyQuota(ctx, id, 1, 1); err != nil {
+	if _, err := s.BuyQuota(ctx, id, 1); err != nil {
 		t.Fatal(err)
 	}
 	check("the screen that was off is paid", 4, 0, 0, 150000)
 
 	// an unused place is renewed like a screen; dropped, it is gone and nothing else changes
-	if _, err := s.BuyQuota(ctx, id, 1, 1); err != nil {
+	if _, err := s.BuyQuota(ctx, id, 1); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.db.ExecContext(ctx, `UPDATE screens SET paid_until = DATE_SUB(NOW(3), INTERVAL 1 MINUTE) WHERE client_id = ? AND group_id IS NULL`, id); err != nil {
@@ -109,7 +109,7 @@ func TestScreenQuotaKeepsTheFreePlace(t *testing.T) {
 	if err := s.AddCredit(ctx, id, 200000, "", false); err != nil {
 		t.Fatal(err)
 	}
-	if cost, err := s.BuyQuota(ctx, id, 3, 1); err != nil || cost != 120000 {
+	if cost, err := s.BuyQuota(ctx, id, 3); err != nil || cost != 120000 {
 		t.Fatalf("3 places: %d, %v; want 120000, the price for 3", cost, err)
 	}
 	b, err := s.BillingFor(ctx, id)
