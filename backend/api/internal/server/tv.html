@@ -8,20 +8,21 @@
 <style>
   /* Made for a TV seen from across the room: dark, big text, one box to fill in, one button. */
   * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; }
+  html, body { margin: 0; }
   body {
+    min-height: 100vh;
     display: flex; align-items: center; justify-content: center;
     padding: 4vh 6vw; background: #1c1226; color: #fff;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; text-align: center;
   }
-  main { width: 100%; max-width: 900px; }
-  .brand { font-size: 3vw; font-weight: 800; letter-spacing: 0.12em; color: #c9a8dc; }
+  main { width: 100%; max-width: 1500px; }
+  .brand { display: block; width: 24vw; height: auto; margin: 0 auto 3vh; }
   h1 { margin: 2vh 0 1vh; font-size: 4.4vw; line-height: 1.15; }
   .sub { margin: 0 0 4vh; font-size: 2.2vw; color: #d8cfe0; }
   input {
     width: 100%; max-width: 640px; padding: 2vh 2vw;
     border: 4px solid #6b4580; border-radius: 16px; background: #fff; color: #1c1226;
-    font: inherit; font-size: 9vw; font-weight: 700; letter-spacing: 0.3em; text-align: center;
+    font: inherit; font-size: 7vw; font-size: min(7vw, 90px); font-weight: 700; letter-spacing: 0.3em; text-align: center;
   }
   input:focus { outline: 6px solid #c9a8dc; outline-offset: 4px; }
   button {
@@ -34,14 +35,14 @@
   #note { min-height: 6vh; margin: 3vh 0 0; font-size: 2.2vw; color: #ffd9a8; }
   .help { margin: 4vh 0 0; font-size: 1.8vw; color: #b9aec4; }
   @media (max-width: 700px) {
-    .brand { font-size: 22px; } h1 { font-size: 26px; } .sub, #note { font-size: 16px; }
+    .brand { width: 220px; } h1 { font-size: 26px; } .sub, #note { font-size: 16px; }
     input { font-size: 40px; } button { font-size: 20px; } .help { font-size: 14px; }
   }
 </style>
 </head>
 <body>
 <main>
-  <div class="brand">TAMPILNO</div>
+  <svg class="brand" role="img" aria-label="TAMPILNO" xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 729 96"><g><path fill="#FFFFFF" d="M14 0H98A14 14 0 0 1 112 14V19a4 4 0 0 1-4 4H76a4 4 0 0 0-4 4V81H83a5.500 5.500 0 0 1 0 11H29a5.500 5.500 0 0 1 0-11H40V27a4 4 0 0 0-4-4H4a4 4 0 0 1-4-4V14A14 14 0 0 1 14 0z"/><path fill="#C9B2F7" d="M4 30H29a4 4 0 0 1 4 4V68a4 4 0 0 1 -4 4H14a14 14 0 0 1 -14 -14V34a4 4 0 0 1 4 -4z"/><path fill="#FF5B3A" d="M83 30H108a4 4 0 0 1 4 4V58a14 14 0 0 1 -14 14H83a4 4 0 0 1 -4 -4V34a4 4 0 0 1 4 -4z"/></g><g transform="translate(140 12.800) scale(1.1)"><path d="M0 7.75h58M29 7.75V72" fill="none" stroke="#FFFFFF" stroke-width="15.5" stroke-linejoin="miter" stroke-linecap="butt"/><path d="M71.75 72V29.75Q71.75 7.75 93.75 7.75h4Q116 7.75 116 29.75V72M71.75 41.75H116" fill="none" stroke="#FFFFFF" stroke-width="15.5" stroke-linejoin="miter" stroke-linecap="butt"/><path d="M144.5 72V23.75Q144.5 7.75 160.5 7.75H202.75Q218.75 7.75 218.75 23.75V72M181.5 7.75V72" fill="none" stroke="#FFFFFF" stroke-width="15.5" stroke-linejoin="miter" stroke-linecap="butt"/><path d="M247.25 72V7.75H273.5Q291.5 7.75 291.5 27.75T273.5 47.75H247.25" fill="none" stroke="#FFFFFF" stroke-width="15.5" stroke-linejoin="miter" stroke-linecap="butt"/><path d="M317 0V72" fill="none" stroke="#FFFFFF" stroke-width="15.5" stroke-linejoin="miter" stroke-linecap="butt"/><path d="M345.5 0V48.25Q345.5 64.25 361.5 64.25H381.75" fill="none" stroke="#FFFFFF" stroke-width="15.5" stroke-linejoin="miter" stroke-linecap="butt"/><path d="M400.5 72V29.75Q400.5 7.75 422.5 7.75h4Q444.75 7.75 444.75 29.75V72" fill="none" stroke="#FFFFFF" stroke-width="15.5" stroke-linejoin="miter" stroke-linecap="butt"/><path fill="#FFFFFF" fill-rule="evenodd" d="M492.5 0h12a27 27 0 0 1 27 27v18a27 27 0 0 1 -27 27h-12a27 27 0 0 1 -27 -27v-18a27 27 0 0 1 27 -27zM492.5 15.5h12a11.5 11.5 0 0 1 11.5 11.5v18a11.5 11.5 0 0 1 -11.5 11.5h-12a11.5 11.5 0 0 1 -11.5 -11.5v-18a11.5 11.5 0 0 1 11.5 -11.5z"/></g></svg>
   <h1>Masukkan kode TV</h1>
   <p class="sub">Enter the TV code</p>
   <form id="form" novalidate>
