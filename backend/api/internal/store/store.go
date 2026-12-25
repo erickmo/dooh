@@ -500,6 +500,8 @@ var schema = []string{
 	// storage settings live on the same one row: free storage per client and the largest video allowed, both in MB
 	`ALTER TABLE signup_settings ADD COLUMN IF NOT EXISTS free_storage_mb INT UNSIGNED NOT NULL DEFAULT 1`,
 	`ALTER TABLE signup_settings ADD COLUMN IF NOT EXISTS video_cap_mb INT UNSIGNED NOT NULL DEFAULT 500`,
+	// the window on the public website that offers the free screens
+	`ALTER TABLE signup_settings ADD COLUMN IF NOT EXISTS site_popup TINYINT(1) NOT NULL DEFAULT 1`,
 	`CREATE TABLE IF NOT EXISTS mail_settings (
 		id TINYINT UNSIGNED PRIMARY KEY,
 		host VARCHAR(255) NOT NULL,
@@ -1589,6 +1591,22 @@ func freeScreens(ctx context.Context, q rowQuerier) (int, error) {
 		return defaultFreeScreens, nil
 	}
 	return n, err
+}
+
+// SitePopup tells whether the public website shows the window that offers the free screens. It does until it is turned off.
+func (s *Store) SitePopup(ctx context.Context) (bool, error) {
+	on := true
+	err := s.db.QueryRowContext(ctx, `SELECT site_popup FROM signup_settings WHERE id = 1`).Scan(&on)
+	if errors.Is(err, sql.ErrNoRows) {
+		return true, nil
+	}
+	return on, err
+}
+
+// SaveSitePopup turns that window on or off.
+func (s *Store) SaveSitePopup(ctx context.Context, on bool) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO signup_settings (id, free_screens, site_popup) VALUES (1, ?, ?) ON DUPLICATE KEY UPDATE site_popup = VALUES(site_popup)`, defaultFreeScreens, on)
+	return err
 }
 
 // GetDashboardAddress returns the client dashboard web address the developer saved. ErrNotFound when none is saved.

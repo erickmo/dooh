@@ -311,6 +311,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/console/dashboard-address", s.developer(s.saveDashboardAddress))
 	mux.HandleFunc("GET /api/console/free-screens", s.developer(s.getFreeScreens))
 	mux.HandleFunc("PUT /api/console/free-screens", s.developer(s.saveFreeScreens))
+	mux.HandleFunc("GET /api/console/site-popup", s.developer(s.getSitePopup))
+	mux.HandleFunc("PUT /api/console/site-popup", s.developer(s.saveSitePopup))
 	mux.HandleFunc("GET /api/console/storage-settings", s.developer(s.getStorageSettings))
 	mux.HandleFunc("PUT /api/console/storage-settings", s.developer(s.saveStorageSettings))
 	mux.HandleFunc("GET /api/console/mail", s.developer(s.getMail))
