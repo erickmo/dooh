@@ -2,6 +2,7 @@
 html, body { margin:0; height:100%; background:#000; overflow:hidden; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 #screen { position:fixed; inset:0; }
 .msg { position:absolute; inset:0; display:grid; place-items:center; padding:8vmin; text-align:center; color:#fff; background:#101828; font-size:4vmin; }
+.preview-mark { position:fixed; z-index:99; top:0; left:50%; padding:1vmin 3vmin; border-radius:0 0 1.5vmin 1.5vmin; background:rgb(16 24 40 / .82); color:#fff; font:600 max(2.4vmin, 11px)/1.4 system-ui, sans-serif; transform:translateX(-50%); }
 
 .stage { position:absolute; left:50%; top:50%; overflow:hidden; container-type:inline-size; transform-origin:center;
   --scheme:2.6cqw; --name:4.6cqw; --now:8.5cqw; --was:3.2cqw; --dates:2.6cqw; }

@@ -79,6 +79,9 @@ func (s *Server) screenEvents(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !s.tvAllowed(w, r, st) {
+		return
+	}
 	noStore(w)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("X-Accel-Buffering", "no")
@@ -99,6 +102,14 @@ func (s *Server) screenEvents(w http.ResponseWriter, r *http.Request) {
 		case <-ch:
 			fmt.Fprint(w, "event: changed\ndata: 1\n\n")
 		case <-ping.C:
+			// each ping keeps the screen for this TV; when another page has it now, this one is told and closed
+			if reason, err := s.holdTV(r, st); err != nil {
+				s.log.Error("could not check the TV of a screen", "screen", st.ID, "error", err)
+			} else if reason != "" {
+				fmt.Fprintf(w, "event: taken\ndata: %s\n\n", reason)
+				rc.Flush()
+				return
+			}
 			s.markSeen(r, st)
 			fmt.Fprint(w, ": ping\n\n")
 		}

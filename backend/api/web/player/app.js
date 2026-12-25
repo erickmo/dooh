@@ -11,6 +11,20 @@
   // does not count this page as a connected TV.
   const preview = new URLSearchParams(location.search).has('preview') ? '?preview=1' : '';
 
+  // One screen is for one TV: the server lets the TV that holds a screen go on, and refuses another one. The browser keeps
+  // one name, and each page has its own. Without storage every page looks like a new TV, and waits until the old one is let go.
+  const name = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => n.toString(16).padStart(2, '0')).join('');
+  const device = () => {
+    try {
+      const kept = localStorage.getItem('tampilno.tv') || name();
+      localStorage.setItem('tampilno.tv', kept);
+      return kept;
+    } catch (e) {
+      return name();
+    }
+  };
+  const who = preview || '?tv=' + device() + '.' + name();
+
   let cfg = null;        // settings from the master
   let stage = null;      // the on-screen stage element
   let track = null;
@@ -393,6 +407,7 @@
     if (!r.ok) {
       const err = new Error('HTTP ' + r.status);
       err.status = r.status;
+      if (r.status === 409) err.reason = (await r.json().catch(() => ({}))).reason;
       throw err;
     }
     return r.json();
@@ -727,10 +742,15 @@
 
   // Reads the settings and the promos. When either changed, the screen shows the new version with a fade. Otherwise nothing moves.
   let change = null;
+  let every = null;
+  let events = null;
+  let blocked = false;
   const refresh = async () => {
+    if (blocked) return;
     try {
-      const fresh = await getJSON(base + '/config' + preview);
-      const data = await getJSON(base + '/promos' + preview);
+      const fresh = await getJSON(base + '/config' + who);
+      const data = await getJSON(base + '/promos' + who);
+      if (blocked) return;
       const sig = JSON.stringify([fresh, data.promos]);
       if (sig !== lastSig) {
         lastSig = sig;
@@ -743,6 +763,7 @@
       clearTimeout(change);
       if (data.next_change_in > 0) change = setTimeout(refresh, data.next_change_in * 1000 + Math.random() * 2000);
     } catch (e) {
+      if (e.status === 409) return block(e.reason);
       // try again soon: a slide may have to start or stop now
       clearTimeout(change);
       change = setTimeout(refresh, 30000);
@@ -755,6 +776,24 @@
     }
   };
 
+  // Another page has this screen now. "tab": a newer page in this browser, so this one stays closed. Else another TV: this
+  // one asks again every 20 seconds, and starts when the other is off.
+  const block = (reason) => {
+    if (blocked) return;
+    blocked = true;
+    clearTimeout(timer);
+    clearTimeout(change);
+    clearInterval(every);
+    if (events) events.close();
+    if (reason === 'tab') {
+      say('Layar ini sudah dibuka di jendela lain di perangkat ini. / This screen is open in another window on this device.');
+      return;
+    }
+    say('Layar ini sedang dipakai di TV lain. Satu layar untuk satu TV. Untuk TV ini, tambah layar baru di dasbor TAMPILNO. Jika pindah TV, matikan TV yang lama dan tunggu 2 menit. / ' +
+      'This screen is in use on another TV. One screen is for one TV. Add a new screen in the TAMPILNO dashboard for this TV. To move the screen, turn the old TV off and wait 2 minutes.');
+    setInterval(() => getJSON(base + '/config' + who + '&open=1').then(() => location.reload(), () => {}), 20000);
+  };
+
   // The server writes "changed" after each save. The screen then reads again, shortly after the last save of a burst.
   // The timer in start() stays as a backup for when the connection drops.
   const listen = () => {
@@ -763,15 +802,17 @@
       clearTimeout(soon);
       soon = setTimeout(refresh, 300);
     };
-    const events = new EventSource(base + '/events' + preview);
+    events = new EventSource(base + '/events' + who);
     events.addEventListener('changed', check);
+    events.addEventListener('taken', (e) => block(e.data));
     events.addEventListener('open', check); // catches saves made while the connection was down
   };
 
   const start = async () => {
     try {
-      cfg = await getJSON(base + '/config' + preview);
+      cfg = await getJSON(base + '/config' + who + '&open=1');
     } catch (e) {
+      if (e.status === 409) return block(e.reason);
       // 403: the client is turned off. Wait here until it is on again.
       if (e.status === 403) say('Waiting for promos. Trying again soon.');
       else say(e.status === 404 ? 'This screen link is not valid. Ask the admin for a new link.' : 'Cannot reach the server. Trying again soon.');
@@ -784,12 +825,28 @@
     }
     document.title = cfg.name;
     await refresh();
-    setInterval(refresh, cfg.refresh_seconds * 1000);
+    if (blocked) return;
+    every = setInterval(refresh, cfg.refresh_seconds * 1000);
     listen();
     if (!preview) {
       lastTick = performance.now();
       setInterval(tick, 1000);
       setInterval(report, 60000);
+    } else {
+      // a preview is for looking, not for a TV: it says so, and stops after 10 minutes
+      const mark = document.createElement('div');
+      mark.className = 'preview-mark';
+      mark.textContent = 'Pratinjau / Preview';
+      document.body.appendChild(mark);
+      setTimeout(() => {
+        blocked = true;
+        clearTimeout(timer);
+        clearTimeout(change);
+        clearInterval(every);
+        events.close();
+        mark.remove();
+        say('Pratinjau selesai. Muat ulang halaman untuk melihat lagi. / The preview has ended. Reload the page to see it again.');
+      }, 10 * 60000);
     }
   };
 

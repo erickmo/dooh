@@ -1985,6 +1985,9 @@ func (s *Server) screenConfig(w http.ResponseWriter, r *http.Request) {
 		turnedOff(w, st)
 		return
 	}
+	if !s.tvAllowed(w, r, st) {
+		return
+	}
 	s.markSeen(r, st)
 	logo := ""
 	if st.LogoKey != "" {
@@ -2040,6 +2043,9 @@ func (s *Server) screenPromos(w http.ResponseWriter, r *http.Request) {
 	}
 	if !st.ClientActive || !st.Paid {
 		turnedOff(w, st)
+		return
+	}
+	if !s.tvAllowed(w, r, st) {
 		return
 	}
 	s.markSeen(r, st)

@@ -483,6 +483,10 @@ var schema = []string{
 	`ALTER TABLE contents ADD COLUMN IF NOT EXISTS show_until SMALLINT UNSIGNED NOT NULL DEFAULT 1440`,
 	// the last time a screen connected (see TouchScreen); NULL until its first connection
 	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS last_seen_at DATETIME(3) NULL`,
+	// the one TV that shows the screen now (see one_tv.go)
+	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS tv_device VARCHAR(40) NOT NULL DEFAULT ''`,
+	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS tv_tab VARCHAR(40) NOT NULL DEFAULT ''`,
+	`ALTER TABLE screens ADD COLUMN IF NOT EXISTS tv_held_at DATETIME(3) NULL`,
 	`CREATE TABLE IF NOT EXISTS storage_settings (
 		id TINYINT UNSIGNED PRIMARY KEY,
 		endpoint VARCHAR(255) NOT NULL,
@@ -1299,7 +1303,7 @@ func (s *Store) SaveScreen(ctx context.Context, st *Screen) error {
 
 func (s *Store) SetScreenKey(ctx context.Context, clientID, id int64, key string) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `UPDATE screens SET screen_key = ? WHERE id = ? AND client_id = ?`, key, id, clientID)
+		res, err := tx.ExecContext(ctx, `UPDATE screens SET screen_key = ?, tv_held_at = NULL WHERE id = ? AND client_id = ?`, key, id, clientID)
 		if err != nil {
 			return err
 		}

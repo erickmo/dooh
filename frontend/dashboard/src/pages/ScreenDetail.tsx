@@ -155,6 +155,9 @@ export default function ScreenDetail() {
               <p className="ui3-muted text-xs">
                 {t('On the TV, open this link in Chrome, Edge or Safari, then press F11 for full screen. Preview here opens the screen on this computer only. New key makes the old link stop working, so give the TV the new link.')}
               </p>
+              <p className="ui3-muted mt-2 text-xs">
+                <strong>{t('One screen is for one TV.')}</strong> {t('A second TV with the same link does not show it. Add another screen for another TV. To move this screen, turn the old TV off and wait 2 minutes, or make a new key.')}
+              </p>
               {/* a viewer cannot make a code (the server refuses), so the block is not shown to one */}
               {getRole() !== 'viewer' && <TvCode key={s.id} screenId={s.id} />}
               <DetailList
