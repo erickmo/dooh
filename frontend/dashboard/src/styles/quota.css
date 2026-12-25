@@ -1,0 +1,22 @@
+/* The quota form: components/BuyDialog.tsx */
+.qta { display: grid; gap: 12px; padding: 16px; border: 1px solid #e3e8ef; border-radius: 12px; }
+.qta h3 { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); font-weight: 600; }
+.qta h3 svg { color: var(--ui3-primary); }
+.qta-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) auto minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.qta-box { display: grid; align-content: start; gap: 3px; padding: 12px 14px; border-radius: 10px; background: #f4f6fa; color: #526077; font-size: var(--text-xs); }
+.qta-box strong { color: #0f172a; font-size: 19px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.qta-box.is-new { background: color-mix(in srgb, var(--ui3-primary) 9%, white); }
+.qta-box.is-new strong { color: var(--ui3-primary); }
+.qta-add, .qta-arrow { align-self: center; }
+.qta-arrow { color: #94a3b8; }
+.qta-prices { display: grid; gap: 6px; color: #526077; font-size: var(--text-xs); }
+.qta-prices ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.qta-prices li { padding: 5px 10px; border: 1px solid #e3e8ef; border-radius: 8px; }
+.qta-prices strong { margin-left: 4px; color: #0f172a; }
+.qta-prices .is-now { border-color: var(--ui3-primary); background: color-mix(in srgb, var(--ui3-primary) 7%, white); }
+@media (max-width: 639px) {
+  .qta { padding: 12px; }
+  .qta-row { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .qta-arrow { display: none; }
+  .qta-add { order: 3; grid-column: 1 / -1; }
+}

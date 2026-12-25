@@ -8,7 +8,7 @@ import { LoadMessage } from '../components/LoadMessage'
 import { Panel } from '../components/Panel'
 import { announceBillingChanged, useBillingChanged } from '../data/billingChanged'
 import { useDialogUrl } from '../data/dialogUrl'
-import { priceFor, type PriceTier } from '../data/prices'
+import { priceFor, rangeOf, type PriceTier } from '../data/prices'
 import { useLoad } from '../data/useLoad'
 import { dateTime, money } from '../format'
 import { Button, DetailList, PageHeader } from '../kit'
@@ -147,15 +147,12 @@ function ScreensCard({ b, canAdd, owner, onAdd, onPay, onQuota, onDrop }: { b: B
                 </tr>
               </thead>
               <tbody>
-                {b.price_tiers.map((p, i) => {
-                  const next = b.price_tiers[i + 1]
-                  return (
+                {b.price_tiers.map((p, i) => (
                     <tr key={p.from_screens} className={b.billable_screens > 0 && p.price_per_month === price ? 'is-now' : undefined}>
-                      <td>{!next ? t('{n} or more', { n: p.from_screens }) : next.from_screens - 1 === p.from_screens ? p.from_screens : `${p.from_screens}–${next.from_screens - 1}`}</td>
+                      <td>{rangeOf(b.price_tiers, i)}</td>
                       <td>{rp(p.price_per_month)}</td>
                     </tr>
-                  )
-                })}
+                ))}
               </tbody>
             </table>
           )}

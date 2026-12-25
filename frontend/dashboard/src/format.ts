@@ -20,6 +20,9 @@ const locale = () => (lang() === 'id' ? 'id-ID' : 'en-GB')
 // "1.234" in Indonesian, "1,234" in English.
 export const num = (n: number) => n.toLocaleString(locale())
 
+// Bytes as MB with at most two decimals: 0.42, 1, 10.5.
+export const megabytes = (bytes: number) => (bytes / (1024 * 1024)).toFixed(2).replace(/\.?0+$/, '')
+
 // "24 Dec" for a day as "2026-12-24"; with the weekday, "Thu, 24 Dec".
 export const dayName = (day: string, weekday = false) =>
   new Date(day + 'T00:00:00Z').toLocaleDateString(locale(), { weekday: weekday ? 'short' : undefined, day: 'numeric', month: 'short', timeZone: 'UTC' })

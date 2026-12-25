@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { ArrowRight, HardDrive, Monitor } from 'lucide-react'
 import { api, errorText } from '../api'
 import { announceBillingChanged } from '../data/billingChanged'
-import { money } from '../format'
-import { Button, Dialog, FormField, NumberInput, SelectInput } from '../kit'
+import { priceFor, rangeOf, type PriceTier } from '../data/prices'
+import { megabytes, money } from '../format'
+import { Button, DetailList, Dialog, FormField, NumberInput, SelectInput } from '../kit'
 import { t } from '../i18n'
+import '../styles/quota.css'
 
 type StoragePack = { id: number; size_mb: number; price_per_month: number }
 
@@ -11,11 +14,21 @@ type StoragePack = { id: number; size_mb: number; price_per_month: number }
 export type BuyBilling = {
   billed: boolean // when billing is off there is no screen quota to buy
   storage_packs: StoragePack[]
+  price_tiers: PriceTier[]
+  screens: number // screens made, and places bought and not used yet
+  unused: number
+  default_free_screens: number
+  client_free_screens: number
+  storage_used_bytes: number
+  storage_limit_bytes: number
   billable_screens: number
   off: number // paid screens that are off now; a purchase of months is for these first
   balance: number
   online_payment: boolean // the provider has set up online payment
 }
+
+// The screen quota: every screen that has a place, or the free number when fewer are in use.
+export const screenTotal = (b: BuyBilling) => Math.max(b.screens, b.default_free_screens + b.client_free_screens)
 
 // What the buy dialog sends: one storage pack with how many, or months for the paid screens, or new places in the screen quota for
 // one month (alone or with storage), or an amount for the wallet. Zero means none.
@@ -88,6 +101,10 @@ export function BuyDialog({ kind, start, billing, onClose, onDone }: { kind: key
       : kind === 'quota'
         ? { pack_id: pack?.id ?? 0, pack_qty: pack ? 1 : 0, months: 0, screens, top_up: 0 }
         : { pack_id: 0, pack_qty: 0, months: billing.off > 0 ? 1 : 0, screens: 0, top_up: 0 }
+  // as the server does it: screens that are off are paid first, and only the rest are new places
+  const newPlaces = Math.max(0, screens - billing.off)
+  const paidAfter = billing.billable_screens + newPlaces
+  const tierPrice = priceFor(billing.price_tiers, paidAfter)
   const canBuy = choice.pack_qty > 0 || choice.months > 0 || choice.screens > 0 || (choice.top_up >= MIN_TOP_UP && choice.top_up <= MAX_TOP_UP)
   const key = JSON.stringify(choice)
   const shown = priced?.key === key ? priced : undefined
@@ -232,6 +249,7 @@ export function BuyDialog({ kind, start, billing, onClose, onDone }: { kind: key
       key="choose"
       open
       title={words.title}
+      wide={kind === 'quota'}
       onClose={onClose}
       footer={
         <>
@@ -267,25 +285,58 @@ export function BuyDialog({ kind, start, billing, onClose, onDone }: { kind: key
         ) : kind === 'quota' ? (
           <>
             {billing.billed && (
-              <FormField id="qb-screens" label={t('Screens to add')}>
-                <NumberInput id="qb-screens" min={0} placeholder="0" value={screensText} onChange={setScreensText} />
-              </FormField>
+              <QuotaPart
+                icon={<Monitor size={16} aria-hidden="true" />}
+                title={t('Screens')}
+                now={t('{n} screens', { n: screenTotal(billing) })}
+                nowHint={t('{used} in use, {free} free of charge', { used: billing.screens - billing.unused, free: billing.default_free_screens + billing.client_free_screens })}
+                after={t('{n} screens', { n: screenTotal(billing) + newPlaces })}
+                changed={newPlaces > 0}
+                add={
+                  <FormField id="qb-screens" label={t('Add')}>
+                    <NumberInput id="qb-screens" min={0} placeholder="0" value={screensText} onChange={setScreensText} />
+                  </FormField>
+                }
+              >
+                {billing.price_tiers.length > 0 && (
+                  <div className="qta-prices">
+                    <span>{t('Price per screen a month')}</span>
+                    <ul>
+                      {billing.price_tiers.map((p, i) => (
+                        <li key={p.from_screens} className={paidAfter > 0 && p.price_per_month === tierPrice ? 'is-now' : undefined} aria-current={paidAfter > 0 && p.price_per_month === tierPrice ? 'true' : undefined}>
+                          {t('{range} paid screens', { range: rangeOf(billing.price_tiers, i) })} <strong>{money(p.price_per_month, 'IDR')}</strong>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {billing.off > 0 && screens > 0 && <p className="ui3-muted text-xs">{t('{n} of your screens are not paid and are off. This purchase turns those on first; the rest is new quota.', { n: billing.off })}</p>}
+              </QuotaPart>
             )}
-            {billing.off > 0 && screens > 0 && <p className="ui3-muted text-xs">{t('{n} of your screens are not paid and are off. This purchase turns those on first; the rest is new quota.', { n: billing.off })}</p>}
-            {packs.length > 0 ? (
-              <FormField id="qb-pack" label={t('Storage to add')}>
-                <SelectInput id="qb-pack" value={packID} onChange={(e) => setPackID(Number(e.target.value))}>
-                  <option value={0}>{t('None')}</option>
-                  {packs.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {t('{size} MB, {price} a month', { size: p.size_mb, price: money(p.price_per_month, 'IDR') })}
-                    </option>
-                  ))}
-                </SelectInput>
-              </FormField>
-            ) : (
-              <p className="ui3-muted">{t('No storage packs are for sale yet. Ask your provider.')}</p>
-            )}
+            <QuotaPart
+              icon={<HardDrive size={16} aria-hidden="true" />}
+              title={t('Storage')}
+              now={`${megabytes(billing.storage_limit_bytes)} MB`}
+              nowHint={t('{used} MB in use', { used: megabytes(billing.storage_used_bytes) })}
+              after={`${megabytes(billing.storage_limit_bytes + (pack?.size_mb ?? 0) * 1024 * 1024)} MB`}
+              changed={!!pack}
+              add={
+                packs.length > 0 ? (
+                  <FormField id="qb-pack" label={t('Add')}>
+                    <SelectInput id="qb-pack" value={packID} onChange={(e) => setPackID(Number(e.target.value))}>
+                      <option value={0}>{t('None')}</option>
+                      {packs.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {t('{size} MB, {price} a month', { size: p.size_mb, price: money(p.price_per_month, 'IDR') })}
+                        </option>
+                      ))}
+                    </SelectInput>
+                  </FormField>
+                ) : (
+                  <p className="ui3-muted text-xs">{t('No storage packs are for sale yet. Ask your provider.')}</p>
+                )
+              }
+            />
             <p className="ui3-muted text-xs">{t('You pay the first month now. After that the wallet pays every month by itself, also for quota you do not use. Keep enough in your wallet.')}</p>
           </>
         ) : billing.off > 0 ? (
@@ -301,13 +352,20 @@ export function BuyDialog({ kind, start, billing, onClose, onDone }: { kind: key
         ) : shown?.error ? (
           <span className="text-red-600">{shown.error}</span>
         ) : shown?.quote ? (
-          <>
+          kind === 'quota' ? (
+            <DetailList
+              look="rows"
+              className="w-full"
+              items={[
+                screens > 0 && { label: t('{n} screens × {price}', { n: screens, price: money(shown.quote.screens_cost / screens, 'IDR') }), value: money(shown.quote.screens_cost, 'IDR') },
+                pack && { label: t('Storage {size} MB', { size: pack.size_mb }), value: money(shown.quote.storage_cost, 'IDR') },
+                { label: t('To pay now, for the first month'), value: money(shown.quote.total, 'IDR'), strong: true },
+                billing.billed && { label: t('Wallet balance'), value: money(billing.balance, 'IDR') },
+              ]}
+            />
+          ) : (
             <strong className="whitespace-nowrap text-ink">{money(shown.quote.total, 'IDR')}</strong>
-            {kind === 'quota' && screens > 0 && choice.pack_qty > 0 && (
-              <span className="ui3-muted">{t('Screens {screens} + storage {storage}', { screens: money(shown.quote.screens_cost, 'IDR'), storage: money(shown.quote.storage_cost, 'IDR') })}</span>
-            )}
-            {kind === 'quota' && screens > 0 && choice.pack_qty === 0 && <span className="ui3-muted">{t('{price} per screen a month', { price: money(shown.quote.total / screens, 'IDR') })}</span>}
-          </>
+          )
         ) : (
           <span className="ui3-muted">{t('Working out the price…')}</span>
         )}
@@ -319,5 +377,30 @@ export function BuyDialog({ kind, start, billing, onClose, onDone }: { kind: key
         </p>
       )}
     </Dialog>
+  )
+}
+
+// One line of the quota form: what the client has now, what it adds, and what it has after the purchase, side by side.
+function QuotaPart({ icon, title, now, nowHint, add, after, changed, children }: { icon: ReactNode; title: string; now: string; nowHint: string; add: ReactNode; after: string; changed: boolean; children?: ReactNode }) {
+  return (
+    <section className="qta" aria-label={title}>
+      <h3>
+        {icon} {title}
+      </h3>
+      <div className="qta-row">
+        <div className="qta-box">
+          <span>{t('You have now')}</span>
+          <strong>{now}</strong>
+          <small>{nowHint}</small>
+        </div>
+        <div className="qta-add">{add}</div>
+        <ArrowRight className="qta-arrow" size={18} aria-hidden="true" />
+        <div className={`qta-box${changed ? ' is-new' : ''}`} aria-live="polite">
+          <span>{t('After buying')}</span>
+          <strong>{after}</strong>
+        </div>
+      </div>
+      {children}
+    </section>
   )
 }
