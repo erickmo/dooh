@@ -38,7 +38,7 @@ func TestOneScreenOnOneTV(t *testing.T) {
 	ctx, now := context.Background(), time.Now()
 	hold := func(device string, at time.Time, want string) {
 		t.Helper()
-		if got, err := env.st.HoldScreen(ctx, sid, device, "page0001", true, at); err != nil || got != want {
+		if got, err := env.st.HoldScreen(ctx, key, device, "page0001", true, at); err != nil || got != want {
 			t.Fatalf("%s: %q, %v; want %q", device, got, err, want)
 		}
 	}
@@ -51,6 +51,11 @@ func TestOneScreenOnOneTV(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("new key: status %d, %v", code, out)
 	}
+	oldKey := key
 	key = out["screen_key"].(string)
+	// the old TV is still on: its next ping must not take the screen back
+	if got, err := env.st.HoldScreen(ctx, oldKey, "aaaaaaaa", "page0001", false, time.Now()); err != nil || got != "device" {
+		t.Fatalf("the old key: %q, %v; want refused", got, err)
+	}
 	get("/config?tv=cccccccc.page0001&open=1", "")
 }

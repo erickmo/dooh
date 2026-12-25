@@ -22,7 +22,7 @@ func (s *Server) holdTV(r *http.Request, st store.Screen) (string, error) {
 	if m := tvName.FindStringSubmatch(q.Get("tv")); m != nil {
 		device, tab = m[1], m[2]
 	}
-	return s.store.HoldScreen(r.Context(), st.ID, device, tab, q.Has("open"), time.Now())
+	return s.store.HoldScreen(r.Context(), st.Key, device, tab, q.Has("open"), time.Now())
 }
 
 // tvAllowed is holdTV for a request: it answers 409 with the reason, and returns false, when the TV may not show the screen.

@@ -670,7 +670,7 @@
         const shown = {};
         Object.keys(sending.shown).forEach((id) => { shown[id] = [sending.shown[id][0], Math.round(sending.shown[id][1])]; });
         const late = new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 30000)); // a request that hangs must not stop the next ones
-        const r = await Promise.race([late, fetch(base + '/shown', {
+        const r = await Promise.race([late, fetch(base + '/shown' + who, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ago: Math.round((performance.now() - sending.at) / 1000), shown }),
@@ -745,6 +745,7 @@
   let every = null;
   let events = null;
   let blocked = false;
+  let counting = false;
   const refresh = async () => {
     if (blocked) return;
     try {
@@ -763,6 +764,7 @@
       clearTimeout(change);
       if (data.next_change_in > 0) change = setTimeout(refresh, data.next_change_in * 1000 + Math.random() * 2000);
     } catch (e) {
+      if (blocked) return;
       if (e.status === 409) return block(e.reason);
       // try again soon: a slide may have to start or stop now
       clearTimeout(change);
@@ -785,13 +787,20 @@
     clearTimeout(change);
     clearInterval(every);
     if (events) events.close();
+    lastSig = '';
     if (reason === 'tab') {
       say('Layar ini sudah dibuka di jendela lain di perangkat ini. / This screen is open in another window on this device.');
       return;
     }
     say('Layar ini sedang dipakai di TV lain. Satu layar untuk satu TV. Untuk TV ini, tambah layar baru di dasbor TAMPILNO. Jika pindah TV, matikan TV yang lama dan tunggu 2 menit. / ' +
       'This screen is in use on another TV. One screen is for one TV. Add a new screen in the TAMPILNO dashboard for this TV. To move the screen, turn the old TV off and wait 2 minutes.');
-    setInterval(() => getJSON(base + '/config' + who + '&open=1').then(() => location.reload(), () => {}), 20000);
+    // it goes on in this page, not with a reload: a browser without storage would come back as yet another TV
+    const ask = setInterval(() => getJSON(base + '/config' + who + '&open=1').then(() => {
+      if (!blocked) return;
+      clearInterval(ask);
+      blocked = false;
+      start();
+    }, () => {}), 20000);
   };
 
   // The server writes "changed" after each save. The screen then reads again, shortly after the last save of a burst.
@@ -829,6 +838,8 @@
     every = setInterval(refresh, cfg.refresh_seconds * 1000);
     listen();
     if (!preview) {
+      if (counting) return;
+      counting = true;
       lastTick = performance.now();
       setInterval(tick, 1000);
       setInterval(report, 60000);

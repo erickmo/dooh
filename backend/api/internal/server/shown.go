@@ -61,6 +61,11 @@ func (s *Server) screenShown(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	// the report also renews the TV's hold on the screen, for a TV whose event stream does not stay open. The numbers count
+	// either way: they are from before.
+	if _, err := s.holdTV(r, st); err != nil {
+		s.log.Error("could not check the TV of a screen", "screen", st.ID, "error", err)
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
