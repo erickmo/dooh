@@ -162,6 +162,16 @@ summary::after { content: '+'; font-size: 26px; line-height: 1; color: var(--vio
 details p { padding: 0 48px 24px 0; color: var(--soft); max-width: 42em; }
 footer { background: var(--ink); color: #fff; padding: 44px 0 124px; } footer .wrap { display: flex; align-items: center; gap: 24px 36px; flex-wrap: wrap; } footer nav { display: flex; flex-wrap: wrap; gap: 8px 26px; margin-left: auto; } footer a { font-size: 15px; font-weight: 600; text-decoration: none; padding: 8px 0; } footer a:hover { text-decoration: underline; } footer small { color: #cfc4dc; } footer small a { font-size: inherit; color: #fff; text-decoration: underline; text-underline-offset: 4px; }
 
+/* the offer of a free screen, in a window over the page */
+.pop { width: min(820px, 100% - 32px); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 26px; overflow: auto; background: #fff; color: var(--ink); box-shadow: 0 30px 80px rgb(20 6 50 / .45); }
+.pop[open] { display: grid; grid-template-columns: 5fr 6fr; animation: pop .28s ease-out; } .pop::backdrop { background: rgb(20 12 34 / .62); }
+@keyframes pop { from { opacity: 0; transform: translateY(18px); } }
+.pop-x { position: absolute; z-index: 1; top: 12px; right: 12px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--soft); font: 400 30px/1 PJ, sans-serif; cursor: pointer; } .pop-x:hover { background: var(--mist); color: var(--ink); }
+.pop-pic { position: relative; display: grid; place-items: center; padding: 34px 26px; background: linear-gradient(#6d2ee0, #4a16a8); } .pop-pic img { border: 5px solid var(--ink); border-radius: 12px; box-shadow: 0 18px 34px rgb(20 6 50 / .45); }
+.pop-pic b { position: absolute; right: 14px; bottom: 22px; display: grid; place-content: center; width: 104px; height: 104px; border-radius: 50%; background: var(--coral); color: var(--ink); font-size: 17px; font-weight: 800; line-height: 1.15; text-align: center; transform: rotate(-9deg); }
+.pop-say { padding: 48px 38px 36px; } .pop-say h2 { font-size: clamp(27px, 3.2vw, 36px); } .pop-say p { margin-top: 14px; color: var(--soft); } .pop .facts { justify-content: flex-start; margin-top: 16px; }
+.pop-go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 26px; } .pop-no { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--soft); font: 600 16px PJ, sans-serif; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; } .pop-no:hover { color: var(--ink); }
+
 @media (min-width: 821px) and (max-height: 800px) { .hero { padding-top: 12px; } .say p { margin: 14px auto 18px; } .facts { display: none; } } /* a laptop: keep the price on the TV in view */
 @media (max-width: 1240px) { .looks { grid-template-columns: repeat(6, 1fr); gap: 20px 12px; } .about { grid-template-columns: 312px 1fr; } .about dl { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; } }
 @media (max-width: 1020px) {
@@ -189,6 +199,7 @@ footer { background: var(--ink); color: #fff; padding: 44px 0 124px; } footer .w
   .wall { padding: 0; } .wall-row { overflow-x: auto; padding-inline: 18px; scroll-snap-type: x proximity; scroll-padding: 18px; } .scr.wide, .scr.tall { flex: 0 0 auto; height: 176px; scroll-snap-align: start; }
   .card { padding: 24px 20px; border-radius: 18px; } .week { grid-template-columns: 42px repeat(7, 1fr); font-size: 12px; } .week em { padding: 6px; margin: 2px; overflow-wrap: anywhere; }
   .stat { grid-template-columns: 1fr; } .stat > * { padding: 16px; } .stat table { font-size: 14px; }
+  .pop[open] { grid-template-columns: 1fr; } .pop-pic { padding: 24px 20px; } .pop-pic img { width: 200px; } .pop-pic b { width: 88px; height: 88px; right: 20px; bottom: 14px; font-size: 15px; } .pop-x { color: #fff; } .pop-say { padding: 26px 22px 22px; } .pop-go .btn { width: 100%; justify-content: center; } .pop-no { width: 100%; }
   .plan { grid-template-columns: 1fr; gap: 22px; } .code b { width: 38px; height: 54px; font-size: 27px; } details p { padding-right: 0; }
   footer nav { margin-left: 0; }
 }

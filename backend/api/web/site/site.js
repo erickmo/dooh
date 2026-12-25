@@ -109,9 +109,24 @@
     $('stick').classList.toggle('on', on); $('stick').inert = !on;
   }, { rootMargin: '-80px 0px 0px' }).observe($('herobtn'));
 
+  // The offer of a free screen: a few seconds after the page opens, never while the visitor types, and once a week at most.
+  const offer = () => {
+    const pop = $('pop'), week = 7 * 86400000;
+    const keep = (at) => { try { if (at) localStorage.setItem('pop', at); return Number(localStorage.getItem('pop')); } catch (e) { return 0; } }; // storage may be blocked
+    if (!pop.showModal || Date.now() - keep() < week) return;
+    const open = () => {
+      if (document.hidden || document.activeElement.matches('input')) { setTimeout(open, 3000); return; }
+      keep(Date.now());
+      pop.showModal();
+    };
+    setTimeout(open, 6000);
+    pop.addEventListener('click', (e) => { if (e.target === pop || e.target.closest('[data-close]')) pop.close(); }); // the dark area around it is the dialog itself
+  };
+
   // how many screens are free, and the lowest price of a paid screen, are settings of the server
   fetch('/api/register/status').then((r) => r.json()).then((s) => {
     if (s.free_screens > 0) document.querySelectorAll('[data-free]').forEach((el) => { el.textContent = s.free_screens; });
+    if (s.open && s.free_screens > 0) offer();
     if (s.price_from) {
       $('mulai-harga').textContent = s.price_from.price_per_month.toLocaleString('id-ID');
       // the first paid screen comes right after the free ones
