@@ -1,4 +1,7 @@
 /* What the screens showed (pages/GroupReport.tsx) and when a screen was connected (components/OnTime.tsx) */
+.shr { display: grid; gap: 20px; }
+.shr-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.shr-bar h2 { font-size: 16px; }
 .shr h3 { margin-top: 24px; color: var(--ui3-text); font-size: var(--text-sm); font-weight: 600; }
 .shr .ui3-page-head__actions select { width: 180px; }
 .shr .ui3-table-wrap { margin-top: 12px; }
@@ -11,7 +14,8 @@
 .ont-line { position: relative; display: block; height: 14px; overflow: hidden; border-radius: 4px; background: color-mix(in srgb, var(--ui3-primary) 10%, white); }
 .ont-line i { position: absolute; top: 0; bottom: 0; min-width: 2px; background: var(--ui3-primary); }
 @media print {
-  .ui3-sidebar, .ui3-topbar, .ui3-page-head__actions, .qrs-tip { display: none !important; }
+  .ui3-sidebar, .ui3-topbar, .ui3-page-head__actions, .qrs-tip, .grp-tabs, .ui3-split__tabs, .ui3-split__list, .ui3-split__detail > a { display: none !important; }
+  .ui3-split, .ui3-split__detail { display: block !important; height: auto !important; overflow: visible !important; }
   .shr-by { display: block; font-size: var(--text-xs); }
   .ui3-table-wrap { max-height: none; }
   .ui3-card { box-shadow: none !important; break-inside: avoid; }

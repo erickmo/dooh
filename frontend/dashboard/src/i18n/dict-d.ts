@@ -448,6 +448,7 @@ const dict: Record<string, string> = {
   'To pay now, for the first month': 'Bayar sekarang, untuk bulan pertama',
   'One screen is for one TV.': 'Satu layar untuk satu TV.',
   'A second TV with the same link does not show it. Add another screen for another TV. To move this screen, turn the old TV off and wait 2 minutes, or make a new key.': 'TV kedua dengan tautan yang sama tidak menampilkannya. Tambah layar lain untuk TV lain. Untuk memindahkan layar ini, matikan TV yang lama dan tunggu 2 menit, atau buat kunci baru.',
+  'Slides and screens': 'Slide dan layar',
   'Buy more quota': 'Tambah kuota',
   'Pick screens, storage, or both, and pay once. You can use them right after the payment.': 'Pilih layar, penyimpanan, atau keduanya, lalu bayar sekali. Kuota langsung bisa dipakai setelah pembayaran.',
   'Paid. Your quota is updated.': 'Sudah dibayar. Kuota Anda sudah bertambah.',

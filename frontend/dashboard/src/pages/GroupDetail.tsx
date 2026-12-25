@@ -1,11 +1,12 @@
 import { useState, type DragEvent } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useGroupsContext } from '../data/groupsContext'
 import { ChartColumn, Clock, Eye, Images, LayoutTemplate, Monitor, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import ConfirmDialog from '../components/ConfirmDialog'
 import GroupPreviewDialog from '../components/GroupPreviewDialog'
 import GrpPaged from '../components/GrpPaged'
 import GrpSlideCard from '../components/GrpSlideCard'
+import GroupReport from '../components/GroupReport'
 import QrScans from '../components/QrScans'
 import ScheduleTimeline, { useZoneNow } from '../components/ScheduleTimeline'
 import ScreenGroupInfo from '../components/ScreenGroupInfo'
@@ -47,6 +48,9 @@ export default function GroupDetail() {
   const navigate = useNavigate()
   const groupsList = useGroupsContext()
   const { dialog, item, open, close } = useDialogUrl()
+  const [search, setSearch] = useSearchParams()
+  const report = search.get('tab') === 'report'
+  const showTab = (tab: string) => setSearch(tab ? { tab } : {})
   const group = useLoad<Group>(`/admin/groups/${id}`)
   const screens = useLoad<Screen[]>('/admin/screens')
   const templates = useLoad<Template[]>('/admin/templates')
@@ -243,9 +247,6 @@ export default function GroupDetail() {
         </div>
         {g && (
           <div className="ui3-page-head__actions">
-            <Button variant="secondary" onClick={() => navigate(`/groups/${id}/report`)}>
-              <ChartColumn size={14} aria-hidden="true" /> {t('Showing report')}
-            </Button>
             <Button variant="secondary" onClick={() => open('preview')}>
               <Eye size={14} aria-hidden="true" /> {t('Preview')}
             </Button>
@@ -261,6 +262,17 @@ export default function GroupDetail() {
         </Card>
       )}
       {g && (
+        <div className="grp-tabs" role="tablist" aria-label={t('Screen group')}>
+          <button type="button" role="tab" id="grp-tab-group" aria-selected={!report} onClick={() => showTab('')}>
+            <LayoutTemplate size={15} aria-hidden="true" /> {t('Slides and screens')}
+          </button>
+          <button type="button" role="tab" id="grp-tab-report" aria-selected={report} onClick={() => showTab('report')}>
+            <ChartColumn size={15} aria-hidden="true" /> {t('Showing report')}
+          </button>
+        </div>
+      )}
+      {g && report && <GroupReport key={id} groupId={id ?? ''} />}
+      {g && !report && (
         <>
           <div className="grid items-start gap-5 xl:grid-cols-2">
             <Panel title={t('Layout and timing')} subtitle={t('Screens that use group settings show these.')}>

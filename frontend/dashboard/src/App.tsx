@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Navigate, Outlet, Route, Routes } from 'react-router'
+import { Navigate, Outlet, Route, Routes, useParams } from 'react-router'
 import AppShell from './components/AppShell'
 import { getToken } from './auth'
 import { api } from './api'
@@ -14,7 +14,6 @@ import TimeZone, { type TimeZoneSettings } from './pages/TimeZone'
 import DashboardPage from './pages/DashboardPage'
 import GroupsPage from './pages/GroupsPage'
 import GroupDetail from './pages/GroupDetail'
-import GroupReport from './pages/GroupReport'
 import ScreensList from './pages/ScreensList'
 import ScreenDetail from './pages/ScreenDetail'
 import TemplatesList from './pages/TemplatesList'
@@ -50,6 +49,11 @@ function Layout() {
   return <AppShell>{zoneReady ? <Outlet /> : <p className="muted">{t('Loading…')}</p>}</AppShell>
 }
 
+// The showing report was a page of its own; it is a tab of the group page now.
+function ReportMoved() {
+  return <Navigate to={`/groups/${useParams().id}?tab=report`} replace />
+}
+
 // New and edit are dialogs on the list and detail pages. Their old page addresses go back to the list.
 // Unknown addresses (including the removed connection pages) fall through to /dashboard.
 export default function App() {
@@ -72,7 +76,7 @@ export default function App() {
         <Route path="/groups" element={<GroupsPage />}>
           <Route path=":id" element={<GroupDetail />} />
         </Route>
-        <Route path="/groups/:id/report" element={<GroupReport />} />
+        <Route path="/groups/:id/report" element={<ReportMoved />} />
         <Route path="/screens" element={<ScreensList />} />
         <Route path="/screens/new" element={<Navigate to="/screens" replace />} />
         <Route path="/screens/:id" element={<ScreenDetail />} />

@@ -1,14 +1,12 @@
 import { Printer } from 'lucide-react'
-import { Link, useParams, useSearchParams } from 'react-router'
-import Breadcrumbs from '../components/Breadcrumbs'
-import { LoadMessage } from '../components/LoadMessage'
-import { Panel } from '../components/Panel'
-import { Bars } from '../components/QrScans'
+import { Link, useSearchParams } from 'react-router'
+import { LoadMessage } from './LoadMessage'
+import { Panel } from './Panel'
+import { Bars } from './QrScans'
 import { useLoad } from '../data/useLoad'
-import { dash, dayName, duration, monthName, num, zoneName, zoneNow } from '../format'
+import { dayName, duration, monthName, num, zoneName, zoneNow } from '../format'
 import { t } from '../i18n'
 import { Button, Card, type Column, DataTable, PartOf, SelectInput } from '../kit'
-import type { Group } from '../types'
 import '../styles/shown.css'
 
 type Shown = {
@@ -33,18 +31,25 @@ function monthsSince(since: string | null): string[] {
 }
 
 // What the screens of one group showed in one month (?month=2026-12): the client prints it, or saves it as a PDF, as a proof
-// for the brands it advertises.
-export default function GroupReport() {
-  const { id } = useParams()
+// for the brands it advertises. It is a tab of the group page, which draws the group's name above it.
+export default function GroupReport({ groupId: id }: { groupId: string }) {
   const [search, setSearch] = useSearchParams()
-  const group = useLoad<Group>(`/admin/groups/${id}`)
   const picked = search.get('month') ?? ''
   const shown = useLoad<Shown>(`/admin/groups/${id}/shown${picked ? `?month=${encodeURIComponent(picked)}` : ''}`)
-  const g = group.data
   const s = shown.data
   const months = monthsSince(s?.since ?? null)
   if (s && !months.includes(s.month)) months.push(s.month)
   const times = s?.screens.reduce((n, x) => n + x.times, 0) ?? 0
+
+  const pickMonth = (month: string) =>
+    setSearch(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('month', month)
+        return next
+      },
+      { replace: true },
+    )
 
   const contentColumns: Column<Shown['contents'][number]>[] = [
     {
@@ -69,21 +74,14 @@ export default function GroupReport() {
   ]
 
   return (
-    <div className="ui3-page shr">
-      <Breadcrumbs items={[{ label: t('Screen groups'), to: '/groups' }, { label: g?.name ?? '…', to: `/groups/${id}` }, { label: t('Showing report') }]} />
-      <div className="ui3-page-head">
-        <div>
-          <p className="ui3-muted text-xs">{t('Showing report')}</p>
-          <h1>{dash(g?.name)}</h1>
-          {s && (
-            <p className="ui3-muted text-sm">
-              {monthName(s.month)} ({zoneName()})
-            </p>
-          )}
-        </div>
-        {s && (
+    <div className="shr">
+      {s && (
+        <div className="shr-bar">
+          <h2>
+            {t('Showing report')}, {monthName(s.month)} <span className="ui3-muted">({zoneName()})</span>
+          </h2>
           <div className="ui3-page-head__actions">
-            <SelectInput aria-label={t('Month')} value={s.month} onChange={(e) => setSearch({ month: e.target.value }, { replace: true })}>
+            <SelectInput aria-label={t('Month')} value={s.month} onChange={(e) => pickMonth(e.target.value)}>
               {months.map((m) => (
                 <option key={m} value={m}>
                   {monthName(m)}
@@ -94,8 +92,8 @@ export default function GroupReport() {
               <Printer size={14} aria-hidden="true" /> {t('Print or save as PDF')}
             </Button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
       {!s && (
         <Card>
           <LoadMessage state={shown} failText={t('Could not load the report.')} />
