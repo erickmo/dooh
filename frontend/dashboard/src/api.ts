@@ -1,4 +1,4 @@
-import { clearToken, getToken } from './auth'
+import { clearToken, getToken, loginPath } from './auth'
 import { t } from './i18n'
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
@@ -58,7 +58,7 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
   }
   if (res.status === 401 && path !== '/login' && !path.startsWith('/passkey/')) {
     clearToken()
-    window.location.assign('/login')
+    window.location.assign(loginPath(window.location.pathname + window.location.search))
     throw new ApiError(401, t('Your session has ended. Sign in again.'))
   }
   const data = parse(await res.text())

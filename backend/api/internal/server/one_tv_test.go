@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -58,4 +59,26 @@ func TestOneScreenOnOneTV(t *testing.T) {
 		t.Fatalf("the old key: %q, %v; want refused", got, err)
 	}
 	get("/config?tv=cccccccc.page0001&open=1", "")
+}
+
+// A refused TV shows where to buy one more screen, with today's price. A client that is not billed gets no price.
+func TestMoreScreens(t *testing.T) {
+	dev, _, clientID, key, env := billingSetup(t)
+	more := func(wantPath string, wantPrice float64) {
+		t.Helper()
+		code, out := getRawJSON(t, env.ts, "/screen/"+key+"/more")
+		link, _ := out["url"].(string)
+		qr, _ := out["qr"].(string)
+		if code != 200 || !strings.HasSuffix(link, wantPath) || !strings.HasPrefix(qr, "data:image/png") || out["price"] != wantPrice {
+			t.Fatalf("status %d, url %q, price %v; want %s and %v", code, link, out["price"], wantPath, wantPrice)
+		}
+	}
+	more("/billing?dialog=buy-quota", 50000)
+	if code, out := call(t, env.ts, "PUT", fmt.Sprintf("/api/console/clients/%d/billing", clientID), dev, map[string]bool{"billed": false}); code != 200 {
+		t.Fatalf("turn billing off: status %d, %v", code, out)
+	}
+	more("/screens", 0)
+	if code, _ := getRawJSON(t, env.ts, "/screen/nokey/more"); code != 404 {
+		t.Fatalf("a wrong key: status %d, want 404", code)
+	}
 }

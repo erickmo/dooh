@@ -462,7 +462,7 @@
     wrap.innerHTML = html;
     const el = wrap.firstElementChild;
     el.querySelector('.track').innerHTML = slides;
-    screenEl.querySelectorAll('.msg').forEach((m) => m.remove());
+    screenEl.querySelectorAll('.msg, .taken').forEach((m) => m.remove());
     screenEl.appendChild(el);
     stage = el;
     track = el.querySelector('.track');
@@ -778,6 +778,41 @@
     }
   };
 
+  // The page shown in place of the slides when another page has this screen: why, and how to get a screen for this TV too.
+  // The price and the QR code (it opens the purchase form on a phone) come after it, so the page itself shows at once.
+  const showTaken = (tab) => {
+    const say2 = (id, en) => id + '<small>' + en + '</small>';
+    const step = (id, en) => '<li><span>' + say2(id, en) + '</span></li>';
+    say('');
+    screenEl.innerHTML = '<div class="taken"><section class="tk-why"><img class="tk-logo" src="/site/logo-light.svg" alt="TAMPILNO"><div>' +
+      (tab ? '<h1>Layar ini sudah terbuka di jendela lain</h1><p>' + say2('Satu layar hanya untuk satu TV atau jendela.', 'This screen is open in another window. One screen is for one TV or window.') + '</p>'
+        : '<h1>Layar ini sedang dipakai di TV lain</h1><p>' + say2('Satu layar hanya untuk satu TV.', 'This screen is in use on another TV. One screen is for one TV.') + '</p>') +
+      '</div><div class="tk-move">' + (tab ? '<button type="button" class="tk-here">' + say2('Tampilkan di jendela ini', 'Show it in this window') + '</button>'
+        : '<p>' + say2('Pindah TV? Matikan TV yang lama dan tunggu 2 menit. Layar ini mulai sendiri.', 'Moving to this TV? Turn the old TV off and wait 2 minutes. This screen starts by itself.') + '</p>') +
+      '</div></section><section class="tk-buy"><h2>' + say2('Mau tampil di TV ini juga? Tambah layar.', 'Want to show on this TV too? Add a screen.') + '</h2><p class="tk-price"></p>' +
+      '<div class="tk-row"><div class="tk-scan" hidden><img class="tk-qr" alt="">' + say2('Pindai dengan HP', 'Scan with a phone') + '</div><ol>' +
+      step('Beli kuota layar', 'Buy screen quota') +
+      step('Buat layar baru', 'Make a new screen') +
+      step('Buka tautan layar baru di TV ini', 'Open the link of the new screen on this TV') +
+      '</ol></div><a class="tk-go" href="/billing?dialog=buy-quota">Beli kuota layar<small>Buy screen quota</small></a></section></div>';
+    const $ = (c) => screenEl.querySelector('.tk-' + c);
+    if (tab) $('here').onclick = () => location.reload();
+    getJSON(base + '/more').then((m) => {
+      if (!$('go')) return;
+      $('go').href = m.url;
+      if (m.qr) {
+        $('qr').src = m.qr;
+        $('scan').hidden = false;
+      }
+      // a client that is not billed only adds a screen
+      if (!m.url.includes('/billing')) {
+        screenEl.querySelector('.taken li').remove();
+        $('go').innerHTML = say2('Tambah layar', 'Add a screen');
+      }
+      if (m.price > 0) $('price').innerHTML = '<b>' + esc(money(m.price, 'IDR')) + '</b> per layar per bulan<small>per screen per month</small>';
+    }, () => {});
+  };
+
   // Another page has this screen now. "tab": a newer page in this browser, so this one stays closed. Else another TV: this
   // one asks again every 20 seconds, and starts when the other is off.
   const block = (reason) => {
@@ -788,12 +823,8 @@
     clearInterval(every);
     if (events) events.close();
     lastSig = '';
-    if (reason === 'tab') {
-      say('Layar ini sudah dibuka di jendela lain di perangkat ini. / This screen is open in another window on this device.');
-      return;
-    }
-    say('Layar ini sedang dipakai di TV lain. Satu layar untuk satu TV. Untuk TV ini, tambah layar baru di dasbor TAMPILNO. Jika pindah TV, matikan TV yang lama dan tunggu 2 menit. / ' +
-      'This screen is in use on another TV. One screen is for one TV. Add a new screen in the TAMPILNO dashboard for this TV. To move the screen, turn the old TV off and wait 2 minutes.');
+    showTaken(reason === 'tab');
+    if (reason === 'tab') return;
     // it goes on in this page, not with a reload: a browser without storage would come back as yet another TV
     const ask = setInterval(() => getJSON(base + '/config' + who + '&open=1').then(() => {
       if (!blocked) return;
@@ -817,9 +848,20 @@
     events.addEventListener('open', check); // catches saves made while the connection was down
   };
 
+  // A page that starts tells the other pages in this browser. They ask the server at once whether they still have the
+  // screen, and do not wait for the next ping (up to 25 seconds). A browser without this waits for the ping.
+  let tabs = null;
+  if (!preview) {
+    try {
+      tabs = new BroadcastChannel('tampilno.' + key);
+      tabs.onmessage = () => { if (cfg) refresh(); }; // before its own start is answered, a page has nothing to check yet
+    } catch (e) { /* the ping does it */ }
+  }
+
   const start = async () => {
     try {
       cfg = await getJSON(base + '/config' + who + '&open=1');
+      if (tabs) tabs.postMessage(1);
     } catch (e) {
       if (e.status === 409) return block(e.reason);
       // 403: the client is turned off. Wait here until it is on again.

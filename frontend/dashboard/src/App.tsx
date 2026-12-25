@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Navigate, Outlet, Route, Routes, useParams } from 'react-router'
+import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router'
 import AppShell from './components/AppShell'
-import { getToken } from './auth'
+import { getToken, loginPath } from './auth'
 import { api } from './api'
 import { setDisplayZone } from './format'
 import Login from './pages/Login'
@@ -23,7 +23,8 @@ import TeamPage from './pages/TeamPage'
 import { t } from './i18n'
 
 function RequireAuth({ children }: { children: ReactNode }) {
-  return getToken() ? children : <Navigate to="/login" replace />
+  const { pathname, search } = useLocation()
+  return getToken() ? children : <Navigate to={loginPath(pathname + search)} replace />
 }
 
 // The signed-in pages wait for the client's saved time zone first, so every time on screen uses it.

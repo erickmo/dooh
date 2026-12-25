@@ -577,6 +577,56 @@ html, body { margin:0; height:100%; background:#000; overflow:hidden; font-famil
 .stage.notebook .item.on .nb-book { animation:nb-drop .9s cubic-bezier(.2,.9,.3,1.1) both; }
 @keyframes nb-drop { from { opacity:0; transform:translateY(-8cqh) rotate(-2deg); } }
 
+/* ===== Another TV or window has this screen (showTaken in app.js): why on the left, how to buy one more on the right ===== */
+@font-face { font-family:PJ; src:url(/site/font.woff2) format("woff2"); font-weight:200 800; font-display:swap; }
+.taken { position:absolute; inset:0; display:flex; overflow:auto; background:#fff; color:#1d1233; font:500 max(1.5vw, 15px)/1.4 PJ, system-ui, sans-serif; }
+.taken *, .taken { box-sizing:border-box; }
+.taken :is(h1, h2, p, ol) { margin:0; padding:0; }
+.taken small { display:block; margin-top:.2em; font-size:max(.72em, 13px); font-weight:500; line-height:1.4; letter-spacing:0; }
+.tk-why { display:flex; flex-direction:column; justify-content:space-between; width:40%; padding:4.4vw 4vw; background:linear-gradient(150deg, #6f2be4, #5f1fd1 45%, #3b1189); color:#fff; }
+.tk-why small { color:#e4d8fb; }
+.tk-logo { display:block; width:max(19vw, 150px); height:auto; }
+.taken h1 { font-size:max(3.1vw, 26px); font-weight:700; line-height:1.15; letter-spacing:-.03em; text-wrap:balance; }
+.taken h1 + p { margin-top:.8em; }
+.tk-buy { display:flex; flex:1; flex-direction:column; justify-content:center; padding:4vw 5vw; }
+.taken h2 { font-size:max(2.5vw, 23px); font-weight:700; line-height:1.2; letter-spacing:-.02em; }
+.tk-buy small { color:#665a7e; }
+.taken h2 small { font-size:max(.55em, 13px); }
+.tk-price:not(:empty) { margin-top:1em; }
+.tk-price b { font-size:1.9em; font-weight:800; letter-spacing:-.02em; color:#5f1fd1; }
+.tk-row { display:flex; align-items:center; margin:2.2vw 0; }
+.tk-scan:not([hidden]) { flex:none; width:17vw; margin-right:2.6vw; font-size:max(1.2vw, 13px); font-weight:600; text-align:center; }
+.tk-scan small { margin-top:0; }
+.tk-qr { display:block; width:100%; margin-bottom:.5em; border:.2vw solid #e4d8fb; border-radius:1vw; }
+.taken ol { list-style:none; counter-reset:step; }
+.taken li { display:flex; align-items:flex-start; font-weight:600; }
+.taken li + li { margin-top:1em; }
+.taken li::before { counter-increment:step; content:counter(step); flex:none; width:2em; height:2em; margin-right:.8em; border-radius:50%; background:#5f1fd1; color:#fff; font-weight:800; line-height:2em; text-align:center; }
+.tk-go, .tk-here { display:block; padding:.8em 1.6em; border:0; border-radius:.7em; font:inherit; font-weight:700; text-align:center; text-decoration:none; cursor:pointer; }
+.tk-go { align-self:flex-start; background:#5f1fd1; color:#fff; }
+.tk-go:hover { background:#7132e3; }
+.tk-buy .tk-go small { color:#e4d8fb; }
+.tk-here { background:#fff; color:#5f1fd1; }
+.tk-here small { color:#665a7e; }
+.tk-go:focus-visible { outline:max(.3vw, 3px) solid #1d1233; outline-offset:max(.2vw, 2px); }
+.tk-here:focus-visible { outline:max(.3vw, 3px) solid #fff; outline-offset:max(.2vw, 2px); }
+/* a TV hung upright, or a phone: one above the other */
+@media (max-aspect-ratio:1/1) {
+  .taken { flex-direction:column; font-size:max(2.6vw, 15px); }
+  .tk-why { flex:none; width:100%; padding:6vw; }
+  .tk-logo { width:max(34vw, 150px); }
+  .taken h1 { margin-top:1em; font-size:max(5.4vw, 25px); }
+  .taken h2 { font-size:max(4.4vw, 21px); }
+  .tk-move { margin-top:1.4em; }
+  .tk-buy { flex:1 0 auto; justify-content:flex-start; padding:7vw 6vw; }
+  .tk-row { margin:1.6em 0; }
+  .tk-scan:not([hidden]) { width:32vw; margin-right:4vw; font-size:2vw; }
+  .tk-qr { border-radius:2vw; }
+  .tk-go { align-self:stretch; }
+}
+/* a phone cannot scan its own screen: the button does it */
+@media (max-width:700px) { .tk-scan:not([hidden]) { display:none; } }
+
 /* ===== Modern looks (one promo each): glass, bento, neo-brutal, minimal, gradient-photo, tilt, stripe-split.
    Clean type, rounded shapes and soft depth. Each slide is a size container; the @container rules switch the layout
    when the screen is taller than wide. */

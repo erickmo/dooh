@@ -1,8 +1,10 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 	"regexp"
+	"strings"
 	"time"
 
 	"promodisplay/internal/store"
@@ -38,4 +40,35 @@ func (s *Server) tvAllowed(w http.ResponseWriter, r *http.Request, st store.Scre
 		return false
 	}
 	return true
+}
+
+// moreScreens is what a TV that was refused shows to get a screen of its own: the address of the purchase form, that address
+// as a QR code for a phone, and today's price of one more screen for a month. The price is 0 when none is saved. A client
+// that is not billed only adds a screen, so it gets the screens page and no price.
+func (s *Server) moreScreens(w http.ResponseWriter, r *http.Request) {
+	st, ok := s.screenByKey(w, r)
+	if !ok {
+		return
+	}
+	base, err := s.store.GetDashboardAddress(r.Context())
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		s.fail(w, err)
+		return
+	}
+	if base == "" {
+		base = "http://" + r.Host
+		if r.TLS != nil || s.trustProxy {
+			base = "https://" + r.Host
+		}
+	}
+	link := strings.TrimRight(base, "/") + "/billing?dialog=buy-quota"
+	q, err := s.store.QuoteQuota(r.Context(), st.ClientID, 1)
+	if errors.Is(err, store.ErrBillingOff) {
+		link = strings.TrimRight(base, "/") + "/screens"
+	} else if err != nil {
+		s.log.Warn("no price for one more screen", "client", st.ClientID, "error", err) // the page still sells, without a price
+		q.Total = 0
+	}
+	noStore(w)
+	writeJSON(w, http.StatusOK, map[string]any{"url": link, "qr": qrImage(link), "price": q.Total})
 }

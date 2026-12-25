@@ -337,6 +337,7 @@ func (s *Server) Routes() http.Handler {
 		mux.HandleFunc("GET "+p+"{key}/logo", s.screenLogo)
 		mux.HandleFunc("GET "+p+"{key}/events", s.screenEvents)
 		mux.HandleFunc("POST "+p+"{key}/shown", s.screenShown)
+		mux.HandleFunc("GET "+p+"{key}/more", s.moreScreens)
 	}
 
 	// a TV types a short code here instead of the long screen link (see tv_code.go)

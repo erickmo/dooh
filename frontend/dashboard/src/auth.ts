@@ -45,3 +45,15 @@ export function setRole(role: string) {
     // storage blocked: nothing to keep
   }
 }
+
+// The page on a refused TV and its QR code open the purchase form. Someone who is not signed in there comes back to the
+// form after the sign-in. Any other page still leads to the dashboard, so a new person never lands on a page of the last one.
+const BUY_FORM = '/billing?dialog=buy-quota'
+
+export function loginPath(from: string): string {
+  return from === BUY_FORM ? `/login?next=${encodeURIComponent(BUY_FORM)}` : '/login'
+}
+
+export function pageAfterLogin(): string {
+  return new URLSearchParams(window.location.search).get('next') === BUY_FORM ? BUY_FORM : '/dashboard'
+}

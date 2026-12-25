@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, errorText } from '../api'
-import { setRole, setToken } from '../auth'
+import { pageAfterLogin, setRole, setToken } from '../auth'
 import FingerprintButton from '../components/FingerprintButton'
 import LangSwitch from '../components/LangSwitch'
 import Logo from '../components/Logo'
@@ -50,7 +50,7 @@ export default function Login() {
       }
       setToken(reply.token)
       setRole(reply.client_role)
-      navigate('/dashboard', { replace: true })
+      navigate(pageAfterLogin(), { replace: true })
     } catch (err) {
       setError(errorText(err))
       setBusy(false)
