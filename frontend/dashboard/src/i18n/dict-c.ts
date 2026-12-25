@@ -88,7 +88,6 @@ const dict: Record<string, string> = {
     'Pembayaran tidak berhasil. Kodenya mungkin sudah kedaluwarsa atau dibatalkan.',
   Pack: 'Paket',
   '{size} MB, {price} a month': '{size} MB, {price} per bulan',
-  'How many packs': 'Berapa paket',
   'No storage packs are for sale yet. Ask your provider.': 'Belum ada paket penyimpanan yang dijual. Tanyakan ke penyedia layanan Anda.',
   'Working out the price…': 'Menghitung harga…',
   // count() words

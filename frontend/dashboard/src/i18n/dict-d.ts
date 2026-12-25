@@ -457,7 +457,7 @@ const dict: Record<string, string> = {
   'Buy screen quota: pick how many screens.': 'Beli kuota layar: pilih jumlah layar.',
   'Pay the first month with a QR code or from your wallet.': 'Bayar bulan pertama dengan kode QR atau dari dompet.',
   'Add your screens. They are on right away. After that the wallet pays them every month.': 'Tambah layar Anda. Layar langsung menyala. Setelah itu dompet membayarnya setiap bulan.',
-  'Choose from 1 to 20 screens.': 'Pilih 1 sampai 20 layar.',
+  'Add at most 1000 screens at a time.': 'Tambah paling banyak 1000 layar sekaligus.',
   'Buy screen quota on its own, without extra months.': 'Beli kuota layar terpisah dari tambahan bulan.',
   'One QR payment can be at most Rp 10.000.000. Choose less, and buy the rest after it.': 'Satu pembayaran QR paling banyak Rp 10.000.000. Pilih lebih sedikit, lalu beli sisanya setelah itu.',
   'Connected times': 'Waktu tersambung',

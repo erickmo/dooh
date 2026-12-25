@@ -72,9 +72,9 @@ const MAX_TOP_UP = 10000000
 export function BuyDialog({ kind, start, billing, onClose, onDone }: { kind: keyof typeof KINDS; start?: 'screens' | 'storage'; billing: BuyBilling; onClose: () => void; onDone: () => void }) {
   const words = KINDS[kind]
   const packs = billing.storage_packs
-  const [screens, setScreens] = useState(start === 'screens' && billing.billed ? 1 : 0)
+  const [screensText, setScreensText] = useState(start === 'screens' && billing.billed ? '1' : '')
+  const screens = Math.max(0, Math.floor(Number(screensText) || 0))
   const [packID, setPackID] = useState(start === 'storage' ? (packs[0]?.id ?? 0) : 0) // 0: no storage
-  const [packQty, setPackQty] = useState(1)
   const [amount, setAmount] = useState('100000')
   const [priced, setPriced] = useState<{ key: string; quote?: Quote; error?: string }>()
   const [order, setOrder] = useState<Order>()
@@ -86,7 +86,7 @@ export function BuyDialog({ kind, start, billing, onClose, onDone }: { kind: key
     kind === 'topup'
       ? { pack_id: 0, pack_qty: 0, months: 0, screens: 0, top_up: Number(amount) || 0 }
       : kind === 'quota'
-        ? { pack_id: pack?.id ?? 0, pack_qty: pack ? packQty : 0, months: 0, screens, top_up: 0 }
+        ? { pack_id: pack?.id ?? 0, pack_qty: pack ? 1 : 0, months: 0, screens, top_up: 0 }
         : { pack_id: 0, pack_qty: 0, months: billing.off > 0 ? 1 : 0, screens: 0, top_up: 0 }
   const canBuy = choice.pack_qty > 0 || choice.months > 0 || choice.screens > 0 || (choice.top_up >= MIN_TOP_UP && choice.top_up <= MAX_TOP_UP)
   const key = JSON.stringify(choice)
@@ -163,13 +163,6 @@ export function BuyDialog({ kind, start, billing, onClose, onDone }: { kind: key
       setBusy(false)
     }
   }
-
-  const upTo = (n: number) =>
-    Array.from({ length: n }, (_, i) => (
-      <option key={i} value={i + 1}>
-        {i + 1}
-      </option>
-    ))
 
   if (order) {
     return (
@@ -275,33 +268,21 @@ export function BuyDialog({ kind, start, billing, onClose, onDone }: { kind: key
           <>
             {billing.billed && (
               <FormField id="qb-screens" label={t('Screens to add')}>
-                <SelectInput id="qb-screens" value={screens} onChange={(e) => setScreens(Number(e.target.value))}>
-                  <option value={0}>{t('None')}</option>
-                  {upTo(20)}
-                </SelectInput>
+                <NumberInput id="qb-screens" min={0} placeholder="0" value={screensText} onChange={setScreensText} />
               </FormField>
             )}
             {billing.off > 0 && screens > 0 && <p className="ui3-muted text-xs">{t('{n} of your screens are not paid and are off. This purchase turns those on first; the rest is new quota.', { n: billing.off })}</p>}
             {packs.length > 0 ? (
-              <div className={pack ? 'grid gap-3 sm:grid-cols-[2fr_1fr]' : undefined}>
-                <FormField id="qb-pack" label={t('Storage to add')}>
-                  <SelectInput id="qb-pack" value={packID} onChange={(e) => setPackID(Number(e.target.value))}>
-                    <option value={0}>{t('None')}</option>
-                    {packs.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {t('{size} MB, {price} a month', { size: p.size_mb, price: money(p.price_per_month, 'IDR') })}
-                      </option>
-                    ))}
-                  </SelectInput>
-                </FormField>
-                {pack && (
-                  <FormField id="qb-packs" label={t('How many packs')}>
-                    <SelectInput id="qb-packs" value={packQty} onChange={(e) => setPackQty(Number(e.target.value))}>
-                      {upTo(20)}
-                    </SelectInput>
-                  </FormField>
-                )}
-              </div>
+              <FormField id="qb-pack" label={t('Storage to add')}>
+                <SelectInput id="qb-pack" value={packID} onChange={(e) => setPackID(Number(e.target.value))}>
+                  <option value={0}>{t('None')}</option>
+                  {packs.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {t('{size} MB, {price} a month', { size: p.size_mb, price: money(p.price_per_month, 'IDR') })}
+                    </option>
+                  ))}
+                </SelectInput>
+              </FormField>
             ) : (
               <p className="ui3-muted">{t('No storage packs are for sale yet. Ask your provider.')}</p>
             )}

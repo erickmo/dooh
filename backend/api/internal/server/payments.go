@@ -23,7 +23,7 @@ import (
 const (
 	maxWaitingOrders    = 5         // orders a client may have waiting for payment at once
 	ordersPerHour       = 20        // order attempts a client may make in an hour
-	maxQuotaScreens     = 20        // places of screen quota in one purchase
+	maxQuotaScreens     = 1000      // places of screen quota in one purchase: not a sales limit, only a guard against a typing mistake
 	noPaymentCloseAfter = time.Hour // an order Midtrans has never heard of is closed after this long
 )
 
@@ -76,7 +76,7 @@ func checkPurchase(in paymentIn) string {
 	case in.TopUp != 0:
 		return ""
 	case in.Screens < 0 || in.Screens > maxQuotaScreens:
-		return "Choose from 1 to 20 screens."
+		return "Add at most 1000 screens at a time."
 	case in.Screens > 0 && in.Months != 0:
 		return "Buy screen quota on its own, without extra months."
 	case in.Months < 0 || in.Months > 12:
